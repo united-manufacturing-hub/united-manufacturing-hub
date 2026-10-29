@@ -311,6 +311,7 @@ func (s *StatusCollectorType) GenerateStatusMessage(ctx context.Context, isBoots
 					"stream-processor-ignore-health-check",
 					"disable-read-flow",
 					"support-historian",
+					"action-test-network-connection",
 				},
 			},
 		},

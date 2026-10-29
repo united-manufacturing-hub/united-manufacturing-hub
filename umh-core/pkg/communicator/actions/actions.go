@@ -509,6 +509,8 @@ func newActionFromPayload(
 		return NewGetHistorianMetricsAction(sender, payload.ActionUUID, instanceUUID, outboundChannel, configManager)
 	case models.DeleteHistorian:
 		return NewDeleteHistorianAction(sender, payload.ActionUUID, instanceUUID, outboundChannel, configManager)
+	case models.TestNetworkConnection:
+		return NewTestNetworkConnectionAction(sender, payload.ActionUUID, instanceUUID, outboundChannel)
 	}
 
 	return nil

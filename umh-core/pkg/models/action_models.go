@@ -242,6 +242,23 @@ type TestNetworkConnectionPayload struct {
 	Port uint32                   `binding:"required" json:"port"`       // Port to connect on
 }
 
+// TestNetworkConnectionResult is the reply to a TestNetworkConnection action:
+// the result of one TCP connection attempt to the target.
+type TestNetworkConnectionResult struct {
+	// PortState is "open" when the target accepted the connection and
+	// "closed" otherwise.
+	PortState string `json:"portState"`
+	// DialFailure names why a closed port could not be reached, for example
+	// "refused" or "connect_timeout". Empty when the port is open.
+	DialFailure string `json:"dialFailure,omitempty"`
+	// DialError is the error the connection attempt returned. Empty when the
+	// port is open.
+	DialError string `json:"dialError,omitempty"`
+	// LatencyMs is how long the connection took to open. Zero unless the port
+	// is open.
+	LatencyMs float64 `json:"latencyMs"`
+}
+
 const (
 	// OpcuaServer represents an OPC-UA server as the data source connection type.
 	OpcuaServer DatasourceConnectionType = "opcua-server"

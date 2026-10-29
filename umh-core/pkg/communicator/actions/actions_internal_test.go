@@ -175,6 +175,7 @@ func allKnownActionTypes() []models.ActionType {
 		models.EditStreamProcessor,
 		models.DeployStreamProcessor,
 		models.GetStreamProcessor,
+		models.TestNetworkConnection,
 	}
 }
 
