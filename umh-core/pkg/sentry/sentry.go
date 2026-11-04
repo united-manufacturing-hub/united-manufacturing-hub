@@ -85,8 +85,9 @@ func SetInstanceUUID(uuid string) {
 func getMeaningfulErrorTitle(err error) string {
 	message := err.Error()
 
-	// Extract the first sentence or phrase(until period, comma or a colon)
-	idx := strings.IndexAny(message, ".,:")
+	// Extract the first sentence or phrase (until period, comma or a colon)
+	// "::" separates the segments of an error kind and does not end the phrase.
+	idx := strings.IndexAny(strings.ReplaceAll(message, "::", "__"), ".,:")
 	if idx > 0 {
 		message = message[:idx]
 	}
@@ -136,6 +137,12 @@ func createSentryEvent(level sentry.Level, err error) *sentry.Event {
 	return event
 }
 
+// fingerprintContextKeys are the context keys added to the fingerprint, in
+// this order: the action performed ("reconcile"), the FSM ("benthosfsm"), the
+// service type ("benthos") and the code path or error kind that detected the
+// issue ("IsBenthosS6Stopped_empty_state").
+var fingerprintContextKeys = []string{"operation", "fsm_type", "service_type", "trigger"}
+
 // createSentryEventWithContext creates a Sentry event with additional context data.
 func createSentryEventWithContext(level sentry.Level, err error, context map[string]interface{}) *sentry.Event {
 	event := createSentryEvent(level, err)
@@ -163,41 +170,20 @@ func createSentryEventWithContext(level sentry.Level, err error, context map[str
 
 				event.Contexts["extra"][key] = v
 			}
+		}
 
-			// Special context keys that affect Sentry fingerprinting for better error grouping.
-			// These keys group errors by their semantic meaning rather than instance-specific data,
-			// making it easier to identify patterns and root causes in Sentry.
-			//
-			// The four fingerprinting keys:
-			// - "operation": What action was being performed (e.g., "reconcile", "create_failure", "status_check")
-			//   Added by: ReportFSMErrorf(), ReportServiceErrorf()
-			// - "fsm_type": Which FSM encountered the error (e.g., "benthosfsm", "s6fsm", "redpandafsm")
-			//   Added by: ReportFSMErrorf()
-			// - "service_type": Which service type had the error (e.g., "benthos", "kafka", "s6")
-			//   Added by: ReportServiceErrorf()
-			// - "trigger": Which code path detected the issue (e.g., "IsBenthosS6Stopped_empty_state")
-			//   Added by: ReportIssueWithContext() in S6 directory health diagnostics
-			//
-			// Example: Instead of creating 51 separate Sentry issues for S6 health problems on different
-			// services, this groups them into 2 issues based on the trigger condition that detected them.
-			if key == "operation" {
-				valueStr := fmt.Sprintf("operation: %v", value)
-				event.Fingerprint = append(event.Fingerprint, valueStr)
-			}
-
-			if key == "fsm_type" {
-				valueStr := fmt.Sprintf("fsm_type: %v", value)
-				event.Fingerprint = append(event.Fingerprint, valueStr)
-			}
-
-			if key == "service_type" {
-				valueStr := fmt.Sprintf("service_type: %v", value)
-				event.Fingerprint = append(event.Fingerprint, valueStr)
-			}
-
-			if key == "trigger" {
-				valueStr := fmt.Sprintf("trigger: %v", value)
-				event.Fingerprint = append(event.Fingerprint, valueStr)
+		// Special context keys that affect Sentry fingerprinting for better error grouping.
+		// These keys group errors by their semantic meaning rather than instance-specific data,
+		// making it easier to identify patterns and root causes in Sentry.
+		//
+		// Example: Instead of creating 51 separate Sentry issues for S6 health problems on different
+		// services, this groups them into 2 issues based on the trigger condition that detected them.
+		//
+		// Sentry hashes the fingerprint in order, so the keys are appended in
+		// the fixed order of fingerprintContextKeys.
+		for _, key := range fingerprintContextKeys {
+			if value, ok := context[key]; ok {
+				event.Fingerprint = append(event.Fingerprint, fmt.Sprintf("%s: %v", key, value))
 			}
 		}
 	}

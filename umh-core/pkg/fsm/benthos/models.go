@@ -15,6 +15,8 @@
 package benthos
 
 import (
+	"time"
+
 	internalfsm "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/internal/fsm"
 	benthosserviceconfig "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config/benthosserviceconfig"
 	publicfsm "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm"
@@ -150,6 +152,11 @@ type BenthosInstance struct {
 	// healthChecksPassingSince tracks when health checks started passing continuously
 	// Used for debouncing health check status changes
 	healthChecksPassingSinceTick uint64
+
+	// pluginErrorsScannedUntil is the timestamp of the newest log line
+	// already scanned for plugin errors to report to Sentry, so each tick
+	// scans only new lines.
+	pluginErrorsScannedUntil time.Time
 }
 
 // GetLastObservedState returns the last known state of the instance.

@@ -16,20 +16,23 @@ package benthos
 
 import (
 	"errors"
-	"fmt"
+	"regexp"
 	"time"
 
 	"go.uber.org/zap"
 
 	fsmv2sentry "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/sentry"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/sentry"
+	benthossvc "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/benthos"
 	s6service "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/s6"
 )
 
-// pluginErrorReportingEnabled lists the benthos-umh plugin IDs (as returned
-// by dataflowcomponentserviceconfig.BenthosPluginID) reported to Sentry.
-var pluginErrorReportingEnabled = map[string]bool{
-	"ads": true,
+// pluginErrorReportingEnabled maps the benthos-umh plugin names (as returned
+// by dataflowcomponentserviceconfig.BenthosPluginName) reported to Sentry to
+// the value of their Sentry "feature" tag. A name can be an input or an
+// output plugin.
+var pluginErrorReportingEnabled = map[string]string{
+	"ads": "beckhoff-ads",
 }
 
 const pluginErrorDebounceWindow = 1 * time.Hour
@@ -40,8 +43,11 @@ const pluginErrorLogWindowMaxLines = 500
 // pluginErrorEvent carries the data needed to report a plugin runtime error
 // to Sentry off the hot reconcile loop.
 type pluginErrorEvent struct {
-	protocol       string
+	pluginName     string
+	feature        string
 	instanceID     string
+	errorKind      string
+	errorOwner     string
 	triggerMessage string
 	recentLogs     []s6service.LogEntry
 	logger         *zap.SugaredLogger
@@ -63,19 +69,23 @@ func init() {
 }
 
 // processPluginErrors turns queued plugin error events into Sentry reports.
-// Debouncing already happened before the event was queued (see
-// reportPluginErrorAsync), so every event here gets sent.
+// Debouncing per plugin name, instance and error_kind already happened before the
+// event was queued (see pluginErrorsToReport), so the global debounce of
+// pkg/sentry is skipped.
 func processPluginErrors() {
 	for ev := range pluginErrorCh {
-		sentry.ReportIssueWithContext(
-			pluginRuntimeError(),
-			sentry.IssueTypeError,
+		sentry.ReportErrorWithContextNoGlobalDebounce(
+			pluginError(ev.errorKind),
 			ev.logger,
 			map[string]interface{}{
-				// Fingerprint hint so Sentry groups per protocol (message stays fixed).
-				"operation":    fmt.Sprintf("%s_plugin_runtime_error", ev.protocol),
+				// Fingerprint key: one Sentry issue per error_kind.
+				"trigger":      ev.errorKind,
+				"error.kind":   ev.errorKind,
+				"error.owner":  ev.errorOwner,
+				"feature":      ev.feature,
+				"operation":    ev.pluginName + "_plugin_runtime_error",
 				"service_type": "benthos",
-				"protocol":     ev.protocol,
+				"protocol":     ev.pluginName,
 				"instance_id":  ev.instanceID,
 				// []string, not string: routes to Sentry's untruncated "extra" context.
 				"log_message": []string{ev.triggerMessage},
@@ -85,39 +95,119 @@ func processPluginErrors() {
 	}
 }
 
-// shouldReportPluginError debounces per protocol+instance, called from the
-// reconcile goroutine before any log scanning so a persistent error only
-// pays that cost once per pluginErrorDebounceWindow, not every tick.
-func shouldReportPluginError(protocol, instanceID string) bool {
-	if !pluginErrorReportingEnabled[protocol] {
-		return false
+// pluginErrorsToReport returns one event per error_kind to report from the
+// lines newer than scannedUntil and inside logWindow, and the timestamp of the
+// newest scanned line as the new scannedUntil. Each error_kind is reported at
+// most once per pluginErrorDebounceWindow per plugin and instance. The caller
+// sets recentLogs and logger on the events.
+// Lines with error_owner user are reported too, a known defect (ENG-7780).
+func pluginErrorsToReport(inputPlugin, outputPlugin, instanceID string, logs []s6service.LogEntry, scannedUntil, currentTime time.Time, logWindow time.Duration) ([]pluginErrorEvent, time.Time) {
+	var toReport []pluginErrorEvent
+
+	cutoff := currentTime.Add(-logWindow)
+	newest := scannedUntil
+
+	for _, l := range logs {
+		if !l.Timestamp.After(scannedUntil) || l.Timestamp.Before(cutoff) {
+			continue
+		}
+
+		if l.Timestamp.After(newest) {
+			newest = l.Timestamp
+		}
+
+		pluginName := linePlugin(l.Content, inputPlugin, outputPlugin)
+
+		feature, enabled := pluginErrorReportingEnabled[pluginName]
+		if !enabled {
+			continue
+		}
+
+		degrades, errorKind, errorOwner := benthossvc.ClassifyLogLine(l.Content)
+		if errorKind == "" {
+			if !degrades {
+				continue
+			}
+
+			errorKind, errorOwner = pluginName+"::unclassified", benthossvc.ErrorOwnerUnknown
+		}
+
+		// ShouldCapture records the key when it returns true, so later lines
+		// of the same error_kind in this scan are skipped too.
+		if !pluginErrorDebouncer.ShouldCapture(pluginName + "|" + instanceID + "|" + errorKind) {
+			continue
+		}
+
+		toReport = append(toReport, pluginErrorEvent{
+			pluginName:     pluginName,
+			feature:        feature,
+			instanceID:     instanceID,
+			errorKind:      errorKind,
+			errorOwner:     errorOwner,
+			triggerMessage: l.Content,
+		})
 	}
 
-	return pluginErrorDebouncer.ShouldCapture(protocol + "|" + instanceID)
+	return toReport, newest
 }
 
-// reportPluginErrorAsync queues a plugin runtime error for Sentry reporting,
-// no-op if protocol isn't enabled or is still debounced (checked before any
-// log scanning). Non-blocking: safe to call from the reconcile loop.
-// logs/currentTime/logWindow are the same window already used for degraded
-// detection.
-func reportPluginErrorAsync(protocol, instanceID string, logs []s6service.LogEntry, currentTime time.Time, logWindow time.Duration, triggerMessage string, logger *zap.SugaredLogger) {
-	if !shouldReportPluginError(protocol, instanceID) {
-		return
+// componentPathRe matches the path field Benthos adds to the lines of the
+// input and the output. Their processors log a longer path, such as
+// root.input.processors.0, and do not match.
+var componentPathRe = regexp.MustCompile(`(?:^|\s)path="?root\.(input|output)(?:[\s"]|$)`)
+
+// linePlugin returns the plugin name of the component that logged line, or ""
+// for lines of processors and of Benthos core.
+func linePlugin(line, inputPlugin, outputPlugin string) string {
+	m := componentPathRe.FindStringSubmatch(line)
+
+	switch {
+	case m == nil:
+		return ""
+	case m[1] == "input":
+		return inputPlugin
+	default:
+		return outputPlugin
+	}
+}
+
+// reportPluginErrorsAsync queues every reportable plugin error in the new
+// log lines for Sentry, no-op if neither the input nor the output plugin is
+// enabled. Non-blocking: safe to call from the reconcile loop on every tick.
+// logs/currentTime/logWindow are the same window used for degraded detection.
+// It returns the new scannedUntil for the next call.
+func reportPluginErrorsAsync(inputPlugin, outputPlugin, instanceID string, logs []s6service.LogEntry, scannedUntil, currentTime time.Time, logWindow time.Duration, logger *zap.SugaredLogger) time.Time {
+	_, inputEnabled := pluginErrorReportingEnabled[inputPlugin]
+	_, outputEnabled := pluginErrorReportingEnabled[outputPlugin]
+
+	if !inputEnabled && !outputEnabled {
+		return scannedUntil
 	}
 
-	event := pluginErrorEvent{
-		protocol:       protocol,
-		instanceID:     instanceID,
-		triggerMessage: triggerMessage,
-		recentLogs:     recentLogsWithinWindow(logs, currentTime, logWindow, pluginErrorLogWindowMaxLines),
-		logger:         logger,
+	toReport, scannedUntil := pluginErrorsToReport(inputPlugin, outputPlugin, instanceID, logs, scannedUntil, currentTime, logWindow)
+	if len(toReport) == 0 {
+		return scannedUntil
 	}
 
-	select {
-	case pluginErrorCh <- event:
-	default: // drop rather than block reconcile
+	recentLogs := recentLogsWithinWindow(logs, currentTime, logWindow, pluginErrorLogWindowMaxLines)
+
+	for _, event := range toReport {
+		event.recentLogs = recentLogs
+		event.logger = logger
+
+		select {
+		case pluginErrorCh <- event:
+		default: // drop rather than block reconcile
+			// The debouncer has already recorded the error_kind, so the drop
+			// silences it for pluginErrorDebounceWindow.
+			if logger != nil {
+				logger.Warnf("Sentry queue full, dropped benthos plugin error %s of plugin %s on %s; it is not reported for %s",
+					event.errorKind, event.pluginName, instanceID, pluginErrorDebounceWindow)
+			}
+		}
 	}
+
+	return scannedUntil
 }
 
 // recentLogsWithinWindow returns the entries of logs newer than
@@ -153,8 +243,9 @@ func formatLogEntries(logs []s6service.LogEntry) []string {
 	return lines
 }
 
-// Fixed message: Sentry fingerprints on it, so no interpolation (see
+// pluginError builds the message for one error_kind. Sentry groups on the
+// message, so it contains the error_kind and nothing else that varies (see
 // s6DirectoryHealthError for the same convention).
-func pluginRuntimeError() error {
-	return errors.New("Benthos plugin runtime error detected in logs")
+func pluginError(errorKind string) error {
+	return errors.New("benthos plugin error " + errorKind)
 }
