@@ -224,7 +224,7 @@ func (c *Collector[TObserved]) Restart() {
 
 	c.Stop(stopCtx)
 
-	// Reset state so we can start again (Stop sets state to stopped)
+	// Reset state so we can start again
 	c.mu.Lock()
 	c.state = collectorStateCreated
 	c.restartChan = make(chan struct{}, 1)
