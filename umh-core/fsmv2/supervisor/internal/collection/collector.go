@@ -391,6 +391,11 @@ func (c *Collector[TObserved]) observationLoop() {
 			return
 
 		case <-restartChan:
+			// select picks a ready case at random, so a trigger can win over a cancelled ctx
+			if ctx.Err() != nil {
+				return
+			}
+
 			c.config.Logger.Debug("collector_restart_triggered")
 
 			collectCtx, cancel := context.WithTimeout(ctx, timeout)
@@ -407,6 +412,10 @@ func (c *Collector[TObserved]) observationLoop() {
 			cancel()
 
 		case <-ticker.C:
+			if ctx.Err() != nil {
+				return
+			}
+
 			collectCtx, cancel := context.WithTimeout(ctx, timeout)
 
 			c.collectionMu.Lock()

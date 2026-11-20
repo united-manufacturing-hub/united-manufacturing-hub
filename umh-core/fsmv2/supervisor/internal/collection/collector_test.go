@@ -291,6 +291,60 @@ var _ = Describe("Collector", func() {
 	})
 
 	Context("when context is cancelled during collection", func() {
+		// select picks a ready case at random, so each entry repeats the run until
+		// a loop that collects on a pending trigger fails with near certainty
+		DescribeTable("does not drain the action history again after the loop's context is cancelled",
+			func(observationInterval time.Duration, queueSecondCollection func(*collection.Collector[*supervisor.TestObservedState])) {
+				for range 50 {
+					var actionHistoryDrains atomic.Int32
+
+					collectionStarted := make(chan struct{})
+
+					var startedOnce sync.Once
+
+					worker := &supervisor.TestWorker{
+						CollectFunc: func(ctx context.Context) (fsmv2.ObservedState, error) {
+							startedOnce.Do(func() { close(collectionStarted) })
+							<-ctx.Done()
+
+							return nil, ctx.Err()
+						},
+					}
+					collector := collection.NewCollector[*supervisor.TestObservedState](collection.CollectorConfig[*supervisor.TestObservedState]{
+						Worker:              worker,
+						Identity:            supervisor.TestIdentity(),
+						Store:               supervisor.CreateTestTriangularStore(),
+						Logger:              deps.NewNopFSMLogger(),
+						ObservationInterval: observationInterval,
+						ObservationTimeout:  5 * time.Second,
+						DesiredStateProvider: func() (fsmv2.DesiredState, error) {
+							return &supervisor.TestDesiredState{}, nil
+						},
+						ActionHistoryProvider: func() []deps.ActionResult {
+							actionHistoryDrains.Add(1)
+
+							return nil
+						},
+					})
+
+					Expect(collector.Start(context.Background())).To(Succeed())
+					collector.TriggerNow()
+					Eventually(collectionStarted).Should(BeClosed())
+
+					queueSecondCollection(collector)
+					collector.Stop(context.Background())
+
+					Expect(actionHistoryDrains.Load()).To(Equal(int32(1)))
+				}
+			},
+			Entry("with a TriggerNow pending", time.Hour, func(collector *collection.Collector[*supervisor.TestObservedState]) {
+				collector.TriggerNow()
+			}),
+			Entry("with a ticker tick pending", time.Millisecond, func(_ *collection.Collector[*supervisor.TestObservedState]) {
+				time.Sleep(5 * time.Millisecond)
+			}),
+		)
+
 		It("should stop gracefully and mark as not running", func() {
 			worker := &supervisor.TestWorker{Observed: supervisor.CreateTestObservedStateWithID("test-worker")}
 			collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
