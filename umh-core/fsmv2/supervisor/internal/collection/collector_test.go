@@ -17,6 +17,7 @@ package collection_test
 import (
 	"context"
 	"errors"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -246,6 +247,47 @@ var _ = Describe("Collector", func() {
 			// Should not panic - logs error and returns
 			collector.Restart()
 		})
+
+		It("keeps the loop Restart started running and stoppable after the outlived loop exits", func() {
+			collectionStarted := make(chan struct{})
+			releaseCollection := make(chan struct{})
+
+			var startedOnce sync.Once
+
+			worker := &supervisor.TestWorker{
+				CollectFunc: func(_ context.Context) (fsmv2.ObservedState, error) {
+					startedOnce.Do(func() { close(collectionStarted) })
+					<-releaseCollection
+
+					return supervisor.CreateTestObservedStateWithID("test-worker"), nil
+				},
+			}
+			collector := collection.NewCollector[*supervisor.TestObservedState](collection.CollectorConfig[*supervisor.TestObservedState]{
+				Worker:              worker,
+				Identity:            supervisor.TestIdentity(),
+				Store:               supervisor.CreateTestTriangularStore(),
+				Logger:              deps.NewNopFSMLogger(),
+				ObservationInterval: time.Hour,
+				ObservationTimeout:  5 * time.Second,
+				DesiredStateProvider: func() (fsmv2.DesiredState, error) {
+					return &supervisor.TestDesiredState{}, nil
+				},
+			})
+
+			Expect(collector.Start(context.Background())).To(Succeed())
+			collector.TriggerNow()
+			Eventually(collectionStarted).Should(BeClosed())
+
+			collector.Restart()
+			close(releaseCollection)
+
+			Consistently(collector.IsRunning, 200*time.Millisecond).Should(BeTrue())
+
+			collector.Stop(context.Background())
+
+			Expect(collector.IsRunning()).To(BeFalse())
+		})
+
 	})
 
 	Context("when context is cancelled during collection", func() {
