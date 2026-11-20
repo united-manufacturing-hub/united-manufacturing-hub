@@ -176,12 +176,11 @@ func (c *Collector[TObserved]) IsRunning() bool {
 // This does NOT restart the collector goroutine - it just triggers an early collection.
 // Use Restart() for emergency recovery when the collector goroutine is hung.
 func (c *Collector[TObserved]) TriggerNow() {
+	// the send holds the read lock so Restart cannot replace restartChan in between
 	c.mu.RLock()
-	running := c.state == collectorStateRunning
-	restartChan := c.restartChan
-	c.mu.RUnlock()
+	defer c.mu.RUnlock()
 
-	if !running {
+	if c.state != collectorStateRunning {
 		c.config.Logger.SentryWarn(deps.FeatureForWorker(c.config.Identity.WorkerType), c.config.Identity.HierarchyPath, "collector_trigger_now_failed",
 			deps.Reason("not_running"),
 			deps.String("current_state", c.state.String()))
@@ -192,7 +191,7 @@ func (c *Collector[TObserved]) TriggerNow() {
 	c.config.Logger.Debug("collector_trigger_now_requested")
 
 	select {
-	case restartChan <- struct{}{}:
+	case c.restartChan <- struct{}{}:
 		c.config.Logger.Debug("collector_trigger_now_signal_sent")
 	default:
 		c.config.Logger.Debug("collector_trigger_now_already_pending")

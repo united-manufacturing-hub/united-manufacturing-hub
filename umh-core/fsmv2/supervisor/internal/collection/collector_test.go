@@ -288,6 +288,43 @@ var _ = Describe("Collector", func() {
 			Expect(collector.IsRunning()).To(BeFalse())
 		})
 
+		It("does not complete while a TriggerNow that started before it is still sending", func() {
+			logger := &pausingLogger{
+				pauseMessage: "collector_trigger_now_requested",
+				reached:      make(chan struct{}),
+				release:      make(chan struct{}),
+			}
+			collector := collection.NewCollector[*supervisor.TestObservedState](collection.CollectorConfig[*supervisor.TestObservedState]{
+				Worker:              &supervisor.TestWorker{Observed: supervisor.CreateTestObservedStateWithID("test-worker")},
+				Identity:            supervisor.TestIdentity(),
+				Store:               supervisor.CreateTestTriangularStore(),
+				Logger:              logger,
+				ObservationInterval: time.Hour,
+				ObservationTimeout:  5 * time.Second,
+			})
+			Expect(collector.Start(context.Background())).To(Succeed())
+
+			triggerDone := make(chan struct{})
+			go func() {
+				collector.TriggerNow()
+				close(triggerDone)
+			}()
+			Eventually(logger.reached).Should(BeClosed())
+
+			restartDone := make(chan struct{})
+			go func() {
+				collector.Restart()
+				close(restartDone)
+			}()
+
+			Consistently(restartDone, 200*time.Millisecond).ShouldNot(BeClosed())
+
+			close(logger.release)
+			Eventually(triggerDone).Should(BeClosed())
+			Eventually(restartDone).Should(BeClosed())
+
+			collector.Stop(context.Background())
+		})
 	})
 
 	Context("when context is cancelled during collection", func() {
@@ -610,3 +647,30 @@ func (w *cosTrackingWorker) DeriveDesiredState(_ interface{}) (fsmv2.DesiredStat
 func (w *cosTrackingWorker) GetInitialState() fsmv2.State[any, any] {
 	return &supervisor.TestState{}
 }
+
+// pausingLogger blocks the first Debug call with pauseMessage until release is closed.
+type pausingLogger struct {
+	pauseMessage string
+	reached      chan struct{}
+	release      chan struct{}
+	reachedOnce  sync.Once
+}
+
+func (l *pausingLogger) Debug(msg string, _ ...deps.Field) {
+	if msg != l.pauseMessage {
+		return
+	}
+
+	l.reachedOnce.Do(func() {
+		close(l.reached)
+		<-l.release
+	})
+}
+
+func (l *pausingLogger) Info(_ string, _ ...deps.Field) {}
+
+func (l *pausingLogger) SentryWarn(_ deps.Feature, _ string, _ string, _ ...deps.Field) {}
+
+func (l *pausingLogger) SentryError(_ deps.Feature, _ string, _ error, _ string, _ ...deps.Field) {}
+
+func (l *pausingLogger) With(_ ...deps.Field) deps.FSMLogger { return l }
