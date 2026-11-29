@@ -157,7 +157,7 @@ func assertNoCanary(t *testing.T, logs *observer.ObservedLogs) {
 
 // The set-config-file payload holds the whole config.yaml as one string, and
 // config.yaml holds the AUTH_TOKEN. Key-based redaction cannot see inside it,
-// so the action Debug log must leave the content out (ENG-6880).
+// so the action Debug log must leave the content out.
 func TestSetConfigFileDebugLogOmitsConfigContent(t *testing.T) {
 	logs := observeGlobalLogger(t, zapcore.DebugLevel)
 
@@ -181,7 +181,7 @@ func TestSetConfigFileDebugLogOmitsConfigContent(t *testing.T) {
 }
 
 // At the default Info level the action still works and nothing it logs holds
-// the content. This guards the Info level; it is not a red test for ENG-6880.
+// the content.
 func TestSetConfigFileAtInfoLogsNoDebugEntry(t *testing.T) {
 	logs := observeGlobalLogger(t, zapcore.InfoLevel)
 
@@ -198,6 +198,68 @@ func TestSetConfigFileAtInfoLogsNoDebugEntry(t *testing.T) {
 	}
 
 	assertNoCanary(t, logs)
+}
+
+// The get-config-file reply holds the whole config.yaml, so the action Debug
+// log must not write the reply.
+func TestGetConfigFileDebugLogOmitsConfigContent(t *testing.T) {
+	logs := observeGlobalLogger(t, zapcore.DebugLevel)
+
+	configManager := config.NewMockConfigManager().
+		WithConfigAsString(setConfigCanaryContent).
+		WithCacheModTime(time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC))
+
+	out := make(chan *models.UMHMessage, 32)
+
+	HandleActionMessage(
+		uuid.New(),
+		models.ActionMessagePayload{
+			ActionType:    models.GetConfigFile,
+			ActionUUID:    uuid.New(),
+			ActionPayload: map[string]interface{}{},
+		},
+		"user@example.com",
+		out,
+		"", nil, uuid.Nil, fsm.NewSnapshotManager(), configManager,
+	)
+	close(out)
+
+	// Positive control: the reply carried the content, so the absence check
+	// below is not passing because the action never read the file.
+	var sawContent bool
+
+	for msg := range out {
+		dec, err := encoding.DecodeMessageFromUMHInstanceToUser(msg.Content)
+		if err != nil {
+			t.Fatalf("decode reply: %v", err)
+		}
+
+		if strings.Contains(fmt.Sprintf("%v", dec.Payload), setConfigTokenCanary) {
+			sawContent = true
+		}
+	}
+
+	if !sawContent {
+		t.Fatalf("no reply carried the config content")
+	}
+
+	if logs.FilterMessageSnippet("Handling action message").Len() != 1 {
+		t.Fatalf("want 1 'Handling action message' entry, got: %v", logs.All())
+	}
+
+	assertNoCanary(t, logs)
+}
+
+// A set-config-file payload whose content is not a string is still left out.
+func TestSetConfigFileDebugLogOmitsNonStringContent(t *testing.T) {
+	got := fmt.Sprintf("%v", payloadForDebugLog(models.ActionMessagePayload{
+		ActionType:    models.SetConfigFile,
+		ActionPayload: map[string]interface{}{"content": []interface{}{setConfigTokenCanary}},
+	}))
+
+	if strings.Contains(got, setConfigTokenCanary) {
+		t.Errorf("Debug payload contains the canary: %s", got)
+	}
 }
 
 // Control: other action types keep the key-redacted payload in the Debug log.
