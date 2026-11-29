@@ -182,6 +182,8 @@ func TestSetConfigFileDebugLogOmitsConfigContent(t *testing.T) {
 	assertNoCanary(t, logs)
 }
 
+// At the default Info level the action still works and nothing it logs holds
+// the content. This guards the Info level; it is not a red test for ENG-6880.
 func TestSetConfigFileAtInfoLogsNoDebugEntry(t *testing.T) {
 	logs := observeGlobalLogger(t, zapcore.InfoLevel)
 

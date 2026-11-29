@@ -618,16 +618,6 @@ func generateUMHMessage(instanceUUID uuid.UUID, userEmail string, messageType mo
 	return
 }
 
-// ParseActionPayload is a generic helper function that converts raw payload data into a typed struct.
-// It handles the conversion from interface{} -> map -> JSON -> typed struct safely.
-//
-// This function is particularly useful for parsing nested structures within action payloads,
-// and provides consistent error handling for payload parsing.
-//
-// Example usage:
-//
-//	myPayload, err := ParseActionPayload[MyCustomStruct](actionPayload)
-//
 // payloadForDebugLog returns what the Debug log may show of an action's payload.
 // A set-config-file payload carries the whole config file as one string, and
 // the config file holds the AUTH_TOKEN, so key-based redaction cannot help:
@@ -646,6 +636,16 @@ func payloadForDebugLog(payload models.ActionMessagePayload) interface{} {
 	return "[omitted]"
 }
 
+// ParseActionPayload is a generic helper function that converts raw payload data into a typed struct.
+// It handles the conversion from interface{} -> map -> JSON -> typed struct safely.
+//
+// This function is particularly useful for parsing nested structures within action payloads,
+// and provides consistent error handling for payload parsing.
+//
+// Example usage:
+//
+//	myPayload, err := ParseActionPayload[MyCustomStruct](actionPayload)
+//
 // sensitiveKeyPattern matches map keys whose values must never be logged, so a
 // debug-level payload dump cannot leak a historian password, connection secret,
 // or auth token into support bundles or Sentry.
