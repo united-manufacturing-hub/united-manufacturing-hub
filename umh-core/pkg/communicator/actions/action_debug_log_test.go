@@ -140,11 +140,9 @@ func assertSetConfigFileSucceeded(t *testing.T, configManager *config.MockConfig
 func assertNoCanary(t *testing.T, logs *observer.ObservedLogs) {
 	t.Helper()
 
-	var markers []string
+	markers := []string{base64.StdEncoding.EncodeToString([]byte(setConfigCanaryContent))}
 	for _, c := range []string{setConfigTokenCanary, setConfigPasswordCanary} {
-		markers = append(markers, c,
-			base64.StdEncoding.EncodeToString([]byte(c)),
-			base64.StdEncoding.EncodeToString([]byte(setConfigCanaryContent)))
+		markers = append(markers, c, base64.StdEncoding.EncodeToString([]byte(c)))
 	}
 
 	for _, e := range logs.All() {
