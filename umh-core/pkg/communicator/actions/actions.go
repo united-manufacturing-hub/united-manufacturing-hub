@@ -201,8 +201,8 @@ func HandleActionMessage(instanceUUID uuid.UUID, payload models.ActionMessagePay
 	// log lines on every get-logs call. This exponential growth of logs leads after a short time to problems.
 	// To avoid this, we do not log the get-logs result.
 	// This behavior is signaled to the frontend via the "log-logs-suppression" supported feature flag.
-	// The set-config-file reply echoes the config file, which holds the AUTH_TOKEN, so it is not logged either.
-	if payload.ActionType != models.GetLogs && payload.ActionType != models.SetConfigFile {
+	// A reply that carries the config file is not logged either, because the config file holds the AUTH_TOKEN.
+	if payload.ActionType != models.GetLogs && !carriesConfigFile(payload.ActionType) {
 		log.Debugf("Action executed, sending reply: %v", result)
 	}
 
@@ -618,12 +618,19 @@ func generateUMHMessage(instanceUUID uuid.UUID, userEmail string, messageType mo
 	return
 }
 
-// payloadForDebugLog returns what the Debug log may show of an action's payload.
-// A set-config-file payload carries the whole config file as one string, and
-// the config file holds the AUTH_TOKEN, so key-based redaction cannot help:
-// only the content's size is logged. Every other payload is key-redacted.
+// carriesConfigFile reports whether an action's payload or reply holds the
+// whole config file as one string. The config file holds the AUTH_TOKEN, and
+// key-based redaction cannot see inside a string, so the Debug log leaves
+// such payloads and replies out.
+func carriesConfigFile(actionType models.ActionType) bool {
+	return actionType == models.SetConfigFile || actionType == models.GetConfigFile
+}
+
+// payloadForDebugLog returns what the Debug log may show of an action's
+// payload. For an action that carries the config file it is only the
+// content's size; every other payload is key-redacted.
 func payloadForDebugLog(payload models.ActionMessagePayload) interface{} {
-	if payload.ActionType != models.SetConfigFile {
+	if !carriesConfigFile(payload.ActionType) {
 		return redactSensitive(payload.ActionPayload)
 	}
 
