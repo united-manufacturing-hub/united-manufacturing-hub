@@ -1,0 +1,3 @@
+kind: fixes
+body: With the log level set to Debug, umh-core no longer writes the config file to its log when someone saves the config file in the Management Console. Before, that log held the instance's AUTH_TOKEN and every password in the config file, and every user who can fetch the instance's logs could read them. Log lines written before the update stay in the log until it rotates
+time: 2026-11-29T09:12:36.510448606Z

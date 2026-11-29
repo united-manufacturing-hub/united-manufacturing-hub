@@ -129,7 +129,7 @@ func HandleActionMessage(instanceUUID uuid.UUID, payload models.ActionMessagePay
 	}()
 
 	// Start a new transaction for this action
-	log.Debugf("Handling action message: Type: %s, Payload: %v", payload.ActionType, redactSensitive(payload.ActionPayload))
+	log.Debugf("Handling action message: Type: %s, Payload: %v", payload.ActionType, payloadForDebugLog(payload))
 
 	action := newActionFromPayloadFn(instanceUUID, payload, sender, outboundChannel, systemSnapshotManager, configManager, log, fsmLogger)
 	if action == nil {
@@ -201,7 +201,8 @@ func HandleActionMessage(instanceUUID uuid.UUID, payload models.ActionMessagePay
 	// log lines on every get-logs call. This exponential growth of logs leads after a short time to problems.
 	// To avoid this, we do not log the get-logs result.
 	// This behavior is signaled to the frontend via the "log-logs-suppression" supported feature flag.
-	if payload.ActionType != models.GetLogs {
+	// The set-config-file reply echoes the config file, which holds the AUTH_TOKEN, so it is not logged either.
+	if payload.ActionType != models.GetLogs && payload.ActionType != models.SetConfigFile {
 		log.Debugf("Action executed, sending reply: %v", result)
 	}
 
@@ -627,6 +628,24 @@ func generateUMHMessage(instanceUUID uuid.UUID, userEmail string, messageType mo
 //
 //	myPayload, err := ParseActionPayload[MyCustomStruct](actionPayload)
 //
+// payloadForDebugLog returns what the Debug log may show of an action's payload.
+// A set-config-file payload carries the whole config file as one string, and
+// the config file holds the AUTH_TOKEN, so key-based redaction cannot help:
+// only the content's size is logged. Every other payload is key-redacted.
+func payloadForDebugLog(payload models.ActionMessagePayload) interface{} {
+	if payload.ActionType != models.SetConfigFile {
+		return redactSensitive(payload.ActionPayload)
+	}
+
+	if m, ok := payload.ActionPayload.(map[string]interface{}); ok {
+		if content, ok := m["content"].(string); ok {
+			return fmt.Sprintf("[content omitted, %d bytes]", len(content))
+		}
+	}
+
+	return "[omitted]"
+}
+
 // sensitiveKeyPattern matches map keys whose values must never be logged, so a
 // debug-level payload dump cannot leak a historian password, connection secret,
 // or auth token into support bundles or Sentry.
