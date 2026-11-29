@@ -627,7 +627,7 @@ func carriesConfigFile(actionType models.ActionType) bool {
 }
 
 // payloadForDebugLog returns what the Debug log may show of an action's
-// payload. For an action that carries the config file it is only the
+// payload. For an action that carries the config file it is at most the
 // content's size; every other payload is key-redacted.
 func payloadForDebugLog(payload models.ActionMessagePayload) interface{} {
 	if !carriesConfigFile(payload.ActionType) {
