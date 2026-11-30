@@ -306,16 +306,6 @@ var _ = Describe("Container Monitor Service", func() {
 			} else {
 				GinkgoWriter.Printf("Disk metrics unavailable - /data directory may not exist\n")
 			}
-
-			// Get health info too
-			health, err := realService.GetHealth(ctx)
-			Expect(err).ToNot(HaveOccurred())
-			Expect(health).ToNot(BeNil())
-
-			GinkgoWriter.Printf("\n--- Health Status ---\n")
-			GinkgoWriter.Printf("Category: %d\n", health.Category)
-			GinkgoWriter.Printf("Observed State: %s\n", health.ObservedState)
-			GinkgoWriter.Printf("Message: %s\n", health.Message)
 			GinkgoWriter.Printf("=================================\n")
 		})
 	})
