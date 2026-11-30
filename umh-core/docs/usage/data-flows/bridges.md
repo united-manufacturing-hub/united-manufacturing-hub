@@ -18,6 +18,8 @@ The main view shows all bridges with their state and throughput:
 - **Red**: the bridge is degraded -- `degraded_connection`, `degraded_redpanda`, `degraded_dfc` or `degraded_other`.
 - **Grey**: every other state, including a starting state such as `starting_connection`, and `stopped`.
 
+[Data flow states](README.md#data-flow-states) explains each state and how a bridge recovers from a degraded state.
+
 A bridge can be saved without a read flow or a write flow. Once its connection is up and Redpanda is healthy, it waits until you add a flow. Its status shows **Not Configured**, and **Technical Details** shows the state `starting_failed_dfc_missing`. The bridge starts once you add a flow.
 
 ### Context Menu

@@ -126,9 +126,11 @@ A stream processor's status shows only its state, for example `Stream processor 
 
 | State | Cause | Where to look |
 |---|---|---|
-| `degraded_dfc` | A check on its internal flow failed. | [Data Flow Shows Degraded](data-flow-shows-degraded.md) explains the checks, how to find the cause and how the flow recovers. |
-| `degraded_redpanda` | Redpanda is not idle or active. | [When Redpanda is degraded](../unified-namespace/redpanda.md#when-redpanda-is-degraded) |
+| `degraded_dfc` | A check on its internal flow failed. | [Data Flow Shows Degraded](data-flow-shows-degraded.md) explains how to find the cause. |
+| `degraded_redpanda` | Redpanda is not healthy. | [When Redpanda is degraded](../unified-namespace/redpanda.md#when-redpanda-is-degraded) |
 | `degraded_other` | The internal flow is active while Redpanda is idle, or Redpanda runs but the flow's output has no connection to it. | The log of its internal flow, `/data/logs/benthos-dataflow-dfc-streamprocessor-<name>/current`, for errors of its Kafka connection. |
+
+[Data flow states](README.md#data-flow-states) lists every state of a stream processor and explains how it recovers.
 
 ## Metrics
 
