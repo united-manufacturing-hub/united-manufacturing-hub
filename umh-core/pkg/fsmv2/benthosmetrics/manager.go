@@ -80,7 +80,7 @@ func mapFresh(_ config.BenthosMonitorConfig, _ simple.Status[Scrape]) string {
 // The worker's health ignores them for now (ENG-6596).
 func mapObserved(cfg config.BenthosMonitorConfig, s simple.Status[Scrape]) publicfsm.ObservedState {
 	probes, sample := s.Result.Probes, s.Result.Sample
-	fresh := isFresh(probes.At, scrapeClock())
+	fresh := IsFresh(probes.At, scrapeClock())
 
 	tick := constants.DefaultTickerTime.Seconds()
 	// An Unknown rate reads 0, as FSMv1 reports before its window fills.
@@ -203,9 +203,11 @@ func quantileOrZero(p *float64) float64 {
 // staleAfter is the staleness rule: three missed scrapes.
 const staleAfter = 3 * benthosmetrics.ScrapeInterval
 
-// isFresh reports whether a scrape that began at takenAt can still vouch for
-// liveness at now. A zero takenAt means no scrape has succeeded.
-func isFresh(takenAt, now time.Time) bool {
+// IsFresh reports whether a scrape that began at takenAt can still vouch for
+// liveness at now. A zero takenAt means no scrape has succeeded. The FSMv1
+// Benthos service judges the stored failures by the same rule, so a stale
+// scrape fails its health check and its metric check at the same age.
+func IsFresh(takenAt, now time.Time) bool {
 	return !takenAt.IsZero() && now.Sub(takenAt) <= staleAfter
 }
 

@@ -734,7 +734,7 @@ func (b *BenthosInstance) IsBenthosRunningForSomeTimeWithoutErrors(currentTime t
 	}
 
 	// Check if there are any errors in the Benthos metrics
-	metricsFine, reason := b.IsBenthosMetricsErrorFree()
+	metricsFine, reason := b.IsBenthosMetricsErrorFree(currentTime)
 	if !metricsFine {
 		return false, reason
 	}
@@ -805,14 +805,15 @@ func (b *BenthosInstance) IsBenthosLogsFine(currentTime time.Time, logWindow tim
 	return true, ""
 }
 
-// IsBenthosMetricsErrorFree wraps service.IsMetricsErrorFree.
+// IsBenthosMetricsErrorFree wraps service.IsMetricsErrorFree, judged at
+// currentTime.
 //
 // It returns:
 //
 //	ok     – true when metrics contain no errors, false otherwise.
 //	reason – empty when ok is true; otherwise a service‑provided explanation.
-func (b *BenthosInstance) IsBenthosMetricsErrorFree() (bool, string) {
-	return b.service.IsMetricsErrorFree(b.ObservedState.ServiceInfo.BenthosStatus.BenthosMetrics)
+func (b *BenthosInstance) IsBenthosMetricsErrorFree(currentTime time.Time) (bool, string) {
+	return b.service.IsMetricsErrorFree(b.ObservedState.ServiceInfo.BenthosStatus.BenthosMetrics, currentTime)
 }
 
 // IsBenthosDegraded reports true when a previously healthy instance has

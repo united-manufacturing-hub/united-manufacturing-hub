@@ -126,6 +126,8 @@ streamProcessor:
 
 See the [Stream Processors configuration guide](../data-modeling/stream-processors.md) for detailed YAML structure.
 
+**Environment variables:** `USE_FSMV2_BENTHOS_METRICS` (default `false`) turns on the early-access metric check that [Data Flows Show Degraded](data-flows-show-degraded.md) describes. Set it on the `docker run` command, for example `-e USE_FSMV2_BENTHOS_METRICS=true`. A change needs a new container, because `docker restart` keeps the old environment. [Environment Variables](../../reference/environment-variables.md) lists the values it accepts.
+
 ## Key Differences from Other Data Flows
 
 | Data Flow Type | Purpose | Input Source | Output |
@@ -162,4 +164,4 @@ The definitions are in [`pkg/metrics/metrics.go`](https://github.com/united-manu
 
 For comprehensive stream processor configuration and examples, see the [Stream Processors guide](../data-modeling/stream-processors.md) in Data Modeling documentation.
 
-When a stream processor shows degraded, [Why a Data Flow Is Degraded](why-a-flow-is-degraded.md) explains the reason.
+When a stream processor shows degraded, [Data Flows Show Degraded](data-flows-show-degraded.md) explains the reason.

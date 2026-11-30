@@ -128,6 +128,8 @@ dataFlow:
           # Any Benthos output
 ```
 
+**Environment variables:** `USE_FSMV2_BENTHOS_METRICS` (default `false`) turns on the early-access metric check that [Data Flows Show Degraded](data-flows-show-degraded.md) describes. Set it on the `docker run` command, for example `-e USE_FSMV2_BENTHOS_METRICS=true`. A change needs a new container, because `docker restart` keeps the old environment. [Environment Variables](../../reference/environment-variables.md) lists the values it accepts.
+
 
 
 ## Migrating from Benthos
@@ -183,4 +185,4 @@ The definitions are in [`pkg/metrics/metrics.go`](https://github.com/united-manu
 - Learn about [Bridges](bridges.md) to read from and write to external systems
 - Explore [Stream Processors](stream-processor.md) for data transformation
 - See [Benthos-UMH Documentation](https://docs.umh.app/benthos-umh) for all processors
-- Read [Why a Data Flow Is Degraded](why-a-flow-is-degraded.md) when a flow shows degraded
+- Read [Data Flows Show Degraded](data-flows-show-degraded.md) when a flow shows degraded

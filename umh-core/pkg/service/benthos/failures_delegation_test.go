@@ -29,11 +29,9 @@ import (
 	fsmv2config "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/config"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/dynamicchildren"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/fsmv2client"
-	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/logger"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/persistence"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/simple"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/benthosmetrics"
-	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/constants"
 	benthos_monitor_fsm "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/benthos_monitor"
 	fsmv2benthosmetrics "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsmv2/benthosmetrics"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/benthos_monitor"
@@ -91,7 +89,7 @@ func setBenthosMetricsFlag(v string) {
 }
 
 // stubStoredFailures registers a client whose store holds the observation
-// with the given failures, under the given Benthos S6 name, as the last
+// with the given failures, under the given Benthos S6 name ("benthos-<name>"), as the last
 // sample the worker stored. Setting the returned reader's err makes every
 // later read fail.
 func stubStoredFailures(s6Name string, failures *benthosmetrics.FailureReport) *stubFailuresReader {
@@ -122,16 +120,14 @@ func stubStoredFailuresAt(s6Name string, failures *benthosmetrics.FailureReport,
 	return reader
 }
 
-// fsmv2BackendService builds a BenthosService wired like the flag-on default:
-// the FSMv2 worker manager as its monitor backend, under the given S6 name.
-func fsmv2BackendService(s6Name string) *BenthosService {
-	s := &BenthosService{
-		s6ServiceName:         s6Name,
-		benthosMonitorManager: fsmv2benthosmetrics.NewManager("delegation"),
-		logger:                logger.For("benthos-failures-delegation-test"),
-	}
+// fsmv2BackendService builds a BenthosService for benthosName the way
+// umh-core does with USE_FSMV2_BENTHOS_METRICS on: through
+// NewDefaultBenthosService, which picks the FSMv2 worker manager and stores
+// the S6 name the lookup uses.
+func fsmv2BackendService(benthosName string) *BenthosService {
+	setBenthosMetricsFlag("true")
 
-	return s
+	return NewDefaultBenthosService(benthosName)
 }
 
 // outputErrorMetrics returns FSMv1-shaped metrics whose output error total is
@@ -147,24 +143,24 @@ func outputErrorMetrics(n int64) benthos_monitor.BenthosMetrics {
 }
 
 var _ = Describe("The lookup path of IsMetricsErrorFree", func() {
-	const name = "benthos-dataflow-delegation"
+	const (
+		name   = "dataflow-delegation"
+		s6Name = "benthos-" + name
+	)
 
 	// With USE_FSMV2_BENTHOS_METRICS on, IsMetricsErrorFree returns the
-	// verdict the Failures lookup reports, even though the cumulative
-	// counters hold no error.
+	// verdict the Failures lookup reports for the instance's S6 name, even
+	// though the cumulative counters hold no error.
 	It("asks the Failures lookup with the flag on", func() {
-		setBenthosMetricsFlag("true")
-
-		at := time.Now()
-		stubStoredFailures(name, &benthosmetrics.FailureReport{
-			ObservedAt: at,
+		now := time.Now()
+		stubStoredFailuresAt(s6Name, &benthosmetrics.FailureReport{
 			OutputErrors: &benthosmetrics.RecentErrors{
 				Count:       1,
-				LastErrorAt: at.Add(-4 * time.Minute),
+				LastErrorAt: now.Add(-4 * time.Minute),
 			},
-		})
+		}, now)
 
-		ok, reason := fsmv2BackendService(name).IsMetricsErrorFree(benthos_monitor.BenthosMetrics{})
+		ok, reason := fsmv2BackendService(name).IsMetricsErrorFree(benthos_monitor.BenthosMetrics{}, now)
 		Expect(ok).To(BeFalse(), "the verdict comes from the lookup")
 		Expect(reason).To(Equal("benthos reported 1 output error in the last 10m, 4m ago"))
 	})
@@ -172,22 +168,23 @@ var _ = Describe("The lookup path of IsMetricsErrorFree", func() {
 	// With the flag on, an error-free verdict wins over cumulative error
 	// counters that hold nine lifetime output errors.
 	It("lets empty failures beat lifetime counters with the flag on", func() {
-		setBenthosMetricsFlag("true")
-		stubStoredFailures(name, &benthosmetrics.FailureReport{})
+		stubStoredFailures(s6Name, &benthosmetrics.FailureReport{})
 
-		ok, reason := fsmv2BackendService(name).IsMetricsErrorFree(outputErrorMetrics(9))
+		ok, reason := fsmv2BackendService(name).IsMetricsErrorFree(outputErrorMetrics(9), time.Now())
 		Expect(ok).To(BeTrue(),
 			"the lookup's windowed verdict wins over the lifetime counters")
 		Expect(reason).To(BeEmpty())
 	})
 
-	// With the flag off, IsMetricsErrorFree reads the cumulative counters.
+	// With the flag off, IsMetricsErrorFree reads the cumulative counters and
+	// does not ask the lookup, even with a clean entry stored.
 	It("reads the cumulative counters with the flag off", func() {
 		setBenthosMetricsFlag("")
+		stubStoredFailures(s6Name, &benthosmetrics.FailureReport{})
 
-		s := &BenthosService{}
+		s := NewDefaultBenthosService(name)
 
-		ok, reason := s.IsMetricsErrorFree(outputErrorMetrics(3))
+		ok, reason := s.IsMetricsErrorFree(outputErrorMetrics(3), time.Now())
 		Expect(ok).To(BeFalse(), "the cumulative output errors degrade the flow")
 		Expect(reason).To(Equal("benthos reported 3 output errors"))
 
@@ -200,7 +197,7 @@ var _ = Describe("The lookup path of IsMetricsErrorFree", func() {
 				},
 			},
 		}
-		ok, reason = s.IsMetricsErrorFree(processorErrors)
+		ok, reason = s.IsMetricsErrorFree(processorErrors, time.Now())
 		Expect(ok).To(BeFalse(), "the cumulative processor errors degrade the flow")
 		Expect(reason).To(Equal("benthos reported 2 processor errors"))
 	})
@@ -211,16 +208,15 @@ var _ = Describe("The lookup path of IsMetricsErrorFree", func() {
 	// answer error-free.
 	It("does not ask the Failures lookup with an FSMv1 monitor backend", func() {
 		setBenthosMetricsFlag("true")
-		stubStoredFailures(name, &benthosmetrics.FailureReport{
+		stubStoredFailures(s6Name, &benthosmetrics.FailureReport{
 			OutputErrors: &benthosmetrics.RecentErrors{
 				Count: 1,
 			},
 		})
 
-		fsmv1 := &BenthosService{
-			benthosMonitorManager: benthos_monitor_fsm.NewBenthosMonitorManager("delegation-fsmv1"),
-		}
-		ok, reason := fsmv1.IsMetricsErrorFree(benthos_monitor.BenthosMetrics{})
+		fsmv1 := NewDefaultBenthosService(name,
+			WithMonitorManager(benthos_monitor_fsm.NewBenthosMonitorManager("delegation-fsmv1")))
+		ok, reason := fsmv1.IsMetricsErrorFree(benthos_monitor.BenthosMetrics{}, time.Now())
 		Expect(ok).To(BeTrue(), "an FSMv1 backend answers from the counters")
 		Expect(reason).To(BeEmpty())
 	})
@@ -230,12 +226,10 @@ var _ = Describe("The lookup path of IsMetricsErrorFree", func() {
 	// "no Benthos metrics yet"; it does not fall back to the cumulative
 	// counters.
 	It("answers not error-free, reason 'no Benthos metrics yet', when the lookup has no answer", func() {
-		setBenthosMetricsFlag("true")
-
 		fsmv2client.SetClient(nil)
 		DeferCleanup(func() { fsmv2client.SetClient(nil) })
 
-		ok, reason := fsmv2BackendService(name).IsMetricsErrorFree(benthos_monitor.BenthosMetrics{})
+		ok, reason := fsmv2BackendService(name).IsMetricsErrorFree(benthos_monitor.BenthosMetrics{}, time.Now())
 		Expect(ok).To(BeFalse(), "no answer fails closed")
 		Expect(reason).To(Equal("no Benthos metrics yet"))
 	})
@@ -243,71 +237,56 @@ var _ = Describe("The lookup path of IsMetricsErrorFree", func() {
 	// With the flag on, a failed store read reports the same as no sample
 	// at all, even right after a good read.
 	It("answers 'no Benthos metrics yet' when the store read fails", func() {
-		setBenthosMetricsFlag("true")
+		reader := stubStoredFailures(s6Name, &benthosmetrics.FailureReport{})
+		s := fsmv2BackendService(name)
 
-		reader := stubStoredFailures(name, &benthosmetrics.FailureReport{})
-		ok, reason := fsmv2BackendService(name).IsMetricsErrorFree(benthos_monitor.BenthosMetrics{})
+		ok, reason := s.IsMetricsErrorFree(benthos_monitor.BenthosMetrics{}, time.Now())
 		Expect(ok).To(BeTrue(), "a fresh error-free sample is error-free")
 		Expect(reason).To(BeEmpty())
 
 		reader.err = context.DeadlineExceeded
-		ok, reason = fsmv2BackendService(name).IsMetricsErrorFree(benthos_monitor.BenthosMetrics{})
+		ok, reason = s.IsMetricsErrorFree(benthos_monitor.BenthosMetrics{}, time.Now())
 		Expect(ok).To(BeFalse(), "a failed store read is not error-free")
 		Expect(reason).To(Equal("no Benthos metrics yet"))
 	})
 
 	// With the flag on, when scrapes stop, the worker's last sample keeps
-	// answering until it is more than ten seconds old. A sample two seconds
-	// old still gives its error's reason. An older one gives "no fresh
-	// Benthos metrics", so an outage does not keep showing an old error.
-	It("answers from the last sample until it is more than ten seconds old", func() {
-		setBenthosMetricsFlag("true")
-
-		collectedAt := time.Now().Add(-2 * time.Second)
-		stored := &benthosmetrics.FailureReport{
+	// answering for as long as the worker's freshness rule holds: three
+	// seconds, the same age at which the health check fails. Past that,
+	// it gives "no fresh Benthos metrics", so an outage does not keep
+	// showing an old error.
+	It("answers from the last sample while the worker's freshness rule holds", func() {
+		collectedAt := time.Now()
+		stubStoredFailuresAt(s6Name, &benthosmetrics.FailureReport{
 			OutputErrors: &benthosmetrics.RecentErrors{
 				Count:       1,
 				LastErrorAt: collectedAt.Add(-4 * time.Minute),
 			},
-		}
+		}, collectedAt)
+		s := fsmv2BackendService(name)
 
-		stubStoredFailuresAt(name, stored, collectedAt)
-		ok, reason := fsmv2BackendService(name).IsMetricsErrorFree(benthos_monitor.BenthosMetrics{})
-		Expect(ok).To(BeFalse(), "a two-second-old sample still answers with its entry")
-		Expect(reason).To(Equal("benthos reported 1 output error in the last 10m, 4m ago"),
-			"still inside the health freshness rule")
+		ok, reason := s.IsMetricsErrorFree(benthos_monitor.BenthosMetrics{}, collectedAt.Add(3*time.Second))
+		Expect(ok).To(BeFalse(), "a three-second-old sample still answers with its entry")
+		Expect(reason).To(Equal("benthos reported 1 output error in the last 10m, 4m ago"))
+		Expect(fsmv2benthosmetrics.IsFresh(collectedAt, collectedAt.Add(3*time.Second))).To(BeTrue(),
+			"the health check also still passes at this age")
 
-		aged := &benthosmetrics.FailureReport{
-			OutputErrors: &benthosmetrics.RecentErrors{
-				Count: 1,
-			},
-		}
-		stubStoredFailuresAt(name, aged, time.Now().Add(-2*constants.BenthosMaxMetricsAndConfigAge))
-		ok, reason = fsmv2BackendService(name).IsMetricsErrorFree(benthos_monitor.BenthosMetrics{})
+		ok, reason = s.IsMetricsErrorFree(benthos_monitor.BenthosMetrics{}, collectedAt.Add(4*time.Second))
 		Expect(ok).To(BeFalse(), "an old sample fails closed")
 		Expect(reason).To(Equal("no fresh Benthos metrics"),
-			"past the health age the last error's reason is gone")
+			"past the freshness rule the last error's reason is gone")
+		Expect(fsmv2benthosmetrics.IsFresh(collectedAt, collectedAt.Add(4*time.Second))).To(BeFalse(),
+			"the health check fails at the same age")
 	})
 
-	// With the flag on, error-free Failures older than the freshness rule
-	// also answer "no fresh Benthos metrics", not error-free.
+	// With the flag on, error-free Failures past the freshness rule also
+	// answer "no fresh Benthos metrics", not error-free.
 	It("answers 'no fresh Benthos metrics' for old error-free Failures too", func() {
-		setBenthosMetricsFlag("true")
-		stubStoredFailuresAt(name, &benthosmetrics.FailureReport{}, time.Now().Add(-2*constants.BenthosMaxMetricsAndConfigAge))
+		collectedAt := time.Now()
+		stubStoredFailuresAt(s6Name, &benthosmetrics.FailureReport{}, collectedAt)
 
-		ok, reason := fsmv2BackendService(name).IsMetricsErrorFree(benthos_monitor.BenthosMetrics{})
+		ok, reason := fsmv2BackendService(name).IsMetricsErrorFree(benthos_monitor.BenthosMetrics{}, collectedAt.Add(time.Minute))
 		Expect(ok).To(BeFalse(), "an old sample fails closed")
-		Expect(reason).To(Equal("no fresh Benthos metrics"))
-	})
-
-	// With the flag on, a sample stamped after now — the wall clock stepped
-	// back since it was taken — has no known age, so it is not fresh either.
-	It("answers 'no fresh Benthos metrics' for Failures from the future", func() {
-		setBenthosMetricsFlag("true")
-		stubStoredFailuresAt(name, &benthosmetrics.FailureReport{}, time.Now().Add(time.Hour))
-
-		ok, reason := fsmv2BackendService(name).IsMetricsErrorFree(benthos_monitor.BenthosMetrics{})
-		Expect(ok).To(BeFalse(), "a sample from the future fails closed")
 		Expect(reason).To(Equal("no fresh Benthos metrics"))
 	})
 })

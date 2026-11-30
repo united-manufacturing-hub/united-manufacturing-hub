@@ -131,7 +131,10 @@ type IBenthosService interface {
 	//	ok     – true when metrics are error‑free, false otherwise.
 	//	reason – empty when ok is true; otherwise a short explanation (e.g.
 	//	         "benthos reported 3 processor errors").
-	IsMetricsErrorFree(metrics benthos_monitor.BenthosMetrics) (bool, string)
+	//
+	// currentTime is the tick's time, which the FSMv2 metric check judges
+	// the age of the stored failures by.
+	IsMetricsErrorFree(metrics benthos_monitor.BenthosMetrics, currentTime time.Time) (bool, string)
 	// HasProcessingActivity reports true when metrics (or other status signals)
 	// indicate the instance is actively processing data.
 	//
@@ -1109,10 +1112,11 @@ func (s *BenthosService) IsLogsFine(
 //	         "benthos reported 3 processor errors").
 //
 // With USE_FSMV2_BENTHOS_METRICS on, the answer comes from the FSMv2
-// worker's stored failures instead (see fsmv2MetricsErrorFree).
-func (s *BenthosService) IsMetricsErrorFree(metrics benthos_monitor.BenthosMetrics) (bool, string) {
+// worker's stored failures instead (see fsmv2MetricsErrorFree), judged at
+// currentTime.
+func (s *BenthosService) IsMetricsErrorFree(metrics benthos_monitor.BenthosMetrics, currentTime time.Time) (bool, string) {
 	if s.usesFsmv2Metrics() {
-		return s.fsmv2MetricsErrorFree()
+		return s.fsmv2MetricsErrorFree(currentTime)
 	}
 
 	// Check output errors. OutputErrorTotal sums across all output paths,
@@ -1147,11 +1151,11 @@ func (s *BenthosService) usesFsmv2Metrics() bool {
 // worker reports an error only if its total rose in the last ten minutes.
 // This function reads that result.
 //
-// A sample more than ten seconds old (constants.BenthosMaxMetricsAndConfigAge,
-// the same limit the FSMv1 monitor uses) reports "no fresh Benthos
-// metrics". That limit is looser than the worker's own three-second one, so
-// one late scrape on a busy machine does not mark the flow degraded.
-func (s *BenthosService) fsmv2MetricsErrorFree() (bool, string) {
+// Failures that are not fresh at currentTime by the worker's rule
+// (fsmv2benthosmetrics.IsFresh) report "no fresh Benthos metrics". The
+// same rule sets IsLive and IsReady, so the health check, which the Benthos
+// FSM runs first, fails at the same age.
+func (s *BenthosService) fsmv2MetricsErrorFree(currentTime time.Time) (bool, string) {
 	ctx, cancel := context.WithTimeout(context.Background(), fsmv2FailuresTimeout)
 	defer cancel()
 
@@ -1160,11 +1164,10 @@ func (s *BenthosService) fsmv2MetricsErrorFree() (bool, string) {
 		return false, "no Benthos metrics yet"
 	}
 
-	// A negative age means the clock was set back after the sample was
-	// taken. The sample's real age is then unknown, so it is not trusted.
-	if age := time.Since(failures.ObservedAt); age < 0 || age > constants.BenthosMaxMetricsAndConfigAge {
+	if !fsmv2benthosmetrics.IsFresh(failures.ObservedAt, currentTime) {
 		if !s.metricsStale.Swap(true) {
-			s.logger.Warnf("last Benthos metrics sample is %s old, reporting no fresh metrics", age)
+			s.logger.Warnf("last Benthos metrics sample is %s old, reporting no fresh metrics",
+				currentTime.Sub(failures.ObservedAt))
 		}
 
 		return false, "no fresh Benthos metrics"

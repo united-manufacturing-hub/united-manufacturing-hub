@@ -139,6 +139,8 @@ variables:
   SCAN_RATE: "1s"          # Custom variable {{ .SCAN_RATE }}
 ```
 
+**Environment variables:** `USE_FSMV2_BENTHOS_METRICS` (default `false`) turns on the early-access metric check that [Data Flows Show Degraded](data-flows-show-degraded.md) describes. Set it on the `docker run` command, for example `-e USE_FSMV2_BENTHOS_METRICS=true`. A change needs a new container, because `docker restart` keeps the old environment. [Environment Variables](../../reference/environment-variables.md) lists the values it accepts.
+
 ### Metrics
 
 The Management Console shows each bridge's message counts. Open the bridge and select **Metrics** (see [View Metrics](#view-metrics)). The view shows messages received and sent, errors, connection status and latency for the bridge's input, processors and output. Port 8080, umh-core's Prometheus endpoint, does not carry per-bridge message counts. It carries the bridge's state and error counts. [Metrics](../instances/agent/metrics.md) explains how to read them, which framework runs bridges and what the labels and the state values mean.
@@ -166,4 +168,4 @@ For the bridge itself, `umh_core_service_current_state` reads 3 when active, 4 w
 - Explore [Metadata and Tracing](../unified-namespace/metadata-and-tracing.md) for debugging
 - Use [Stand-alone Flows](stand-alone-flow.md) for custom processing
 - Configure [Stream Processors](stream-processor.md) to transform data
-- Read [Why a Data Flow Is Degraded](why-a-flow-is-degraded.md) when a bridge shows degraded
+- Read [Data Flows Show Degraded](data-flows-show-degraded.md) when a bridge shows degraded
