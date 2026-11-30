@@ -74,6 +74,21 @@ Options include:
 Deleting a flow removes its configuration from the instance, and the flow stops processing. Data the flow already wrote to its outputs is not deleted. To undo, re-create the flow with the same configuration, so copy the flow's YAML from its configuration screen before you delete it.
 {% endhint %}
 
+## Stand-alone flow states
+
+The status of a stand-alone flow shows the reason for its state, such as `degraded: benthos reported 6484 processor errors`. It is empty while the flow is active.
+
+| State | Badge | Meaning |
+|---|---|---|
+| `active` | Active | The flow processes messages. |
+| `idle` | Active | The flow runs and is healthy, but its input has no messages right now. |
+| `starting` | Neutral | umh-core starts the flow's Benthos process and waits until it passes the [checks](README.md#the-first-failed-check-gives-the-reason). |
+| `degraded` | Degraded | A check on the flow's Benthos process failed, and the reason names it. See [Data Flow Shows Degraded](data-flow-shows-degraded.md). |
+| `stopping` | Neutral | The flow stops. |
+| `stopped` | Neutral | The flow is stopped. |
+
+[Data Flows thresholds](README.md#data-flows-thresholds) gives the values of the checks.
+
 ## Enable Debug Logging
 
 For troubleshooting data processing issues in stand-alone flows, enable the `debug_level` configuration option:
@@ -136,10 +151,6 @@ dataFlow:
         output:
           stdout: {}
 ```
-
-## When a stand-alone flow is degraded
-
-A stand-alone flow shows degraded when a check on its Benthos process fails, for example when the process logged an error in the last 10 minutes or counted output or processor errors. The status shows the reason of the first check that fails. [The checks on a flow](README.md#the-checks-on-a-flow), [Error counts](README.md#error-counts) and [How a data flow recovers](README.md#how-a-data-flow-recovers) explain the checks, what the counts mean and how the flow recovers. [Data Flow Shows Degraded](data-flow-shows-degraded.md) explains how to find and fix the cause.
 
 ## Metrics
 
