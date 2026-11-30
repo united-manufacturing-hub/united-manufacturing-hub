@@ -8,7 +8,7 @@ This guide covers dependency injection patterns for FSMv2 workers.
 |------------|------|---------|--------------|
 | `Logger` | `deps.FSMLogger` | Structured logging with worker context | All workers via `BaseDependencies` |
 | `StateReader` | `deps.StateReader` | Read-only access to observed state from CSE | All workers via `BaseDependencies` |
-| `MetricsRecorder` | `*deps.MetricsRecorder` | Buffer and record per-tick metrics | All workers via `BaseDependencies` |
+| `MetricsRecorder` | `*deps.MetricsRecorder` | Buffer for the metrics a worker records; the framework exports them, see [Worker metrics](#worker-metrics) | All workers via `BaseDependencies` |
 | `FrameworkMetrics` | `*deps.FrameworkMetrics` | Supervisor-tracked metrics (read-only) | On the Observation for every worker; also via `deps.GetFrameworkState()` when `TDeps` embeds `BaseDependencies` |
 | `ChildrenView` | `config.ChildrenView` | Access child worker info (read-only) | Injected by the supervisor via `ChildrenViewConsumer.SetChildrenView`; read in `State.Next()` from `snapshot.Observed.ChildrenView` |
 | `WorkerType` | `string` | Worker type identifier | All workers via `BaseDependencies` |
@@ -108,49 +108,17 @@ func (a *PullAction) Execute(ctx context.Context, depsAny any) error {
 }
 ```
 
-### Draining in CollectObservedState
+### Worker metrics
 
-```go
-func (w *MyWorker) CollectObservedState(ctx context.Context) (fsmv2.ObservedState, error) {
-    deps := w.Deps()
+Worker metrics are part of the framework. A worker only writes into a buffer, and the framework stores, exports and deletes the values.
 
-    // Get previous metrics from store
-    var prevMetrics deps.Metrics
-    if stateReader := deps.GetStateReader(); stateReader != nil {
-        var prev MyObservedState
-        if err := stateReader.LoadObservedTyped(ctx, deps.GetWorkerType(), deps.GetWorkerID(), &prev); err == nil {
-            prevMetrics = prev.Metrics
-        }
-    }
+1. An action or `CollectObservedState` records counters and gauges in `MetricsRecorder`. It is a buffer, and the only part a worker sees.
+2. After `CollectObservedState` returns, the collector drains the buffer. It adds the counter deltas to the counters of the previous observation, takes the latest gauge values, and sets the result on the new observation.
+3. The collector saves the observation and exports the values as `umh_fsmv2_worker_<name>` series, labelled with the worker's hierarchy path, through the `WorkerMetricsHandle` the supervisor gave it.
+4. The supervisor claims the hierarchy path in `AddWorker` and releases it in `stopWorker`, which runs when the worker is removed, restarted or shut down. The release deletes the series. A collector restart keeps them.
+5. Only the handle that owns the path exports, so a collection that returns after the release cannot bring the series back.
 
-    // Initialize from previous
-    newMetrics := prevMetrics
-    if newMetrics.Counters == nil {
-        newMetrics.Counters = make(map[string]int64)
-    }
-    if newMetrics.Gauges == nil {
-        newMetrics.Gauges = make(map[string]float64)
-    }
-
-    // Drain this tick's buffered metrics
-    tickMetrics := deps.MetricsRecorder().Drain()
-
-    // Accumulate counters (add deltas)
-    for name, delta := range tickMetrics.Counters {
-        newMetrics.Counters[name] += delta
-    }
-
-    // Set gauges (overwrite with latest)
-    for name, value := range tickMetrics.Gauges {
-        newMetrics.Gauges[name] = value
-    }
-
-    return MyObservedState{
-        Metrics: newMetrics,
-        // ...
-    }, nil
-}
-```
+Code: `wrapNewObservation` in `supervisor/internal/collection/collector.go`, and `supervisor/metrics/worker_metrics_handle.go`.
 
 ### Defining Custom Metrics
 
