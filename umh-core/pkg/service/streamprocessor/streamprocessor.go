@@ -77,7 +77,8 @@ type IStreamProcessorService interface {
 
 	// ServiceExists checks if a connection and a dataflowcomponent with the given name exist.
 	// If only one of the services exists, it returns false.
-	ServiceExists(ctx context.Context, filesystemService filesystem.Service, spName string) bool
+	// It returns an error, not false, when the check itself fails.
+	ServiceExists(ctx context.Context, filesystemService filesystem.Service, spName string) (bool, error)
 
 	// ReconcileManager is the heart-beat: on every tick it feeds the *desired*
 	// slices into the child-managers, lets them run one state-machine cycle and
@@ -215,7 +216,12 @@ func (p *Service) Status(
 		return ServiceInfo{}, ctx.Err()
 	}
 
-	if !p.ServiceExists(ctx, services.GetFileSystem(), spName) {
+	serviceExists, err := p.ServiceExists(ctx, services.GetFileSystem(), spName)
+	if err != nil {
+		return ServiceInfo{}, err
+	}
+
+	if !serviceExists {
 		return ServiceInfo{}, ErrServiceNotExist
 	}
 
@@ -571,23 +577,19 @@ func (p *Service) ReconcileManager(
 }
 
 // ServiceExists checks if a  dataflowcomponent with the given name exist.
-// If only one of the services exists, it returns false.
+// It returns an error, not false, when the check itself fails.
 func (p *Service) ServiceExists(
 	ctx context.Context,
 	filesystemService filesystem.Service,
 	spName string,
-) bool {
+) (bool, error) {
 	if ctx.Err() != nil {
-		return false
+		return false, ctx.Err()
 	}
 
 	dfcName := p.getUnderlyingDFCReadName(spName)
 
-	// Check if the actual service exists
-	dfcExists := p.dataflowComponentService.ServiceExists(ctx, filesystemService, dfcName)
-
-	// if one of the services doesn't exist we should return that
-	return dfcExists
+	return p.dataflowComponentService.ServiceExists(ctx, filesystemService, dfcName)
 }
 
 // ForceRemove removes a StreamProcessor from the  DFC manager

@@ -116,6 +116,7 @@ type MockProtocolConverterService struct {
 	BuildRuntimeConfigCalled bool
 
 	ServiceExistsResult        bool
+	ServiceExistsError         error
 	ReconcileManagerReconciled bool
 
 	// BridgeAdmissionDecision is what BridgeAdmission returns for every
@@ -666,13 +667,13 @@ func (m *MockProtocolConverterService) ForceRemoveProtocolConverter(ctx context.
 }
 
 // ServiceExists mocks checking if a ProtocolConverter exists.
-func (m *MockProtocolConverterService) ServiceExists(ctx context.Context, filesystemService filesystem.Service, protConvName string) bool {
+func (m *MockProtocolConverterService) ServiceExists(ctx context.Context, filesystemService filesystem.Service, protConvName string) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
 	m.ServiceExistsCalled = true
 
-	return m.ServiceExistsResult
+	return m.ServiceExistsResult, m.ServiceExistsError
 }
 
 // ReconcileManager mocks reconciling the ProtocolConverter manager.

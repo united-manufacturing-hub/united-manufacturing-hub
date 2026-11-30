@@ -430,7 +430,12 @@ func (p *ProtocolConverterInstance) UpdateObservedStateOfInstance(ctx context.Co
 	//    applied even when only the state changed and the Benthos config stayed the same —
 	//    ConfigsEqualRuntimeWithDFCState does not include those fields, so the block above would not fire.
 	if p.baseFSMInstance.GetDesiredFSMState() == OperationalStateActive {
-		if p.service.ServiceExists(ctx, services.GetFileSystem(), p.baseFSMInstance.GetID()) {
+		serviceExists, err := p.service.ServiceExists(ctx, services.GetFileSystem(), p.baseFSMInstance.GetID())
+		if err != nil {
+			return fmt.Errorf("failed to check whether the service exists: %w", err)
+		}
+
+		if serviceExists {
 			p.baseFSMInstance.GetLogger().Debugf("re-evaluating flow desired states")
 
 			err := p.service.EvaluateDFCDesiredStates(p.baseFSMInstance.GetID(), "active", p.baseFSMInstance.GetCurrentFSMState(), p.specConfig.ReadDFCDesiredState, p.specConfig.WriteDFCDesiredState) // NOTE: Hardcoded to avoid circular import

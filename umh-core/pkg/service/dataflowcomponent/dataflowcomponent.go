@@ -67,8 +67,8 @@ type IDataFlowComponentService interface {
 	// ForceRemoveDataFlowComponent removes a DataFlowComponent from the Benthos manager
 	ForceRemoveDataFlowComponent(ctx context.Context, filesystemService filesystem.Service, componentName string) error
 
-	// ServiceExists checks if a DataFlowComponent service exists
-	ServiceExists(ctx context.Context, filesystemService filesystem.Service, componentName string) bool
+	// ServiceExists checks if a DataFlowComponent service exists, and returns an error when the check fails
+	ServiceExists(ctx context.Context, filesystemService filesystem.Service, componentName string) (bool, error)
 
 	// ReconcileManager reconciles the DataFlowComponent manager with the actual state
 	ReconcileManager(ctx context.Context, services serviceregistry.Provider, snapshot fsm.SystemSnapshot) (error, bool)
@@ -183,7 +183,12 @@ func (s *DataFlowComponentService) Status(ctx context.Context, filesystemService
 	// First, check if the service exists in the Benthos manager
 	// This is a crucial check that prevents "instance not found" errors
 	// during reconciliation when a service is being created or removed
-	if !s.ServiceExists(ctx, filesystemService, componentName) {
+	serviceExists, err := s.ServiceExists(ctx, filesystemService, componentName)
+	if err != nil {
+		return ServiceInfo{}, err
+	}
+
+	if !serviceExists {
 		return ServiceInfo{}, ErrServiceNotExists
 	}
 
@@ -442,7 +447,8 @@ func (s *DataFlowComponentService) ReconcileManager(ctx context.Context, service
 }
 
 // ServiceExists checks if a DataFlowComponent service exists.
-func (s *DataFlowComponentService) ServiceExists(ctx context.Context, filesystemService filesystem.Service, componentName string) bool {
+// It returns an error, not false, when the check itself fails.
+func (s *DataFlowComponentService) ServiceExists(ctx context.Context, filesystemService filesystem.Service, componentName string) (bool, error) {
 	benthosName := s.getBenthosName(componentName)
 
 	// Then check the actual service existence

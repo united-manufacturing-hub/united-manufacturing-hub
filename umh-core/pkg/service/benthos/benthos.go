@@ -106,9 +106,9 @@ type IBenthosService interface {
 	// ForceRemoveBenthos removes a Benthos instance from the S6 manager
 	// Expects benthosName (e.g. "myservice") as defined in the UMH config
 	ForceRemoveBenthos(ctx context.Context, filesystemService filesystem.Service, benthosName string) error
-	// ServiceExists checks if a Benthos service exists
+	// ServiceExists checks if a Benthos service exists, and returns an error when the check fails
 	// Expects benthosName (e.g. "myservice") as defined in the UMH config
-	ServiceExists(ctx context.Context, filesystemService filesystem.Service, benthosName string) bool
+	ServiceExists(ctx context.Context, filesystemService filesystem.Service, benthosName string) (bool, error)
 	// ReconcileManager reconciles the Benthos manager
 	// Expects snapshot (fsm.SystemSnapshot) containing current state and timestamp
 	ReconcileManager(ctx context.Context, services serviceregistry.Provider, snapshot fsm.SystemSnapshot) (error, bool)
@@ -1134,16 +1134,17 @@ func (s *BenthosService) HasProcessingActivity(status BenthosStatus) (bool, stri
 }
 
 // ServiceExists checks if a Benthos service exists in the S6 manager.
-func (s *BenthosService) ServiceExists(ctx context.Context, filesystemService filesystem.Service, benthosName string) bool {
+// It returns an error, not false, when the check itself fails.
+func (s *BenthosService) ServiceExists(ctx context.Context, filesystemService filesystem.Service, benthosName string) (bool, error) {
 	s6ServiceName := s.GetS6ServiceName(benthosName)
 	s6ServicePath := filepath.Join(constants.S6BaseDir, s6ServiceName)
 
 	exists, err := s.s6Service.ServiceExists(ctx, s6ServicePath, filesystemService)
 	if err != nil {
-		return false
+		return false, fmt.Errorf("failed to check whether benthos service %s exists: %w", benthosName, err)
 	}
 
-	return exists
+	return exists, nil
 }
 
 // ForceRemoveBenthos removes a Benthos instance from the S6 manager

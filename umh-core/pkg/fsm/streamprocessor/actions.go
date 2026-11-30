@@ -305,7 +305,12 @@ func (i *Instance) UpdateObservedStateOfInstance(ctx context.Context, services s
 	// Compare StreamProcessor configs for detecting changes
 	if !streamprocessorserviceconfig.ConfigsEqualRuntime(i.runtimeConfig, i.ObservedState.ObservedRuntimeConfig) {
 		// Check if the service exists before attempting to update
-		if i.service.ServiceExists(ctx, services.GetFileSystem(), i.baseFSMInstance.GetID()) {
+		serviceExists, err := i.service.ServiceExists(ctx, services.GetFileSystem(), i.baseFSMInstance.GetID())
+		if err != nil {
+			return fmt.Errorf("failed to check whether the service exists: %w", err)
+		}
+
+		if serviceExists {
 			i.baseFSMInstance.GetLogger().Debugf("Observed StreamProcessor config is different from desired config, updating StreamProcessor configuration")
 
 			diffStr := streamprocessorserviceconfig.ConfigDiffRuntime(i.runtimeConfig, i.ObservedState.ObservedRuntimeConfig)

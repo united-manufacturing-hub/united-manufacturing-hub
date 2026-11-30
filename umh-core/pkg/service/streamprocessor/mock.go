@@ -76,6 +76,7 @@ type MockService struct {
 	BuildRuntimeConfigCalled bool
 
 	ServiceExistsResult        bool
+	ServiceExistsError         error
 	ReconcileManagerReconciled bool
 }
 
@@ -445,13 +446,13 @@ func (m *MockService) ServiceExists(
 	ctx context.Context,
 	filesystemService filesystem.Service,
 	spname string,
-) bool {
+) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
 	m.ServiceExistsCalled = true
 
-	return m.ServiceExistsResult
+	return m.ServiceExistsResult, m.ServiceExistsError
 }
 
 // ReconcileManager mocks reconciling the StreamProcessor manager.

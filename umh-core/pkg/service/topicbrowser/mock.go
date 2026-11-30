@@ -75,6 +75,7 @@ type MockService struct {
 	ReconcileManagerCalled  bool
 
 	ServiceExistsResult        bool
+	ServiceExistsError         error
 	ReconcileManagerReconciled bool
 }
 
@@ -401,10 +402,10 @@ func (m *MockService) ServiceExists(
 	ctx context.Context,
 	services serviceregistry.Provider,
 	tbName string,
-) bool {
+) (bool, error) {
 	m.ServiceExistsCalled = true
 
-	return m.ServiceExistsResult
+	return m.ServiceExistsResult, m.ServiceExistsError
 }
 
 // ReconcileManager mocks reconciling the topic browser manager.

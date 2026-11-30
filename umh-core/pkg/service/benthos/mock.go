@@ -93,6 +93,7 @@ type MockBenthosService struct {
 	ForceRemoveBenthosCalled                       bool
 	ReconcileManagerReconciled                     bool
 	ServiceExistsResult                            bool
+	ServiceExistsError                             error
 }
 
 // Ensure MockBenthosService implements IBenthosService.
@@ -482,13 +483,13 @@ func (m *MockBenthosService) UpdateBenthosInS6Manager(ctx context.Context, files
 }
 
 // ServiceExists mocks checking if a Benthos service exists.
-func (m *MockBenthosService) ServiceExists(ctx context.Context, filesystemService filesystem.Service, serviceName string) bool {
+func (m *MockBenthosService) ServiceExists(ctx context.Context, filesystemService filesystem.Service, serviceName string) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
 	m.ServiceExistsCalled = true
 
-	return m.ServiceExistsResult
+	return m.ServiceExistsResult, m.ServiceExistsError
 }
 
 // ForceRemoveBenthos mocks removing a Benthos instance from the S6 manager.

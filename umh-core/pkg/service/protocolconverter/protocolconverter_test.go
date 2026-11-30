@@ -241,6 +241,16 @@ var _ = Describe("DataFlowComponentService", func() {
 			}
 			mockConnService.ExistingConnections[fmt.Sprintf("connection-protocolconverter-%s", protConvName)] = true
 		})
+
+		It("should report a failed existence check as an error, not as a missing bridge", func() {
+			checkError := errors.New("mock existence check error")
+			mockDfcService.ServiceExistsError = checkError
+
+			_, err := statusService.Status(ctx, mockSvcRegistry, fsm.SystemSnapshot{Tick: 1}, protConvName)
+
+			Expect(err).To(MatchError(checkError))
+			Expect(err).NotTo(MatchError(ErrServiceNotExist))
+		})
 	})
 
 	Describe("UpdateInManager", func() {

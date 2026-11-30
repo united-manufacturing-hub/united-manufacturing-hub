@@ -95,7 +95,8 @@ type IProtocolConverterService interface {
 
 	// ServiceExists checks if a connection and a dataflowcomponent with the given name exist.
 	// If only one of the services exists, it returns false.
-	ServiceExists(ctx context.Context, filesystemService filesystem.Service, protConvName string) bool
+	// It returns an error, not false, when the check itself fails.
+	ServiceExists(ctx context.Context, filesystemService filesystem.Service, protConvName string) (bool, error)
 
 	// ReconcileManager is the heart-beat: on every tick it feeds the *desired*
 	// slices into the child-managers, lets them run one state-machine cycle and
@@ -367,7 +368,12 @@ func (p *ProtocolConverterService) Status(
 		return ServiceInfo{}, ctx.Err()
 	}
 
-	if !p.ServiceExists(ctx, services.GetFileSystem(), protConvName) {
+	serviceExists, err := p.ServiceExists(ctx, services.GetFileSystem(), protConvName)
+	if err != nil {
+		return ServiceInfo{}, err
+	}
+
+	if !serviceExists {
 		return ServiceInfo{}, ErrServiceNotExist
 	}
 
@@ -1090,25 +1096,32 @@ func (p *ProtocolConverterService) ReconcileManager(
 }
 
 // ServiceExists checks if a dataflowcomponent (read or write) for the given
-// protocol converter exists.
+// protocol converter exists. It returns an error, not false, when a check fails.
 func (p *ProtocolConverterService) ServiceExists(
 	ctx context.Context,
 	filesystemService filesystem.Service,
 	protConvName string,
-) bool {
+) (bool, error) {
 	if ctx.Err() != nil {
-		return false
+		return false, ctx.Err()
 	}
 
 	dfcReadName := p.getUnderlyingDFCReadName(protConvName)
 	dfcWriteName := p.getUnderlyingDFCWriteName(protConvName)
 
-	dfcReadExists := p.dataflowComponentService.ServiceExists(ctx, filesystemService, dfcReadName)
-	dfcWriteExists := p.dataflowComponentService.ServiceExists(ctx, filesystemService, dfcWriteName)
+	dfcReadExists, err := p.dataflowComponentService.ServiceExists(ctx, filesystemService, dfcReadName)
+	if err != nil {
+		return false, err
+	}
+
+	dfcWriteExists, err := p.dataflowComponentService.ServiceExists(ctx, filesystemService, dfcWriteName)
+	if err != nil {
+		return false, err
+	}
 
 	// The connection is an always-present in-memory fsmv2 worker; the adapter
 	// reports it late (after its first reconcile), so only the DFCs decide.
-	return dfcReadExists || dfcWriteExists
+	return dfcReadExists || dfcWriteExists, nil
 }
 
 // ForceRemove removes a ProtocolConverter from the Connection & DFC manager

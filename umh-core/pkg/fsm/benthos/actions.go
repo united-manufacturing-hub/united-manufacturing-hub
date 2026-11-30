@@ -536,7 +536,12 @@ func (b *BenthosInstance) UpdateObservedStateOfInstance(ctx context.Context, ser
 	// Use new ConfigsEqual function that handles Benthos defaults properly
 	if !benthosserviceconfig.ConfigsEqual(b.config, b.ObservedState.ObservedBenthosServiceConfig) {
 		// Check if the service exists before attempting to update
-		if b.service.ServiceExists(ctx, services.GetFileSystem(), b.baseFSMInstance.GetID()) {
+		serviceExists, err := b.service.ServiceExists(ctx, services.GetFileSystem(), b.baseFSMInstance.GetID())
+		if err != nil {
+			return fmt.Errorf("failed to check whether the service exists: %w", err)
+		}
+
+		if serviceExists {
 			b.baseFSMInstance.GetLogger().Debugf("Observed Benthos config is different from desired config, updating S6 configuration")
 
 			// Use the new ConfigDiff function for better debug output

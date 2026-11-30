@@ -77,6 +77,7 @@ type MockDataFlowComponentService struct {
 	ReconcileManagerCalled                          bool
 
 	ServiceExistsResult        bool
+	ServiceExistsError         error
 	ReconcileManagerReconciled bool
 }
 
@@ -379,13 +380,13 @@ func (m *MockDataFlowComponentService) ForceRemoveDataFlowComponent(ctx context.
 }
 
 // ServiceExists mocks checking if a DataFlowComponent exists.
-func (m *MockDataFlowComponentService) ServiceExists(ctx context.Context, filesystemService filesystem.Service, componentName string) bool {
+func (m *MockDataFlowComponentService) ServiceExists(ctx context.Context, filesystemService filesystem.Service, componentName string) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
 	m.ServiceExistsCalled = true
 
-	return m.ServiceExistsResult
+	return m.ServiceExistsResult, m.ServiceExistsError
 }
 
 // ReconcileManager mocks reconciling the DataFlowComponent manager.

@@ -57,8 +57,8 @@ type ITopicBrowserService interface {
 	Stop(ctx context.Context, filesystemService filesystem.Service, tbName string) error
 	// ForceRemove removes a topic browser instance
 	ForceRemove(ctx context.Context, services serviceregistry.Provider, tbName string) error
-	// ServiceExists checks if a topic browser with the given name exists.
-	ServiceExists(ctx context.Context, services serviceregistry.Provider, tbName string) bool
+	// ServiceExists checks if a topic browser with the given name exists, and returns an error when the check fails.
+	ServiceExists(ctx context.Context, services serviceregistry.Provider, tbName string) (bool, error)
 	// ReconcileManager synchronizes all connections on each tick.
 	ReconcileManager(ctx context.Context, services serviceregistry.Provider, snapshot fsm.SystemSnapshot) (error, bool)
 }
@@ -251,7 +251,12 @@ func (svc *Service) Status(
 	// First, check if the service exists in the Benthos manager
 	// This is a crucial check that prevents "instance not found" errors
 	// during reconciliation when a service is being created or removed
-	if !svc.ServiceExists(ctx, services, tbName) {
+	serviceExists, err := svc.ServiceExists(ctx, services, tbName)
+	if err != nil {
+		return ServiceInfo{}, err
+	}
+
+	if !serviceExists {
 		return ServiceInfo{}, ErrServiceNotExist
 	}
 
@@ -583,14 +588,15 @@ func (svc *Service) ReconcileManager(
 }
 
 // ServiceExists checks if a service with the given name exists.
+// It returns an error, not false, when the check itself fails.
 // Used by the FSM to determine appropriate transitions.
 func (svc *Service) ServiceExists(
 	ctx context.Context,
 	services serviceregistry.Provider,
 	tbName string,
-) bool {
+) (bool, error) {
 	if ctx.Err() != nil {
-		return false
+		return false, ctx.Err()
 	}
 
 	benthosName := svc.getName(tbName)

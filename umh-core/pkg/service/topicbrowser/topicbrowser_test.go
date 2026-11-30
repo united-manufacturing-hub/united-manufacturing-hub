@@ -326,6 +326,16 @@ var _ = Describe("TopicBrowserService", func() {
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("does not exist"))
 		})
+
+		It("should report a failed existence check as an error, not as a missing topic browser", func() {
+			checkError := errors.New("mock existence check error")
+			mockBenthosService.ServiceExistsError = checkError
+
+			_, err := statusService.Status(ctx, mockSvcRegistry, tbName, fsm.SystemSnapshot{Tick: tick})
+
+			Expect(err).To(MatchError(checkError))
+			Expect(err).NotTo(MatchError(ErrServiceNotExist))
+		})
 	})
 
 	Describe("UpdateInManager", func() {

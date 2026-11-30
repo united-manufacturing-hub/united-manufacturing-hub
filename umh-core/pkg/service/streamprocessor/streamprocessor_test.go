@@ -16,6 +16,7 @@ package streamprocessor
 
 import (
 	"context"
+	"errors"
 	"os"
 	"strconv"
 	"time"
@@ -25,6 +26,7 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config/dataflowcomponentserviceconfig"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config/streamprocessorserviceconfig"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm"
 	dfcfsm "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/dataflowcomponent"
 	dfcservice "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/dataflowcomponent"
 	runtime_config "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/streamprocessor/runtime_config"
@@ -179,6 +181,18 @@ var _ = Describe("StreamProcessorService", func() {
 
 			// Assert
 			Expect(err).To(MatchError(ErrServiceAlreadyExists))
+		})
+	})
+
+	Describe("Status", func() {
+		It("should report a failed existence check as an error, not as a missing stream processor", func() {
+			checkError := errors.New("mock existence check error")
+			mockDfc.ServiceExistsError = checkError
+
+			_, err := service.Status(ctx, mockSvcRegistry, fsm.SystemSnapshot{Tick: 1}, spName)
+
+			Expect(err).To(MatchError(checkError))
+			Expect(err).NotTo(MatchError(ErrServiceNotExist))
 		})
 	})
 

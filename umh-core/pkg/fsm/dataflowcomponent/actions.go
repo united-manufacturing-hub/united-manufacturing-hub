@@ -232,7 +232,12 @@ func (d *DataflowComponentInstance) UpdateObservedStateOfInstance(ctx context.Co
 
 	if !dataflowcomponentserviceconfig.ConfigsEqual(d.config, d.ObservedState.ObservedDataflowComponentConfig) {
 		// Check if the service exists before attempting to update
-		if d.service.ServiceExists(ctx, services.GetFileSystem(), d.baseFSMInstance.GetID()) {
+		serviceExists, err := d.service.ServiceExists(ctx, services.GetFileSystem(), d.baseFSMInstance.GetID())
+		if err != nil {
+			return fmt.Errorf("failed to check whether the service exists: %w", err)
+		}
+
+		if serviceExists {
 			d.baseFSMInstance.GetLogger().Debugf("Observed DataflowComponent config is different from desired config, updating Benthos configuration")
 
 			diffStr := dataflowcomponentserviceconfig.ConfigDiff(d.config, d.ObservedState.ObservedDataflowComponentConfig)

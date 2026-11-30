@@ -1128,4 +1128,26 @@ logger:
 		})
 	})
 
+	Describe("ServiceExists", func() {
+		var (
+			service       *BenthosService
+			mockS6Service *s6service.MockService
+			benthosName   string
+		)
+
+		BeforeEach(func() {
+			mockS6Service = s6service.NewMockService()
+			benthosName = "test-benthos"
+			service = NewDefaultBenthosService(benthosName, WithS6Service(mockS6Service))
+		})
+
+		It("should report a failed existence check as an error, not as a missing service", func() {
+			checkError := errors.New("mock existence check error")
+			mockS6Service.ServiceExistsError = checkError
+
+			_, err := service.ServiceExists(context.Background(), mockSvcRegistry.GetFileSystem(), benthosName)
+
+			Expect(err).To(MatchError(checkError))
+		})
+	})
 })

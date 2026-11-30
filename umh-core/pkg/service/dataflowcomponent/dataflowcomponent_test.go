@@ -272,6 +272,16 @@ var _ = Describe("DataFlowComponentService", func() {
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("does not exist"))
 		})
+
+		It("should report a failed existence check as an error, not as a missing component", func() {
+			checkError := errors.New("mock existence check error")
+			mockBenthosService.ServiceExistsError = checkError
+
+			_, err := statusService.Status(ctx, mockSvcRegistry.GetFileSystem(), componentName, tick)
+
+			Expect(err).To(MatchError(checkError))
+			Expect(err).NotTo(MatchError(ErrServiceNotExists))
+		})
 	})
 
 	Describe("UpdateDataFlowComponentInBenthosManager", func() {

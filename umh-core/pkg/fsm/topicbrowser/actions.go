@@ -229,7 +229,12 @@ func (i *TopicBrowserInstance) UpdateObservedStateOfInstance(ctx context.Context
 
 	if !topicbrowserserviceconfig.ConfigsEqual(i.config, i.ObservedState.ObservedServiceConfig) {
 		// Check if the service exists before attempting to update
-		if i.service.ServiceExists(ctx, services, i.baseFSMInstance.GetID()) {
+		serviceExists, err := i.service.ServiceExists(ctx, services, i.baseFSMInstance.GetID())
+		if err != nil {
+			return fmt.Errorf("failed to check whether the service exists: %w", err)
+		}
+
+		if serviceExists {
 			i.baseFSMInstance.GetLogger().Debugf("Observed TopicBrowser config is different from desired config, updating Benthos configuration")
 
 			diffStr := topicbrowserserviceconfig.ConfigDiff(i.config, i.ObservedState.ObservedServiceConfig)
