@@ -94,11 +94,11 @@ The fields are described in [Historian](README.md#overview-page).
 
 1. Open the **Topic Browser** and select a tag of your data model, for example the pump
    `temperature`.
-2. Open the **SQL query** tab and choose **Grafana**, or **TimescaleDB** for any other SQL client.
+2. Open the [**SQL query**](../unified-namespace/topic-browser.md#sql-query) tab and choose **Grafana**, or **TimescaleDB** for any other SQL client.
 3. Leave **Aggregate** on to get the average, minimum and maximum per interval.
 4. Copy the query.
 
-![The SQL query tab for the pump temperature](./images/historian-sql-query-tab.png)
+![The SQL query tab, with a Grafana query for the selected tag](../../generated/topic-browser-sql-query.png)
 
 The tab shows queries for every tag, with the note **Historian database required**. They return rows
 only for stored data contracts; see
