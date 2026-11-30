@@ -56,12 +56,14 @@ Each flow of a data flow runs in its own Benthos process. umh-core checks that p
 
 umh-core runs these checks on the Benthos process of each flow, in this order. The reason names the first check that fails, so a later check shows only once the checks before it pass.
 
-1. Process: the Benthos process runs. If it does not, umh-core starts it again.
-2. Uptime: the process has run for at least 10 seconds.
-3. Logs: in the last 10 minutes of the current process, Benthos logged no `error` line, no configuration or start-up error, and no `warning` line that contains "failed to", "connection lost" or "unable to".
-4. Output errors: the outputs of the flow counted no error.
-5. Processor errors: the processors of the flow counted no error.
-6. Health checks: Benthos has reported itself live and ready for at least 5 seconds.
+| Check | Passes when | Reason when it fails, after `degraded: ` |
+|---|---|---|
+| Process | The Benthos process runs. If it does not, umh-core starts it again. | `restarting service`, or `failed to restart service: <error>` |
+| Uptime | The process has run for at least 10 seconds. | `uptime 4 s (< 10 s threshold)` |
+| Logs | In the last 10 minutes of the current process, Benthos logged no `error` line, no configuration or start-up error, and no `warning` line that contains "failed to", "connection lost" or "unable to". | `found error (clears in 4m12s): <the log line>`. If Benthos logged several such lines, the reason shows the next one once the first stops counting. |
+| Output errors | The outputs of the flow counted no error. | `benthos reported 3 output errors` |
+| Processor errors | The processors of the flow counted no error. | `benthos reported 6484 processor errors` |
+| Health checks | Benthos has reported itself live and ready for at least 5 seconds. | `healthchecks did not pass: live=true, ready=false`, or `healthchecks passing but not stable yet (40 %)` during the first 5 seconds |
 
 A new flow stays in its starting state until it passes these checks, in a different order: the process runs, it has run for 5 seconds, Benthos has reported itself live and ready for 5 seconds, and then the uptime, log and error checks. A new flow whose processors count an error therefore stays in its starting state until its process restarts, and does not show Degraded. If a check it already passed fails again, umh-core begins the start again from the first check.
 

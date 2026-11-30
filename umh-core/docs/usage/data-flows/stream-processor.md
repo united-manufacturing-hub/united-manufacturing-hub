@@ -87,7 +87,7 @@ A stream processor runs one flow, its internal flow, in a Benthos process. In th
 | `starting_dfc` | Neutral | umh-core starts the internal flow and waits until it passes the [checks](README.md#the-first-failed-check-gives-the-reason). |
 | `degraded_dfc` | Degraded | A check on the internal flow failed. See [Data Flow Shows Degraded](data-flow-shows-degraded.md). |
 | `degraded_redpanda` | Degraded | Redpanda is not healthy. See [When Redpanda is degraded](../unified-namespace/redpanda.md#when-redpanda-is-degraded). |
-| `degraded_other` | Degraded | The internal flow and Redpanda disagree: the flow is active while Redpanda is idle, or Redpanda runs but the flow's output has no connection to it. The log of the internal flow, `/data/logs/benthos-dataflow-dfc-streamprocessor-<name>/current`, shows errors of its Kafka connection. |
+| `degraded_other` | Degraded | The internal flow and Redpanda disagree: the flow is active while Redpanda is idle, or Redpanda runs but the flow's output has no connection to it. Its **Logs** show errors of the Kafka connection. |
 | `stopping` | Neutral | The stream processor stops. |
 | `stopped` | Neutral | The stream processor is stopped. |
 
