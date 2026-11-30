@@ -172,9 +172,8 @@ func TestSetConfigFileDebugLogOmitsConfigContent(t *testing.T) {
 		t.Fatalf("want 1 'Handling action message' entry, got %d: %v", len(handling), logs.All())
 	}
 
-	wantSize := fmt.Sprintf("%d bytes", len(setConfigCanaryContent))
-	if msg := handling[0].Message; !strings.Contains(msg, string(models.SetConfigFile)) || !strings.Contains(msg, wantSize) {
-		t.Errorf("'Handling action message' entry lacks the action type or %q: %s", wantSize, msg)
+	if msg := handling[0].Message; !strings.Contains(msg, string(models.SetConfigFile)) {
+		t.Errorf("'Handling action message' entry lacks the action type: %s", msg)
 	}
 
 	assertNoCanary(t, logs)
@@ -250,53 +249,86 @@ func TestGetConfigFileDebugLogOmitsConfigContent(t *testing.T) {
 	assertNoCanary(t, logs)
 }
 
-// A set-config-file payload whose content is not a string is still left out.
-func TestSetConfigFileDebugLogOmitsNonStringContent(t *testing.T) {
-	got := fmt.Sprintf("%v", payloadForDebugLog(models.ActionMessagePayload{
-		ActionType:    models.SetConfigFile,
-		ActionPayload: map[string]interface{}{"content": []interface{}{setConfigTokenCanary}},
-	}))
+// stubAction returns a reply that holds the given marker.
+type stubAction struct{ reply string }
 
-	if strings.Contains(got, setConfigTokenCanary) {
-		t.Errorf("Debug payload contains the canary: %s", got)
-	}
+func (a *stubAction) Parse(_ interface{}) error { return nil }
+func (a *stubAction) Validate() error           { return nil }
+func (a *stubAction) Execute() (interface{}, map[string]interface{}, error) {
+	return map[string]interface{}{"value": a.reply}, nil, nil
 }
+func (a *stubAction) getUserEmail() string { return "user@example.com" }
+func (a *stubAction) getUuid() uuid.UUID   { return uuid.Nil }
 
-// Control: other action types keep the key-redacted payload in the Debug log.
-func TestOtherActionDebugLogKeepsRedactedPayload(t *testing.T) {
-	logs := observeGlobalLogger(t, zapcore.DebugLevel)
+// The two generic Debug lines show the action type and UUID, never the
+// payload or the reply, whatever the action type. Key-based redaction cannot
+// see inside YAML strings, so any payload or reply can carry a secret.
+func TestActionDebugLogOmitsPayloadAndReply(t *testing.T) {
+	const (
+		payloadMarker = "UAT_FAKE_PAYLOAD_VALUE_C2_3d81e0"
+		replyMarker   = "UAT_FAKE_REPLY_VALUE_C2_9a62f4"
+	)
+
+	actionTypes := []models.ActionType{
+		models.DeployDataFlowComponent,
+		models.EditProtocolConverter,
+		models.GetProtocolConverter,
+		models.GetDataFlowComponent,
+		models.DeployHistorian,
+		models.GetConfigFile,
+		models.SetConfigFile,
+		models.GetLogs,
+	}
 
 	prev := newActionFromPayloadFn
 
 	t.Cleanup(func() { newActionFromPayloadFn = prev })
 
 	newActionFromPayloadFn = func(_ uuid.UUID, _ models.ActionMessagePayload, _ string, _ chan *models.UMHMessage, _ *fsm.SnapshotManager, _ config.ConfigManager, _ *zap.SugaredLogger, _ deps.FSMLogger) Action {
-		return &panickingAction{}
+		return &stubAction{reply: replyMarker}
 	}
 
-	HandleActionMessage(
-		uuid.New(),
-		models.ActionMessagePayload{
-			ActionType: models.DeployDataFlowComponent,
-			ActionUUID: uuid.New(),
-			ActionPayload: map[string]interface{}{
-				"host":     "control-host.example.invalid",
-				"password": setConfigPasswordCanary,
-			},
-		},
-		"user@example.com",
-		make(chan *models.UMHMessage, 32),
-		"", nil, uuid.Nil, nil, nil,
-	)
+	for _, actionType := range actionTypes {
+		t.Run(string(actionType), func(t *testing.T) {
+			logs := observeGlobalLogger(t, zapcore.DebugLevel)
+			actionUUID := uuid.New()
 
-	handling := logs.FilterMessageSnippet("Handling action message").All()
-	if len(handling) != 1 {
-		t.Fatalf("want 1 'Handling action message' entry, got %d", len(handling))
+			HandleActionMessage(
+				uuid.New(),
+				models.ActionMessagePayload{
+					ActionType: actionType,
+					ActionUUID: actionUUID,
+					ActionPayload: map[string]interface{}{
+						"host":    payloadMarker,
+						"content": "password: " + payloadMarker,
+					},
+				},
+				"user@example.com",
+				make(chan *models.UMHMessage, 32),
+				"", nil, uuid.Nil, nil, nil,
+			)
+
+			// Positive control: both Debug lines were written and name the
+			// action, so the absence check below has something to look at.
+			for _, line := range []string{"Handling action message", "Action executed, sending reply"} {
+				entries := logs.FilterMessageSnippet(line).All()
+				if len(entries) != 1 {
+					t.Fatalf("want 1 %q entry, got %d: %v", line, len(entries), logs.All())
+				}
+
+				if msg := entries[0].Message; !strings.Contains(msg, string(actionType)) || !strings.Contains(msg, actionUUID.String()) {
+					t.Errorf("%q entry lacks the action type or UUID: %s", line, msg)
+				}
+			}
+
+			for _, e := range logs.All() {
+				text := entryText(e)
+				for _, m := range []string{payloadMarker, replyMarker} {
+					if strings.Contains(text, m) {
+						t.Errorf("%s log entry contains %q: %s", e.Level, m, text)
+					}
+				}
+			}
+		})
 	}
-
-	if msg := handling[0].Message; !strings.Contains(msg, "control-host.example.invalid") {
-		t.Errorf("non-secret payload value missing from the Debug log: %s", msg)
-	}
-
-	assertNoCanary(t, logs)
 }
