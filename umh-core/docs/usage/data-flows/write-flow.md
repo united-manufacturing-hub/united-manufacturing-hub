@@ -85,7 +85,7 @@ Two more cases lose messages:
 - When the **Processing** code throws an error, the write flow drops the message, logs the error and acknowledges (acks) the message, so it is not delivered again.
 - A `buffer` in `extra.code` acknowledges (acks) a message as soon as it stores it, before the output writes it. A `memory` buffer loses the messages it holds when the write flow restarts.
 
-The [Historian](../historian/troubleshooting/historian-rows-dropped.md) output retries a failed write until it succeeds. It drops only rows that can never be written, such as a value of the wrong data type.
+The [Historian](../historian/historian-rows-dropped.md) output retries a failed write until it succeeds. It drops only rows that can never be written, such as a value of the wrong data type.
 
 As a provisional path, you can keep the messages that could not be written in a dead-letter queue of your own. Build it with the Redpanda Connect [`fallback` output](https://docs.redpanda.com/redpanda-connect/components/outputs/fallback/). Set `destination.protocol` to `fallback`, and list in `destination.code` the output to the external system first and then an output that stores the failed messages, such as `file`.
 

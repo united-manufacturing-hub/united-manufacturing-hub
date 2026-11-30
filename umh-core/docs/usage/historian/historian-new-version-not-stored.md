@@ -7,7 +7,7 @@ Historian does not store it.
 
 The topic pattern of the Historian bridge lists the versions selected when the bridge was saved.
 A version added later is not included automatically; see
-[Topic validation](../../data-flows/write-flow.md#topic-validation).
+[Topic validation](../data-flows/write-flow.md#topic-validation).
 
 ## What to do
 

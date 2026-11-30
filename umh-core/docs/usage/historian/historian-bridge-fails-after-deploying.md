@@ -14,9 +14,9 @@ The error names one of these causes:
 
 ## What to do
 
-Fix the connection in [Setup](../setup.md) if the Historian overview page shows either of these:
+Fix the connection in [Setup](setup.md) if the Historian overview page shows either of these:
 
 - **Reachable** shows `No`.
 - **Auth** shows that the server rejected the login.
 
-Otherwise fix the cause the error names; see [Requirements](../setup.md#requirements).
+Otherwise fix the cause the error names; see [Requirements](setup.md#requirements).

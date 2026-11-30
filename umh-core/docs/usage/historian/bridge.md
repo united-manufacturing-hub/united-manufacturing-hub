@@ -4,12 +4,22 @@ A Historian bridge has only a write flow. It subscribes to one data contract in 
 and writes it to TimescaleDB. Its output is described in the
 [Historian output reference](https://docs.umh.app/benthos-umh/output/historian).
 
+## When the bridge is degraded
+
+The bridge's logs name the cause: open the bridge and select **Logs**. A bridge that stops right
+after deploying is covered in
+[Historian Bridge Fails After Deploying](historian-bridge-fails-after-deploying.md). A bridge that is
+degraded or does not deploy after an upgrade to umh-core 0.45.0 is covered in
+[Historian Bridge Topics Rejected](historian-bridge-topics-rejected.md). When the bridge runs but its
+data does not arrive, see [Historian Bridge Writes No Data](historian-bridge-writes-no-data.md); when
+it logs dropped rows, see [Historian Rows Dropped](historian-rows-dropped.md).
+
 ## Which topics the bridge subscribes to
 
 The bridge subscribes to one data contract at its bridge location and the levels below it, in the
 versions selected when the bridge is saved. The topic table preselects the latest version. A version
 added later is not included automatically. To store it, see
-[New Data Model Version Not Stored in the Historian](troubleshooting/historian-new-version-not-stored.md).
+[New Data Model Version Not Stored in the Historian](historian-new-version-not-stored.md).
 The topic pattern follows the rules in
 [Topic validation](../data-flows/write-flow.md#topic-validation).
 
@@ -48,3 +58,4 @@ For the data contract `pump`, the bridge writes two tables in the `umh` schema:
 | `umh.attribute_pump` | The message metadata as JSON, written when a tag's metadata changes and after the bridge reconnects to the database. |
 
 All versions of the data contract write to these two tables. See [Database schema](database-schema.md).
+

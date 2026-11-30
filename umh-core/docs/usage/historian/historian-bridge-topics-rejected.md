@@ -8,7 +8,7 @@ After an upgrade to umh-core 0.45.0, a Historian bridge shows as degraded, or it
 Historian bridges created before umh-core 0.45.0 subscribe to every topic in the Unified Namespace and
 keep only their own data contract. From 0.45.0, a write flow may subscribe to only one data contract
 at the bridge location and below, as described in
-[Topic validation](../../data-flows/write-flow.md#topic-validation), so umh-core does not start these
+[Topic validation](../data-flows/write-flow.md#topic-validation), so umh-core does not start these
 bridges.
 
 ## What to do
@@ -21,5 +21,5 @@ bridges.
 3. Click **Save & Deploy**.
 
 If the message names another problem, see
-[Write Flow Topics Rejected](../../data-flows/write-flow-topics-rejected.md#write-flow-rejection-messages-explained),
+[Write Flow Topics Rejected](../data-flows/write-flow-topics-rejected.md#write-flow-rejection-messages-explained),
 which explains each message.

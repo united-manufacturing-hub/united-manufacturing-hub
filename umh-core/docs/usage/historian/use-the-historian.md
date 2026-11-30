@@ -102,7 +102,7 @@ The fields are described in [Historian](README.md#overview-page).
 
 The tab shows queries for every tag, with the note **Historian database required**. They return rows
 only for stored data contracts; see
-[Historian SQL Query Returns No Rows](troubleshooting/historian-sql-query-returns-no-rows.md).
+[Historian SQL Query Returns No Rows](historian-sql-query-returns-no-rows.md).
 
 ## Step 7: Let an AI assistant write your queries
 

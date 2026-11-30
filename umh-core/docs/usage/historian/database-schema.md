@@ -78,7 +78,7 @@ For a tag without a virtual path, pass `''`, not `NULL`. `data_contract` accepts
 
 The **SQL query** tab shows queries for every time-series tag. They return rows once the Historian
 stores the tag's data contract; see
-[Historian SQL Query Returns No Rows](troubleshooting/historian-sql-query-returns-no-rows.md).
+[Historian SQL Query Returns No Rows](historian-sql-query-returns-no-rows.md).
 
 | Control | Effect |
 |---|---|
