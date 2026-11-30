@@ -48,6 +48,7 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/factory"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor/metrics"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor/testutil"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config"
 
@@ -84,10 +85,11 @@ var _ = Describe("End-to-end: real nmap worker gets framework metrics through a 
 		store := supervisor.CreateTestTriangularStoreForWorkerType(workerType)
 
 		cfg := testutil.CollectorConfig[fsmv2.ObservedState]{
-			Worker:   worker,
-			Identity: id,
-			Store:    store,
-			Logger:   deps.NewNopFSMLogger(),
+			Worker:        worker,
+			Identity:      id,
+			WorkerMetrics: metrics.NewWorkerMetricsHandle(id.HierarchyPath),
+			Store:         store,
+			Logger:        deps.NewNopFSMLogger(),
 			// No background ticks; exactly one synchronous tick below.
 			ObservationInterval: time.Hour,
 			ObservationTimeout:  3 * time.Second,

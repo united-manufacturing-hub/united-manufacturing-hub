@@ -27,6 +27,7 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor/internal/collection"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor/metrics"
 )
 
 // ---------------------------------------------------------------------------
@@ -205,6 +206,7 @@ func newWrappingCollector(worker fsmv2.Worker, id deps.Identity, logger deps.FSM
 	cfg := collection.CollectorConfig[testWrappingObservedState]{
 		Worker:               worker,
 		Identity:             id,
+		WorkerMetrics:        metrics.NewWorkerMetricsHandle(id.HierarchyPath),
 		Store:                store,
 		Logger:               logger,
 		ObservationInterval:  time.Hour,
@@ -279,6 +281,7 @@ var _ = Describe("Collector post-COS wrapping", func() {
 			c := collection.NewCollector[testWrappingObservedState](collection.CollectorConfig[testWrappingObservedState]{
 				Worker:                   worker,
 				Identity:                 identity,
+				WorkerMetrics:            metrics.NewWorkerMetricsHandle(identity.HierarchyPath),
 				Store:                    store,
 				Logger:                   deps.NewNopFSMLogger(),
 				ObservationInterval:      50 * time.Millisecond,
@@ -354,6 +357,7 @@ var _ = Describe("Collector post-COS wrapping", func() {
 			c := collection.NewCollector[testWrappingObservedState](collection.CollectorConfig[testWrappingObservedState]{
 				Worker:               worker,
 				Identity:             identity,
+				WorkerMetrics:        metrics.NewWorkerMetricsHandle(identity.HierarchyPath),
 				Store:                store,
 				Logger:               deps.NewNopFSMLogger(),
 				ObservationInterval:  50 * time.Millisecond,
@@ -387,6 +391,7 @@ var _ = Describe("Collector post-COS wrapping", func() {
 			c := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
 				Worker:               worker,
 				Identity:             supervisor.TestIdentity(),
+				WorkerMetrics:        metrics.NewWorkerMetricsHandle(supervisor.TestIdentity().HierarchyPath),
 				Store:                store,
 				Logger:               deps.NewNopFSMLogger(),
 				ObservationInterval:  50 * time.Millisecond,
@@ -422,6 +427,7 @@ var _ = Describe("Collector post-COS wrapping", func() {
 			c := collection.NewCollector[testWrappingObservedState](collection.CollectorConfig[testWrappingObservedState]{
 				Worker:               worker,
 				Identity:             identity,
+				WorkerMetrics:        metrics.NewWorkerMetricsHandle(identity.HierarchyPath),
 				Store:                store,
 				Logger:               deps.NewNopFSMLogger(),
 				ObservationInterval:  50 * time.Millisecond,
@@ -470,6 +476,7 @@ var _ = Describe("Collector post-COS wrapping", func() {
 			c := collection.NewCollector[testWrappingObservedState](collection.CollectorConfig[testWrappingObservedState]{
 				Worker:               worker,
 				Identity:             identity,
+				WorkerMetrics:        metrics.NewWorkerMetricsHandle(identity.HierarchyPath),
 				Store:                store,
 				Logger:               deps.NewNopFSMLogger(),
 				ObservationInterval:  50 * time.Millisecond,
@@ -510,6 +517,7 @@ var _ = Describe("Collector post-COS wrapping", func() {
 			c := collection.NewCollector[testWrappingObservedState](collection.CollectorConfig[testWrappingObservedState]{
 				Worker:               worker,
 				Identity:             identity,
+				WorkerMetrics:        metrics.NewWorkerMetricsHandle(identity.HierarchyPath),
 				Store:                store,
 				Logger:               deps.NewNopFSMLogger(),
 				ObservationInterval:  50 * time.Millisecond,
@@ -690,6 +698,7 @@ var _ = Describe("Collector post-COS wrapping", func() {
 			c := collection.NewCollector[testWrappingObservedState](collection.CollectorConfig[testWrappingObservedState]{
 				Worker:                   worker,
 				Identity:                 id,
+				WorkerMetrics:            metrics.NewWorkerMetricsHandle(id.HierarchyPath),
 				Store:                    store,
 				Logger:                   deps.NewNopFSMLogger(),
 				ObservationInterval:      time.Hour,

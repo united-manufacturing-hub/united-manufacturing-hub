@@ -100,10 +100,12 @@ type CollectorConfig[TObserved any] struct {
 	// when no desired state exists yet; collection is skipped entirely so workers are
 	// guaranteed to always receive a non-nil desired state.
 	DesiredStateProvider func() (fsmv2.DesiredState, error)
-	Identity             deps.Identity
-	ObservationInterval  time.Duration
-	ObservationTimeout   time.Duration
-	EnableTraceLogging   bool // Whether to emit verbose per-collection logs
+	// WorkerMetrics exports the worker's metrics after each saved observation. Required.
+	WorkerMetrics       *metrics.WorkerMetricsHandle
+	Identity            deps.Identity
+	ObservationInterval time.Duration
+	ObservationTimeout  time.Duration
+	EnableTraceLogging  bool // Whether to emit verbose per-collection logs
 }
 
 // Collector manages the observation loop lifecycle and data collection.
@@ -124,6 +126,10 @@ type Collector[TObserved any] struct {
 // NewCollector creates a new collector with the given configuration.
 // The type parameter TObserved is inferred from the config parameter.
 func NewCollector[TObserved any](config CollectorConfig[TObserved]) *Collector[TObserved] {
+	if config.WorkerMetrics == nil {
+		panic("NewCollector: WorkerMetrics cannot be nil")
+	}
+
 	return &Collector[TObserved]{
 		config:      config,
 		state:       collectorStateCreated,
@@ -592,7 +598,7 @@ func (c *Collector[TObserved]) collectAndSaveObservedState(ctx context.Context) 
 	saveDuration := time.Since(saveStartTime)
 
 	metrics.RecordObservationSave(c.config.Identity.HierarchyPath, changed, saveDuration)
-	metrics.ExportWorkerMetrics(c.config.Identity.HierarchyPath, observed)
+	c.config.WorkerMetrics.Export(observed)
 
 	if changed {
 		c.logTrace("observation_saved",

@@ -339,6 +339,7 @@ func (s *Supervisor[TObserved, TDesired]) newCollector(worker fsmv2.Worker, iden
 	return collection.NewCollector[TObserved](collection.CollectorConfig[TObserved]{
 		Worker:              worker,
 		Identity:            identity,
+		WorkerMetrics:       metrics.NewWorkerMetricsHandle(identity.HierarchyPath),
 		Store:               s.store,
 		Logger:              workerLogger,
 		ObservationInterval: observationInterval,
