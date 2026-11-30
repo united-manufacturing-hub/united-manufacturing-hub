@@ -61,6 +61,12 @@ sensor readings. Integer counters above 2^53 lose their lowest digits, and decim
 stored as the nearest binary fraction. Store such values in a text field of the data contract; they
 are then kept as they arrived in `value_text`.
 
+### Long text is cut
+
+A string, or an object or array stored as JSON text, is cut to its first 8,192 characters in
+`value_text`. Each cut value is counted on `historian_values_truncated`, and the bridge logs a
+warning the first time it cuts one.
+
 ### A tag keeps its first datatype
 
 The first value of a tag sets its datatype, number or text. A later value of the other datatype is
