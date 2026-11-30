@@ -279,6 +279,7 @@ const (
 )
 
 func (d Deps) report(ctx context.Context, tag failureTag, host string, err error) {
+	// a poll that timed out or was cancelled is not an error in umh-core; the historian gauges show it
 	if ctx.Err() != nil {
 		return
 	}
@@ -470,11 +471,23 @@ func health(_ config.HistorianConfig, status TimescaleStatus) simple.Health {
 	return simple.Degraded("TimescaleDB answered, but the connection check failed")
 }
 
+// pollAndRecord records nothing for a cancelled poll, because it observed nothing.
+func pollAndRecord(ctx context.Context, d Deps, cfg config.HistorianConfig) (TimescaleStatus, error) {
+	status, err := Poll(ctx, d, cfg)
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return status, err
+	}
+
+	recordStatus(d.MetricsRecorder(), status)
+
+	return status, err
+}
+
 func init() {
 	simple.Register(simple.MonitorSpec[config.HistorianConfig, TimescaleStatus, Deps]{
 		WorkerType: WorkerType,
 		Interval:   pollInterval,
-		Poll:       Poll,
+		Poll:       pollAndRecord,
 		Health:     health,
 		NewDeps:    newDeps,
 	})
