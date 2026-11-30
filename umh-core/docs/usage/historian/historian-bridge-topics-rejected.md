@@ -5,11 +5,11 @@ After an upgrade to umh-core 0.45.0, a Historian bridge shows as degraded, or it
 
 ## Cause
 
-Historian bridges created before umh-core 0.45.0 subscribe to every topic in the Unified Namespace and
-keep only their own data contract. From 0.45.0, a write flow may subscribe to only one data contract
-at the bridge location and below, as described in
-[Topic validation](../data-flows/write-flow.md#topic-validation), so umh-core does not start these
-bridges.
+Historian bridges created with an older Management Console subscribe to every topic in the Unified
+Namespace, or to every topic at and below their bridge location, and keep only their own data
+contract. From 0.45.0, a write flow may subscribe to only one data contract at the bridge location
+and below, as described in [Topic validation](../data-flows/write-flow.md#topic-validation), so
+umh-core does not start these bridges.
 
 ## What to do
 

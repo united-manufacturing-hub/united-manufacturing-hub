@@ -11,7 +11,10 @@ The output drops rows it can never write and writes the rest of the batch:
 - Two different values of one tag at the same millisecond.
 - A message without `timestamp_ms` or with another payload shape, counted on `messages_dropped`.
 
-Connection loss and a full disk drop nothing; the output retries.
+Connection loss, a missing table privilege and a full disk do not drop single rows. The output
+refuses the whole batch and logs a missing privilege or a full disk as an error. A refused batch
+arrives again only if the bridge restarts before it writes a later batch; see
+[Write Flow](../data-flows/write-flow.md#what-happens-when-a-write-fails).
 
 A drop logged as an error marks the bridge as degraded for 10 minutes after the log line, even when
 the rest of the batch is stored.

@@ -13,5 +13,8 @@ these messages and does not write them to the database.
 ## What to do
 
 Pick the data contract in the topic table and save. Until then, the bridge stores nothing from a
-batch that contains a refused message. After the fix, the refused messages are delivered again and
-stored.
+batch that contains a refused message, not even the messages of its own data contract. Saving
+restarts the bridge. The refused messages then arrive again, and the bridge stores those of its own
+data contract, unless it wrote a later batch in between. Then the refused messages are lost, as
+described in
+[Write Flow](../data-flows/write-flow.md#what-happens-when-a-write-fails).
