@@ -1,7 +1,7 @@
 # Historian Bridge Fails After Deploying
 
 A Historian bridge stops right after it is deployed, and its logs show an error from the Historian
-output. The output checks the database on start.
+output.
 
 ## Cause
 
@@ -14,6 +14,9 @@ The error names one of these causes:
 
 ## What to do
 
-If the Historian overview page shows **Reachable** `No` or an invalid **Auth**, fix the connection;
-see [Setup](../setup.md). Otherwise fix the cause the error names; see
-[Requirements](../setup.md#requirements).
+Fix the connection in [Setup](../setup.md) if the Historian overview page shows either of these:
+
+- **Reachable** shows `No`.
+- **Auth** shows that the server rejected the login.
+
+Otherwise fix the cause the error names; see [Requirements](../setup.md#requirements).

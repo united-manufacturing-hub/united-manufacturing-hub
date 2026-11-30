@@ -5,8 +5,8 @@ Historian does not store it.
 
 ## Cause
 
-The topic pattern of the Historian bridge lists the versions that existed when the bridge was saved.
-A new version does not reach a write flow on its own; see
+The topic pattern of the Historian bridge lists the versions selected when the bridge was saved.
+A version added later is not included automatically; see
 [Topic validation](../../data-flows/write-flow.md#topic-validation).
 
 ## What to do

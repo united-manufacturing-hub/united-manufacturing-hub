@@ -6,10 +6,12 @@ and writes it to TimescaleDB. Its output is described in the
 
 ## Which topics the bridge subscribes to
 
-The bridge subscribes to one data contract at its bridge location and the levels below it. The topic
-table picks the latest version of the data contract. Its topic pattern follows the rules in
-[Topic validation](../data-flows/write-flow.md#topic-validation). To store a later version, see
+The bridge subscribes to one data contract at its bridge location and the levels below it, in the
+versions selected when the bridge is saved. The topic table preselects the latest version. A version
+added later is not included automatically. To store it, see
 [New Data Model Version Not Stored in the Historian](troubleshooting/historian-new-version-not-stored.md).
+The topic pattern follows the rules in
+[Topic validation](../data-flows/write-flow.md#topic-validation).
 
 ## Data models with a dash in the name
 
