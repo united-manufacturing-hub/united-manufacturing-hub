@@ -130,7 +130,7 @@ A stream processor's status shows only its state, for example `Stream processor 
 | `degraded_redpanda` | Redpanda is not healthy. | [When Redpanda is degraded](../unified-namespace/redpanda.md#when-redpanda-is-degraded) |
 | `degraded_other` | The internal flow is active while Redpanda is idle, or Redpanda runs but the flow's output has no connection to it. | The log of its internal flow, `/data/logs/benthos-dataflow-dfc-streamprocessor-<name>/current`, for errors of its Kafka connection. |
 
-[Data flow states](README.md#data-flow-states) lists every state of a stream processor and explains how it recovers.
+[Data flow states](README.md#data-flow-states) lists every state of a stream processor, and [How a data flow recovers](README.md#how-a-data-flow-recovers) explains how it recovers.
 
 ## Metrics
 

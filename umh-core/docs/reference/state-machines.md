@@ -4,8 +4,6 @@
 
 ## How It Works
 
-UMH Core uses hierarchical state machines where components build upon each other.
-
 This page covers Redpanda, the Container and Agent Monitors and the Topic Browser. The states of bridges, stand-alone flows and stream processors are in [Data flow states](../usage/data-flows/README.md#data-flow-states).
 
 Each component inherits lifecycle states (`to_be_created`, `creating`, `removing`, `removed`) and adds operational states specific to its function. The Agent continuously reconciles desired vs actual state, triggering appropriate transitions based on observed conditions.

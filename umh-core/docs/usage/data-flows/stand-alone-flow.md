@@ -139,7 +139,7 @@ dataFlow:
 
 ## When a stand-alone flow is degraded
 
-A stand-alone flow shows degraded when a check on its Benthos process fails, for example when the process logged an error in the last 10 minutes or counted output or processor errors. The status shows the reason of the first check that fails. [Data flow states](README.md#data-flow-states) explains the checks, what the error counts mean and how the flow recovers. [Data Flow Shows Degraded](data-flow-shows-degraded.md) explains how to find and fix the cause.
+A stand-alone flow shows degraded when a check on its Benthos process fails, for example when the process logged an error in the last 10 minutes or counted output or processor errors. The status shows the reason of the first check that fails. [The checks on a flow](README.md#the-checks-on-a-flow), [Error counts](README.md#error-counts) and [How a data flow recovers](README.md#how-a-data-flow-recovers) explain the checks, what the counts mean and how the flow recovers. [Data Flow Shows Degraded](data-flow-shows-degraded.md) explains how to find and fix the cause.
 
 ## Metrics
 

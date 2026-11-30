@@ -1,6 +1,6 @@
 # Data Flow Shows Degraded
 
-Follow this page when a bridge, a stand-alone flow or a stream processor shows Degraded because a check on its Benthos process failed. That is the state `degraded` of a stand-alone flow, and `degraded_dfc` of a bridge or a stream processor. [Data flow states](README.md#data-flow-states) lists the other degraded states and where each is explained. A degraded container is a different status: see [Container Shows Degraded](../instances/container/container-shows-degraded.md).
+Follow this page when a bridge, a stand-alone flow or a stream processor shows Degraded because a check on its Benthos process failed. That is the state `degraded` of a stand-alone flow, and `degraded_dfc` of a bridge or a stream processor. [Data flow states](README.md#data-flow-states) lists the other degraded states and links to where each is explained. A degraded container is a different status: see [Container Shows Degraded](../instances/container/container-shows-degraded.md).
 
 ## Where the reason shows
 
@@ -18,12 +18,15 @@ The reason names the first check that failed. [The checks on a flow](README.md#t
 |---|---|
 | `s6 is not running, current state: <state>`, then `restarting service` | The Benthos process stopped, and umh-core starts it again. If the reason keeps coming back, the process exits soon after it starts. Its log shows why. |
 | `uptime 4 s (< 10 s threshold)` | The process started less than 10 seconds ago. It clears by itself, unless the process keeps restarting. |
-| `found error (clears in 4m12s): <the log line>` | Benthos logged the quoted line. The reason clears 10 minutes after the last such line. |
+| `found error (clears in 4m12s): <the log line>` | Benthos logged the quoted line. The line stops counting 10 minutes after Benthos logged it. If Benthos logged several such lines, the reason then shows the next one. |
 | `benthos reported 3 output errors` | The outputs counted errors since the process started. The count stays until the process restarts. See [Error counts](README.md#error-counts). |
 | `benthos reported 6484 processor errors` | The processors counted errors since the process started, and the outputs counted none. The count stays until the process restarts. |
 | `healthchecks did not pass: live=true, ready=false` | Benthos does not report itself ready, for example because its input or output cannot connect. |
+| `healthchecks passing but not stable yet (40 %)` | Benthos reports itself live and ready, but for less than 5 seconds. It clears by itself. |
 
-A flow that has not passed these checks yet stays in its starting state, and its reason follows `waiting for service to remain running:`.
+A bridge in `degraded_dfc` can also show the error of its write flow's configuration instead of one of these reasons. umh-core rejected that configuration, and the read flow keeps running. Fix the write flow's configuration.
+
+A flow that has not passed these checks yet stays in its starting state. Its reason names the check it waits for, such as `waiting for service to remain running: uptime 4 s (< 10 s threshold)`.
 
 ## What to do
 
