@@ -1,9 +1,9 @@
 # HELP http_request_latency_ns Benthos Timing metric
 # TYPE http_request_latency_ns summary
-http_request_latency_ns{label="http_unreachable",path="root.output.broker.outputs.2",quantile="0.5"} 139001
-http_request_latency_ns{label="http_unreachable",path="root.output.broker.outputs.2",quantile="0.9"} 238915
-http_request_latency_ns{label="http_unreachable",path="root.output.broker.outputs.2",quantile="0.99"} 255510
-http_request_latency_ns_sum{label="http_unreachable",path="root.output.broker.outputs.2"} 8.853635e+06
+http_request_latency_ns{label="http_unreachable",path="root.output.broker.outputs.2",quantile="0.5"} 250430
+http_request_latency_ns{label="http_unreachable",path="root.output.broker.outputs.2",quantile="0.9"} 277662
+http_request_latency_ns{label="http_unreachable",path="root.output.broker.outputs.2",quantile="0.99"} 312372
+http_request_latency_ns_sum{label="http_unreachable",path="root.output.broker.outputs.2"} 1.4070138e+07
 http_request_latency_ns_count{label="http_unreachable",path="root.output.broker.outputs.2"} 57
 # HELP input_connection_failed Benthos Counter metric
 # TYPE input_connection_failed counter
@@ -61,10 +61,10 @@ output_latency_ns{label="reject_all",path="root.output.broker.outputs.1",quantil
 output_latency_ns{label="reject_all",path="root.output.broker.outputs.1",quantile="0.99"} NaN
 output_latency_ns_sum{label="reject_all",path="root.output.broker.outputs.1"} 0
 output_latency_ns_count{label="reject_all",path="root.output.broker.outputs.1"} 0
-output_latency_ns{label="stdout_ok",path="root.output.broker.outputs.0",quantile="0.5"} 1180
-output_latency_ns{label="stdout_ok",path="root.output.broker.outputs.0",quantile="0.9"} 13210
-output_latency_ns{label="stdout_ok",path="root.output.broker.outputs.0",quantile="0.99"} 82631
-output_latency_ns_sum{label="stdout_ok",path="root.output.broker.outputs.0"} 179721
+output_latency_ns{label="stdout_ok",path="root.output.broker.outputs.0",quantile="0.5"} 1170
+output_latency_ns{label="stdout_ok",path="root.output.broker.outputs.0",quantile="0.9"} 4530
+output_latency_ns{label="stdout_ok",path="root.output.broker.outputs.0",quantile="0.99"} 23430
+output_latency_ns_sum{label="stdout_ok",path="root.output.broker.outputs.0"} 99780
 output_latency_ns_count{label="stdout_ok",path="root.output.broker.outputs.0"} 30
 # HELP output_rejected Benthos Counter metric
 # TYPE output_rejected counter
@@ -87,10 +87,10 @@ processor_batch_sent{label="fail_every_second",path="root.pipeline.processors.0"
 processor_error{label="fail_every_second",path="root.pipeline.processors.0"} 40
 # HELP processor_latency_ns Benthos Timing metric
 # TYPE processor_latency_ns summary
-processor_latency_ns{label="fail_every_second",path="root.pipeline.processors.0",quantile="0.5"} 60510
-processor_latency_ns{label="fail_every_second",path="root.pipeline.processors.0",quantile="0.9"} 71180
-processor_latency_ns{label="fail_every_second",path="root.pipeline.processors.0",quantile="0.99"} 71180
-processor_latency_ns_sum{label="fail_every_second",path="root.pipeline.processors.0"} 472021
+processor_latency_ns{label="fail_every_second",path="root.pipeline.processors.0",quantile="0.5"} 71040
+processor_latency_ns{label="fail_every_second",path="root.pipeline.processors.0",quantile="0.9"} 82921
+processor_latency_ns{label="fail_every_second",path="root.pipeline.processors.0",quantile="0.99"} 82921
+processor_latency_ns_sum{label="fail_every_second",path="root.pipeline.processors.0"} 566652
 processor_latency_ns_count{label="fail_every_second",path="root.pipeline.processors.0"} 8
 # HELP processor_received Benthos Counter metric
 # TYPE processor_received counter
