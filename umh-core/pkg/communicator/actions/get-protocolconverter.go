@@ -231,7 +231,10 @@ func connectionInfoFromSpec(
 		}
 	}
 
-	// a historian bridge's nmap port is the unrendered {{ .historian.timescale.port }}; the caller reads its resolved connection instead
+	// Historian bridge specs still contain the unresolved {{ .historian.timescale.port }} template.
+	// Execute reads their resolved host and port from connection state instead.
+	// Skip this fallback to avoid a false parse warning without changing the returned connection.
+	// TODO(ENG-8276): remove this guard and the historian override in Execute once bridge variables are rendered before this action reads the spec.
 	if !hasConnectionVars && !writesToHistorian(spec.Config.DataflowComponentWriteServiceConfig) {
 		if nmap := spec.Config.ConnectionServiceConfig.NmapTemplate; nmap != nil {
 			ip = nmap.Target
