@@ -86,7 +86,7 @@ Use one word per concept on every page. Literal UI labels, error messages, YAML 
 
 [Product Features and Supported Paths](product-features-and-supported-paths.md) defines all three for readers, and is the only page that does. "Fallback" has no rule, because it is correct in Emergency Access and in "the FSMv1 fallback is gone". Do not use it to name a path.
 
-Every page that names a component or a part of one states its status, because a reader cannot tell an unlabelled page from one nobody has got to yet. A guide or a troubleshooting page below it has the component's status and does not state it.
+Every page that names a component or a part of one states its status, because a reader cannot tell an unlabelled page from one nobody has got to yet. A guide or a troubleshooting page below it has the component's status and does not state it. The one page without a status is `usage/instances/plugins.md`: whether the plugin mechanism itself is early access is a product decision nobody has made, so leave it unlabelled until someone does.
 
 - A product feature gets one plain sentence after the opening prose, such as "Bridges are a [product feature](../../product-features-and-supported-paths.md)." It gets no hint block, because a product feature needs no warning.
 - A supported path, a provisional path or an early access feature gets a `{% hint style="info" %}` block with a bold lead, because each one changes what a reader should build on. Follow the shape `usage/historian/sizing.md` already uses.

@@ -2,7 +2,7 @@
 
 For some jobs, UMH Core offers more than one way to get them done. This page says which way we intend you to use, and what we promise about each of the others, so that you can tell a way we will keep working from one you may have to move off later.
 
-Every page that names a component or a part of one says whether it is a product feature, an early access feature, a supported path or a provisional path, so you do not have to come back here to find out. A guide or a troubleshooting page below it has the same status as the component it belongs to.
+A page that names a component or a part of one says whether it is a product feature, an early access feature, a supported path or a provisional path, so you do not have to come back here to find out. A guide or a troubleshooting page below it has the same status as the component it belongs to and does not repeat it. Early access features are the exception: every page of one says so, guides and troubleshooting pages included.
 
 ## Product features
 
