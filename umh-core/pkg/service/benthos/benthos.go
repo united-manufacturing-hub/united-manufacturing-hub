@@ -1153,8 +1153,9 @@ func (s *BenthosService) usesFsmv2Metrics() bool {
 //
 // Failures that are not fresh at currentTime by the worker's rule
 // (fsmv2benthosmetrics.IsFresh) report "no fresh Benthos metrics". The
-// same rule sets IsLive and IsReady, so the health check, which the Benthos
-// FSM runs first, fails at the same age.
+// same rule sets IsLive and IsReady, so the health check fails at about the
+// same age. Which reason the flow shows depends on its state: a starting flow
+// runs the health check first, a running or degraded one the metric check.
 func (s *BenthosService) fsmv2MetricsErrorFree(currentTime time.Time) (bool, string) {
 	ctx, cancel := context.WithTimeout(context.Background(), fsmv2FailuresTimeout)
 	defer cancel()

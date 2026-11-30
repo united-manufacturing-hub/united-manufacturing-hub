@@ -19,7 +19,7 @@ umh-core checks each Benthos instance in two ways. The log check reads the insta
 - **benthos reported 3 output errors in the last 10m, last one 4m ago**: the counter rose in the last 10 minutes. The reason clears 10 minutes after the last error, and Benthos does not need to restart.
 - **benthos reports 1 input not connected** or **benthos reports 1 output not connected**: an input or output lost its connection. The reason stays until Benthos reconnects it. An output counts as connected again once Benthos has written the message it held when the connection dropped. Some inputs and outputs log a broken connection as an error instead. The log check then reports it.
 - **no Benthos metrics yet**: umh-core has no reading for the flow. This is normal for the first seconds after a flow starts or after umh-core restarts. It also shows for a single check when umh-core briefly fails to read the latest reading.
-- **no fresh Benthos metrics**: the newest reading is more than three seconds old. The flow's health check fails at the same age, so the status usually shows `healthchecks did not pass: live=false, ready=false` instead.
+- **no fresh Benthos metrics**: the newest reading is more than three seconds old. The flow's health check fails at the same age, so a flow that is still starting shows `healthchecks did not pass: live=false, ready=false` instead.
 
 The status shows the log check's reason first. Benthos logs most outages, so the metric check's reason appears only while the log is clean. The reason names errors before connections. It names a count and the kind of error, not the output or processor.
 
