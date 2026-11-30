@@ -28,6 +28,7 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/backoff"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm"
+	benthosfsm "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/benthos"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/dataflowcomponent"
 	dataflowcomponentsvc "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/dataflowcomponent"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/serviceregistry"
@@ -221,6 +222,48 @@ var _ = Describe("DataflowComponentManager", func() {
 				Tick:          tick,
 			}, manager, mockSvcRegistry, instanceName, 20)
 			Expect(err).NotTo(HaveOccurred())
+		})
+
+		It("should name the benthos state while a deleted flow's stop hangs", func() {
+			serviceName := "test-hanging-stop-reason"
+			instanceName := "dataflow-" + serviceName
+			activeCfg := config.FullConfig{
+				DataFlow: []config.DataFlowComponentConfig{
+					fsmtest.CreateDataflowComponentTestConfig(serviceName, dataflowcomponent.OperationalStateActive),
+				},
+			}
+			deletedCfg := config.FullConfig{DataFlow: []config.DataFlowComponentConfig{}}
+
+			fsmtest.ConfigureDataflowComponentManagerForState(mockService, serviceName, dataflowcomponent.OperationalStateIdle)
+
+			var err error
+
+			tick, err = fsmtest.WaitForDataflowComponentManagerInstanceState(ctx, fsm.SystemSnapshot{
+				CurrentConfig: activeCfg,
+				Tick:          tick,
+			}, manager, mockSvcRegistry, serviceName, dataflowcomponent.OperationalStateIdle, 20)
+			Expect(err).NotTo(HaveOccurred())
+
+			fsmtest.ConfigureDataflowComponentManagerForState(mockService, serviceName, dataflowcomponent.OperationalStateStopping)
+
+			tick, err = fsmtest.WaitForDataflowComponentManagerInstanceState(ctx, fsm.SystemSnapshot{
+				CurrentConfig: deletedCfg,
+				Tick:          tick,
+			}, manager, mockSvcRegistry, serviceName, dataflowcomponent.OperationalStateStopping, 20)
+			Expect(err).NotTo(HaveOccurred())
+
+			tick, err, _ = fsmtest.ReconcileOnceDataflowComponentManager(ctx, fsm.SystemSnapshot{
+				CurrentConfig: deletedCfg,
+				Tick:          tick,
+			}, manager, mockSvcRegistry)
+			Expect(err).NotTo(HaveOccurred())
+
+			stoppingInstance, found := manager.GetInstance(instanceName)
+			Expect(found).To(BeTrue())
+
+			stoppingFlow, isFlow := stoppingInstance.(*dataflowcomponent.DataflowComponentInstance)
+			Expect(isFlow).To(BeTrue())
+			Expect(stoppingFlow.ObservedState.ServiceInfo.StatusReason).To(HaveSuffix(benthosfsm.OperationalStateStopping))
 		})
 
 		It("should toggle from active/idle to stopped and back to active/idle with config changes", func() {

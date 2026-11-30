@@ -425,7 +425,7 @@ func (d *DataflowComponentInstance) reconcileTransitionToStopped(ctx context.Con
 
 		benthosStatusReason := d.ObservedState.ServiceInfo.BenthosObservedState.ServiceInfo.BenthosStatus.StatusReason
 		if benthosStatusReason == "" {
-			benthosStatusReason = "not existing"
+			benthosStatusReason = "benthos is " + d.ObservedState.ServiceInfo.BenthosFSMState
 		}
 
 		d.ObservedState.ServiceInfo.StatusReason = "stopping: " + benthosStatusReason
