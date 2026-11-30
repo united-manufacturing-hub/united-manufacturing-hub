@@ -58,6 +58,8 @@ jobs:
     concurrency:
       group: renovate-vendor-sync-${{ github.event.pull_request.number || inputs.pr }}
       cancel-in-progress: false
+    env:
+      SCRIPTS: ${{ github.workspace }}/.ci-tooling/.github/scripts
     steps:
       # Not github.token: its pushes start no workflow runs, so the pull
       # request's required checks would never run on the pushed commit.
@@ -80,45 +82,40 @@ jobs:
           repositories: ManagementConsole
           permission-contents: read
 
+      # The scripts come from the commit this workflow file was read from, not
+      # from the pull request head checked out below. A workflow_dispatch runs
+      # the scripts of the branch it was started on.
+      - name: Checkout the vendor-sync scripts
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .ci-tooling
+          token: ${{ steps.push-token.outputs.token }}
+          filter: blob:none
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
       - name: Resolve the pull request's head
         id: target
         env:
           GH_TOKEN: ${{ steps.push-token.outputs.token }}
           NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
-        run: |
-          set -euo pipefail
-          read -r ref sha head_repo < <(
-            gh api "repos/${GITHUB_REPOSITORY}/pulls/${NUMBER}" \
-              --jq '[.head.ref, .head.sha, .head.repo.full_name] | @tsv'
-          )
-          # The job's `if` lets every workflow_dispatch through, so only this
-          # stops a run on a fork's pull request. It would run the fork's
-          # Makefile with both tokens, and push to this repository, not the fork.
-          if [ "${head_repo}" != "${GITHUB_REPOSITORY}" ]; then
-            echo "::error::PR #${NUMBER} head is ${head_repo}, not ${GITHUB_REPOSITORY}; refusing"
-            exit 1
-          fi
-          echo "ref=${ref}" >> "$GITHUB_OUTPUT"
-          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
-          echo "Regenerating go.sum and the vendor tree of PR #${NUMBER}: ${ref} @ ${sha}"
+        run: '"${SCRIPTS}/vendor-sync-resolve-pr.sh"'
 
-      # The commit email must match gitIgnoredAuthors in renovate.json5.
-      # Otherwise Renovate stops updating the branch.
       - name: Resolve the bot identity
         id: bot
         env:
           GH_TOKEN: ${{ steps.push-token.outputs.token }}
           SLUG: ${{ steps.push-token.outputs.app-slug }}
-        run: |
-          set -euo pipefail
-          id=$(gh api "/users/${SLUG}%5Bbot%5D" --jq .id)
-          echo "name=${SLUG}[bot]" >> "$GITHUB_OUTPUT"
-          echo "email=${id}+${SLUG}[bot]@users.noreply.github.com" >> "$GITHUB_OUTPUT"
+        run: '"${SCRIPTS}/vendor-sync-bot-identity.sh"'
 
+      # Into pr/, because a checkout into the workspace root would delete
+      # .ci-tooling/.
       - name: Checkout the pull request head
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           ref: ${{ steps.target.outputs.sha }}
+          path: pr
           token: ${{ steps.push-token.outputs.token }}
           # `make vet` runs the pull request's own Makefile, so the push token
           # must not stay in .git/config. The push step supplies it itself.
@@ -126,95 +123,33 @@ jobs:
 
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
         with:
-          go-version-file: umh-core/go.mod
-          cache: true
-          cache-dependency-path: umh-core/go.sum
+          go-version-file: pr/umh-core/go.mod
+          # The module cache would hold the Management Console source, and
+          # other branches and forks can restore a saved cache.
+          cache: false
 
       - name: Regenerate go.sum and the vendor tree
-        working-directory: ./umh-core
+        working-directory: ./pr/umh-core
         env:
           MC_READ_TOKEN: ${{ steps.mc-token.outputs.token }}
-        run: |
-          set -euo pipefail
-
-          # Mask the base64 form too: it works as a credential.
-          auth="$(printf 'x-access-token:%s' "$MC_READ_TOKEN" | base64 | tr -d '\n')"
-          echo "::add-mask::${auth}"
-          # As in umh-core/Dockerfile: git sends the token only to the
-          # ManagementConsole repository.
-          export GOPRIVATE=github.com/united-manufacturing-hub/ManagementConsole
-          export GIT_TERMINAL_PROMPT=0
-          export GIT_CONFIG_COUNT=1
-          export GIT_CONFIG_KEY_0=http.https://github.com/united-manufacturing-hub/ManagementConsole.extraheader
-          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth}"
-
-          # `make update-go-dependencies` without `go get -u`: Renovate already
-          # chose the versions in go.mod. fsmv2 first, because umh-core's go.mod
-          # replaces the fsmv2 module with ./fsmv2.
-          ( cd fsmv2 && go mod tidy )
-          go mod tidy
-          go work vendor
-          # Delete the Management Console source. vendor/modules.txt still lists
-          # its packages and stays committed, because umh-core/Dockerfile reads
-          # it to fetch them. Do not weaken this, the next step, or the staged
-          # check before `git commit`.
-          rm -rf vendor/github.com/united-manufacturing-hub/ManagementConsole
+        run: '"${SCRIPTS}/vendor-sync-regenerate.sh"'
 
       - name: Refuse to continue if the Management Console source survived
-        run: |
-          set -euo pipefail
-          mc="umh-core/vendor/github.com/united-manufacturing-hub/ManagementConsole"
-          if [ -e "$mc" ]; then
-            echo "::error::${mc} still exists after regeneration; refusing to commit"
-            exit 1
-          fi
-          if ! git check-ignore -q "${mc}/cryptolib"; then
-            echo "::error::umh-core/.gitignore no longer ignores ${mc}; refusing to commit"
-            exit 1
-          fi
-          echo "Management Console source absent and ignored."
+        working-directory: ./pr
+        run: '"${SCRIPTS}/vendor-sync-check-mc-absent.sh"'
 
       # Passes without the Management Console source: only
       # cmd/managementconsole_module.go imports it, behind the
       # `managementconsole` build tag.
       - name: Check that the regenerated tree compiles
-        working-directory: ./umh-core
+        working-directory: ./pr/umh-core
         run: make vet
 
       - name: Commit and push if anything changed
-        working-directory: ./umh-core
+        working-directory: ./pr/umh-core
         env:
           HEAD_REF: ${{ steps.target.outputs.ref }}
           PUSH_TOKEN: ${{ steps.push-token.outputs.token }}
-        run: |
-          set -euo pipefail
-
-          if git diff --quiet -- go.mod go.sum go.work go.work.sum vendor/ fsmv2/go.mod fsmv2/go.sum; then
-            echo "Vendor tree already consistent - nothing to push."
-            exit 0
-          fi
-
-          # After checkout, only this step has the push token, so the pull
-          # request's code never sees it. Mask the base64 form too: it works as
-          # a credential.
-          auth="$(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 | tr -d '\n')"
-          echo "::add-mask::${auth}"
-          export GIT_CONFIG_COUNT=1
-          export GIT_CONFIG_KEY_0="http.https://github.com/${GITHUB_REPOSITORY}.extraheader"
-          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth}"
-
-          git config user.name  "${{ steps.bot.outputs.name }}"
-          git config user.email "${{ steps.bot.outputs.email }}"
-          git add go.mod go.sum go.work go.work.sum vendor/ fsmv2/go.mod fsmv2/go.sum
-
-          # The step "Refuse to continue if the Management Console source
-          # survived" checks the working tree; this checks what is staged.
-          if git diff --cached --name-only | grep -qi 'ManagementConsole'; then
-            echo "::error::a ManagementConsole path is staged; refusing to commit"
-            git diff --cached --name-only | grep -i 'ManagementConsole'
-            exit 1
-          fi
-
-          git commit -m "[renovate]chore(deps): regenerate go.sum and vendor tree"
-          git push origin "HEAD:${HEAD_REF}"
-          echo "Pushed. CI now runs on the pushed commit."
+          BOT_NAME: ${{ steps.bot.outputs.name }}
+          BOT_EMAIL: ${{ steps.bot.outputs.email }}
+        run: '"${SCRIPTS}/vendor-sync-push.sh"'

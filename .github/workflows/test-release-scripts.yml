@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Runs the tests of the release scripts in .github/scripts.
+# Runs the tests of the release and vendor-sync scripts in .github/scripts.
 
 name: Test Release Scripts
 
@@ -20,6 +20,9 @@ on:
   pull_request:
     paths:
       - ".github/scripts/**"
+      # The vendor-sync tests read these.
+      - "umh-core/.gitignore"
+      - "renovate.json5"
       - ".github/workflows/test-release-scripts.yml"
 
 permissions:
@@ -41,3 +44,8 @@ jobs:
           .github/scripts/next-release-version.test.sh
           .github/scripts/release-notes.test.sh
           .github/scripts/resolve-base-ref.test.sh
+          .github/scripts/vendor-sync-resolve-pr.test.sh
+          .github/scripts/vendor-sync-bot-identity.test.sh
+          .github/scripts/vendor-sync-regenerate.test.sh
+          .github/scripts/vendor-sync-check-mc-absent.test.sh
+          .github/scripts/vendor-sync-push.test.sh
