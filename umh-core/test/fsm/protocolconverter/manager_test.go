@@ -239,6 +239,53 @@ var _ = Describe("ProtocolConverterManager", func() {
 			Expect(err).NotTo(HaveOccurred())
 		})
 
+		It("should keep a deleted bridge stopping while its service exists and one flow is not observed", func() {
+			converterName := "test-unobserved-flow"
+			instanceName := "protocolconverter-" + converterName
+			activeCfg := config.FullConfig{
+				ProtocolConverter: []config.ProtocolConverterConfig{
+					fsmtest.CreateProtocolConverterTestConfig(converterName, protocolconverter.OperationalStateActive),
+				},
+			}
+			deletedCfg := config.FullConfig{ProtocolConverter: []config.ProtocolConverterConfig{}}
+			readFlowUnobservedFlags := protocolconvertersvc.ConverterStateFlags{
+				IsRedpandaRunning:  true,
+				DfcFSMWriteState:   dataflowcomponentfsm.OperationalStateStopped,
+				ConnectionFSMState: connectionfsm.OperationalStateStopped,
+				RedpandaFSMState:   redpandafsm.OperationalStateIdle,
+			}
+
+			fsmtest.ConfigureProtocolConverterManagerForState(mockService, converterName, protocolconverter.OperationalStateIdle)
+
+			var err error
+
+			tick, err = fsmtest.WaitForProtocolConverterManagerInstanceState(ctx, fsm.SystemSnapshot{CurrentConfig: activeCfg, Tick: tick}, manager, mockSvcRegistry,
+				converterName,
+				protocolconverter.OperationalStateIdle,
+				30,
+			)
+			Expect(err).NotTo(HaveOccurred())
+
+			fsmtest.SetupProtocolConverterServiceState(mockService, converterName, readFlowUnobservedFlags)
+
+			tick, err = fsmtest.WaitForProtocolConverterManagerInstanceState(ctx, fsm.SystemSnapshot{CurrentConfig: deletedCfg, Tick: tick}, manager, mockSvcRegistry,
+				converterName,
+				protocolconverter.OperationalStateStopping,
+				30,
+			)
+			Expect(err).NotTo(HaveOccurred())
+
+			tick, err = fsmtest.WaitForProtocolConverterManagerInstanceRemoval(ctx, fsm.SystemSnapshot{CurrentConfig: deletedCfg, Tick: tick}, manager, mockSvcRegistry,
+				instanceName,
+				30,
+			)
+			Expect(err).To(HaveOccurred())
+
+			instance, found := manager.GetInstance(instanceName)
+			Expect(found).To(BeTrue())
+			Expect(instance.GetCurrentFSMState()).To(Equal(protocolconverter.OperationalStateStopping))
+		})
+
 		It("should toggle from active/idle to stopped and back to active/idle with config changes", func() {
 			converterName := "test-toggle-converter"
 			activeCfg := fsmtest.CreateProtocolConverterTestConfig(converterName, protocolconverter.OperationalStateActive)

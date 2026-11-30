@@ -196,8 +196,8 @@ func (p *ProtocolConverterInstance) CheckForCreation(ctx context.Context, filesy
 
 // getServiceStatus gets the status of the ProtocolConverter service
 // its main purpose is to handle the edge cases where the service is not yet created or not yet running.
-func (p *ProtocolConverterInstance) getServiceStatus(ctx context.Context, services serviceregistry.Provider, snapshot fsm.SystemSnapshot) (protocolconvertersvc.ServiceInfo, error) {
-	info, err := p.service.Status(ctx, services, snapshot, p.baseFSMInstance.GetID())
+func (p *ProtocolConverterInstance) getServiceStatus(ctx context.Context, services serviceregistry.Provider, snapshot fsm.SystemSnapshot) (info protocolconvertersvc.ServiceInfo, serviceAbsent bool, err error) {
+	info, err = p.service.Status(ctx, services, snapshot, p.baseFSMInstance.GetID())
 	if err != nil {
 		// If there's an error getting the service status, we need to distinguish between cases
 		if errors.Is(err, protocolconvertersvc.ErrServiceNotExist) {
@@ -206,13 +206,13 @@ func (p *ProtocolConverterInstance) getServiceStatus(ctx context.Context, servic
 			// This will be handled in the reconcileStateTransition where the service gets created
 			if p.baseFSMInstance.GetCurrentFSMState() == internalfsm.LifecycleStateCreating ||
 				p.baseFSMInstance.GetCurrentFSMState() == internalfsm.LifecycleStateToBeCreated {
-				return protocolconvertersvc.ServiceInfo{}, protocolconvertersvc.ErrServiceNotExist
+				return protocolconvertersvc.ServiceInfo{}, false, protocolconvertersvc.ErrServiceNotExist
 			}
 
 			// Log the warning but don't treat it as a fatal error
 			p.baseFSMInstance.GetLogger().Debugf("Service not found, will be created during reconciliation")
 
-			return protocolconvertersvc.ServiceInfo{}, nil
+			return protocolconvertersvc.ServiceInfo{}, true, nil
 		}
 
 		// For other errors, log them and return
@@ -231,10 +231,10 @@ func (p *ProtocolConverterInstance) getServiceStatus(ctx context.Context, servic
 		infoWithFailedHealthChecks.StatusReason = "service status error: " + err.Error()
 
 		// return the info with healthchecks failed
-		return infoWithFailedHealthChecks, err
+		return infoWithFailedHealthChecks, false, err
 	}
 
-	return info, nil
+	return info, false, nil
 }
 
 // UpdateObservedStateOfInstance updates the observed state of the service.
@@ -300,7 +300,7 @@ func (p *ProtocolConverterInstance) UpdateObservedStateOfInstance(ctx context.Co
 
 	start := time.Now()
 
-	info, err := p.getServiceStatus(ctx, services, snapshot)
+	info, serviceAbsent, err := p.getServiceStatus(ctx, services, snapshot)
 	if err != nil {
 		return fmt.Errorf("error while getting service status: %w", err)
 	}
@@ -308,6 +308,7 @@ func (p *ProtocolConverterInstance) UpdateObservedStateOfInstance(ctx context.Co
 	metrics.ObserveReconcileTime(logger.ComponentProtocolConverterInstance, p.baseFSMInstance.GetID()+".getServiceStatus", time.Since(start))
 	// Store the raw service info
 	p.ObservedState.ServiceInfo = info
+	p.ObservedState.ServiceAbsent = serviceAbsent
 
 	// If both desired and current state are stopped, we can return immediately
 	// There wont be any logs, metrics, etc. to check
@@ -716,30 +717,35 @@ func (p *ProtocolConverterInstance) IsDataflowComponentWithProcessingActivity() 
 }
 
 // IsProtocolConverterStopped checks whether the ProtocolConverter is stopped
-// which means that connection and DFC are each stopped or no longer exist
+// which means that connection and DFC are both stopped, or that the
+// ProtocolConverter's service no longer exists
 //
 // It returns:
 //
 //	ok     – true when the ProtocolConverter is stopped, false otherwise.
 //	reason – empty when ok is true; otherwise a service‑provided explanation
 func (p *ProtocolConverterInstance) IsProtocolConverterStopped() (bool, string) {
-	connState := p.ObservedState.ServiceInfo.ConnectionFSMState
+	if p.ObservedState.ServiceAbsent {
+		return true, ""
+	}
+
+	connectionState := p.ObservedState.ServiceInfo.ConnectionFSMState
 	readState := p.ObservedState.ServiceInfo.DataflowComponentReadFSMState
 	writeState := p.ObservedState.ServiceInfo.DataflowComponentWriteFSMState
 
-	connStopped := connState == connectionfsm.OperationalStateStopped || connState == ""
-	readStopped := readState == dataflowfsm.OperationalStateStopped || readState == ""
-	writeStopped := writeState == dataflowfsm.OperationalStateStopped || writeState == ""
+	connectionStopped := connectionState == connectionfsm.OperationalStateStopped
+	readStopped := readState == dataflowfsm.OperationalStateStopped
+	writeStopped := writeState == dataflowfsm.OperationalStateStopped
 
 	writeHasConfig := p.specConfig.Config.DataflowComponentWriteServiceConfig.HasOutput()
 	writeEffectivelyStopped := writeStopped || !writeHasConfig
 
-	if connStopped && readStopped && writeEffectivelyStopped {
+	if connectionStopped && readStopped && writeEffectivelyStopped {
 		return true, ""
 	}
 
 	return false, fmt.Sprintf("connection is %s, read flow is %s, write flow is %s",
-		stateOrNotExisting(connState),
+		stateOrNotExisting(connectionState),
 		stateOrNotExisting(readState),
 		stateOrNotExisting(writeState))
 }

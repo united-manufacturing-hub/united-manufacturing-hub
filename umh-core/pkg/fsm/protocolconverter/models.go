@@ -168,6 +168,8 @@ type ProtocolConverterObservedState struct {
 
 	// ServiceInfo contains information about the ProtocolConverter service
 	ServiceInfo protocolconvertersvc.ServiceInfo
+	// ServiceAbsent is true when the last status read confirmed that the service does not exist
+	ServiceAbsent bool
 }
 
 // IsObservedState implements the ObservedState interface.
