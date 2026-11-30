@@ -29,18 +29,11 @@ type MockService struct {
 
 	// Results for each method
 	GetStatusResult *ServiceInfo
-
-	// For more complex testing scenarios
-	healthState models.HealthCategory
-	// Tracks calls to methods
-	GetStatusCalled bool
 }
 
 // NewMockService creates a new mock service instance.
 func NewMockService() *MockService {
 	return &MockService{
-		// Default to Active health
-		healthState: models.Active,
 		// Initialize with default healthy status
 		GetStatusResult: CreateDefaultContainerStatus(),
 	}
@@ -48,8 +41,6 @@ func NewMockService() *MockService {
 
 // GetStatus is a mock implementation of Service.GetStatus.
 func (m *MockService) GetStatus(ctx context.Context) (*ServiceInfo, error) {
-	m.GetStatusCalled = true
-
 	if m.GetStatusError != nil {
 		return nil, m.GetStatusError
 	}
@@ -113,22 +104,9 @@ func CreateDegradedContainerStatus() *ServiceInfo {
 // SetupMockForHealthyState configures the mock to return healthy container status.
 func (m *MockService) SetupMockForHealthyState() {
 	m.GetStatusResult = CreateDefaultContainerStatus()
-	m.healthState = models.Active
 }
 
 // SetupMockForDegradedState configures the mock to return degraded container status.
 func (m *MockService) SetupMockForDegradedState() {
 	m.GetStatusResult = CreateDegradedContainerStatus()
-	m.healthState = models.Degraded
-}
-
-// SetupMockForCriticalState is deprecated, use SetupMockForDegradedState instead
-// This is kept for backward compatibility with existing tests.
-func (m *MockService) SetupMockForCriticalState() {
-	m.SetupMockForDegradedState()
-}
-
-// SetupMockForError configures the mock to return errors.
-func (m *MockService) SetupMockForError(err error) {
-	m.GetStatusError = err
 }
