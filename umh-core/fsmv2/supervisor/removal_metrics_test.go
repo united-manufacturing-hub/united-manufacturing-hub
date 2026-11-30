@@ -27,18 +27,24 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor/metrics"
 )
 
-const stateDurationMetric = "umh_fsmv2_state_duration_seconds"
+const (
+	stateDurationMetric = "umh_fsmv2_state_duration_seconds"
 
-// stateDurationStates returns the states that have a state-duration series
-// for hierarchyPath in the default Prometheus registry.
-func stateDurationStates(hierarchyPath string) []string {
+	removalTestGauge         = "removal_test_gauge"
+	removalTestGaugeMetric   = "umh_fsmv2_worker_" + removalTestGauge
+	removalTestCounter       = "removal_test_counter"
+	removalTestCounterMetric = "umh_fsmv2_worker_" + removalTestCounter
+)
+
+// seriesLabels returns the label sets of metricName's series for hierarchyPath in the default Prometheus registry.
+func seriesLabels(metricName, hierarchyPath string) []map[string]string {
 	families, err := prometheus.DefaultGatherer.Gather()
 	ExpectWithOffset(1, err).NotTo(HaveOccurred())
 
-	var states []string
+	var matches []map[string]string
 
 	for _, family := range families {
-		if family.GetName() != stateDurationMetric {
+		if family.GetName() != metricName {
 			continue
 		}
 
@@ -49,12 +55,59 @@ func stateDurationStates(hierarchyPath string) []string {
 			}
 
 			if labels["hierarchy_path"] == hierarchyPath {
-				states = append(states, labels["state"])
+				matches = append(matches, labels)
 			}
 		}
 	}
 
+	return matches
+}
+
+// stateDurationStates returns the states that have a state-duration series
+// for hierarchyPath in the default Prometheus registry.
+func stateDurationStates(hierarchyPath string) []string {
+	var states []string
+
+	for _, labels := range seriesLabels(stateDurationMetric, hierarchyPath) {
+		states = append(states, labels["state"])
+	}
+
 	return states
+}
+
+// gaugeValues returns the values of metricName's series for hierarchyPath in the default Prometheus registry.
+func gaugeValues(metricName, hierarchyPath string) []float64 {
+	families, err := prometheus.DefaultGatherer.Gather()
+	ExpectWithOffset(1, err).NotTo(HaveOccurred())
+
+	var values []float64
+
+	for _, family := range families {
+		if family.GetName() != metricName {
+			continue
+		}
+
+		for _, metric := range family.GetMetric() {
+			for _, label := range metric.GetLabel() {
+				if label.GetName() == "hierarchy_path" && label.GetValue() == hierarchyPath {
+					values = append(values, metric.GetGauge().GetValue())
+				}
+			}
+		}
+	}
+
+	return values
+}
+
+// exportTestWorkerMetrics exports the way the collector does after it saves an observation.
+func exportTestWorkerMetrics(handle *metrics.WorkerMetricsHandle, gaugeValue float64) {
+	workerMetrics := deps.Metrics{
+		Counters: map[string]int64{removalTestCounter: 3},
+		Gauges:   map[string]float64{removalTestGauge: gaugeValue},
+	}
+	observed := fsmv2.Observation[struct{}]{}.SetWorkerMetrics(workerMetrics)
+
+	handle.Export(observed)
 }
 
 // supervisorWithState builds a supervisor whose one worker stays in state.
@@ -88,5 +141,21 @@ var _ = Describe("The state-duration metric of a worker", func() {
 		Expect(s.TestTick(context.Background())).To(Succeed())
 		Expect(s.ListWorkers()).To(BeEmpty())
 		Expect(stateDurationStates(hierarchyPath)).To(BeEmpty())
+	})
+})
+
+var _ = Describe("The worker metrics of a worker", func() {
+	It("stay with the live worker when adding the same worker again fails", func() {
+		state := &mockState{signal: fsmv2.SignalNone}
+		s := supervisorWithState(state)
+		hierarchyPath := s.GetHierarchyPath()
+		liveHandle := s.TestWorkerMetrics(mockIdentity().ID)
+		exportTestWorkerMetrics(liveHandle, 1)
+
+		Expect(s.AddWorker(mockIdentity(), &mockWorker{initialState: state})).NotTo(Succeed())
+		Expect(gaugeValues(removalTestGaugeMetric, hierarchyPath)).To(ConsistOf(1.0))
+
+		exportTestWorkerMetrics(liveHandle, 2)
+		Expect(gaugeValues(removalTestGaugeMetric, hierarchyPath)).To(ConsistOf(2.0))
 	})
 })
