@@ -9,7 +9,7 @@ and writes it to TimescaleDB. Its output is described in the
 The bridge subscribes to one data contract at its bridge location and the levels below it. The topic
 table picks the latest version of the data contract. Its topic pattern follows the rules in
 [Topic validation](../data-flows/write-flow.md#topic-validation). To store a later version, see
-[New Data Model Version Not Stored](troubleshooting/new-version-not-stored.md).
+[New Data Model Version Not Stored in the Historian](troubleshooting/historian-new-version-not-stored.md).
 
 ## Data models with a dash in the name
 

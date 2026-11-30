@@ -14,7 +14,7 @@ the tag's metadata changes. A row in `value_*` does not hold the version.
 
 A Historian bridge stores only the versions listed in its topic pattern, so a new version is stored
 once you add it to the bridge; see
-[New version not stored](troubleshooting/new-version-not-stored.md).
+[New Data Model Version Not Stored in the Historian](troubleshooting/historian-new-version-not-stored.md).
 
 ## Historian parameters
 

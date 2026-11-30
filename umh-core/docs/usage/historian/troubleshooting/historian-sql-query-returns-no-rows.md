@@ -1,4 +1,4 @@
-# SQL Query Returns No Rows
+# Historian SQL Query Returns No Rows
 
 A query from the **SQL query** tab in the Topic Browser returns no rows. The tab shows queries for
 every time-series tag, stored or not.

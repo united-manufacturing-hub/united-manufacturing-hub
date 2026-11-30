@@ -1,4 +1,4 @@
-# New Data Model Version Not Stored
+# New Data Model Version Not Stored in the Historian
 
 A new version of a data model, such as `_pump_v3`, arrives in the Unified Namespace, but the
 Historian does not store it.
