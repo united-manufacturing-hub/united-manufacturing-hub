@@ -8,7 +8,7 @@ every time-series tag, stored or not.
 - The instance has no Historian connection.
 - No Historian bridge stores the tag's data contract.
 - The bridge has not written any data yet.
-- The bridge does not read the tag, for example because the tag's version is not in its source topic.
+- The bridge does not subscribe to the tag, for example because the tag's version is not in its topic pattern.
 
 ## What to do
 

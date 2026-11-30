@@ -12,7 +12,7 @@ panel does not change when the data model gets a new version. The version is sto
 `attribute_*` row of the tag, in `attribute->>'data_contract_version'`, which is written only when
 the tag's metadata changes. A row in `value_*` does not hold the version.
 
-A Historian bridge stores only the versions listed in its source topic, so a new version is stored
+A Historian bridge stores only the versions listed in its topic pattern, so a new version is stored
 once you add it to the bridge; see
 [New version not stored](troubleshooting/new-version-not-stored.md).
 

@@ -6,7 +6,7 @@ contract and names those data contracts.
 
 ## Cause
 
-The source topic names another data contract than `data_contract_name`. This happens only after
+The topic pattern names another data contract than `data_contract_name`. This happens only after
 editing the bridge in `config.yaml` or saving it with an older Management Console. The output refuses
 these messages and does not write them to the database.
 

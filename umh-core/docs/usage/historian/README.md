@@ -107,14 +107,14 @@ and do not appear on port 8080 or in the Management Console. The output referenc
 
 ## Details for IT
 
-The connection check is one `SELECT 1` over a pooled connection. It shows that the database answers
+umh-core checks the Historian connection with one `SELECT 1` over a pooled connection. The check shows that the database answers
 and the login works, not that a bridge writes; bridge health is in the **Data Flows** list.
 Connections are reopened every five minutes, so a password changed on the server shows as an
 authentication failure within five minutes.
 
 A bridge whose write flow has the destination protocol `historian` is a Historian bridge. umh-core
-checks its health against the instance's connection, so an unreachable database degrades every
-Historian bridge on the instance.
+points its connection probe at the host and port of the Historian connection, so an unreachable
+database degrades every Historian bridge on the instance.
 
 Bridge templates read the connection through the reserved variable `{{ .historian.timescale.* }}`
 with the keys `host`, `port`, `database`, `username`, `password`, `sslmode`, `sslrootcert`, `sslcert`

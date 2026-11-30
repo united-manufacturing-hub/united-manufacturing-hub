@@ -52,8 +52,8 @@ The Historian bridge opens filled in. Check the instance and the location.
 
 <figure><img src="./images/historian-bridge-general.png" alt="The General tab of the Historian bridge" width="596"><figcaption></figcaption></figure>
 
-In the write flow, check the version: the latest is selected. If your devices publish an older
-version, select that one; the pump example publishes v1.
+In the write flow, check the version: the latest is selected. If the data in the Unified Namespace
+uses an older version, select that one; the pump example publishes v1.
 
 <figure><img src="./images/historian-bridge-topics.png" alt="The topic table of the Historian bridge with the selected data model and version" width="596"><figcaption></figcaption></figure>
 

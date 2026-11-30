@@ -1,14 +1,15 @@
 # Historian bridge
 
-A Historian bridge has only a write flow. It reads one data contract from the Unified Namespace and
-writes it into TimescaleDB. Its output is described in the
+A Historian bridge has only a write flow. It subscribes to one data contract in the Unified Namespace
+and writes it to TimescaleDB. Its output is described in the
 [Historian output reference](https://docs.umh.app/benthos-umh/output/historian).
 
-## Which topics the bridge reads
+## Which topics the bridge subscribes to
 
-The bridge reads one data contract at its location and the levels below it. The topic table picks the
-latest version of the data contract; later versions are not added on their own. The topic follows
-the rules in [Topic validation](../data-flows/write-flow.md#topic-validation).
+The bridge subscribes to one data contract at its bridge location and the levels below it. The topic
+table picks the latest version of the data contract. Its topic pattern follows the rules in
+[Topic validation](../data-flows/write-flow.md#topic-validation). To store a later version, see
+[New Data Model Version Not Stored](troubleshooting/new-version-not-stored.md).
 
 ## Data models with a dash in the name
 
@@ -20,7 +21,7 @@ of the PostgreSQL table names. Older data models can have one; new names reject 
 The fields in **Destination** are the settings of the
 [Historian output](https://docs.umh.app/benthos-umh/output/historian#configuration), which lists
 their defaults and accepted values. Two fields are read-only: **Historian Connection** comes from the
-instance's [connection](setup.md), and **Data Contract** follows the source topic.
+instance's [connection](setup.md), and **Data Contract** follows the topic pattern.
 
 ### Settings applied once
 
