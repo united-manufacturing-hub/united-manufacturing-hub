@@ -130,7 +130,7 @@ jobs:
           echo "sha=${sha}" >> "$GITHUB_OUTPUT"
           echo "Repairing PR #${NUMBER}: ${ref} @ ${sha}"
 
-      # Commit as the app's own bot user. renovate.json lists this address in
+      # Commit as the app's own bot user. renovate.json5 lists this address in
       # gitIgnoredAuthors; if the two ever disagree, Renovate treats its branch
       # as edited by a human and silently stops managing it.
       - name: Resolve the bot identity

@@ -6,6 +6,9 @@
   "includePaths": ["umh-core/**", ".github/**"],
   "enabledManagers": ["dockerfile", "gomod", "github-actions", "custom.regex"],
   "postUpdateOptions": ["gomodUpdateImportPaths"],
+  // umh-release-bot is the GitHub App that .github/workflows/renovate-vendor-sync.yml
+  // pushes as, to add the go.sum and vendor changes Renovate cannot make itself.
+  // Renovate stops updating a branch that has commits from any author not listed here.
   "gitIgnoredAuthors": ["357304046+umh-release-bot[bot]@users.noreply.github.com"],
   "minimumReleaseAge": "7 days",
   "timezone": "Europe/Berlin",
