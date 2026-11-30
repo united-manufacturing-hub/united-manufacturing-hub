@@ -1,0 +1,3 @@
+kind: fixes
+body: Bridges, stand-alone flows and stream processors whose process was already removed no longer stay in stopping after you delete them. Before, they stayed there until umh-core restarted.
+time: 2026-11-30T16:39:56.180386+01:00
