@@ -190,6 +190,45 @@ var _ = Describe("TopicBrowserManager", func() {
 			Expect(manager.GetInstances()).NotTo(HaveKey(fmt.Sprintf("topicbrowser-%s", converterName)))
 		})
 
+		It("should finish removing a deleted topic browser whose stop hangs once its benthos service is gone", func() {
+			serviceName := "topic-browser"
+			instanceName := "topicbrowser-" + serviceName
+			activeCfg := config.FullConfig{
+				Internal: config.InternalConfig{
+					TopicBrowser: fsmtest.CreateTopicBrowserTestConfig(serviceName, topicbrowser.OperationalStateActive),
+				},
+			}
+			deletedCfg := config.FullConfig{Internal: config.InternalConfig{}}
+
+			fsmtest.ConfigureTopicBrowserManagerForState(mockService, serviceName, topicbrowser.OperationalStateIdle)
+
+			var err error
+
+			tick, err = fsmtest.WaitForTopicBrowserManagerInstanceState(ctx, fsm.SystemSnapshot{CurrentConfig: activeCfg, Tick: tick}, manager, mockSvcRegistry,
+				serviceName,
+				topicbrowser.OperationalStateIdle,
+				30,
+			)
+			Expect(err).NotTo(HaveOccurred())
+
+			fsmtest.ConfigureTopicBrowserManagerForState(mockService, serviceName, topicbrowser.OperationalStateStopping)
+
+			tick, err = fsmtest.WaitForTopicBrowserManagerInstanceState(ctx, fsm.SystemSnapshot{CurrentConfig: deletedCfg, Tick: tick}, manager, mockSvcRegistry,
+				serviceName,
+				topicbrowser.OperationalStateStopping,
+				30,
+			)
+			Expect(err).NotTo(HaveOccurred())
+
+			delete(mockService.Existing, serviceName)
+
+			tick, err = fsmtest.WaitForTopicBrowserManagerInstanceRemoval(ctx, fsm.SystemSnapshot{CurrentConfig: deletedCfg, Tick: tick}, manager, mockSvcRegistry,
+				instanceName,
+				30,
+			)
+			Expect(err).NotTo(HaveOccurred())
+		})
+
 		It("should toggle from active/idle to stopped and back to active/idle with config changes", func() {
 			converterName := "topic-browser"
 			activeCfg := fsmtest.CreateTopicBrowserTestConfig(converterName, topicbrowser.OperationalStateActive)

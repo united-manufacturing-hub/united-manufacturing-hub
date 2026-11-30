@@ -272,9 +272,13 @@ func (i *TopicBrowserInstance) isTopicBrowserHealthy() (bool, string) {
 	return true, ""
 }
 
-// IsTopicBrowserBenthosStopped checks if the Topic Browser service is stopped.
+// IsTopicBrowserBenthosStopped checks if the Topic Browser service is stopped
+// or its benthos service no longer exists.
 func (i *TopicBrowserInstance) IsTopicBrowserBenthosStopped() bool {
-	return i.ObservedState.ServiceInfo.BenthosFSMState == benthosfsm.OperationalStateStopped
+	benthosState := i.ObservedState.ServiceInfo.BenthosFSMState
+	benthosServiceGone := benthosState == ""
+
+	return benthosState == benthosfsm.OperationalStateStopped || benthosServiceGone
 }
 
 // IsTopicBrowserDegraded determines if the Topic Browser should be considered degraded
