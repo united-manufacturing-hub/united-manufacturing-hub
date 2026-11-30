@@ -63,11 +63,6 @@ on:
         required: true
         type: string
 
-# Never cancel a run in flight: it may be between `git commit` and `git push`.
-concurrency:
-  group: renovate-vendor-sync-${{ github.event.pull_request.number || inputs.pr }}
-  cancel-in-progress: false
-
 jobs:
   regenerate-vendor:
     name: Regenerate vendor tree
@@ -84,6 +79,14 @@ jobs:
     runs-on: depot-ubuntu-24.04
     timeout-minutes: 30
     permissions: {}
+    # On the JOB, not the workflow. Workflow-level concurrency applies to the
+    # run, so a run whose job the `if` skips still holds the group and can
+    # cancel or queue behind a real one. Measured: adding three labels at once
+    # produced five runs, one of them cancelled. Never cancel one in flight —
+    # it may be between `git commit` and `git push`.
+    concurrency:
+      group: renovate-vendor-sync-${{ github.event.pull_request.number || inputs.pr }}
+      cancel-in-progress: false
     steps:
       - name: Generate a push token for this repository
         id: push-token
