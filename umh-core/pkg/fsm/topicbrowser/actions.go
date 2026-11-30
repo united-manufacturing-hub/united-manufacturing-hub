@@ -145,8 +145,8 @@ func (i *TopicBrowserInstance) CheckForCreation(ctx context.Context, filesystemS
 
 // getServiceStatus gets the status of the Topic Browser service
 // its main purpose is to handle the edge cases where the service is not yet created or not yet running.
-func (i *TopicBrowserInstance) getServiceStatus(ctx context.Context, services serviceregistry.Provider, snapshot fsm.SystemSnapshot) (tbsvc.ServiceInfo, error) {
-	info, err := i.service.Status(ctx, services, i.baseFSMInstance.GetID(), snapshot)
+func (i *TopicBrowserInstance) getServiceStatus(ctx context.Context, services serviceregistry.Provider, snapshot fsm.SystemSnapshot) (info tbsvc.ServiceInfo, serviceAbsent bool, err error) {
+	info, err = i.service.Status(ctx, services, i.baseFSMInstance.GetID(), snapshot)
 	if err != nil {
 		// If there's an error getting the service status, we need to distinguish between cases
 		if errors.Is(err, tbsvc.ErrServiceNotExist) {
@@ -155,13 +155,13 @@ func (i *TopicBrowserInstance) getServiceStatus(ctx context.Context, services se
 			// This will be handled in the reconcileStateTransition where the service gets created
 			if i.baseFSMInstance.GetCurrentFSMState() == internalfsm.LifecycleStateCreating ||
 				i.baseFSMInstance.GetCurrentFSMState() == internalfsm.LifecycleStateToBeCreated {
-				return tbsvc.ServiceInfo{}, tbsvc.ErrServiceNotExist
+				return tbsvc.ServiceInfo{}, false, tbsvc.ErrServiceNotExist
 			}
 
 			// Log the warning but don't treat it as a fatal error
 			i.baseFSMInstance.GetLogger().Debugf("Service not found, will be created during reconciliation")
 
-			return tbsvc.ServiceInfo{}, nil
+			return tbsvc.ServiceInfo{}, true, nil
 		}
 
 		// For other errors, log them and return
@@ -171,10 +171,10 @@ func (i *TopicBrowserInstance) getServiceStatus(ctx context.Context, services se
 		infoWithFailedHealthChecks.BenthosObservedState.ServiceInfo.BenthosStatus.HealthCheck.IsLive = false
 		infoWithFailedHealthChecks.BenthosObservedState.ServiceInfo.BenthosStatus.HealthCheck.IsReady = false
 		// return the info with healthchecks failed
-		return infoWithFailedHealthChecks, err
+		return infoWithFailedHealthChecks, false, err
 	}
 
-	return info, nil
+	return info, false, nil
 }
 
 // UpdateObservedStateOfInstance updates the observed state of the service.
@@ -199,7 +199,7 @@ func (i *TopicBrowserInstance) UpdateObservedStateOfInstance(ctx context.Context
 
 	start := time.Now()
 
-	info, err := i.getServiceStatus(ctx, services, snapshot)
+	info, serviceAbsent, err := i.getServiceStatus(ctx, services, snapshot)
 	if err != nil {
 		return fmt.Errorf("error while getting service status: %w", err)
 	}
@@ -207,6 +207,7 @@ func (i *TopicBrowserInstance) UpdateObservedStateOfInstance(ctx context.Context
 	metrics.ObserveReconcileTime(logger.ComponentTopicBrowserInstance, i.baseFSMInstance.GetID()+".getServiceStatus", time.Since(start))
 	// Store the raw service info
 	i.ObservedState.ServiceInfo = info
+	i.ObservedState.ServiceAbsent = serviceAbsent
 
 	// Fetch the actual Benthos config from the service
 	start = time.Now()
@@ -275,10 +276,11 @@ func (i *TopicBrowserInstance) isTopicBrowserHealthy() (bool, string) {
 // IsTopicBrowserBenthosStopped checks if the Topic Browser service is stopped
 // or its benthos service no longer exists.
 func (i *TopicBrowserInstance) IsTopicBrowserBenthosStopped() bool {
-	benthosState := i.ObservedState.ServiceInfo.BenthosFSMState
-	benthosServiceGone := benthosState == ""
+	if i.ObservedState.ServiceAbsent {
+		return true
+	}
 
-	return benthosState == benthosfsm.OperationalStateStopped || benthosServiceGone
+	return i.ObservedState.ServiceInfo.BenthosFSMState == benthosfsm.OperationalStateStopped
 }
 
 // IsTopicBrowserDegraded determines if the Topic Browser should be considered degraded
