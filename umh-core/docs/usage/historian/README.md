@@ -1,9 +1,11 @@
 # Historian
 
-The Historian stores the values of the Unified Namespace in TimescaleDB, a PostgreSQL database for
-time series, so you can query them with SQL and chart them in Grafana. You connect the database once
-per instance, then save each data model you want to keep. Each saved data model gets its own
-Historian bridge.
+The Historian is a plugin that saves the data of the Unified Namespace to a database, so you can
+look at past values. The database is TimescaleDB, a PostgreSQL database for time series. You can
+query the stored values with SQL and chart them in Grafana.
+
+Each instance has one Historian, connected to one database. You choose which data models to keep.
+Each data model you save gets its own Historian bridge.
 
 To set it up, follow [Use the Historian](use-the-historian.md).
 
