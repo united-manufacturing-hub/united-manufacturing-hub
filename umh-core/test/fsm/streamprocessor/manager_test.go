@@ -25,6 +25,8 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/internal/fsmtest"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm"
+	dataflowcomponentfsm "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/dataflowcomponent"
+	redpandafsm "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/redpanda"
 	spfsm "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/streamprocessor"
 	spsvc "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/streamprocessor"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/serviceregistry"
@@ -184,6 +186,51 @@ var _ = Describe("StreamProcessorManager", func() {
 			tick = newTick
 			Expect(err).NotTo(HaveOccurred())
 			Expect(manager.GetInstances()).NotTo(HaveKey("streamprocessor-" + processorName))
+		})
+
+		It("should finish removing a deleted processor whose stop hangs once its benthos service is gone", func() {
+			processorName := "test-hanging-stop"
+			instanceName := "streamprocessor-" + processorName
+			activeCfg := config.FullConfig{
+				StreamProcessor: []config.StreamProcessorConfig{
+					fsmtest.CreateStreamProcessorTestConfig(processorName, spfsm.OperationalStateActive),
+				},
+			}
+			deletedCfg := config.FullConfig{StreamProcessor: []config.StreamProcessorConfig{}}
+			hangingStopFlags := spsvc.StateFlags{
+				IsDFCRunning:      false,
+				IsRedpandaRunning: true,
+				DfcFSMReadState:   dataflowcomponentfsm.OperationalStateStopping,
+				RedpandaFSMState:  redpandafsm.OperationalStateActive,
+			}
+
+			fsmtest.ConfigureStreamProcessorManagerForState(mockService, processorName, spfsm.OperationalStateIdle)
+
+			var err error
+
+			tick, err = fsmtest.WaitForStreamProcessorManagerInstanceState(ctx, fsm.SystemSnapshot{CurrentConfig: activeCfg, Tick: tick}, manager, mockSvcRegistry,
+				processorName,
+				spfsm.OperationalStateIdle,
+				30,
+			)
+			Expect(err).NotTo(HaveOccurred())
+
+			fsmtest.SetupStreamProcessorServiceState(mockService, processorName, hangingStopFlags)
+
+			tick, err = fsmtest.WaitForStreamProcessorManagerInstanceState(ctx, fsm.SystemSnapshot{CurrentConfig: deletedCfg, Tick: tick}, manager, mockSvcRegistry,
+				processorName,
+				spfsm.OperationalStateStopping,
+				30,
+			)
+			Expect(err).NotTo(HaveOccurred())
+
+			delete(mockService.ExistingComponents, processorName)
+
+			tick, err = fsmtest.WaitForStreamProcessorManagerInstanceRemoval(ctx, fsm.SystemSnapshot{CurrentConfig: deletedCfg, Tick: tick}, manager, mockSvcRegistry,
+				instanceName,
+				30,
+			)
+			Expect(err).NotTo(HaveOccurred())
 		})
 
 		It("should toggle from active/idle to stopped and back to active/idle with config changes", func() {

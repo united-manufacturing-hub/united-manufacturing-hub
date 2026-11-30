@@ -474,7 +474,7 @@ func (i *Instance) IsDataflowComponentWithProcessingActivity() (bool, string) {
 }
 
 // IsStreamProcessorStopped checks whether the StreamProcessor is stopped
-// which means that DFC is stopped
+// which means that DFC is stopped or no longer exists
 //
 // It returns:
 //
@@ -482,13 +482,11 @@ func (i *Instance) IsDataflowComponentWithProcessingActivity() (bool, string) {
 //	reason – empty when ok is true; otherwise a service‑provided explanation
 func (i *Instance) IsStreamProcessorStopped() (bool, string) {
 	// TODO: check the write DFC as well
-	if i.ObservedState.ServiceInfo.DFCFSMState == dataflowfsm.OperationalStateStopped {
-		return true, ""
-	}
-
 	dfcState := i.ObservedState.ServiceInfo.DFCFSMState
-	if dfcState == "" {
-		dfcState = "not existing"
+	dfcGone := dfcState == ""
+
+	if dfcState == dataflowfsm.OperationalStateStopped || dfcGone {
+		return true, ""
 	}
 
 	return false, "DFC is " + dfcState
