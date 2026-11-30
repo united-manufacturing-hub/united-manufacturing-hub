@@ -269,9 +269,12 @@ func (d *DataflowComponentInstance) IsDataflowComponentBenthosRunning() bool {
 }
 
 // IsDataflowComponentBenthosStopped reports true when the Benthos FSM state is
-// benthosfsm.OperationalStateStopped.
+// benthosfsm.OperationalStateStopped or the benthos service no longer exists.
 func (d *DataflowComponentInstance) IsDataflowComponentBenthosStopped() bool {
-	return d.ObservedState.ServiceInfo.BenthosFSMState == benthosfsm.OperationalStateStopped
+	benthosState := d.ObservedState.ServiceInfo.BenthosFSMState
+	benthosServiceGone := benthosState == ""
+
+	return benthosState == benthosfsm.OperationalStateStopped || benthosServiceGone
 }
 
 // IsDataflowComponentDegraded reports true when the Benthos FSM is already in

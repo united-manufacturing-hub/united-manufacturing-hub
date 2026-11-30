@@ -186,6 +186,43 @@ var _ = Describe("DataflowComponentManager", func() {
 
 		})
 
+		It("should finish removing a deleted flow whose stop hangs once its benthos service is gone", func() {
+			serviceName := "test-hanging-stop"
+			instanceName := "dataflow-" + serviceName
+			activeCfg := config.FullConfig{
+				DataFlow: []config.DataFlowComponentConfig{
+					fsmtest.CreateDataflowComponentTestConfig(serviceName, dataflowcomponent.OperationalStateActive),
+				},
+			}
+			deletedCfg := config.FullConfig{DataFlow: []config.DataFlowComponentConfig{}}
+
+			fsmtest.ConfigureDataflowComponentManagerForState(mockService, serviceName, dataflowcomponent.OperationalStateIdle)
+
+			var err error
+
+			tick, err = fsmtest.WaitForDataflowComponentManagerInstanceState(ctx, fsm.SystemSnapshot{
+				CurrentConfig: activeCfg,
+				Tick:          tick,
+			}, manager, mockSvcRegistry, serviceName, dataflowcomponent.OperationalStateIdle, 20)
+			Expect(err).NotTo(HaveOccurred())
+
+			fsmtest.ConfigureDataflowComponentManagerForState(mockService, serviceName, dataflowcomponent.OperationalStateStopping)
+
+			tick, err = fsmtest.WaitForDataflowComponentManagerInstanceState(ctx, fsm.SystemSnapshot{
+				CurrentConfig: deletedCfg,
+				Tick:          tick,
+			}, manager, mockSvcRegistry, serviceName, dataflowcomponent.OperationalStateStopping, 20)
+			Expect(err).NotTo(HaveOccurred())
+
+			delete(mockService.ExistingComponents, serviceName)
+
+			tick, err = fsmtest.WaitForDataflowComponentManagerInstanceRemoval(ctx, fsm.SystemSnapshot{
+				CurrentConfig: deletedCfg,
+				Tick:          tick,
+			}, manager, mockSvcRegistry, instanceName, 20)
+			Expect(err).NotTo(HaveOccurred())
+		})
+
 		It("should toggle from active/idle to stopped and back to active/idle with config changes", func() {
 			componentName := "test-toggle-component"
 			activeCfg := fsmtest.CreateDataflowComponentTestConfig(componentName, dataflowcomponent.OperationalStateActive)
