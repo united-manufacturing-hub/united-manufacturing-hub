@@ -132,7 +132,7 @@ A data contract belongs to one of three categories:
 | Category | Contracts | Validated | Payloads |
 |---|---|---|---|
 | User-defined, a product feature | A contract of a data model, such as `_pump_v1` | Yes | Time-series |
-| Built-in, a supported path | `_raw` and `_historian` | No | Any, time-series or relational. The [Historian](../historian/save-to-historian.md) stores only time-series data and drops the rest. |
+| Built-in, a supported path | `_raw` and `_historian` | No | Any, time-series or relational. The [Historian](../historian/README.md) stores only time-series data and drops the rest. |
 | Not declared, a provisional path | A contract that is not declared under `dataContracts:` in `config.yaml`, such as `_mes_order` | No | Any |
 
 Which flows accept which category:
