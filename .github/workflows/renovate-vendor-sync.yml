@@ -94,6 +94,8 @@ jobs:
         with:
           app-id: ${{ secrets.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: read
 
       - name: Generate a read token for the Management Console module
         id: mc-token
@@ -111,8 +113,19 @@ jobs:
           NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
         run: |
           set -euo pipefail
-          ref=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${NUMBER}" --jq .head.ref)
-          sha=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${NUMBER}" --jq .head.sha)
+          read -r ref sha head_repo < <(
+            gh api "repos/${GITHUB_REPOSITORY}/pulls/${NUMBER}" \
+              --jq '[.head.ref, .head.sha, .head.repo.full_name] | @tsv'
+          )
+          # workflow_dispatch bypasses the job's `if` gate entirely, so this is
+          # the only thing stopping a dispatch against a FORK pull request.
+          # That would run the fork's Makefile under `make vet` on a runner
+          # holding both tokens, and would push the fork's branch name into
+          # THIS repository rather than repairing the fork's pull request.
+          if [ "${head_repo}" != "${GITHUB_REPOSITORY}" ]; then
+            echo "::error::PR #${NUMBER} head is ${head_repo}, not ${GITHUB_REPOSITORY}; refusing"
+            exit 1
+          fi
           echo "ref=${ref}" >> "$GITHUB_OUTPUT"
           echo "sha=${sha}" >> "$GITHUB_OUTPUT"
           echo "Repairing PR #${NUMBER}: ${ref} @ ${sha}"
@@ -137,7 +150,11 @@ jobs:
           # Not sparse: the regeneration rewrites the whole vendor tree.
           ref: ${{ steps.target.outputs.sha }}
           token: ${{ steps.push-token.outputs.token }}
-          persist-credentials: true
+          # false, matching all 25 other checkouts in this repository. actions/
+          # checkout drops the auth header when this step ends, so the token is
+          # gone before `make vet` below runs the PULL REQUEST'S OWN Makefile.
+          # The push step re-supplies it, scoped to itself, after make vet.
+          persist-credentials: false
 
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
         with:
@@ -168,8 +185,12 @@ jobs:
 
           # Identical to `make update-go-dependencies` without its `go get -u`:
           # Renovate has already moved the version pins in go.mod.
-          go mod tidy
+          # fsmv2 first, then root: go.mod line 141 replaces the fsmv2 module
+          # with ./fsmv2, so the root module's resolution reads fsmv2/go.mod.
+          # Tidying root first computes it against a stale fsmv2. This is the
+          # order make update-go-dependencies uses (Makefile:520-521).
           ( cd fsmv2 && go mod tidy )
+          go mod tidy
           go work vendor
           rm -rf vendor/github.com/united-manufacturing-hub/ManagementConsole
 
@@ -197,19 +218,28 @@ jobs:
         working-directory: ./umh-core
         env:
           HEAD_REF: ${{ steps.target.outputs.ref }}
+          PUSH_TOKEN: ${{ steps.push-token.outputs.token }}
         run: |
           set -euo pipefail
 
-          if git diff --quiet -- go.mod go.sum go.work.sum vendor/ fsmv2/go.mod fsmv2/go.sum; then
+          if git diff --quiet -- go.mod go.sum go.work go.work.sum vendor/ fsmv2/go.mod fsmv2/go.sum; then
             echo "Vendor tree already consistent - nothing to push."
             exit 0
           fi
+
+          # Scoped to this step, so no pull-request-controlled code ever sees it.
+          # Masked because GitHub masks the secret but not this base64 of it.
+          auth="$(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 | tr -d '\n')"
+          echo "::add-mask::${auth}"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="http.https://github.com/${GITHUB_REPOSITORY}.extraheader"
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth}"
 
           git config user.name  "${{ steps.bot.outputs.name }}"
           git config user.email "${{ steps.bot.outputs.email }}"
           # Stage only the paths the regeneration owns. The private source is
           # gitignored and the guard above proved it is absent.
-          git add go.mod go.sum go.work.sum vendor/ fsmv2/go.mod fsmv2/go.sum
+          git add go.mod go.sum go.work go.work.sum vendor/ fsmv2/go.mod fsmv2/go.sum
 
           # The last line of defence, and the only one that inspects what is
           # actually about to be committed. The earlier guards test the working
