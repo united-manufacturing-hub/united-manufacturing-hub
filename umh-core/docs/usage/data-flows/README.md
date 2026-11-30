@@ -75,7 +75,7 @@ umh-core runs these checks on the Benthos process of each flow, in this order, a
 5. **Processor errors**: the processors of the flow have counted no error.
 6. **Health checks**: Benthos reports itself live and ready, for at least 5 seconds.
 
-A new flow must pass the same checks before it leaves its starting state.
+A new flow must pass the same checks before it leaves its starting state. If a check that it already passed fails again during the start, the reason begins with `start failed:`, and the checks begin again from the first. The flow stays in its starting state while this happens.
 
 A bridge and a stream processor check their other parts before their flows. A bridge checks, in this order, whether its parts disagree, its connection, Redpanda and then its flows. A stream processor checks whether its parts disagree, Redpanda and then its internal flow. The state shows the first cause found. A bridge whose read flow and write flow both fail shows the reason of the read flow.
 

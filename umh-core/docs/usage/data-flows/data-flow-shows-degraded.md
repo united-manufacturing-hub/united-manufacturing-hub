@@ -26,7 +26,7 @@ The reason names the first check that failed. [The checks on a flow](README.md#t
 
 A bridge in `degraded_dfc` can also show the error of its write flow's configuration instead of one of these reasons. umh-core rejected that configuration, and the read flow keeps running. Fix the write flow's configuration.
 
-A flow that has not passed these checks yet stays in its starting state. Its reason names the check it waits for, such as `waiting for service to remain running: uptime 4 s (< 10 s threshold)`.
+A flow that has not passed these checks yet stays in its starting state. While it waits, its reason names the check it waits for, such as `waiting for service to remain running: uptime 4 s (< 10 s threshold)`. If a check that already passed fails again before the flow has started, the reason begins with `start failed:` and names that check, and the checks begin again from the first.
 
 ## What to do
 
@@ -34,4 +34,4 @@ A flow that has not passed these checks yet stays in its starting state. Its rea
 2. If the reason quotes a log line, find it in the flow's log and fix what it names. A stream processor's internal flow logs to `/data/logs/benthos-dataflow-dfc-streamprocessor-<name>/current` in the container. Look there for lines from the last 10 minutes.
 3. If the reason counts errors, open the flow's **Metrics**. For a stand-alone flow and a read flow, it shows the errors of the input, the processors and the output, so you can see which part counted them. For a stream processor, look at the errors of the processors and the output. The flow's log usually shows the error behind the count. For a stand-alone flow, [`debug_level: true`](stand-alone-flow.md#enable-debug-logging) logs more detail.
 4. Fix the configuration or the external system. Saving the changed configuration restarts the flow's Benthos process and resets its counts. If you fixed something outside the flow, stop and start the data flow to reset them.
-5. Watch the status. If the data flow goes back to degraded, the cause is still there, and the new count shows how many errors happened since the restart.
+5. Watch the status. If the data flow goes back to degraded, at least one error happened after the restart. The new count shows how many errors happened since the restart.
