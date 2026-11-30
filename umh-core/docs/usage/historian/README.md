@@ -98,7 +98,43 @@ umh_fsmv2_state_duration_seconds{hierarchy_path=~".*\\(historian-timescale\\)", 
 A rising `umh_fsmv2_state_transitions_total` for this path means the connection keeps dropping. Both
 series are defined in
 [`fsmv2/supervisor/metrics/metrics.go`](https://github.com/united-manufacturing-hub/united-manufacturing-hub/blob/staging/umh-core/fsmv2/supervisor/metrics/metrics.go).
+The database size and the job counts also appear as the metrics in
+[Database figures](#database-figures); the job details appear only in the Management Console.
 Historian bridges report like any other bridge; see [Bridges: Metrics](../data-flows/bridges.md#metrics).
+
+### Database figures
+
+The same check also exports the figures the Management Console shows for the Historian. The figures
+read from the database refresh once a minute, the database size every 15 minutes. A figure is
+current only while its ready series is 1. While the database cannot be read, the figures keep their
+last value, and the ready series stays 0 until the next read succeeds. A ready series can also be 0
+for one check while a due figure is read again. All series disappear when you remove the
+`historian:` section.
+
+| Name | Type | Reports |
+|---|---|---|
+| `umh_fsmv2_worker_historian_reachable` | gauge | 1 while TimescaleDB answers. 0 while it does not, and also when umh-core cannot build a connection from the `historian:` section, for example because of an invalid `sslmode`. |
+| `umh_fsmv2_worker_historian_auth_valid` | gauge | 1 while TimescaleDB accepts the credentials and the database name. |
+| `umh_fsmv2_worker_historian_auth_invalid` | gauge | 1 while TimescaleDB rejects the credentials or the database name. |
+| `umh_fsmv2_worker_historian_auth_unknown` | gauge | 1 while the credentials could not be checked, for example because TimescaleDB does not answer. |
+| `umh_fsmv2_worker_historian_query_latency_seconds` | gauge | Duration of the test query the check sends to TimescaleDB, in seconds. Current only while `umh_fsmv2_worker_historian_auth_valid` is 1. |
+| `umh_fsmv2_worker_historian_summary_ready` | gauge | 1 while the next four series are current. |
+| `umh_fsmv2_worker_historian_occupied_disk_bytes` | gauge | Disk space of the Historian tables, in bytes. |
+| `umh_fsmv2_worker_historian_data_span_seconds` | gauge | Seconds between the oldest and the newest stored value. |
+| `umh_fsmv2_worker_historian_jobs` | gauge | Background jobs on the Historian tables, such as compression and retention jobs. |
+| `umh_fsmv2_worker_historian_failed_jobs` | gauge | Background jobs whose last run failed. |
+| `umh_fsmv2_worker_historian_database_size_ready` | gauge | 1 while `umh_fsmv2_worker_historian_database_occupied_disk_bytes` is current. |
+| `umh_fsmv2_worker_historian_database_occupied_disk_bytes` | gauge | Disk space of the whole database, in bytes. |
+
+This alert fires when a background job on the Historian tables failed its last run, for example a
+compression or retention job:
+
+```promql
+umh_fsmv2_worker_historian_failed_jobs > 0 and umh_fsmv2_worker_historian_summary_ready == 1
+```
+
+The series are defined in
+[`pkg/fsmv2/historian/metrics.go`](https://github.com/united-manufacturing-hub/united-manufacturing-hub/blob/staging/umh-core/pkg/fsmv2/historian/metrics.go).
 
 ### Historian output counters
 
