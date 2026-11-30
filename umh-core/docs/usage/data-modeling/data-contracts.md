@@ -131,25 +131,37 @@ dataContracts:
 
 ## Time-series and relational data
 
-Data contracts are supported for time-series data, where each tag holds one value, such as a temperature. Data contracts for relational data, such as a production order with several fields in one message, are not supported yet. [Payload Formats](../unified-namespace/payload-formats.md) explains both formats.
+Time-series data holds one value per message, such as a temperature. Relational data holds one record with several fields per message, such as a production order. [Payload Formats](../unified-namespace/payload-formats.md) explains both formats.
 
-| Data contract | Data | Validated | A write flow can subscribe to it |
+Data contracts are supported for time-series data. Data contracts for relational data are not fully supported yet, and the Management Console creates only time-series data models. Use the built-in `_raw` contract for relational data. It holds relational data but does not validate it.
+
+A data contract belongs to one of three categories. [Product Features and Supported Paths](../../reference/supported-paths.md) explains the levels in the first column.
+
+| Category | Contracts | Validated | Payloads |
 |---|---|---|---|
-| A contract of a data model, such as `_pump_v1` | Time-series | Yes | Yes |
-| `_raw` | Any JSON object, time-series or relational | No | Yes |
-| A contract not declared under `dataContracts:`, such as `_mes_order` | Any | No | No |
+| User-defined, a product feature | A contract of a data model, such as `_pump_v1` | Yes | Time-series |
+| Built-in, a supported path | `_raw` and `_historian` | No | Any, time-series or relational. The [Historian](../historian/save-to-historian.md) stores only time-series data and drops the rest. |
+| Not declared, a provisional path | A contract that is not declared under `dataContracts:` in `config.yaml`, such as `_mes_order` | No | Any |
+
+Which flows accept which category:
+
+| Flow | User-defined | Built-in | Not declared |
+|---|---|---|---|
+| Read flow | Yes | Yes | Only in `config.yaml`. The Management Console does not offer it. |
+| [Write flow](../data-flows/write-flow.md) | Yes | Yes | No, unless the [emergency setting](../data-flows/write-flow-topics-rejected.md#emergency-setting-bypass-write-flow-validation) is on |
+| [Stand-alone flow](../data-flows/stand-alone-flow.md) | Yes | Yes | Yes. The Management Console asks for confirmation when it detects the contract name. |
 
 ### Relational data in `_raw`
 
-The supported path for relational data is the built-in `_raw` contract. `_raw` accepts any JSON object and does not validate it. A read flow or a stand-alone flow publishes the records in `_raw`, for example at `umh.v1.acme.cologne.packaging._raw.mes.order`.
+The [supported path](../../reference/supported-paths.md) for relational data is the built-in `_raw` contract. `_raw` accepts any payload and does not validate it. A read flow or a stand-alone flow publishes the records in `_raw`, for example at `umh.v1.acme.cologne.packaging._raw.mes.order`.
 
 Because nothing validates the data in `_raw`, every consumer checks the fields it needs. A [write flow](../data-flows/write-flow.md#relational-data) does this in **Processing**.
 
 ### Contracts that are not declared
 
-A stand-alone flow can publish relational data with a data contract that is not declared under `dataContracts:` in `config.yaml`, such as `_mes_order`. This is a provisional path. UMH Core publishes these messages without validation.
+A stand-alone flow can publish relational data with a data contract that is not declared under `dataContracts:`, such as `_mes_order`. This is a [provisional path](../../reference/supported-paths.md). UMH Core publishes these messages without validation.
 
-A write flow cannot subscribe to such a contract. The Management Console does not offer it on the **UMH Topics** card, and [topic validation](../data-flows/write-flow.md#topic-validation) rejects a topic pattern that names it. To write this data to an external system, publish it in `_raw` as well.
+A write flow cannot subscribe to such a contract. The Management Console does not offer it on the **UMH Topics** card, and [topic validation](../data-flows/write-flow.md#topic-validation) rejects a topic pattern that names it. Move such setups to `_raw`.
 
 ## Examples
 

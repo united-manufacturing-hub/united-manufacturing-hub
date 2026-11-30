@@ -26,7 +26,7 @@ A write flow has three parts. Each part is a card on the **Write Flow** tab of t
 
 1. **UMH Topics**: the topic patterns the write flow subscribes to. A topic pattern is a regular expression that matches one or more UNS topics. Each topic pattern is [validated](#topic-validation).
 2. **Processing**: JavaScript that runs on every message before it is written.
-3. **Destination**: the settings of the external system the message is written to, such as the URL of an HTTP API.
+3. **Destination**: the settings of the external system the message is written to, such as the URL of an HTTP API. See [Destination](#destination).
 
 In this example, a bridge's read flow publishes pump data into the UNS. Its write flow subscribes to that data and writes it to an MES:
 
@@ -58,7 +58,13 @@ The bridge's overview page has a **Write Flow** card. It shows the health of the
 
 When a topic pattern breaks the [topic rules](#topic-validation), the write flow does not start and the bridge shows as degraded. Its status starts with "flow degraded:", or with "connection degraded:" while the connection is down. The connection and the read flow keep running. [Write Flow Topics Rejected](write-flow-topics-rejected.md) explains the messages and how to fix them.
 
-## What happens when a write fails
+## Destination
+
+The **Destination** card stands for the output of the write flow, the part that writes each message to the external system. The output is a Redpanda Connect output, such as `http_client`. `destination.protocol` names it, and the card holds its settings: in **Visual** mode as fields for some protocols, in **Code** mode as YAML. The protocol name on the card links to the documentation of the output.
+
+The output does the write, so it also decides what happens when a write fails: whether it retries, when it acknowledges a message, and whether failed messages are kept.
+
+### What happens when a write fails
 
 When a write fails for good, the write flow drops the message and goes on with the next one. UMH Core keeps no copy, so you cannot inspect or resend it.
 
@@ -67,7 +73,7 @@ Two terms describe this:
 - An **acknowledgement** tells the UNS that the write flow has handled a message, so the message is not delivered again.
 - A **dead-letter queue** holds the messages that could not be written, so you can inspect or replay them instead of losing them.
 
-UMH Core adds no retry and no dead-letter queue of its own. What happens on a failed write depends on the output, the part of the write flow that writes to the external system. The **Destination** card links to its documentation.
+UMH Core adds no retry and no dead-letter queue of its own:
 
 - Whether and how often the output retries a failed write is described in its documentation.
 - When the output gives up, it does not acknowledge the message. The write flow goes on with the next messages. The failed message arrives again only if the write flow restarts before a later message is written.
@@ -118,7 +124,7 @@ A new version of a data contract does not reach the write flow on its own. Add t
 
 ## Relational data
 
-A write flow subscribes to relational data, such as production orders, in the built-in `_raw` contract. [Data Contracts: Time-series and relational data](../data-modeling/data-contracts.md#time-series-and-relational-data) explains why, and which contracts a write flow cannot subscribe to.
+A write flow subscribes to relational data, such as production orders, in the built-in `_raw` contract, a [supported path](../../reference/supported-paths.md). [Data Contracts: Time-series and relational data](../data-modeling/data-contracts.md#time-series-and-relational-data) explains why, and which contracts a write flow cannot subscribe to.
 
 This topic pattern subscribes to the production orders at the bridge location:
 

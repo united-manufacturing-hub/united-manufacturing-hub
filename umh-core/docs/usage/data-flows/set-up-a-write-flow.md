@@ -76,7 +76,7 @@ return msg;
 
 ## Step 5: Set the Destination
 
-The **Destination** card holds the settings of the external system you write to, for example the URL and method of an HTTP request. Its fields depend on the protocol. The protocol name on the card links to its documentation.
+The **Destination** card holds the settings of the external system you write to, for example the URL and method of an HTTP request. Its fields depend on the protocol. The protocol name on the card links to its documentation. [Destination](write-flow.md#destination) explains what the card stands for and what happens when a write fails.
 
 Enter the settings of your test system.
 

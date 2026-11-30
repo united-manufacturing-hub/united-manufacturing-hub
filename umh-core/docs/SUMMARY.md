@@ -86,6 +86,7 @@
 * [Reference](reference/README.md)
   * [Configuration Reference](reference/configuration-reference.md)
   * [Data Model Type Definitions](reference/data-model-type-definitions.md)
+  * [Product Features and Supported Paths](reference/supported-paths.md)
   * [Container Layout](reference/container-layout.md)
   * [State Machines](reference/state-machines.md)
   * [Environment Variables](reference/environment-variables.md)
