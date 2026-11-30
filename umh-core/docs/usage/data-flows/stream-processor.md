@@ -13,22 +13,9 @@ Use stream processors for:
 - Reducing data volume for cloud transmission
 
 Use bridges instead for:
-- Reading from PLCs and other external systems and publishing to the UNS
+- Reading from PLCs and other external systems and publishing to the [Unified Namespace](../unified-namespace/README.md) (UNS)
 - Mapping one external system's addresses to a data model
 - Writing to external systems
-
-## UI Capabilities
-
-| Action | Available | Notes |
-|--------|-----------|-------|
-| Create processors | ✅ | Visual configuration with topic browser |
-| Select source topics | ✅ | Browse and multi-select |
-| Map to model fields | ✅ | Expression-based mapping |
-| View processors | ✅ | Listed in Stream tab |
-| Monitor throughput | ✅ | Real-time message rates |
-| Edit processors | ✅ | Modify configuration |
-| Delete processors | ✅ | Remove when not needed |
-| Code mode | ✅ | Direct YAML editing |
 
 ## Creating a Stream Processor
 
@@ -55,9 +42,11 @@ Select source topics and they'll automatically get variable names:
 
 - Browse available topics in your UNS
 - Select multiple sources with checkboxes
-- Variables auto-generated (e.g., `_10` for first topic, `_10_2` for second)
+- Each variable is named after the last part of its topic, for example `temperature` for a topic ending in `temperature`
 - Use "Show Selected Only" to filter view
 - Copy variable names for use in expressions
+
+Each variable name stands for one selected topic, and the expressions in the next step refer to a source by that name. In Code Mode you can give the sources your own names instead; the examples in the [Stream Processors guide](../data-modeling/stream-processors.md) use names like `cnc1`.
 
 ### Step 3: Expression Mapping
 
@@ -67,8 +56,8 @@ Map source variables to model fields using expressions:
 
 - Each field in your data model appears on the right
 - Enter expressions using the source variables
-- Simple passthrough: `source_alias`
-- Calculations: `_10 + _10_2` or more complex formulas
+- Simple passthrough: the variable's name, for example `temperature`
+- Calculations: `temperature * 1.8 + 32` or more complex formulas
 - The expressions support standard mathematical operations
 
 ### Step 4: Code Mode (Advanced)
@@ -84,9 +73,9 @@ The UI automatically generates YAML with:
 
 You can switch between UI and Code Mode anytime to fine-tune configurations.
 
-**For detailed configuration instructions**, see the comprehensive [Stream Processors guide](../data-modeling/stream-processors.md) in Data Modeling.
+**For detailed configuration instructions**, see the [Stream Processors guide](../data-modeling/stream-processors.md) in Data Modeling.
 
-## How It Works
+## How a Stream Processor Works
 
 Stream processors subscribe to several UNS topics and publish to a single model-based topic:
 
@@ -98,11 +87,6 @@ flowchart LR
 Example: Combining temperature and pressure from different sensors into a pump model:
 - Input: `enterprise.site._raw.temp_sensor_1`, `enterprise.site._raw.pressure_gauge_2`  
 - Output: `enterprise.site._pump_v1` with calculated efficiency
-
-The system handles:
-- Consumer group management for offset tracking
-- Dependency-based processing (waits for all required inputs)
-- Guaranteed output structure via data models
 
 ## Configuration (YAML)
 
@@ -118,8 +102,8 @@ streamProcessor:
           name: pump
           version: v1
         sources:
-          inlet_temp: enterprise.site._raw.inlet_temp
-          outlet_temp: enterprise.site._raw.outlet_temp
+          inlet_temp: "{{ .location_path }}._raw.inlet_temp"
+          outlet_temp: "{{ .location_path }}._raw.outlet_temp"
         mapping:
           efficiency: "(outlet_temp - inlet_temp) / inlet_temp * 100"
 ```
@@ -129,6 +113,8 @@ See the [Stream Processors configuration guide](../data-modeling/stream-processo
 **Environment variables:** `USE_FSMV2_BENTHOS_METRICS` (default `false`) turns on the early-access metric check that [Data Flows Show Degraded](data-flows-show-degraded.md) describes. Set it on the `docker run` command, for example `-e USE_FSMV2_BENTHOS_METRICS=true`. A change needs a new container, because `docker restart` keeps the old environment. [Environment Variables](../../reference/environment-variables.md) lists the values it accepts.
 
 ## Key Differences from Other Data Flows
+
+The table below sets stream processors apart from the other two data flow types: what each is for, where it reads from and where it writes.
 
 | Data Flow Type | Purpose | Input Source | Output |
 |----------------|---------|--------------|--------|
@@ -148,7 +134,7 @@ Stream processors run on FSMv1 and use the standard [FSMv1 metrics](../instances
 | The internal flow that runs it | `dataflow_component_instance` | `dfc-streamprocessor-oee-rollup` |
 | The Benthos process of that flow | `benthos_instance` | `dataflow-dfc-streamprocessor-oee-rollup` |
 
-To alert when a stream processor has not been active for 5 minutes, use this rule with `for: 5m`. In Prometheus, write `exported_instance` for `instance`, or keep `instance` if the scrape job sets `honor_labels: true`:
+To alert on a stream processor that is not active, idle or stopped, use this rule with `for: 5m`. In Prometheus, write `exported_instance` for `instance`, or keep `instance` if the scrape job sets `honor_labels: true`:
 
 ```promql
 umh_core_service_current_state{component="stream_processor_instance"} != 3 != 4 != 0
@@ -156,12 +142,10 @@ umh_core_service_current_state{component="stream_processor_instance"} != 3 != 4 
 
 The rule does not fire for a stream processor that is stopped (0) or idle (4). A stopped one is one you stopped on purpose, and an idle one has no data to process.
 
-When you delete a stream processor, umh-core keeps its last state series at -1 until the container restarts, so the rule keeps firing for it. Exclude the deleted name, for example by adding `exported_instance!="<deleted stream processor>"` to the selector, or restart the container.
+When you delete a stream processor, umh-core keeps its last state series at -1 until the instance restarts, so the rule keeps firing for it. Exclude the deleted name, for example by adding `exported_instance!="<deleted stream processor>"` to the selector, or [restart the instance](../../production/deployment/restart-an-instance.md), which interrupts this instance's collection.
 
 The definitions are in [`pkg/metrics/metrics.go`](https://github.com/united-manufacturing-hub/united-manufacturing-hub/blob/staging/umh-core/pkg/metrics/metrics.go).
 
-## Learn More
+## Next Steps
 
-For comprehensive stream processor configuration and examples, see the [Stream Processors guide](../data-modeling/stream-processors.md) in Data Modeling documentation.
-
-When a stream processor shows degraded, [Data Flows Show Degraded](data-flows-show-degraded.md) explains the reason.
+- Read [Data Flows Show Degraded](data-flows-show-degraded.md) when a stream processor shows degraded

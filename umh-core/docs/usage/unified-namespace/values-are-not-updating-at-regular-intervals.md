@@ -11,7 +11,7 @@ Select the topic and watch the age beside its current value for a minute.
 
 ## Check how often the source publishes
 
-The Topic Browser can only show values that reach the Unified Namespace. How often that happens depends on the bridge or stream processor that produces the topic, which the **Bridge** or **Stream** row of the selected topic names. If neither row shows, the **Headers** of the **Details** tab name what produced it.
+The Topic Browser can only show values that reach the Unified Namespace. How often that happens depends on the bridge or stream processor that produces the topic, which the **Bridge** or **Stream** row of the selected topic names. If neither row shows, the **Metadata** of the **Details** tab names what produced it.
 
 A source can publish less often than you expect for one of these reasons:
 
