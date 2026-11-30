@@ -28,7 +28,7 @@ Example: 2,000 analog values per second need about 400 GB for one year, plus abo
 
 ## Set retention
 
-By default the Historian deletes nothing, so its disk grows until it is full. To delete old values, set a retention in the [Historian bridge](bridge.md#settings-applied-once). The retention applies only before the bridge writes its first value.
+By default the Historian deletes nothing, so its disk grows until it is full. To delete old values, set **Retention** in the [Historian bridge](bridge.md#settings-applied-once). It applies only to tables that hold no data yet. If another bridge already stores the data contract, its tables have data; add the retention policy in the database as in [When a policy is added later](how-the-historian-stores-data.md#when-a-policy-is-added-later).
 
 ## Reduce the volume
 

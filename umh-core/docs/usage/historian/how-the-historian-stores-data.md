@@ -1,7 +1,7 @@
 # How the Historian stores data
 
-This page explains how data contract versions map to tables, why the Historian parameters are applied
-once, and which values lose precision.
+This page explains how data contract versions map to tables, when the Historian parameters are
+applied, and which values lose precision.
 
 ## Versions share one set of tables
 
@@ -19,8 +19,10 @@ once you add it to the bridge; see
 ## Historian parameters
 
 Four parameters decide how the Historian keeps data: **Value Chunk Interval**, **Attribute Chunk
-Interval**, **Compress After** and **Retention**, in the Advanced Settings of a Historian bridge. All
-four are applied once, when the bridge creates its tables.
+Interval**, **Compress After** and **Retention**, in the Advanced Settings of a Historian bridge. The
+two chunk intervals are set when the bridge creates its tables. **Compress After** and **Retention**
+are policies on each table, which the bridge adds when it starts and the table has none; **Retention**
+only while the table holds no data.
 
 ### What the parameters control
 
@@ -28,23 +30,27 @@ TimescaleDB stores a table in chunks, each covering one time range; the chunk in
 width. TimescaleDB compresses a chunk once all its rows are older than **Compress After**, and deletes
 it once all its rows are older than **Retention**.
 
-### Applied once, when the tables are created
+### Never changed once set
 
 The parameters belong to the tables, not to the bridge. If every config edit rewrote them, an
 unrelated edit could change how production history is compressed or delete it. The Historian
-therefore sets them when it creates a data contract's tables and leaves them alone afterwards. The
-first bridge of a data contract sets them for every later one.
+therefore never changes a chunk interval or a policy that a table already has. The first bridge of
+a data contract sets them for every later one.
 
 If the configured value differs from the database, the bridge logs a warning and keeps the database
 value. The [Monitor page](README.md#monitor-page) shows the values in use. To change a parameter
 after the tables exist, change it in the database; see
 [Changing compression or retention](https://docs.umh.app/benthos-umh/output/historian#changing-compression-or-retention).
 
-### Retention applies only to an empty table
+### When a policy is added later
 
-Applied to a table with data, a retention would delete every older chunk at once. The Historian
-therefore applies it only to a table that holds no data yet. To add a retention later, run the
-statement from the bridge's warning in the database.
+- **Compress After** is added to every table without a compression policy, also to a table that
+  holds data. A compression policy removed in the database comes back when the bridge next starts.
+- **Retention** is added only to a table that has no retention policy and holds no data yet, because
+  on a table with data it would delete every older chunk at once. A retention policy removed from an
+  empty table comes back when the bridge next starts.
+
+To add a retention policy to a table with data, run the statement from the bridge's warning in the database.
 
 ## Precision and datatypes
 

@@ -17,6 +17,9 @@ page lists what the database needs and the fields of the connection form.
   GRANT CREATE, CONNECT ON DATABASE umh TO umh_owner;
   ```
 
+  If the database already has a `umh` schema, use the role that owns it. A role that cannot write to
+  its tables fails when the bridge starts.
+
 The [Recommended UMH Stack](../../production/deployment/docker-compose/additional-services/recommended-umh-stack.md),
 called Getting Started Stack in the Management Console, meets these requirements and uses the
 `postgres` user. To add only the database to a running instance, see

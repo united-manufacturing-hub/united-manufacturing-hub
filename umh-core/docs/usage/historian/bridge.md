@@ -27,12 +27,18 @@ instance's [connection](setup.md), and **Data Contract** follows the topic patte
 
 ### Settings applied once
 
-**Compress After**, **Retention** and the two chunk intervals apply only when the bridge creates its
-tables, and are read-only after that. Before the first deployment, Advanced Settings shows **Table
-settings apply once**; afterwards it shows **Table settings are fixed**. See
+**Compress After**, **Retention** and the two chunk intervals are read-only after the first
+deployment. Before it, Advanced Settings shows **Table settings apply once**; afterwards it shows
+**Table settings are fixed**. The chunk intervals take effect when the bridge creates its tables.
+**Compress After** and **Retention** take effect on a table that has no such policy yet, and
+**Retention** only while the table holds no data. See
 [Historian parameters](how-the-historian-stores-data.md#historian-parameters).
 
 ## What the bridge writes
+
+The bridge stores only time-series payloads, `{"value": …, "timestamp_ms": …}`. A payload with other
+fields, such as a relational record, is dropped and counted on `messages_dropped`. A `value` that is
+an object or an array is stored as JSON text.
 
 For the data contract `pump`, the bridge writes two tables in the `umh` schema:
 

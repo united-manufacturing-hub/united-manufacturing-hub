@@ -13,5 +13,7 @@ every time-series tag, stored or not.
 ## What to do
 
 Check the **Historian** column on **Data Models**. Save the data model if it is not stored; see
-[Use the Historian](../use-the-historian.md#step-3-save-the-data-model-to-the-historian). Otherwise
+[Use the Historian](../use-the-historian.md#step-3-save-the-data-model-to-the-historian). If the
+tag's version is missing from the bridge, see
+[New Data Model Version Not Stored in the Historian](historian-new-version-not-stored.md). Otherwise
 check the bridge's status and logs.
