@@ -716,16 +716,20 @@ func (p *ProtocolConverterInstance) IsDataflowComponentWithProcessingActivity() 
 }
 
 // IsProtocolConverterStopped checks whether the ProtocolConverter is stopped
-// which means that connection and DFC are both stopped
+// which means that connection and DFC are each stopped or no longer exist
 //
 // It returns:
 //
 //	ok     – true when the ProtocolConverter is stopped, false otherwise.
 //	reason – empty when ok is true; otherwise a service‑provided explanation
 func (p *ProtocolConverterInstance) IsProtocolConverterStopped() (bool, string) {
-	connStopped := p.ObservedState.ServiceInfo.ConnectionFSMState == connectionfsm.OperationalStateStopped
-	readStopped := p.ObservedState.ServiceInfo.DataflowComponentReadFSMState == dataflowfsm.OperationalStateStopped
-	writeStopped := p.ObservedState.ServiceInfo.DataflowComponentWriteFSMState == dataflowfsm.OperationalStateStopped
+	connState := p.ObservedState.ServiceInfo.ConnectionFSMState
+	readState := p.ObservedState.ServiceInfo.DataflowComponentReadFSMState
+	writeState := p.ObservedState.ServiceInfo.DataflowComponentWriteFSMState
+
+	connStopped := connState == connectionfsm.OperationalStateStopped || connState == ""
+	readStopped := readState == dataflowfsm.OperationalStateStopped || readState == ""
+	writeStopped := writeState == dataflowfsm.OperationalStateStopped || writeState == ""
 
 	writeHasConfig := p.specConfig.Config.DataflowComponentWriteServiceConfig.HasOutput()
 	writeEffectivelyStopped := writeStopped || !writeHasConfig
@@ -735,9 +739,9 @@ func (p *ProtocolConverterInstance) IsProtocolConverterStopped() (bool, string) 
 	}
 
 	return false, fmt.Sprintf("connection is %s, read flow is %s, write flow is %s",
-		stateOrNotExisting(p.ObservedState.ServiceInfo.ConnectionFSMState),
-		stateOrNotExisting(p.ObservedState.ServiceInfo.DataflowComponentReadFSMState),
-		stateOrNotExisting(p.ObservedState.ServiceInfo.DataflowComponentWriteFSMState))
+		stateOrNotExisting(connState),
+		stateOrNotExisting(readState),
+		stateOrNotExisting(writeState))
 }
 
 // IsDFCExisting checks whether either the read or write DFC is existing

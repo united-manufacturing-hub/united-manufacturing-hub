@@ -27,7 +27,10 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/internal/fsmtest"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm"
+	connectionfsm "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/connection"
+	dataflowcomponentfsm "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/dataflowcomponent"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/protocolconverter"
+	redpandafsm "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/redpanda"
 	protocolconvertersvc "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/protocolconverter"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/serviceregistry"
 )
@@ -188,6 +191,52 @@ var _ = Describe("ProtocolConverterManager", func() {
 			tick = newTick
 			Expect(err).NotTo(HaveOccurred())
 			Expect(manager.GetInstances()).NotTo(HaveKey(fmt.Sprintf("protocolconverter-%s", converterName)))
+		})
+
+		It("should finish removing a deleted bridge whose stop hangs once its benthos services are gone", func() {
+			converterName := "test-hanging-stop"
+			instanceName := "protocolconverter-" + converterName
+			activeCfg := config.FullConfig{
+				ProtocolConverter: []config.ProtocolConverterConfig{
+					fsmtest.CreateProtocolConverterTestConfig(converterName, protocolconverter.OperationalStateActive),
+				},
+			}
+			deletedCfg := config.FullConfig{ProtocolConverter: []config.ProtocolConverterConfig{}}
+			hangingStopFlags := protocolconvertersvc.ConverterStateFlags{
+				IsRedpandaRunning:  true,
+				DfcFSMReadState:    dataflowcomponentfsm.OperationalStateStopping,
+				DfcFSMWriteState:   dataflowcomponentfsm.OperationalStateStopping,
+				ConnectionFSMState: connectionfsm.OperationalStateStopped,
+				RedpandaFSMState:   redpandafsm.OperationalStateIdle,
+			}
+
+			fsmtest.ConfigureProtocolConverterManagerForState(mockService, converterName, protocolconverter.OperationalStateIdle)
+
+			var err error
+
+			tick, err = fsmtest.WaitForProtocolConverterManagerInstanceState(ctx, fsm.SystemSnapshot{CurrentConfig: activeCfg, Tick: tick}, manager, mockSvcRegistry,
+				converterName,
+				protocolconverter.OperationalStateIdle,
+				30,
+			)
+			Expect(err).NotTo(HaveOccurred())
+
+			fsmtest.SetupProtocolConverterServiceState(mockService, converterName, hangingStopFlags)
+
+			tick, err = fsmtest.WaitForProtocolConverterManagerInstanceState(ctx, fsm.SystemSnapshot{CurrentConfig: deletedCfg, Tick: tick}, manager, mockSvcRegistry,
+				converterName,
+				protocolconverter.OperationalStateStopping,
+				30,
+			)
+			Expect(err).NotTo(HaveOccurred())
+
+			delete(mockService.ExistingComponents, converterName)
+
+			tick, err = fsmtest.WaitForProtocolConverterManagerInstanceRemoval(ctx, fsm.SystemSnapshot{CurrentConfig: deletedCfg, Tick: tick}, manager, mockSvcRegistry,
+				instanceName,
+				30,
+			)
+			Expect(err).NotTo(HaveOccurred())
 		})
 
 		It("should toggle from active/idle to stopped and back to active/idle with config changes", func() {
