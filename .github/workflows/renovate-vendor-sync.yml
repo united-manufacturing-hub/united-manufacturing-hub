@@ -1,0 +1,207 @@
+# Copyright 2025 UMH Systems GmbH
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Regenerates umh-core's go.sum and vendor tree on Renovate's pull requests.
+#
+# WHY THIS EXISTS
+#
+# umh-core requires github.com/united-manufacturing-hub/ManagementConsole/cryptolib,
+# a module in a private repository, and umh-core vendors. vendor/modules.txt is
+# committed and lists that module's packages, but its source is deleted again after
+# every regeneration (go work vendor, then rm -rf vendor/<MC module>, backed by
+# .gitignore, .dockerignore and a build guard) so proprietary code never lands in
+# this public repository.
+#
+# Mend-hosted Renovate has no read access to that repository. It moves the version
+# pin in go.mod and stops: go mod tidy and go work vendor both fail at the private
+# fetch, so go.sum and vendor/modules.txt stay stale and go.mod disagrees with
+# modules.txt. Every Go command in vendor mode then fails before compiling, and a
+# human has had to regenerate and push on every single Go update.
+#
+# This job is that human. It holds a token that can read the private module, runs
+# the same sequence as `make update-go-dependencies`, re-strips the private source,
+# and pushes the result back to the pull request's branch.
+#
+# WHAT IT MUST NOT DO: commit the private module's source. The strip step and the
+# guard after it are the only things standing between this job and a leak of
+# proprietary code into a public repository. Do not weaken either.
+#
+# TOKENS. Two different apps, because no single app has both halves:
+#   * PR_APP_ID / PR_APP_PK      -> ManagementConsole, contents: read.
+#                                   Same mint as build-umh-core.yml.
+#   * RELEASE_APP_ID / RELEASE_APP_PRIVATE_KEY -> this repository, to push.
+#                                   Same mint as prepare-release.yml.
+# The push must NOT use github.token: a push made with it creates no workflow
+# runs, so the pull request's required checks would never run on the repaired
+# commit and the pull request would wait forever with nothing reporting an error.
+#
+# HOW TO TEST IT on a pull request that Renovate did not open: add the
+# `vendor-sync-test` label. The job runs the full path and reports "nothing to
+# push" if the tree is already consistent.
+
+name: Renovate Vendor Sync
+
+on:
+  pull_request:
+    branches: ["**"]
+    types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "Pull request number to repair"
+        required: true
+        type: string
+
+# Never cancel a run in flight: it may be between `git commit` and `git push`.
+concurrency:
+  group: renovate-vendor-sync-${{ github.event.pull_request.number || inputs.pr }}
+  cancel-in-progress: false
+
+jobs:
+  regenerate-vendor:
+    name: Regenerate vendor tree
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.pull_request.user.login == 'renovate[bot]' ||
+      contains(github.event.pull_request.labels.*.name, 'vendor-sync-test')
+    runs-on: depot-ubuntu-24.04
+    timeout-minutes: 30
+    permissions: {}
+    steps:
+      - name: Generate a push token for this repository
+        id: push-token
+        uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3
+        with:
+          app-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+      - name: Generate a read token for the Management Console module
+        id: mc-token
+        uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3
+        with:
+          app-id: ${{ secrets.PR_APP_ID }}
+          private-key: ${{ secrets.PR_APP_PK }}
+          repositories: ManagementConsole
+          permission-contents: read
+
+      - name: Resolve the pull request to repair
+        id: target
+        env:
+          GH_TOKEN: ${{ steps.push-token.outputs.token }}
+          NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
+        run: |
+          set -euo pipefail
+          ref=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${NUMBER}" --jq .head.ref)
+          sha=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${NUMBER}" --jq .head.sha)
+          echo "ref=${ref}" >> "$GITHUB_OUTPUT"
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+          echo "Repairing PR #${NUMBER}: ${ref} @ ${sha}"
+
+      # Commit as the app's own bot user. renovate.json lists this address in
+      # gitIgnoredAuthors; if the two ever disagree, Renovate treats its branch
+      # as edited by a human and silently stops managing it.
+      - name: Resolve the bot identity
+        id: bot
+        env:
+          GH_TOKEN: ${{ steps.push-token.outputs.token }}
+          SLUG: ${{ steps.push-token.outputs.app-slug }}
+        run: |
+          set -euo pipefail
+          id=$(gh api "/users/${SLUG}%5Bbot%5D" --jq .id)
+          echo "name=${SLUG}[bot]" >> "$GITHUB_OUTPUT"
+          echo "email=${id}+${SLUG}[bot]@users.noreply.github.com" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout the pull request head
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          # Not sparse: the regeneration rewrites the whole vendor tree.
+          ref: ${{ steps.target.outputs.sha }}
+          token: ${{ steps.push-token.outputs.token }}
+          persist-credentials: true
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        with:
+          go-version-file: umh-core/go.mod
+          cache: true
+          cache-dependency-path: umh-core/go.sum
+
+      - name: Regenerate go.sum and the vendor tree
+        working-directory: ./umh-core
+        env:
+          MC_READ_TOKEN: ${{ steps.mc-token.outputs.token }}
+        run: |
+          set -euo pipefail
+
+          # The same private-fetch setup umh-core/Dockerfile uses in its
+          # managementconsole-true stage. The token is carried only to the
+          # private repository's host path, only for this step's git children.
+          auth="$(printf 'x-access-token:%s' "$MC_READ_TOKEN" | base64 | tr -d '\n')"
+          export GOPRIVATE=github.com/united-manufacturing-hub/ManagementConsole
+          export GIT_TERMINAL_PROMPT=0
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http.https://github.com/united-manufacturing-hub/ManagementConsole.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth}"
+
+          # Identical to `make update-go-dependencies` without its `go get -u`:
+          # Renovate has already moved the version pins in go.mod.
+          go mod tidy
+          ( cd fsmv2 && go mod tidy )
+          go work vendor
+          rm -rf vendor/github.com/united-manufacturing-hub/ManagementConsole
+
+      - name: Refuse to continue if the private source survived
+        run: |
+          set -euo pipefail
+          mc="umh-core/vendor/github.com/united-manufacturing-hub/ManagementConsole"
+          if [ -e "$mc" ]; then
+            echo "::error::${mc} exists after the strip step; refusing to commit"
+            exit 1
+          fi
+          if ! git check-ignore -q "${mc}/cryptolib"; then
+            echo "::error::umh-core/.gitignore no longer ignores ${mc}; refusing to commit"
+            exit 1
+          fi
+          if git status --porcelain | grep -qi 'ManagementConsole'; then
+            echo "::error::a ManagementConsole path is staged or untracked; refusing to commit"
+            git status --porcelain | grep -i 'ManagementConsole'
+            exit 1
+          fi
+          echo "Private source absent and ignored."
+
+      # Proves the regenerated tree is self-consistent before anything is pushed.
+      # Runs in vendor mode, so it needs neither the private module nor network.
+      - name: Verify with make vet
+        working-directory: ./umh-core
+        run: make vet
+
+      - name: Commit and push if anything changed
+        working-directory: ./umh-core
+        env:
+          HEAD_REF: ${{ steps.target.outputs.ref }}
+        run: |
+          set -euo pipefail
+
+          if git diff --quiet -- go.mod go.sum go.work.sum vendor/ fsmv2/go.mod fsmv2/go.sum; then
+            echo "Vendor tree already consistent - nothing to push."
+            exit 0
+          fi
+
+          git config user.name  "${{ steps.bot.outputs.name }}"
+          git config user.email "${{ steps.bot.outputs.email }}"
+          # Stage only the paths the regeneration owns. The private source is
+          # gitignored and the guard above proved it is absent.
+          git add go.mod go.sum go.work.sum vendor/ fsmv2/go.mod fsmv2/go.sum
+          git commit -m "[renovate]chore(deps): regenerate go.sum and vendor tree"
+          git push origin "HEAD:${HEAD_REF}"
+          echo "Pushed. This is a pull_request synchronize event, so the ordinary checks re-run on the repaired commit."
