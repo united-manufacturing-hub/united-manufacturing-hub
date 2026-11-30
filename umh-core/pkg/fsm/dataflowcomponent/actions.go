@@ -150,8 +150,8 @@ func (d *DataflowComponentInstance) CheckForCreation(ctx context.Context, filesy
 
 // getServiceStatus gets the status of the DataflowComponent service
 // its main purpose is to handle the edge cases where the service is not yet created or not yet running.
-func (d *DataflowComponentInstance) getServiceStatus(ctx context.Context, filesystemService filesystem.Service, tick uint64) (dataflowcomponentservice.ServiceInfo, error) {
-	info, err := d.service.Status(ctx, filesystemService, d.baseFSMInstance.GetID(), tick)
+func (d *DataflowComponentInstance) getServiceStatus(ctx context.Context, filesystemService filesystem.Service, tick uint64) (info dataflowcomponentservice.ServiceInfo, serviceAbsent bool, err error) {
+	info, err = d.service.Status(ctx, filesystemService, d.baseFSMInstance.GetID(), tick)
 	if err != nil {
 		// If there's an error getting the service status, we need to distinguish between cases
 		if errors.Is(err, dataflowcomponentservice.ErrServiceNotExists) {
@@ -160,13 +160,13 @@ func (d *DataflowComponentInstance) getServiceStatus(ctx context.Context, filesy
 			// This will be handled in the reconcileStateTransition where the service gets created
 			if d.baseFSMInstance.GetCurrentFSMState() == internalfsm.LifecycleStateCreating ||
 				d.baseFSMInstance.GetCurrentFSMState() == internalfsm.LifecycleStateToBeCreated {
-				return dataflowcomponentservice.ServiceInfo{}, dataflowcomponentservice.ErrServiceNotExists
+				return dataflowcomponentservice.ServiceInfo{}, false, dataflowcomponentservice.ErrServiceNotExists
 			}
 
 			// Log the warning but don't treat it as a fatal error
 			d.baseFSMInstance.GetLogger().Debugf("Service not found, will be created during reconciliation")
 
-			return dataflowcomponentservice.ServiceInfo{}, nil
+			return dataflowcomponentservice.ServiceInfo{}, true, nil
 		}
 
 		// For other errors, log them and return
@@ -176,10 +176,10 @@ func (d *DataflowComponentInstance) getServiceStatus(ctx context.Context, filesy
 		infoWithFailedHealthChecks.BenthosObservedState.ServiceInfo.BenthosStatus.HealthCheck.IsLive = false
 		infoWithFailedHealthChecks.BenthosObservedState.ServiceInfo.BenthosStatus.HealthCheck.IsReady = false
 		// return the info with healthchecks failed
-		return infoWithFailedHealthChecks, err
+		return infoWithFailedHealthChecks, false, err
 	}
 
-	return info, nil
+	return info, false, nil
 }
 
 // UpdateObservedStateOfInstance updates the observed state of the service.
@@ -194,7 +194,7 @@ func (d *DataflowComponentInstance) UpdateObservedStateOfInstance(ctx context.Co
 
 	start := time.Now()
 
-	info, err := d.getServiceStatus(ctx, services.GetFileSystem(), snapshot.Tick)
+	info, serviceAbsent, err := d.getServiceStatus(ctx, services.GetFileSystem(), snapshot.Tick)
 	if err != nil {
 		return fmt.Errorf("error while getting service status: %w", err)
 	}
@@ -202,6 +202,7 @@ func (d *DataflowComponentInstance) UpdateObservedStateOfInstance(ctx context.Co
 	metrics.ObserveReconcileTime(logger.ComponentDataFlowComponentInstance, d.baseFSMInstance.GetID()+".getServiceStatus", time.Since(start))
 	// Store the raw service info
 	d.ObservedState.ServiceInfo = info
+	d.ObservedState.ServiceAbsent = serviceAbsent
 
 	currentState := d.baseFSMInstance.GetCurrentFSMState()
 	desiredState := d.baseFSMInstance.GetDesiredFSMState()
@@ -271,10 +272,11 @@ func (d *DataflowComponentInstance) IsDataflowComponentBenthosRunning() bool {
 // IsDataflowComponentBenthosStopped reports true when the Benthos FSM state is
 // benthosfsm.OperationalStateStopped or the benthos service no longer exists.
 func (d *DataflowComponentInstance) IsDataflowComponentBenthosStopped() bool {
-	benthosState := d.ObservedState.ServiceInfo.BenthosFSMState
-	benthosServiceGone := benthosState == ""
+	if d.ObservedState.ServiceAbsent {
+		return true
+	}
 
-	return benthosState == benthosfsm.OperationalStateStopped || benthosServiceGone
+	return d.ObservedState.ServiceInfo.BenthosFSMState == benthosfsm.OperationalStateStopped
 }
 
 // IsDataflowComponentDegraded reports true when the Benthos FSM is already in

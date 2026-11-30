@@ -105,6 +105,8 @@ type DataflowComponentObservedState struct {
 	ObservedDataflowComponentConfig dataflowcomponentconfig.DataflowComponentServiceConfig
 	// ServiceInfo contains information about the S6 service
 	ServiceInfo dataflowcomponentsvc.ServiceInfo
+	// ServiceAbsent is true when the last status read confirmed that the service does not exist
+	ServiceAbsent bool
 }
 
 // IsObservedState implements the ObservedState interface.
