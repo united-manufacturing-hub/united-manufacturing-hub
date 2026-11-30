@@ -69,9 +69,9 @@ The Details tab describes the last message of the topic.
 | **Value** | The value itself. A relational topic shows no **Value** or **Measured** row. |
 | **Measured** | When the device recorded it. |
 | **Arrived in UMH** | When UMH received it. The gap between the two is your pipeline's latency. |
-| **Headers** | The Kafka headers of the message, including what produced it, the data contract, the location path and the original tag name. The section is absent when the message carries no headers. [Metadata and Tracing](metadata-and-tracing.md) explains each field. |
+| **Metadata** | The Kafka headers of the message, including what produced it, the data contract, the location path and the original tag name. The section is absent when the message carries no headers. [Metadata and Tracing](metadata-and-tracing.md) explains each field. |
 
-![The Details tab, showing the fields and the message headers](../../generated/topic-browser-details-panel.png)
+![The Details tab, showing the fields and the message metadata](../../generated/topic-browser-details-panel.png)
 
 ### SQL query
 
