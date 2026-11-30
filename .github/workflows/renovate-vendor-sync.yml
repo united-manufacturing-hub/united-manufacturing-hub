@@ -71,10 +71,16 @@ concurrency:
 jobs:
   regenerate-vendor:
     name: Regenerate vendor tree
+    # A `labeled` event must not race the `opened` run on the same Renovate
+    # pull request: both would regenerate, and the second push would be
+    # rejected as non-fast-forward. So `labeled` only ever starts a run for
+    # the test label, and Renovate's own labels never start a second one.
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      github.event.pull_request.user.login == 'renovate[bot]' ||
-      contains(github.event.pull_request.labels.*.name, 'vendor-sync-test')
+      (github.event.action != 'labeled' &&
+       github.event.pull_request.user.login == 'renovate[bot]') ||
+      (github.event.action == 'labeled' &&
+       github.event.label.name == 'vendor-sync-test')
     runs-on: depot-ubuntu-24.04
     timeout-minutes: 30
     permissions: {}
@@ -147,6 +153,10 @@ jobs:
           # managementconsole-true stage. The token is carried only to the
           # private repository's host path, only for this step's git children.
           auth="$(printf 'x-access-token:%s' "$MC_READ_TOKEN" | base64 | tr -d '\n')"
+          # GitHub masks the secret itself, but not this base64 of it. Mask it
+          # explicitly, or any command that echoes the git config leaks a
+          # working credential into a public log.
+          echo "::add-mask::${auth}"
           export GOPRIVATE=github.com/united-manufacturing-hub/ManagementConsole
           export GIT_TERMINAL_PROMPT=0
           export GIT_CONFIG_COUNT=1
@@ -170,11 +180,6 @@ jobs:
           fi
           if ! git check-ignore -q "${mc}/cryptolib"; then
             echo "::error::umh-core/.gitignore no longer ignores ${mc}; refusing to commit"
-            exit 1
-          fi
-          if git status --porcelain | grep -qi 'ManagementConsole'; then
-            echo "::error::a ManagementConsole path is staged or untracked; refusing to commit"
-            git status --porcelain | grep -i 'ManagementConsole'
             exit 1
           fi
           echo "Private source absent and ignored."
@@ -202,6 +207,16 @@ jobs:
           # Stage only the paths the regeneration owns. The private source is
           # gitignored and the guard above proved it is absent.
           git add go.mod go.sum go.work.sum vendor/ fsmv2/go.mod fsmv2/go.sum
+
+          # The last line of defence, and the only one that inspects what is
+          # actually about to be committed. The earlier guards test the working
+          # tree; this tests the index.
+          if git diff --cached --name-only | grep -qi 'ManagementConsole'; then
+            echo "::error::a ManagementConsole path is staged; refusing to commit"
+            git diff --cached --name-only | grep -i 'ManagementConsole'
+            exit 1
+          fi
+
           git commit -m "[renovate]chore(deps): regenerate go.sum and vendor tree"
           git push origin "HEAD:${HEAD_REF}"
           echo "Pushed. This is a pull_request synchronize event, so the ordinary checks re-run on the repaired commit."
