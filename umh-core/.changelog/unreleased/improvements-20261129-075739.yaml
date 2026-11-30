@@ -1,0 +1,3 @@
+kind: improvements
+body: Updated the bundled Redpanda Connect core (redpanda-data/benthos) from v4.84.0 to v4.85.0. The Redpanda Connect components stay at v4.118.0. See the [Benthos v4.85.0 changelog](https://github.com/redpanda-data/benthos/blob/v4.85.0/CHANGELOG.md) for the full list
+time: 2026-11-29T07:57:39.211289909Z
