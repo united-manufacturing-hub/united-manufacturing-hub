@@ -92,7 +92,7 @@ dataModels:
             _payloadshape: timeseries-string
 ```
 
-Define a custom [payload shape](payload-shapes.md) (top-level `payloadShapes:`), then reference it:
+A custom [payload shape](payload-shapes.md) is defined under the top-level `payloadShapes:` key and referenced by name. Custom payload shapes are deprecated; [Custom Shapes](../usage/data-modeling/payload-shapes.md#custom-shapes-deprecated) explains what to use instead.
 
 ```yaml
 payloadShapes:
