@@ -1,3 +1,0 @@
-kind: fixes
-body: Compress processor (compress) and the compress Bloblang method with the gzip algorithm, and the compressed responses of the HTTP server input (http_server), no longer write a modification time of July 2042 into the gzip header. The time is now left unset, so gunzip -N no longer gives unpacked files that date. The pgzip algorithm still writes it
-time: 2026-11-29T07:57:42.232853026Z

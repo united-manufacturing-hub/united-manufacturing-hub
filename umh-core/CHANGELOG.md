@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.45.7]
+
+### Improvements
+
+- Updated the bundled Redpanda Connect core (redpanda-data/benthos) from v4.84.0 to v4.85.0. The Redpanda Connect components stay at v4.118.0. See the [Benthos v4.85.0 changelog](https://github.com/redpanda-data/benthos/blob/v4.85.0/CHANGELOG.md) for the full list
+
+### Fixes
+
+- Bridges and stand-alone flows in degraded status now show the total number of processor errors. Before, when several processors reported errors, the status showed the count of only one of them, so the number jumped between values such as 6 and 6478 although the error counters had not changed
+- OPC UA, Modbus, S7, Ethernet/IP and Beckhoff ADS inputs, and other inputs that retry rejected messages, no longer hang on shutdown when the stop arrives while they wait between retries of a message that the output keeps rejecting. Before, benthos could wait for the full shutdown_timeout (20s by default) and then stop without closing the input
+- HTTP client input and output (http_client) and HTTP processor (http) now hide a token sent as the user name of a URL without a password, such as `https://<token>@github.com/org/repo`, in errors, logs and traces. Before, it was written there in plain text
+- Compress processor (compress) and the compress Bloblang method with the gzip algorithm, and the compressed responses of the HTTP server input (http_server), no longer write a modification time of July 2042 into the gzip header. The time is now left unset, so gunzip -N no longer gives unpacked files that date. The pgzip algorithm still writes it
+- jq processor (jq) now gives the same results as jq for several edge cases, among them split on an empty input string, getpath on a string, match, test and capture with array arguments, and date functions on fractional or out-of-range numbers. A query that continues after an invalid path error no longer panics
+- Bloblang methods parse_duration_iso8601, ts_add_iso8601 and ts_sub_iso8601 now handle durations with more than nine decimal places of seconds, such as PT10.1234567891S. Before, such a duration counted as zero. Fractional months and years are also more precise
+
 ## [0.45.6]
 
 ### Fixes
