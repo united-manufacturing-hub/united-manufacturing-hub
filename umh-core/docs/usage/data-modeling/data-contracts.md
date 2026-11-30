@@ -54,7 +54,7 @@ dataContracts:
 
 ### Naming Convention
 
-A contract is named `_<model>_v<version>`, such as `_pump_v1`, `_temperature_sensor_v2` or `_workorder_v1`. Only the built-in contracts `_raw` and `_historian` have no version. [Topic Convention](../unified-namespace/topic-convention.md#data-contract) explains where the contract sits in a topic.
+A contract is named `_<model>_v<version>`, such as `_pump_v1`, `_temperature_sensor_v2` or `_maintenance_v1`. Only the built-in contracts `_raw` and `_historian` have no version. [Topic Convention](../unified-namespace/topic-convention.md#data-contract) explains where the contract sits in a topic.
 
 ## Enforcement Mechanism
 
@@ -103,7 +103,7 @@ msg.meta.data_contract = "_raw";
 
 - Accepts any structure
 - No validation performed
-- Use for exploration and development
+- Use for exploration and development, and for relational data, such as work orders
 - Bridge never goes degraded from data issues
 
 ### Model-Based Contracts
@@ -117,6 +117,7 @@ dataContracts:
 ```
 
 - Enforces exact model structure
+- Validates time-series data only
 - Validates data types via payload shapes
 - Rejects non-conforming messages
 - Use for production systems
@@ -126,8 +127,9 @@ dataContracts:
 | Data Type | Common Contracts | Validation |
 |-----------|------------------|------------|
 | Raw/Exploration | `_raw` | No validation |
+| Relational data | `_raw` | No validation |
 | Device Models | `_pump_v1`, `_sensor_v1`, `_cnc_v1` | Model-based validation |
-| Business Models | `_workorder_v1`, `_maintenance_v1` | Always strict |
+| Business Models | `_maintenance_v1` | Model-based validation |
 
 ## Examples
 

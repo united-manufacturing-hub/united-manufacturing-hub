@@ -77,8 +77,8 @@ flowchart LR
     A["Multiple _pump_v1"] --> B["Stream Processor"] --> C["_maintenance_v1"] --> D["Enterprise Apps"]
 ```
 
-**Example**: `umh.v1.enterprise.chicago._maintenance_v1.work_orders.create`
-- Aggregated metrics, business records
+**Example**: `umh.v1.enterprise.chicago._maintenance_v1.total_running_hours`
+- Aggregated metrics
 - Enterprise systems, management dashboards
 - Required when scaling across sites
 
@@ -103,7 +103,7 @@ Created in TWO ways:
 - Creates consistent metrics across sites
 - Doesn't disturb site operations
 - Multiple departments can create their own views
-- Primarily relational data
+- Time-series data only; relational records go to `_raw` (see [Time-Series vs Relational](#time-series-vs-relational))
 - **Result**: Everyone gets the metrics they need
 
 The key: Device models describe equipment internals, business models describe enterprise needs.
@@ -149,13 +149,15 @@ Organizational folders within your data model:
 - **Relational**: Multiple fields in one message
   - Example: Work order with 10 fields
 
+A data model and its data contract validate time-series data only. No data contract validates relational data, so relational data goes to `_raw`. Relational data models and custom payload shapes are deprecated; custom data contracts will replace them.
+
 See [Payload Formats](../unified-namespace/payload-formats.md) for details.
 
 ### Processing Methods
 
 **In Bridges:**
 - `tag_processor`: For time-series data from PLCs/sensors
-- `nodered_js`: For relational data from ERP/MES systems
+- `nodered_js`: For relational data from ERP/MES systems, published to `_raw`
 
 **In Stream Processors:**
 - JavaScript expressions: For aggregating and transforming data
@@ -169,19 +171,19 @@ Based on the external system the bridge reads from, choose the appropriate path:
 |--------|--------|-----------------|------|
 | PLC/Sensor | Device Model | `tag_processor` | Direct to _pump_v1 |
 | PLC/Sensor | Raw | `tag_processor` | Direct to _raw (exploration) |
-| ERP/MES | Business Model | `nodered_js` | Direct to _workorder_v1 |
+| ERP/MES | Raw | `nodered_js` | Direct to _raw (relational records) |
 | Multiple Device Models | Business Model | - | Via Stream Processor |
 
 ### Data Type Alignment
-- **Device Models**: 90% time-series data
+- **Device Models and Business Models**: time-series data
   - Temperature, pressure, vibration readings
   - Status indicators, counters, running hours
-  - Process with: `tag_processor` in bridges
+  - Process with: `tag_processor` in bridges OR aggregate via stream processors
   
-- **Business Models**: 90% relational data  
+- **Relational data**: `_raw`
   - Work orders, maintenance schedules
   - Production batches, quality reports
-  - Process with: `nodered_js` in bridges OR aggregate via stream processors
+  - Process with: `nodered_js` in bridges
 
 ## Implementation Patterns
 
@@ -195,9 +197,9 @@ flowchart LR
 ### Pattern 2: ERP Integration
 ```mermaid
 flowchart LR
-    A["SAP work orders"] --> B["Bridge + nodered_js"] --> C["Business Model (_workorder_v1)"]
+    A["SAP work orders"] --> B["Bridge + nodered_js"] --> C["_raw"]
 ```
-**When**: Connecting business systems with relational data
+**When**: Connecting business systems with relational data. `_raw` does not validate the records.
 
 ### Pattern 3: Multi-Site Aggregation
 ```mermaid
