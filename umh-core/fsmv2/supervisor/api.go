@@ -545,8 +545,7 @@ func (s *Supervisor[TObserved, TDesired]) registerWorker(workerCtx *WorkerContex
 	s.logger.Info("worker_added")
 }
 
-// stopWorker tears down a worker that just left the registry, deleting the
-// state-duration series of the worker's current state.
+// stopWorker stops the worker's collector and executor and deletes its state-duration and worker-metric series.
 func (s *Supervisor[TObserved, TDesired]) stopWorker(
 	ctx context.Context,
 	workerCtx *WorkerContext[TObserved, TDesired],
@@ -561,6 +560,10 @@ func (s *Supervisor[TObserved, TDesired]) stopWorker(
 	}
 
 	workerCtx.mu.RUnlock()
+
+	// The worker's series exist as long as the worker, so they are released here and not in
+	// Collector.Stop, which a collector restart also calls while the worker stays.
+	workerCtx.workerMetrics.Release()
 }
 
 // RemoveWorkerForRestart removes a worker from the registry without

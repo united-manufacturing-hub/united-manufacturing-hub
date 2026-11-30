@@ -145,6 +145,73 @@ var _ = Describe("The state-duration metric of a worker", func() {
 })
 
 var _ = Describe("The worker metrics of a worker", func() {
+	It("are gone after the worker is removed for good", func() {
+		state := &mockState{signal: fsmv2.SignalNone}
+		s := supervisorWithState(state)
+		hierarchyPath := s.GetHierarchyPath()
+
+		Expect(s.TestTick(context.Background())).To(Succeed())
+		exportTestWorkerMetrics(s.TestWorkerMetrics(mockIdentity().ID), 1)
+		Expect(seriesLabels(removalTestGaugeMetric, hierarchyPath)).To(HaveLen(1))
+		Expect(seriesLabels(removalTestCounterMetric, hierarchyPath)).To(HaveLen(1))
+
+		state.signal = fsmv2.SignalNeedsRemoval
+
+		Expect(s.TestTick(context.Background())).To(Succeed())
+		Expect(s.ListWorkers()).To(BeEmpty())
+		Expect(seriesLabels(removalTestGaugeMetric, hierarchyPath)).To(BeEmpty())
+		Expect(seriesLabels(removalTestCounterMetric, hierarchyPath)).To(BeEmpty())
+	})
+
+	It("are gone after the worker is removed for a restart, also when its collection returns late", func() {
+		state := &mockState{signal: fsmv2.SignalNone}
+		s := supervisorWithState(state)
+		hierarchyPath := s.GetHierarchyPath()
+
+		removedHandle := s.TestWorkerMetrics(mockIdentity().ID)
+		exportTestWorkerMetrics(removedHandle, 1)
+
+		Expect(s.RemoveWorkerForRestart(context.Background(), mockIdentity().ID)).To(Succeed())
+		Expect(seriesLabels(removalTestGaugeMetric, hierarchyPath)).To(BeEmpty())
+
+		exportTestWorkerMetrics(removedHandle, 1)
+		Expect(seriesLabels(removalTestGaugeMetric, hierarchyPath)).To(BeEmpty())
+		Expect(seriesLabels(removalTestCounterMetric, hierarchyPath)).To(BeEmpty())
+	})
+
+	It("of a worker added again at the same path keep their values when the removed worker's collection returns", func() {
+		state := &mockState{signal: fsmv2.SignalNone}
+		s := supervisorWithState(state)
+		hierarchyPath := s.GetHierarchyPath()
+		removedHandle := s.TestWorkerMetrics(mockIdentity().ID)
+
+		Expect(s.RemoveWorkerForRestart(context.Background(), mockIdentity().ID)).To(Succeed())
+		Expect(s.AddWorker(mockIdentity(), &mockWorker{initialState: state})).To(Succeed())
+		exportTestWorkerMetrics(s.TestWorkerMetrics(mockIdentity().ID), 1)
+
+		exportTestWorkerMetrics(removedHandle, 99)
+
+		Expect(gaugeValues(removalTestGaugeMetric, hierarchyPath)).To(ConsistOf(1.0))
+	})
+
+	It("stay when the worker's collector is restarted", func() {
+		state := &mockState{signal: fsmv2.SignalNone}
+		state.nextState = state
+		s := newSupervisorWithWorkerAndLogger(&mockWorker{initialState: state}, newMockTriangularStore(), supervisor.CollectorHealthConfig{MaxRestartAttempts: 3}, deps.NewNopFSMLogger())
+		hierarchyPath := s.GetHierarchyPath()
+		s.TestMarkAsStarted()
+		DeferCleanup(s.Shutdown)
+
+		handle := s.TestWorkerMetrics(mockIdentity().ID)
+		exportTestWorkerMetrics(handle, 1)
+
+		Expect(s.TestRestartCollector(context.Background(), mockIdentity().ID)).To(Succeed())
+		Expect(gaugeValues(removalTestGaugeMetric, hierarchyPath)).To(ConsistOf(1.0))
+
+		exportTestWorkerMetrics(handle, 2)
+		Expect(gaugeValues(removalTestGaugeMetric, hierarchyPath)).To(ConsistOf(2.0))
+	})
+
 	It("stay with the live worker when adding the same worker again fails", func() {
 		state := &mockState{signal: fsmv2.SignalNone}
 		s := supervisorWithState(state)
