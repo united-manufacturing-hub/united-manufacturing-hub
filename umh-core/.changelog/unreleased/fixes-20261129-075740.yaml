@@ -1,3 +1,0 @@
-kind: fixes
-body: OPC UA, Modbus, S7, Ethernet/IP and Beckhoff ADS inputs, and other inputs that retry rejected messages, no longer hang on shutdown when the stop arrives while they wait between retries of a message that the output keeps rejecting. Before, benthos could wait for the full shutdown_timeout (20s by default) and then stop without closing the input
-time: 2026-11-29T07:57:40.217212298Z

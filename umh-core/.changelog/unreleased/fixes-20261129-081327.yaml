@@ -1,3 +1,0 @@
-kind: fixes
-body: Bloblang methods parse_duration_iso8601, ts_add_iso8601 and ts_sub_iso8601 now handle durations with more than nine decimal places of seconds, such as PT10.1234567891S. Before, such a duration counted as zero. Fractional months and years are also more precise
-time: 2026-11-29T08:13:27.226688768Z

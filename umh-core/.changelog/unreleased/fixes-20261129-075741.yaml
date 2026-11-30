@@ -1,3 +1,0 @@
-kind: fixes
-body: HTTP client input and output (http_client) and HTTP processor (http) now hide a token sent as the user name of a URL without a password, such as `https://<token>@github.com/org/repo`, in errors, logs and traces. Before, it was written there in plain text
-time: 2026-11-29T07:57:41.222488597Z

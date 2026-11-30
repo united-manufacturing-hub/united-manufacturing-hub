@@ -1,3 +1,0 @@
-kind: fixes
-body: jq processor (jq) now gives the same results as jq for several edge cases, among them split on an empty input string, getpath on a string, match, test and capture with array arguments, and date functions on fractional or out-of-range numbers. A query that continues after an invalid path error no longer panics
-time: 2026-11-29T07:57:43.239935937Z
