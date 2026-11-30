@@ -207,7 +207,7 @@ var _ = Describe("Container Monitor Service", func() {
 		})
 	})
 
-	Describe("GetHealth", func() {
+	Describe("GetStatus overall health", func() {
 		Context("when all metrics are normal", func() {
 			BeforeEach(func() {
 				mockFS.WithFileExistsFunc(func(_ context.Context, path string) (bool, error) {
@@ -243,9 +243,6 @@ var _ = Describe("Container Monitor Service", func() {
 				))
 			})
 		})
-
-		// Additional tests for critical conditions would be added here
-		// using a real implementation that can simulate high load
 	})
 
 	// This test is designed to be run manually to check real system metrics
