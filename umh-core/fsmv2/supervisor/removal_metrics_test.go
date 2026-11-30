@@ -16,13 +16,18 @@ package supervisor_test
 
 import (
 	"context"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/config"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/cse/storage"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/persistence"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/persistence/memory"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor/metrics"
 )
@@ -224,5 +229,82 @@ var _ = Describe("The worker metrics of a worker", func() {
 
 		exportTestWorkerMetrics(liveHandle, 2)
 		Expect(gaugeValues(removalTestGaugeMetric, hierarchyPath)).To(ConsistOf(2.0))
+	})
+})
+
+// stuckRunningState never asks for removal, so Shutdown stops it as a registered worker.
+type stuckRunningState struct{}
+
+func (stuckRunningState) String() string { return "running" }
+
+func (stuckRunningState) LifecyclePhase() config.LifecyclePhase { return config.PhaseRunningHealthy }
+
+func (s stuckRunningState) Next(_ any) fsmv2.NextResult[any, any] {
+	return fsmv2.NextResult[any, any]{Signal: fsmv2.SignalNone, State: s, Reason: "running"}
+}
+
+type stuckRunningWorker struct {
+	id string
+}
+
+func (w *stuckRunningWorker) CollectObservedState(_ context.Context, _ fsmv2.DesiredState) (fsmv2.ObservedState, error) {
+	return &supervisor.TestObservedState{ID: w.id, CollectedAt: time.Now(), Desired: &supervisor.TestDesiredState{}}, nil
+}
+
+func (w *stuckRunningWorker) DeriveDesiredState(_ interface{}) (fsmv2.DesiredState, error) {
+	return &config.DesiredState{State: "running"}, nil
+}
+
+func (w *stuckRunningWorker) GetInitialState() fsmv2.State[any, any] {
+	return stuckRunningState{}
+}
+
+const removalRunningType = "removalmetrics"
+
+var _ = Describe("Shutdown", func() {
+	It("deletes the worker metrics of a worker that never asked for removal", func() {
+		ctx := context.Background()
+		identity := deps.Identity{
+			ID:            "removal-metrics-shutdown",
+			Name:          "removal-metrics-shutdown",
+			WorkerType:    removalRunningType,
+			HierarchyPath: "removal-metrics-shutdown(" + removalRunningType + ")",
+		}
+
+		basicStore := memory.NewInMemoryStore()
+		for _, suffix := range []string{"_identity", "_desired", "_observed"} {
+			Expect(basicStore.CreateCollection(ctx, removalRunningType+suffix, nil)).To(Succeed())
+		}
+		triangularStore := storage.NewTriangularStore(basicStore, deps.NewNopFSMLogger())
+
+		root := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
+			WorkerType:              removalRunningType,
+			Store:                   triangularStore,
+			Logger:                  deps.NewNopFSMLogger(),
+			TickInterval:            20 * time.Millisecond,
+			GracefulShutdownTimeout: 200 * time.Millisecond,
+		})
+		Expect(root.AddWorker(identity, &stuckRunningWorker{id: identity.ID})).To(Succeed())
+
+		_, err := triangularStore.SaveDesired(ctx, removalRunningType, identity.ID, persistence.Document{
+			supervisor.FieldID:  identity.ID,
+			"ShutdownRequested": false,
+			"state":             "running",
+		})
+		Expect(err).NotTo(HaveOccurred())
+
+		runCtx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		_ = root.Start(runCtx)
+
+		Eventually(root.ListWorkers, 5*time.Second).Should(HaveLen(1))
+		exportTestWorkerMetrics(root.TestWorkerMetrics(identity.ID), 1)
+		Expect(seriesLabels(removalTestGaugeMetric, identity.HierarchyPath)).To(HaveLen(1))
+
+		root.Shutdown()
+
+		Expect(root.ListWorkers()).To(HaveLen(1))
+		Expect(seriesLabels(removalTestGaugeMetric, identity.HierarchyPath)).To(BeEmpty())
+		Expect(seriesLabels(removalTestCounterMetric, identity.HierarchyPath)).To(BeEmpty())
 	})
 })
