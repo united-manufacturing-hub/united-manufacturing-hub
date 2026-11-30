@@ -137,6 +137,8 @@ type ObservedState struct {
 
 	// ServiceInfo contains information about the Stream Processor service
 	ServiceInfo spsvc.ServiceInfo
+	// ServiceAbsent is true when the last status read confirmed that the service does not exist
+	ServiceAbsent bool
 }
 
 // IsObservedState implements the ObservedState interface.

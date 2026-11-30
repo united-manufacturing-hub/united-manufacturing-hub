@@ -170,8 +170,8 @@ func (i *Instance) CheckForCreation(ctx context.Context, filesystemService files
 
 // getServiceStatus gets the status of the StreamProcessor service
 // its main purpose is to handle the edge cases where the service is not yet created or not yet running.
-func (i *Instance) getServiceStatus(ctx context.Context, services serviceregistry.Provider, snapshot fsm.SystemSnapshot) (spsvc.ServiceInfo, error) {
-	info, err := i.service.Status(ctx, services, snapshot, i.baseFSMInstance.GetID())
+func (i *Instance) getServiceStatus(ctx context.Context, services serviceregistry.Provider, snapshot fsm.SystemSnapshot) (info spsvc.ServiceInfo, serviceAbsent bool, err error) {
+	info, err = i.service.Status(ctx, services, snapshot, i.baseFSMInstance.GetID())
 	if err != nil {
 		// If there's an error getting the service status, we need to distinguish between cases
 		if errors.Is(err, spsvc.ErrServiceNotExist) {
@@ -180,13 +180,13 @@ func (i *Instance) getServiceStatus(ctx context.Context, services serviceregistr
 			// This will be handled in the reconcileStateTransition where the service gets created
 			if i.baseFSMInstance.GetCurrentFSMState() == internalfsm.LifecycleStateCreating ||
 				i.baseFSMInstance.GetCurrentFSMState() == internalfsm.LifecycleStateToBeCreated {
-				return spsvc.ServiceInfo{}, spsvc.ErrServiceNotExist
+				return spsvc.ServiceInfo{}, false, spsvc.ErrServiceNotExist
 			}
 
 			// Log the warning but don't treat it as a fatal error
 			i.baseFSMInstance.GetLogger().Debugf("Service not found, will be created during reconciliation")
 
-			return spsvc.ServiceInfo{}, nil
+			return spsvc.ServiceInfo{}, true, nil
 		}
 
 		// For other errors, log them and return
@@ -203,10 +203,10 @@ func (i *Instance) getServiceStatus(ctx context.Context, services serviceregistr
 		infoWithFailedHealthChecks.StatusReason = "service status error: " + err.Error()
 
 		// return the info with healthchecks failed
-		return infoWithFailedHealthChecks, err
+		return infoWithFailedHealthChecks, false, err
 	}
 
-	return info, nil
+	return info, false, nil
 }
 
 // UpdateObservedStateOfInstance updates the observed state of the service.
@@ -217,7 +217,7 @@ func (i *Instance) UpdateObservedStateOfInstance(ctx context.Context, services s
 
 	start := time.Now()
 
-	info, err := i.getServiceStatus(ctx, services, snapshot)
+	info, serviceAbsent, err := i.getServiceStatus(ctx, services, snapshot)
 	if err != nil {
 		return fmt.Errorf("error while getting service status: %w", err)
 	}
@@ -225,6 +225,7 @@ func (i *Instance) UpdateObservedStateOfInstance(ctx context.Context, services s
 	metrics.ObserveReconcileTime(logger.ComponentStreamProcessorInstance, i.baseFSMInstance.GetID()+".getServiceStatus", time.Since(start))
 	// Store the raw service info
 	i.ObservedState.ServiceInfo = info
+	i.ObservedState.ServiceAbsent = serviceAbsent
 
 	currentState := i.baseFSMInstance.GetCurrentFSMState()
 	desiredState := i.baseFSMInstance.GetDesiredFSMState()
@@ -482,11 +483,17 @@ func (i *Instance) IsDataflowComponentWithProcessingActivity() (bool, string) {
 //	reason – empty when ok is true; otherwise a service‑provided explanation
 func (i *Instance) IsStreamProcessorStopped() (bool, string) {
 	// TODO: check the write DFC as well
-	dfcState := i.ObservedState.ServiceInfo.DFCFSMState
-	dfcGone := dfcState == ""
-
-	if dfcState == dataflowfsm.OperationalStateStopped || dfcGone {
+	if i.ObservedState.ServiceAbsent {
 		return true, ""
+	}
+
+	dfcState := i.ObservedState.ServiceInfo.DFCFSMState
+	if dfcState == dataflowfsm.OperationalStateStopped {
+		return true, ""
+	}
+
+	if dfcState == "" {
+		dfcState = "not existing"
 	}
 
 	return false, "DFC is " + dfcState
