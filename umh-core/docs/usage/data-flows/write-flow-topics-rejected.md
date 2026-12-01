@@ -38,7 +38,7 @@ Each problem quotes the topic pattern as written. Some problems end with `availa
 - **cannot match any topic, so the write flow would receive no messages**: the topic pattern can never match a topic. Check it for typos.
 - **is not a valid regular expression**: the topic pattern does not parse. The problem ends with the syntax error.
 
-For the topic pattern of a Historian bridge, see [Save data to the Historian](../historian/save-to-historian.md).
+For a Historian bridge created before umh-core 0.45.0, see [Historian Bridge Topics Rejected](../historian/historian-bridge-topics-rejected.md).
 
 ## Fix rejected write flow topics
 
