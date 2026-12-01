@@ -1,5 +1,6 @@
 {
-  "sourceCommit": "bea4c5dc0",
+  "deviceScaleFactor": 2,
+  "theme": "dark",
   "screenshots": [
     {
       "story": "pages-topics--number",
@@ -8,12 +9,20 @@
         "width": 1440,
         "height": 1653
       },
-      "deviceScaleFactor": 2,
-      "theme": "dark",
-      "sha256": "3eaa8f540652d7ea5f9ed852572560b13db57418abb09235a34838a8ec6006e7",
+      "element": {
+        "selector": ".region",
+        "crop": {
+          "height": 782,
+          "shows": "the tree, the current value, the chart and the tab row"
+        }
+      },
       "referencedBy": [
-        "usage/unified-namespace/topic-browser.md"
-      ]
+        {
+          "page": "usage/unified-namespace/topic-browser.md",
+          "heading": "## The Topic Browser screen"
+        }
+      ],
+      "sha256": "b9845c9c46efb0cf3d0cf9422caf7764e08c8e0d5c6f6ac2a5bfd8743b607e8d"
     },
     {
       "story": "pages-topics--string",
@@ -22,12 +31,16 @@
         "width": 1440,
         "height": 1057
       },
-      "deviceScaleFactor": 2,
-      "theme": "dark",
-      "sha256": "0a47993f866b33d98a305990eaa2b9e68389510619dc385970450fb27ce76747",
+      "element": {
+        "selector": ".region"
+      },
       "referencedBy": [
-        "usage/unified-namespace/topic-browser.md"
-      ]
+        {
+          "page": "usage/unified-namespace/topic-browser.md",
+          "heading": "### History"
+        }
+      ],
+      "sha256": "0bc5f8d71538dd1cf152f69001ced5b5817aa0b3c0f1dd2457fb630cbad2b76b"
     },
     {
       "story": "pages-topics--relational-topic",
@@ -36,12 +49,16 @@
         "width": 1440,
         "height": 1262
       },
-      "deviceScaleFactor": 2,
-      "theme": "dark",
-      "sha256": "94a154dee1db2e5f3a83c8c0c123c990b184a48d35165d9b94fbfba78c7da51e",
+      "element": {
+        "selector": ".region"
+      },
       "referencedBy": [
-        "usage/unified-namespace/topic-browser.md"
-      ]
+        {
+          "page": "usage/unified-namespace/topic-browser.md",
+          "heading": "## Relational topics"
+        }
+      ],
+      "sha256": "0404d87a4c2a69686b489ccaab132ace3910a53f5e00676568a8d6a2eed7b237"
     },
     {
       "story": "pages-topics--several-instances",
@@ -50,12 +67,20 @@
         "width": 1440,
         "height": 1668
       },
-      "deviceScaleFactor": 2,
-      "theme": "dark",
-      "sha256": "21fd1a581b081621964857e6e10794f0deeb91e43a20adf98ed3b6dd4d18893e",
+      "element": {
+        "selector": ".region",
+        "crop": {
+          "height": 362,
+          "shows": "the topic string, the current value and the Instance row listing three instances"
+        }
+      },
       "referencedBy": [
-        "usage/unified-namespace/topic-browser.md"
-      ]
+        {
+          "page": "usage/unified-namespace/topic-browser.md",
+          "heading": "## Topics from several instances"
+        }
+      ],
+      "sha256": "305593f6c60f27c2cca2ba7dafb6e8213996dc59c69b3a19bde7ad3c8d05e68c"
     },
     {
       "story": "regions-topics-details--with-bridge",
@@ -64,12 +89,13 @@
         "width": 1440,
         "height": 631
       },
-      "deviceScaleFactor": 2,
-      "theme": "dark",
-      "sha256": "ace320382f6fa7f5bff68043ce8cb14e585cccc5fd155df5bdee36b857d6faaf",
       "referencedBy": [
-        "usage/unified-namespace/topic-browser.md"
-      ]
+        {
+          "page": "usage/unified-namespace/topic-browser.md",
+          "heading": "### Details"
+        }
+      ],
+      "sha256": "da93d95e9b74404563c911374e8664a7650d7b0372317a520deb260ca346df1b"
     },
     {
       "story": "regions-topics-sql-query--numbers",
@@ -78,12 +104,13 @@
         "width": 1440,
         "height": 686
       },
-      "deviceScaleFactor": 2,
-      "theme": "dark",
-      "sha256": "4def181752175036ec300319e8903588f3697e3b8f6b09d2cff0d4bf737d1841",
       "referencedBy": [
-        "usage/unified-namespace/topic-browser.md"
-      ]
+        {
+          "page": "usage/unified-namespace/topic-browser.md",
+          "heading": "### SQL query"
+        }
+      ],
+      "sha256": "44f4cc887869587bf78847289ef61ec1c762a81cbe9b022b9e29a2272f25deba"
     },
     {
       "story": "pages-topics--no-topics",
@@ -92,12 +119,16 @@
         "width": 1440,
         "height": 642
       },
-      "deviceScaleFactor": 2,
-      "theme": "dark",
-      "sha256": "877c860ec9ca2dfc00f95b34f12609bad2f4aaccb845d2f67e48a9a79c9ac2c3",
+      "element": {
+        "selector": ".region"
+      },
       "referencedBy": [
-        "usage/unified-namespace/topic-does-not-appear-in-the-topic-browser.md"
-      ]
+        {
+          "page": "usage/unified-namespace/topic-does-not-appear-in-the-topic-browser.md",
+          "heading": "# Topic does not appear in the Topic Browser"
+        }
+      ],
+      "sha256": "2fc154074d9ce5878f07655ec024da9ad4eb50e60c3cd18c1ebea8391a08bc3a"
     },
     {
       "story": "pages-topics--number-instance-offline",
@@ -106,12 +137,20 @@
         "width": 1440,
         "height": 1748
       },
-      "deviceScaleFactor": 2,
-      "theme": "dark",
-      "sha256": "d0ad1700e8831099ee7f3c8bb713d552fc24870e4862b283963cd55c31885136",
+      "element": {
+        "selector": ".region",
+        "crop": {
+          "height": 446,
+          "shows": "the offline notice, the current value and its age"
+        }
+      },
       "referencedBy": [
-        "usage/unified-namespace/topic-does-not-appear-in-the-topic-browser.md"
-      ]
+        {
+          "page": "usage/unified-namespace/topic-does-not-appear-in-the-topic-browser.md",
+          "heading": "### When the instance is offline"
+        }
+      ],
+      "sha256": "93acdcb06bbd67156d4fec0b6bb66128c94a6f2ebe5ed77df728bc7dc529f690"
     }
   ]
 }
