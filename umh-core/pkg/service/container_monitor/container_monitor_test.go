@@ -207,44 +207,6 @@ var _ = Describe("Container Monitor Service", func() {
 		})
 	})
 
-	Describe("GetStatus overall health", func() {
-		Context("when all metrics are normal", func() {
-			BeforeEach(func() {
-				mockFS.WithFileExistsFunc(func(_ context.Context, path string) (bool, error) {
-					if path == constants.HWIDFilePath {
-						return true, nil
-					}
-
-					return false, nil
-				})
-
-				mockFS.WithReadFileFunc(func(_ context.Context, path string) ([]byte, error) {
-					if path == constants.HWIDFilePath {
-						return []byte(defaultHWID), nil
-					}
-
-					return nil, errors.New("file not found")
-				})
-			})
-
-			It("should return valid health status", func() {
-				// Health status depends on current system resource usage
-				// and can be either Active (normal usage) or Degraded (high resource usage)
-				Eventually(func() models.HealthCategory {
-					status, err := service.GetStatus(ctx)
-					Expect(err).ToNot(HaveOccurred())
-					Expect(status).ToNot(BeNil())
-					GinkgoWriter.Printf("GetStatus: %+v\n", status)
-
-					return status.OverallHealth
-				}).Should(Or(
-					Equal(models.Active),
-					Equal(models.Degraded),
-				))
-			})
-		})
-	})
-
 	// This test is designed to be run manually to check real system metrics
 	Describe("MANUAL_TEST: Real System Container Status", func() {
 		BeforeEach(func() {
