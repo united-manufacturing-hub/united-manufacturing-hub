@@ -5,7 +5,7 @@
 Stand-alone flows provide raw Benthos access for custom data processing when bridges or stream processors aren't sufficient.
 
 {% hint style="info" %}
-**Supported path.** We keep stand-alone flows working, and we do not build new capability on them. See [Product Features and Supported Paths](../../product-features-and-supported-paths.md).
+**Supported path.** We keep stand-alone flows working, and we do not build new capability on them. The Management Console shows them only when **Advanced mode** is on under **Settings**. See [Product Features and Supported Paths](../../product-features-and-supported-paths.md).
 {% endhint %}
 
 ## When to Use

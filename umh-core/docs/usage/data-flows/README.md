@@ -4,7 +4,7 @@
 
 Data flows move and transform industrial data in UMH Core. Three types serve different purposes.
 
-Bridges and stream processors are [product features](../../product-features-and-supported-paths.md#product-features). Stand-alone flows are a [supported path](../../product-features-and-supported-paths.md#supported-paths).
+Bridges and stream processors are [product features](../../product-features-and-supported-paths.md#product-features). Stand-alone flows are a [supported path](../../product-features-and-supported-paths.md#supported-paths), and the Management Console shows them only when **Advanced mode** is on.
 
 ## The Data Flows card
 

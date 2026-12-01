@@ -1,39 +1,35 @@
 # Product Features and Supported Paths
 
-For some jobs, UMH Core offers more than one way to get them done. This page says which way we intend you to use, and what we promise about each of the others, so that you can tell a way we will keep working from one you may have to move off later.
+UMH Core has one intended way to do each job: its product feature. This page says what we promise for a product feature, and for the other ways people use UMH Core, so that you know what you can build on.
 
-A page that names a component or a part of one says whether it is a product feature, an early access feature, a supported path or a provisional path, so you do not have to come back here to find out. A guide or a troubleshooting page below it has the same status as the component it belongs to and does not repeat it. Early access features are the exception: every page of one says so, guides and troubleshooting pages included.
+A page that names a component or a part of one says whether it is a product feature, an early access feature or a supported path, so you do not have to come back here to find out. A guide or a troubleshooting page below it has the same status as the component it belongs to and does not repeat it. Early access features are the exception: every page of one says so, guides and troubleshooting pages included.
 
 ## Product features
 
-A product feature is the intended way to do something. It has its place in the Management Console, UMH Core checks what you give it, we keep building on it, and you can ask us to change it.
+A product feature is the one way UMH Core intends for a job. It has its place in the Management Console, we keep building on it, and you can [ask us](get-help.md) to change it.
 
 Most of this documentation describes product features.
 
+## Early access features
+
+An early access feature is a product feature we are still finishing. It can change or break without notice, and we do not fully support it yet. Each page of one says so, and says how to switch it on: in the [Management Console](management-console/README.md) under **Settings**, **Early Access Features**, or for UMH Core with an environment variable.
+
+An early access feature will become the intended way to do its job. A supported path will not, however long we keep it working. Weigh that when you decide what to build on.
+
 ## Supported paths
 
-A supported path is a documented way to do a job that no product feature covers.
+A supported path is a way to do a job that no product feature covers, or a way we keep after a product feature has taken over its job. We have committed to keeping it. For example, a write flow subscribes to data that is not time-series through the `_raw` data contract.
 
-We keep a supported path working, and we fix faults in it. We do not extend it: it gets no new screens in the Management Console and no new options.
+We keep a supported path working, and we fix faults in it. We do not extend it: it gets no new options, and the Management Console shows it only when **Advanced mode** is on under **Settings**.
 
-If a supported path is not enough for what you need, [tell us](get-help.md) what you are trying to do. We can act on that as a request for the product feature that would do the job.
-
-When such a feature ships, the supported path keeps working. You decide whether and when to move to the feature.
+If a supported path is not enough for what you need, [tell us](get-help.md) what you are trying to do. We can act on that as a request for the product feature that would do the job. When such a feature ships, the supported path keeps working, and you decide whether and when to move to the feature.
 
 ## Provisional paths
 
-A provisional path works today and may change. If it changes, you may have to move your setup to something else.
+A provisional path is a way to use UMH Core that works today and that we have not committed to keep. It may change, and you may have to move your setup to something else. For example, linking two UMH Core instances with Kafka bridges is a provisional path. The supported path is a write flow with `http_client` on one instance and a read flow with `http_server` on the other, as [Redundant Data Collection](production/architecture-patterns/redundant-data-collection.md) shows.
 
-Use a provisional path when you need it, and [tell us](get-help.md) when you do, so that we know who to warn. Where we already know what will end one, the page that describes it says so.
+The documentation does not describe provisional paths. If you rely on one, [tell us](get-help.md), so that we know who to warn.
 
 ## Escape hatches
 
-An escape hatch is a setting that lets you past a check UMH Core makes. Some paths depend on one: where a path exists only because a check can be switched off, the page that describes the path names the setting that opens it.
-
-An escape hatch stays available for as long as the check exists. While one is set, the instance tells you so, so that it does not stay set by accident. [Turn off bridge admission](usage/data-flows/bridges-do-not-start.md) is one.
-
-## Early access features
-
-An early access feature is a product feature we are still finishing. It can change or break without notice, and you switch it on yourself under **Settings**, **Early Access Features** in the [Management Console](management-console/README.md).
-
-An early access feature will become the intended way to do its job. A supported or provisional path will not, however long we keep it working. Weigh that when you decide what to build on.
+Some checks have an escape hatch: an emergency switch that turns off the check, so data keeps flowing while you fix what the check found. The page that documents the check documents its escape hatch, as [Bridges Do Not Start](usage/data-flows/bridges-do-not-start.md) does for bridge admission.

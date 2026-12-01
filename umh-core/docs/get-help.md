@@ -8,6 +8,8 @@ This page lists where to go for help with UMH Core, and which contact fits which
 
 **Community:** Ask installation, configuration, and usage questions in the UMH community on [Discord](https://discord.com/invite/F9mqkZnm9d).
 
+Feature requests take the same route: tell us what you are trying to do, and what is missing.
+
 ## Security vulnerabilities
 
 Report security vulnerabilities to `security@umh.app`. The address accepts vulnerability reports only, so keep ordinary problems on the other routes. [Our security policy](https://github.com/united-manufacturing-hub/united-manufacturing-hub/blob/staging/SECURITY.md) describes what happens after you send a report, and how a fix is announced.
