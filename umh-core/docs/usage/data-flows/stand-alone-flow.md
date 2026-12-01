@@ -78,6 +78,21 @@ Options include:
 Deleting a flow removes its configuration from the instance, and the flow stops processing. Data the flow already wrote to its outputs is not deleted. To undo, re-create the flow with the same configuration, so copy the flow's YAML from its configuration screen before you delete it.
 {% endhint %}
 
+## Stand-alone flow states
+
+The status of a stand-alone flow shows the reason for its state, such as `degraded: benthos reported 6484 processor errors`. It is empty while the flow is active.
+
+| State | Badge | Meaning |
+|---|---|---|
+| `active` | Active | The flow processes messages. |
+| `idle` | Active | The flow runs and is healthy, but its input has no messages right now. |
+| `starting` | Neutral | umh-core starts the flow's Benthos process and waits until it passes the [checks](README.md#the-first-failed-check-gives-the-reason). |
+| `degraded` | Degraded | A check on the flow's Benthos process failed, and the reason names it. See [Data Flow Shows Degraded](data-flow-shows-degraded.md). |
+| `stopping` | Neutral | The flow stops. |
+| `stopped` | Neutral | The flow is stopped. |
+
+[Data Flows thresholds](README.md#data-flows-thresholds) gives the values of the checks.
+
 ## Enable Debug Logging
 
 For troubleshooting data processing issues in stand-alone flows, enable the `debug_level` configuration option:
@@ -169,3 +184,4 @@ The definitions are in [`pkg/metrics/metrics.go`](https://github.com/united-manu
 - Learn about [Bridges](bridges.md) to read from and write to external systems
 - Explore [Stream Processors](stream-processor.md) for data transformation
 - See [Benthos-UMH Documentation](https://docs.umh.app/benthos-umh) for all processors
+- Read [Data Flow Shows Degraded](data-flow-shows-degraded.md) when a flow shows degraded

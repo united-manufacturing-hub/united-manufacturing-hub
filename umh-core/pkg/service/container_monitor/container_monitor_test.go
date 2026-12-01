@@ -90,6 +90,7 @@ var _ = Describe("Container Monitor Service", func() {
 				Expect(err).ToNot(HaveOccurred())
 				Expect(status.CPU).ToNot(BeNil())
 				Expect(status.CPUHealth).To(Equal(models.Degraded))
+				Expect(status.OverallHealth).To(Equal(models.Degraded))
 			})
 
 			It("should contain memory metrics", func() {
@@ -207,47 +208,6 @@ var _ = Describe("Container Monitor Service", func() {
 		})
 	})
 
-	Describe("GetHealth", func() {
-		Context("when all metrics are normal", func() {
-			BeforeEach(func() {
-				mockFS.WithFileExistsFunc(func(_ context.Context, path string) (bool, error) {
-					if path == constants.HWIDFilePath {
-						return true, nil
-					}
-
-					return false, nil
-				})
-
-				mockFS.WithReadFileFunc(func(_ context.Context, path string) ([]byte, error) {
-					if path == constants.HWIDFilePath {
-						return []byte(defaultHWID), nil
-					}
-
-					return nil, errors.New("file not found")
-				})
-			})
-
-			It("should return valid health status", func() {
-				// Health status depends on current system resource usage
-				// and can be either Active (normal usage) or Degraded (high resource usage)
-				Eventually(func() models.HealthCategory {
-					status, err := service.GetStatus(ctx)
-					Expect(err).ToNot(HaveOccurred())
-					Expect(status).ToNot(BeNil())
-					GinkgoWriter.Printf("GetStatus: %+v\n", status)
-
-					return status.OverallHealth
-				}).Should(Or(
-					Equal(models.Active),
-					Equal(models.Degraded),
-				))
-			})
-		})
-
-		// Additional tests for critical conditions would be added here
-		// using a real implementation that can simulate high load
-	})
-
 	// This test is designed to be run manually to check real system metrics
 	Describe("MANUAL_TEST: Real System Container Status", func() {
 		BeforeEach(func() {
@@ -257,8 +217,7 @@ var _ = Describe("Container Monitor Service", func() {
 		It("should print real container metrics for manual inspection", func() {
 			// Use the real filesystem implementation instead of mocks
 			realFS := filesystem.NewDefaultService()
-			realService := container_monitor.NewContainerMonitorService(realFS)
-			realService.SetDataPath("/workspaces/united-manufacturing-hub")
+			realService := container_monitor.NewContainerMonitorServiceWithPath(realFS, "/workspaces/united-manufacturing-hub")
 
 			container, err := realService.GetStatus(ctx)
 			Expect(err).ToNot(HaveOccurred())
@@ -306,16 +265,6 @@ var _ = Describe("Container Monitor Service", func() {
 			} else {
 				GinkgoWriter.Printf("Disk metrics unavailable - /data directory may not exist\n")
 			}
-
-			// Get health info too
-			health, err := realService.GetHealth(ctx)
-			Expect(err).ToNot(HaveOccurred())
-			Expect(health).ToNot(BeNil())
-
-			GinkgoWriter.Printf("\n--- Health Status ---\n")
-			GinkgoWriter.Printf("Category: %d\n", health.Category)
-			GinkgoWriter.Printf("Observed State: %s\n", health.ObservedState)
-			GinkgoWriter.Printf("Message: %s\n", health.Message)
 			GinkgoWriter.Printf("=================================\n")
 		})
 	})

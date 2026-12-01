@@ -53,7 +53,7 @@ Below that are two tabs, **History** and **Details**. A third, **SQL query**, ap
 
 The History tab lists the values the Topic Browser is holding: the last 100 of that topic, newest first.
 
-The instance sends at most one value per topic per batch, as [How live updates work](#how-live-updates-work) describes. Other values measured between two batches do not reach the Topic Browser, so the History tab holds a sample of the signal. [Values are not updating at regular intervals](values-are-not-updating-at-regular-intervals.md) explains which gaps are normal. To keep every reading, save the data contract to the historian database with a Historian bridge: see [Save data to the Historian](../historian/save-to-historian.md).
+The instance sends at most one value per topic per batch, as [How live updates work](#how-live-updates-work) describes. Other values measured between two batches do not reach the Topic Browser, so the History tab holds a sample of the signal. [Values are not updating at regular intervals](values-are-not-updating-at-regular-intervals.md) explains which gaps are normal. To keep every reading, save the data contract to the historian database with a Historian bridge: see [Use the Historian](../historian/use-the-historian.md).
 
 A text or boolean topic has no chart. Its History tab has two views instead. **Changes** collapses runs of the same value into one row, with the time it held and how many values it stored. **All values** lists them individually.
 

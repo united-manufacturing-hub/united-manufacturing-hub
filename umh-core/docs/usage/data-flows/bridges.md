@@ -4,7 +4,7 @@
 
 A bridge (UI: "Bridges", YAML: `protocolConverter:`) connects the Unified Namespace (UNS) to one external system, such as an OPC UA server, a Siemens S7 or a Modbus controller. Its read flow reads from the external system and publishes to the UNS. Its write flow subscribes to UNS topics and writes to the external system.
 
-It combines a **connection probe**, a **read flow** and a **write flow** under a single name and lifecycle. [Connection Probe](connection-probe.md) and [Read Flow](read-flow.md) describe the parts. To create a bridge, see [Create a bridge](create-a-bridge.md).
+It combines a **connection probe**, a **read flow** and a **write flow** under a single name and lifecycle. [Connection Probe](connection-probe.md), [Read Flow](read-flow.md) and [Write Flow](write-flow.md) describe the parts. To create a bridge, see [Create a bridge](create-a-bridge.md).
 
 Bridges are a [product feature](../../product-features-and-supported-paths.md).
 
@@ -19,6 +19,8 @@ The main view shows all bridges with their state and throughput:
 - **Green**: the bridge is `active` or `idle`. An idle bridge is healthy and has no data to process.
 - **Red**: the bridge is degraded -- `degraded_connection`, `degraded_redpanda`, `degraded_dfc` or `degraded_other`.
 - **Grey**: every other state, including a starting state such as `starting_connection`, and `stopped`.
+
+[Bridge states](#bridge-states) explains each state.
 
 A bridge can be saved without a read flow or a write flow. Once its connection is up and Redpanda is healthy, it waits until you add a flow. Its status shows **Not Configured**, and **Technical Details** shows the state `starting_failed_dfc_missing`. The bridge starts once you add a flow.
 
@@ -61,6 +63,27 @@ Debug logging provides:
 **Remember to disable debug logging** after troubleshooting.
 
 To view debug logs, go to the bridge and select **Logs**.
+
+## Bridge states
+
+A bridge runs its read flow and its write flow, each in its own Benthos process. In the state names, `dfc` means these flows. The status is a sentence about the state, followed by the reason, such as `Bridge data flow component is degraded (port is open) - flow degraded: degraded: benthos reported 6484 processor errors`. The overview page of the bridge also shows the [connection](connection-probe.md#what-the-management-console-shows) and the [read flow](read-flow.md#what-the-management-console-shows) on cards of their own.
+
+| State | Badge | Meaning |
+|---|---|---|
+| `active` | Active | The bridge processes messages. |
+| `idle` | Active | The bridge runs and is healthy, but has no messages right now. |
+| `starting_connection` | Neutral | The bridge waits until the connection probe reaches the external system. No flow starts before that. See [Connection Probe](connection-probe.md#how-the-connection-affects-the-bridge). |
+| `starting_redpanda` | Neutral | The bridge waits until Redpanda is healthy. |
+| `starting_dfc` | Neutral | umh-core starts the flows and waits until they pass the [checks](README.md#the-first-failed-check-gives-the-reason). |
+| `starting_failed_dfc_missing` | Neutral | The bridge has neither a read flow nor a write flow. Its status shows **Not Configured**. The bridge starts once you add a flow. |
+| `degraded_dfc` | Degraded | A check on a flow failed, or umh-core rejected the configuration of the write flow. In the second case, the reason gives the error, and the read flow keeps running. See [Data Flow Shows Degraded](data-flow-shows-degraded.md). |
+| `degraded_connection` | Degraded | The connection probe no longer reaches the external system, and no flow is connected to it. umh-core stops both flows until the connection is up again. See [Connection Probe](connection-probe.md#how-the-connection-affects-the-bridge). |
+| `degraded_redpanda` | Degraded | Redpanda is not healthy. See [When Redpanda is degraded](../unified-namespace/redpanda.md#when-redpanda-is-degraded). |
+| `degraded_other` | Degraded | The parts of the bridge disagree. For example, a flow is active while Redpanda is idle, or the connection is down while a flow is still connected to the external system. See [Connection Probe](connection-probe.md#how-the-connection-affects-the-bridge). |
+| `stopping` | Neutral | The bridge stops. |
+| `stopped` | Neutral | The bridge is stopped. |
+
+[Data Flows thresholds](README.md#data-flows-thresholds) gives the values of the checks, and [A data flow recovers once every check passes](README.md#a-data-flow-recovers-once-every-check-passes) explains which causes clear by themselves.
 
 ## Data Types from Different Protocols
 
@@ -127,13 +150,11 @@ variables:
 
 The Management Console shows each bridge's message counts. Open the bridge and select **Metrics** (see [View Metrics](#view-metrics)). The view shows messages received and sent, errors, connection status and latency for the bridge's input, processors and output. Port 8080, umh-core's Prometheus endpoint, does not carry per-bridge message counts. It carries the bridge's state and error counts. [Metrics](../instances/agent/metrics.md) explains how to read them, which framework runs bridges and what the labels and the state values mean.
 
-Bridges run on FSMv1 and use the standard [FSMv1 metrics](../instances/agent/metrics.md#fsmv1-metrics). For a bridge named `mixing-station`, the series carry these labels. The labels of the connection are in [Connection Probe](connection-probe.md#metrics), and the labels of the read flow are in [Read Flow](read-flow.md#metrics).
+Bridges run on FSMv1 and use the standard [FSMv1 metrics](../instances/agent/metrics.md#fsmv1-metrics). For a bridge named `mixing-station`, the series carry these labels. The labels of the connection are in [Connection Probe](connection-probe.md#metrics), the labels of the read flow are in [Read Flow](read-flow.md#metrics), and the labels of the write flow are in [Write Flow](write-flow.md#metrics).
 
 | Part of the bridge | `component` | `instance` |
 |---|---|---|
 | The bridge | `protocol_converter_instance` | `mixing-station` |
-| Its write flow | `dataflow_component_instance` | `write-protocolconverter-mixing-station` |
-| The Benthos process of its write flow | `benthos_instance` | `dataflow-write-protocolconverter-mixing-station` |
 
 To alert on a bridge that is not active, idle or stopped, use this rule with `for: 5m`. In Prometheus, write `exported_instance` for `instance`, or keep `instance` if the scrape job sets `honor_labels: true`:
 
@@ -150,3 +171,4 @@ For the bridge itself, `umh_core_service_current_state` reads 3 when active, 4 w
 - Explore [Metadata and Tracing](../unified-namespace/metadata-and-tracing.md) for debugging
 - Use [Stand-alone Flows](stand-alone-flow.md) for custom processing
 - Configure [Stream Processors](stream-processor.md) to transform data
+- Read [Data Flow Shows Degraded](data-flow-shows-degraded.md) when a bridge shows `degraded_dfc`, and [Connection Probe](connection-probe.md#how-the-connection-affects-the-bridge) when it shows `degraded_connection`
