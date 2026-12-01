@@ -24,9 +24,6 @@ import (
 // MockService is a mock implementation of the container monitor Service interface.
 type MockService struct {
 
-	// Return values for each method
-	GetStatusError error
-
 	// Results for each method
 	GetStatusResult *ServiceInfo
 }
@@ -41,10 +38,6 @@ func NewMockService() *MockService {
 
 // GetStatus is a mock implementation of Service.GetStatus.
 func (m *MockService) GetStatus(ctx context.Context) (*ServiceInfo, error) {
-	if m.GetStatusError != nil {
-		return nil, m.GetStatusError
-	}
-
 	// Return the configured result
 	return m.GetStatusResult, nil
 }
