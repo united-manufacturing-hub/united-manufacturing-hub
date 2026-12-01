@@ -125,7 +125,11 @@ A new version of a data contract does not reach the write flow on its own. Add t
 
 ## Relational data
 
-A write flow subscribes to relational data, such as production orders, in the built-in `_raw` contract, a supported path. [Data Contracts: Time-series and relational data](../data-modeling/data-contracts.md#time-series-and-relational-data) explains why, and which contracts a write flow cannot subscribe to.
+{% hint style="info" %}
+**Supported path.** We keep writing relational data through `_raw` working, and we do not build new capability on it. See [Product Features and Supported Paths](../../product-features-and-supported-paths.md).
+{% endhint %}
+
+A write flow subscribes to relational data, such as production orders, in the built-in `_raw` contract. [Data Contracts: Time-series and relational data](../data-modeling/data-contracts.md#time-series-and-relational-data) explains why, and which contracts a write flow cannot subscribe to.
 
 This topic pattern subscribes to the production orders at the bridge location:
 
