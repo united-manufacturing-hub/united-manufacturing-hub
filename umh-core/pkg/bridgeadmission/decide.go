@@ -55,8 +55,9 @@ const (
 type Resource struct {
 	Health  Health
 	Message string
-	// Refusal is a whole sentence saying why a bridge waits for this degraded
-	// resource. When set, it replaces "<resource> degraded: <Message>".
+	// Refusal is a short reason that names the cause and what to do when a
+	// bridge waits for this degraded resource. When set, it replaces
+	// "<resource> degraded: <Message>".
 	Refusal string
 }
 
