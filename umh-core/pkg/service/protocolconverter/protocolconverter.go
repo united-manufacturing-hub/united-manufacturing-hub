@@ -1218,7 +1218,7 @@ func admissionResources(snapshot fsm.SystemSnapshot) resources {
 	serviceInfo := observed.ServiceInfoSnapshot
 
 	containerActive := instance.CurrentState == container.OperationalStateActive
-	classify := func(category models.HealthCategory, health *models.Health, refusal string) bridgeadmission.Resource {
+	classify := func(category models.HealthCategory, health *models.Health) bridgeadmission.Resource {
 		switch category {
 		case models.Degraded:
 			message := ""
@@ -1226,7 +1226,7 @@ func admissionResources(snapshot fsm.SystemSnapshot) resources {
 				message = health.Message
 			}
 
-			return bridgeadmission.Resource{Health: bridgeadmission.Degraded, Message: message, Refusal: refusal}
+			return bridgeadmission.Resource{Health: bridgeadmission.Degraded, Message: message}
 		case models.Active:
 			if containerActive {
 				return bridgeadmission.Resource{Health: bridgeadmission.Healthy}
@@ -1251,40 +1251,46 @@ func admissionResources(snapshot fsm.SystemSnapshot) resources {
 		diskHealth = serviceInfo.Disk.Health
 	}
 
+	cpu := classify(serviceInfo.CPUHealth, cpuHealth)
+	if refusal, measured := cpuRefusal(serviceInfo.CPU); measured {
+		cpu.Refusal = refusal
+	}
+
+	memory := classify(serviceInfo.MemoryHealth, memoryHealth)
+	if refusal, measured := memoryRefusal(serviceInfo.Memory); measured {
+		memory.Refusal = refusal
+	}
+
 	return resources{
-		CPU:    classify(serviceInfo.CPUHealth, cpuHealth, cpuRefusal(serviceInfo.CPU)),
-		Memory: classify(serviceInfo.MemoryHealth, memoryHealth, memoryRefusal(serviceInfo.Memory)),
-		Disk:   classify(serviceInfo.DiskHealth, diskHealth, ""),
+		CPU:    cpu,
+		Memory: memory,
+		Disk:   classify(serviceInfo.DiskHealth, diskHealth),
 		Cores:  containerCores(serviceInfo.CPU),
 	}
 }
 
-// cpuRefusal returns the one-sentence reason a bridge waits for a degraded CPU
-// verdict, or "" when no degraded verdict was measured.
-func cpuRefusal(cpu *models.CPU) string {
+func cpuRefusal(cpu *models.CPU) (string, bool) {
 	if cpu == nil || cpu.CPUHealth == nil {
-		return ""
+		return "", false
 	}
 
 	if cpu.CPUHealth.Verdict.State != cpuhealth.StateDegraded {
-		return ""
+		return "", false
 	}
 
-	return cpuhealth.BlockReason(cpu.CPUHealth.Verdict.Causes, cpu.CPUHealth.Details)
+	return cpuhealth.BlockReason(cpu.CPUHealth.Verdict.Causes, cpu.CPUHealth.Details), true
 }
 
-// memoryRefusal returns the one-sentence reason a bridge waits for a degraded
-// memory verdict, or "" when no degraded verdict was measured.
-func memoryRefusal(memory *models.Memory) string {
+func memoryRefusal(memory *models.Memory) (string, bool) {
 	if memory == nil || memory.MemoryHealth == nil {
-		return ""
+		return "", false
 	}
 
 	if memory.MemoryHealth.Verdict.State != memoryhealth.StateDegraded {
-		return ""
+		return "", false
 	}
 
-	return memoryhealth.BlockReason(memory.MemoryHealth.Verdict.Causes)
+	return memoryhealth.BlockReason(memory.MemoryHealth.Verdict.Causes), true
 }
 
 // containerCores reads how many cores the container may use from the CPU
