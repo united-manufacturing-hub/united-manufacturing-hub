@@ -90,6 +90,16 @@ var _ = Describe("Decide", func() {
 			Entry("CPU without a message",
 				func(in *ba.Input) { in.CPU = ba.Resource{Health: ba.Degraded} },
 				ba.CPU, "CPU resources degraded"),
+			Entry("CPU with a refusal sentence, which replaces the message",
+				func(in *ba.Input) {
+					in.CPU = ba.Resource{Health: ba.Degraded, Message: "the whole cpu report", Refusal: "Can't add another bridge: cpu is full."}
+				},
+				ba.CPU, "Can't add another bridge: cpu is full."),
+			Entry("memory with a refusal sentence, which replaces the message",
+				func(in *ba.Input) {
+					in.Memory = ba.Resource{Health: ba.Degraded, Message: "the whole memory report", Refusal: "Can't add another bridge: memory is full."}
+				},
+				ba.Memory, "Can't add another bridge: memory is full."),
 			Entry("memory with a message",
 				func(in *ba.Input) { in.Memory = ba.Resource{Health: ba.Degraded, Message: "memory is full"} },
 				ba.Memory, "Memory degraded: memory is full"),
@@ -218,6 +228,17 @@ var _ = Describe("Decide", func() {
 			Entry("disk", allHealthyExcept(func(in *ba.Input) { in.Disk.Health = ba.Degraded })),
 			Entry("bridge limit", allHealthyExcept(func(in *ba.Input) { in.Created = 15 })),
 		)
+
+		It("adds no second period when the reason already ends with one", func() {
+			in := allHealthy()
+			in.CPU = ba.Resource{Health: ba.Degraded, Refusal: "Can't add another bridge: cpu is full."}
+
+			d := ba.Decide(in)
+
+			Expect(d.Message()).To(HavePrefix(d.Reason + " "))
+			Expect(d.Message()).NotTo(ContainSubstring(".."))
+			Expect(d.Message()).To(ContainSubstring(hint))
+		})
 
 		It("is empty for an admitted bridge", func() {
 			Expect(ba.Decide(allHealthy()).Message()).To(BeEmpty())

@@ -21,7 +21,10 @@
 // Decide applies the rules top to bottom.
 package bridgeadmission
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // BridgesPerCore is how many bridges each CPU core may run once
 // redpandaReservedCores are set aside. docs/usage/data-flows/bridges-do-not-start.md
@@ -52,6 +55,9 @@ const (
 type Resource struct {
 	Health  Health
 	Message string
+	// Refusal is a whole sentence saying why a bridge waits for this degraded
+	// resource. When set, it replaces "<resource> degraded: <Message>".
+	Refusal string
 }
 
 type Input struct {
@@ -105,6 +111,10 @@ func (d Decision) Admitted() bool {
 func (d Decision) Message() string {
 	if d.Admitted() {
 		return ""
+	}
+
+	if strings.HasSuffix(d.Reason, ".") {
+		return d.Reason + " " + emergencyHint
 	}
 
 	return d.Reason + ". " + emergencyHint
@@ -163,6 +173,10 @@ func (in Input) resourcesInRefusalOrder() []namedResource {
 }
 
 func (r namedResource) degradedReason() string {
+	if r.Refusal != "" {
+		return r.Refusal
+	}
+
 	if r.Message == "" {
 		return r.name + " resources degraded"
 	}
