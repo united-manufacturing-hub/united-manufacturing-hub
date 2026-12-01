@@ -129,8 +129,4 @@ The [Sizing Guide](../../../sizing-guide.md) covers UMH Core on its own: 4 vCPU,
 
 ## What's next
 
-Starting the stack gives you four running containers. umh-core does not write to the database by itself, so three steps remain before a dashboard shows anything. [Use the Historian](../../../../usage/historian/use-the-historian.md) describes each of them.
-
-1. **Connect the Historian.** In the Management Console, open the instance's **Plugins** tab, click **Add plugin** → **Historian** and enter host `pgbouncer`, port `5432`, database `umh`, the user and password from `POSTGRES_USER` and `POSTGRES_PASSWORD`, and SSL Mode `disable`. PgBouncer in this stack has no TLS.
-2. **Save data models to the Historian.** On the **Data Models** page, click **add** in the **Historian** column of each data model you want to keep.
-3. **Query the data in Grafana.** Add the database as a data source, as described in [Grafana](grafana.md#add-the-historian-database-as-a-data-source), and paste a query from the **SQL query** tab of the Topic Browser.
+Starting the stack gives you four running containers. umh-core does not write to the database by itself. To store data in it and chart that data in Grafana, follow [Use the Historian](../../../../usage/historian/use-the-historian.md).
