@@ -44,7 +44,7 @@ historian:
 
 | Field | Key under `historian.timescale` | Default | Notes |
 |---|---|---|---|
-| **Host** | `host` | required | Hostname or IP address, resolved from inside the umh-core container. |
+| **Host** | `host` | required | Hostname or IP address, resolved from inside the umh-core container. In the Getting Started Stack, `pgbouncer` is the name of the PgBouncer service in `docker-compose.yaml`: containers in a Compose stack reach each other by service name. If you rename the service, enter the new name. |
 | **Port** | `port` | `5432` | Point this at PgBouncer if you use one. |
 | **Database** | `database` | `umh` | Must already exist. |
 | **User** | `username` | `umh_owner` | The login role from the requirements. |
