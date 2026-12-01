@@ -75,6 +75,24 @@ You can switch between UI and Code Mode anytime to fine-tune configurations.
 
 **For detailed configuration instructions**, see the [Stream Processors guide](../data-modeling/stream-processors.md) in Data Modeling.
 
+## Stream processor states
+
+A stream processor runs one flow, its internal flow, in a Benthos process. In the state names, `dfc` means that flow. The status shows only the state, such as `Stream processor degraded_dfc`, and not the reason.
+
+| State | Badge | Meaning |
+|---|---|---|
+| `active` | Active | The stream processor processes messages. |
+| `idle` | Active | The stream processor runs and is healthy, but no messages arrive on its source topics right now. |
+| `starting_redpanda` | Neutral | The stream processor waits until Redpanda is healthy. |
+| `starting_dfc` | Neutral | umh-core starts the internal flow and waits until it passes the [checks](README.md#the-first-failed-check-gives-the-reason). |
+| `degraded_dfc` | Degraded | A check on the internal flow failed. See [Data Flow Shows Degraded](data-flow-shows-degraded.md). |
+| `degraded_redpanda` | Degraded | Redpanda is not healthy. See [When Redpanda is degraded](../unified-namespace/redpanda.md#when-redpanda-is-degraded). |
+| `degraded_other` | Degraded | The internal flow and Redpanda disagree: the flow is active while Redpanda is idle, or Redpanda runs but the flow's output has no connection to it. Its **Logs** show errors of the Kafka connection. |
+| `stopping` | Neutral | The stream processor stops. |
+| `stopped` | Neutral | The stream processor is stopped. |
+
+[Data Flows thresholds](README.md#data-flows-thresholds) gives the values of the checks, and [A data flow recovers once every check passes](README.md#a-data-flow-recovers-once-every-check-passes) explains which causes clear by themselves.
+
 ## How a Stream Processor Works
 
 Stream processors subscribe to several UNS topics and publish to a single model-based topic:
@@ -110,7 +128,7 @@ streamProcessor:
 
 See the [Stream Processors configuration guide](../data-modeling/stream-processors.md) for detailed YAML structure.
 
-**Environment variables:** `USE_FSMV2_BENTHOS_METRICS` (default `false`) turns on the early-access metric check that [Data Flows Show Degraded](data-flows-show-degraded.md) describes. Set it on the `docker run` command, for example `-e USE_FSMV2_BENTHOS_METRICS=true`. A change needs a new container, because `docker restart` keeps the old environment. [Environment Variables](../../reference/environment-variables.md) lists the values it accepts.
+**Environment variables:** `USE_FSMV2_BENTHOS_METRICS` (default `false`) turns on the early-access metric check that [Data Flow Shows Degraded](data-flow-shows-degraded.md#early-access-metric-check) describes. Set it on the `docker run` command, for example `-e USE_FSMV2_BENTHOS_METRICS=true`. A change needs a new container, because `docker restart` keeps the old environment. [Environment Variables](../../reference/environment-variables.md) lists the values it accepts.
 
 ## Key Differences from Other Data Flows
 
@@ -145,7 +163,3 @@ The rule does not fire for a stream processor that is stopped (0) or idle (4). A
 When you delete a stream processor, umh-core keeps its last state series at -1 until the instance restarts, so the rule keeps firing for it. Exclude the deleted name, for example by adding `exported_instance!="<deleted stream processor>"` to the selector, or [restart the instance](../../production/deployment/restart-an-instance.md), which interrupts this instance's collection.
 
 The definitions are in [`pkg/metrics/metrics.go`](https://github.com/united-manufacturing-hub/united-manufacturing-hub/blob/staging/umh-core/pkg/metrics/metrics.go).
-
-## Next Steps
-
-- Read [Data Flows Show Degraded](data-flows-show-degraded.md) when a stream processor shows degraded

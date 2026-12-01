@@ -1,3 +1,3 @@
 kind: improvements
-body: 'With `USE_FSMV2_BENTHOS_METRICS=true`, output and processor errors stop keeping a flow degraded 10 minutes after the last one, without a restart. The reason now says how many errors there were and how long ago the last one was, for example `benthos reported 3 output errors in the last 10m, last one 4m ago`. It also says when an input or output is not connected. Restarting umh-core no longer brings old errors back. See [Data Flows Show Degraded](https://docs.umh.app/usage/data-flows/data-flows-show-degraded)'
+body: 'With `USE_FSMV2_BENTHOS_METRICS=true`, output and processor errors no longer keep a flow degraded until its Benthos process restarts. They stop counting 10 minutes after the last error, so the flow recovers without a restart once its other checks pass. See [Data Flow Shows Degraded](https://docs.umh.app/usage/data-flows/data-flow-shows-degraded#early-access-metric-check).'
 time: 2026-11-18T15:12:02.949221+01:00
