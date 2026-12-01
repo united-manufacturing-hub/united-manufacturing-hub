@@ -59,9 +59,7 @@ jobs:
         run: make install
 
       - name: Get dependencies
-        working-directory: ./umh-core
-        run: |
-          make download-docker-binaries
+        uses: ./.github/actions/download-image-binaries
 
       - name: Run unit tests
         run: make unit-test
@@ -127,9 +125,7 @@ jobs:
         run: make install
 
       - name: Get dependencies
-        working-directory: ./umh-core
-        run: |
-          make download-docker-binaries
+        uses: ./.github/actions/download-image-binaries
 
       - name: Stop containers & cleanup
         working-directory: ./umh-core
