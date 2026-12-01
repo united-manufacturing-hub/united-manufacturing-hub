@@ -12,7 +12,7 @@ Most of this documentation describes product features.
 
 ## Early access features
 
-An early access feature is a product feature we are still finishing. It can change or break without notice, and we do not fully support it yet. Each page of one says so, and says how to switch it on: in the [Management Console](management-console/README.md) under **Settings**, **Early Access Features**, or for UMH Core with an environment variable.
+An early access feature is a product feature we are still finishing. It can change or break without notice, and we do not fully support it yet. Each page of one says so, and says how to switch it on: in the [Management Console](management-console/README.md) under **Settings**, **Early Access Features**, or for UMH Core with a field in the config file or an environment variable.
 
 An early access feature will become the intended way to do its job. A supported path will not, however long we keep it working. Weigh that when you decide what to build on.
 

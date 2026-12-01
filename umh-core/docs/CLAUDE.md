@@ -91,7 +91,7 @@ Every page that names a component or a part of one states its status, because a 
 
 - A product feature gets one plain sentence after the opening prose, such as "Bridges are a [product feature](../../product-features-and-supported-paths.md)." It gets no hint block, because a product feature needs no warning.
 - A supported path or an early access feature gets a `{% hint style="info" %}` block with a bold lead, because each one changes what a reader should build on. Follow the shape `usage/instances/container/memory-health.md` already uses. A supported path the Management Console shows also says that it appears only when **Advanced mode** is on.
-- An early access notice says how to switch the feature on: the switch under **Settings**, **Early Access Features** for the Management Console, the environment variable for UMH Core.
+- An early access notice says how to switch the feature on: the switch under **Settings**, **Early Access Features** for the Management Console, the field in the config file or the environment variable for UMH Core.
 
 An early access notice is the exception to the rule for child pages: it repeats on every page of the feature, guides and troubleshooting pages included, because a reader who arrives from search never passes the parent page.
 
