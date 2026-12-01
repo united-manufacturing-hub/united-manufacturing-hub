@@ -62,31 +62,32 @@ When a topic pattern breaks the [topic rules](#topic-validation), the write flow
 
 The **Destination** card stands for the output of the write flow, the part that writes each message to the external system. The output is a Redpanda Connect output, such as `http_client`. `destination.protocol` names it, and the card holds its settings: in **Visual** mode as fields for some protocols, in **Code** mode as YAML. The protocol name on the card links to the documentation of the output.
 
-The output does the write, so it also decides what happens when a write fails: whether it retries, when it acknowledges a message, and whether failed messages are kept.
+The output does the write, so it also decides what happens when a write fails: whether it retries, when it acknowledges (acks) a message, and whether failed messages are kept.
 
 ### What happens when a write fails
 
-When a write fails for good, the write flow drops the message and goes on with the next one. UMH Core keeps no copy, so you cannot inspect or resend it.
+When a write fails for good, the write flow goes on with the next message and does not write the failed one again. The message stays in the UNS until Redpanda's retention deletes it.
 
-Two terms describe this:
+Three terms describe this:
 
-- An **acknowledgement** tells the UNS that the write flow has handled a message, so the message is not delivered again.
-- A **dead-letter queue** holds the messages that could not be written, so you can inspect or replay them instead of losing them.
+- An **acknowledgement (ack)** tells the UNS that the write flow has handled a message, so the message is not delivered again. A **negative acknowledgement (nack)** tells it that the message could not be handled.
+- An **acknowledgement topic** is a UNS topic into which a flow publishes a message after a successful write, so other applications can react, for example to move a state machine on or to send the next write to a second PLC. A write flow does not publish one. To publish one, use a [stand-alone flow](stand-alone-flow.md).
+- A **dead-letter queue** keeps the messages that could not be written, so you can inspect or replay them.
 
-UMH Core adds no retry and no dead-letter queue of its own:
+UMH Core currently adds no retry and no dead-letter queue of its own. This is not the intended design: failed messages are meant to land in the UNS. Until then, the output decides:
 
-- Whether and how often the output retries a failed write is described in its documentation.
-- When the output gives up, it does not acknowledge the message. The write flow goes on with the next messages. The failed message arrives again only if the write flow restarts before a later message is written.
-- A failed write may still have reached the external system, for example when an HTTP request arrived but its response was lost. Check the external system before you write the message again.
+- Whether and how often the output retries a failed write is described in the output's documentation. The protocol name on the **Destination** card links to it.
+- When the output gives up, it negatively acknowledges (nacks) the message. The write flow logs the error and goes on with the next messages. The acknowledgement (ack) of the next successful write also covers the failed message. The failed message arrives again only if the write flow restarts before that.
+- A failed write may still have reached the external system, for example when an HTTP request arrived but its response was lost. Make the write requests idempotent, so that writing a message twice has the same effect as writing it once, or check the external system before you write the message again.
 
 Two more cases lose messages:
 
-- When the **Processing** code throws an error, the write flow drops the message and logs the error.
-- A `buffer` in `extra.code` acknowledges a message as soon as it stores it, before the output writes it. A `memory` buffer loses the messages it holds when the write flow restarts.
+- When the **Processing** code throws an error, the write flow drops the message, logs the error and acknowledges (acks) the message, so it is not delivered again.
+- A `buffer` in `extra.code` acknowledges (acks) a message as soon as it stores it, before the output writes it. A `memory` buffer loses the messages it holds when the write flow restarts.
 
-The [Historian](../historian/save-to-historian.md) output retries a failed write until it succeeds. It drops only rows that can never be written, such as a value of the wrong data type.
+The [Historian](../historian/save-to-historian.md#troubleshooting) output has its own retry rules.
 
-To keep the messages that could not be written, build a dead-letter queue with the Redpanda Connect [`fallback` output](https://docs.redpanda.com/redpanda-connect/components/outputs/fallback/). Set `destination.protocol` to `fallback`, and list in `destination.code` the output to the external system first and then an output that stores the failed messages, such as `file`.
+As a provisional path, you can keep the messages that could not be written in a dead-letter queue of your own. Build it with the Redpanda Connect [`fallback` output](https://docs.redpanda.com/redpanda-connect/components/outputs/fallback/). Set `destination.protocol` to `fallback`, and list in `destination.code` the output to the external system first and then an output that stores the failed messages, such as `file`.
 
 ## Topic validation
 
@@ -124,7 +125,7 @@ A new version of a data contract does not reach the write flow on its own. Add t
 
 ## Relational data
 
-A write flow subscribes to relational data, such as production orders, in the built-in `_raw` contract, a [supported path](../../reference/supported-paths.md). [Data Contracts: Time-series and relational data](../data-modeling/data-contracts.md#time-series-and-relational-data) explains why, and which contracts a write flow cannot subscribe to.
+A write flow subscribes to relational data, such as production orders, in the built-in `_raw` contract, a supported path. [Data Contracts: Time-series and relational data](../data-modeling/data-contracts.md#time-series-and-relational-data) explains why, and which contracts a write flow cannot subscribe to.
 
 This topic pattern subscribes to the production orders at the bridge location:
 
@@ -245,12 +246,8 @@ For a bridge named `mixing-station`, the write flow's series carry these labels.
 | Its write flow | `dataflow_component_instance` | `write-protocolconverter-mixing-station` |
 | The Benthos process of its write flow | `benthos_instance` | `dataflow-write-protocolconverter-mixing-station` |
 
-To alert when a write flow is in any state other than active (3), idle (4) or stopped (0) for 5 minutes, use this rule with `for: 5m`:
+A write flow reports the same series as a stand-alone flow. [Stand-alone Flows: Metrics](stand-alone-flow.md#metrics) explains them and gives an alert rule. To alert on write flows, replace the rule's filter with `exported_instance=~"write-protocolconverter-.*"`.
 
-```promql
-umh_core_service_current_state{component="dataflow_component_instance", exported_instance=~"write-protocolconverter-.*"} != 3 != 4 != 0
-```
-
-This rule does not catch a write flow whose topic patterns break the rules, or whose connection is down, because such a write flow is stopped. Use the bridge rule in [Bridges: Metrics](bridges.md#metrics) for those cases: a degraded bridge reads -1.
+The rule does not catch a write flow whose topic patterns break the rules, or whose connection is down, because such a write flow is stopped. Use the bridge rule in [Bridges: Metrics](bridges.md#metrics) for those cases: a degraded bridge reads -1.
 
 [Read the metrics](../instances/agent/metrics.md#read-the-metrics) explains the state values and why Prometheus shows `instance` as `exported_instance`. The definitions are in [`pkg/metrics/metrics.go`](https://github.com/united-manufacturing-hub/united-manufacturing-hub/blob/staging/umh-core/pkg/metrics/metrics.go).

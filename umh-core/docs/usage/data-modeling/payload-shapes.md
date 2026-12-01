@@ -87,7 +87,7 @@ Custom shapes are specifically for **relational data** - business records with m
 Learn more: [Payload Formats](../unified-namespace/payload-formats.md)
 
 {% hint style="info" %}
-Relational data models built from custom shapes, as in the examples on this page, are not fully supported yet, and the Management Console does not offer them. The [supported path](../../reference/supported-paths.md) for relational data is the built-in `_raw` contract. See [Time-series and relational data](data-contracts.md#time-series-and-relational-data).
+Relational data models built from custom shapes, as in the examples on this page, are not fully supported yet, and the Management Console does not offer them. The supported path for relational data is the built-in `_raw` contract. See [Time-series and relational data](data-contracts.md#time-series-and-relational-data).
 {% endhint %}
 
 ## Configuration
