@@ -90,6 +90,7 @@ var _ = Describe("Container Monitor Service", func() {
 				Expect(err).ToNot(HaveOccurred())
 				Expect(status.CPU).ToNot(BeNil())
 				Expect(status.CPUHealth).To(Equal(models.Degraded))
+				Expect(status.OverallHealth).To(Equal(models.Degraded))
 			})
 
 			It("should contain memory metrics", func() {
