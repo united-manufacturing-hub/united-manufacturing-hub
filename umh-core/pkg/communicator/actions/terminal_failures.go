@@ -66,7 +66,7 @@ func terminalFailure(bridgeName string, admission bridgeadmission.Decision, read
 	if code, refused := refusalCodes[admission.Cause]; refused {
 		return deployFailure{
 			code:    code,
-			message: fmt.Sprintf("Bridge '%s' was not started: %s", bridgeName, admission.Message()),
+			message: fmt.Sprintf("Bridge '%s' was not started. %s", bridgeName, admission.Message()),
 			flows:   DFCTypeEmpty,
 		}, true
 	}

@@ -75,9 +75,9 @@ var _ = Describe("DeployProtocolConverter refused for resources", func() {
 		})
 	}
 
-	// deploy deploys the bridge and returns how long it took and the error
-	// code of the failure reply.
-	deploy := func() (time.Duration, string) {
+	// deploy deploys the bridge and returns how long it took, the error code of
+	// the failure reply, and the error the action returned.
+	deploy := func() (time.Duration, string, error) {
 		action := actions.NewDeployProtocolConverterAction("probe@example.com", uuid.New(), uuid.New(), outbound, mockCfg, snapMgr)
 		action.SetFSMLogger(sentryEvents)
 		action.SetTickInterval(50 * time.Millisecond)
@@ -123,7 +123,7 @@ var _ = Describe("DeployProtocolConverter refused for resources", func() {
 			return errorCode
 		}, "3s", "50ms").ShouldNot(BeEmpty())
 
-		return elapsed, errorCode
+		return elapsed, errorCode, err
 	}
 
 	BeforeEach(func() {
@@ -148,7 +148,7 @@ var _ = Describe("DeployProtocolConverter refused for resources", func() {
 		func(cause bridgeadmission.Cause, errorCode string) {
 			publishRefusal(cause)
 
-			elapsed, got := deploy()
+			elapsed, got, _ := deploy()
 
 			Expect(got).To(Equal(errorCode))
 			Expect(elapsed).To(BeNumerically("<", awaitTimeout))
@@ -159,11 +159,21 @@ var _ = Describe("DeployProtocolConverter refused for resources", func() {
 		Entry("disk", bridgeadmission.Disk, models.ErrBridgeRefusedDisk),
 	)
 
+	It("names the bridge and gives the refusal as its own sentence", func() {
+		publishRefusal(bridgeadmission.Memory)
+
+		_, _, err := deploy()
+
+		Expect(err).To(MatchError(ContainSubstring(bridgeName)))
+		Expect(err).To(MatchError(ContainSubstring(". " + refusal)))
+		Expect(err).NotTo(MatchError(ContainSubstring(": " + refusal)))
+	})
+
 	DescribeTable("waits for the timeout when the refusal names no resource",
 		func(cause bridgeadmission.Cause) {
 			publishRefusal(cause)
 
-			elapsed, got := deploy()
+			elapsed, got, _ := deploy()
 
 			Expect(got).To(Equal(models.ErrDeployTimeout))
 			Expect(elapsed).To(BeNumerically(">=", awaitTimeout))
