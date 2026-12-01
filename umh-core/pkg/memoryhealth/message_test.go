@@ -240,3 +240,29 @@ var _ = Describe("the Technical Details table", func() {
 		Expect(lines[3]).To(Equal(labelOomKills + " not available (measuring)."))
 	})
 })
+
+var _ = Describe("BlockReason", func() {
+	DescribeTable("writes one refusal sentence for the top-ranked cause",
+		func(causes []Cause, expected string) {
+			Expect(BlockReason(causes)).To(Equal(expected))
+		},
+		Entry("container limit full", []Cause{{Kind: CauseKindContainerLimitFull}},
+			"Can't add another bridge: this instance is at its memory limit. Raise its memory limit, or reduce the load on it."),
+		Entry("machine memory full", []Cause{{Kind: CauseKindHostMemoryFull}},
+			"Can't add another bridge: the machine's memory is nearly full. Add memory to the machine, or reduce what is running on it."),
+		Entry("memory pressure", []Cause{{Kind: CauseKindMemoryPressure}},
+			"Can't add another bridge: tasks in this instance are waiting for memory. Reduce the load on this instance, or give it more memory."),
+		Entry("OOM kill", []Cause{{Kind: CauseKindOomKill}},
+			"Can't add another bridge: the kernel stopped a process in this instance in the last hour because memory ran out. Give this instance more memory, or reduce the load on it."),
+		Entry("a kind this version does not know", []Cause{{Kind: CauseKind("future-kind")}},
+			"Can't add another bridge: memory is degraded."),
+		Entry("no cause", []Cause{},
+			"Can't add another bridge: memory is degraded."),
+	)
+
+	It("gives the machine remedy when the limit and the machine are both full, as the health paragraph does", func() {
+		bothFull := []Cause{{Kind: CauseKindContainerLimitFull}, {Kind: CauseKindHostMemoryFull}}
+
+		Expect(BlockReason(bothFull)).To(Equal(BlockReason([]Cause{{Kind: CauseKindHostMemoryFull}})))
+	})
+})
