@@ -178,6 +178,8 @@ See [Starting the Stack](../setup.md#starting-the-stack) for the other compose c
 
 Once the stack is running, PostgreSQL is reachable through PgBouncer at `localhost:5432`.
 
+The connection to PgBouncer has no TLS, so the credentials and the data cross the network unencrypted, and anyone on the network path can read them. Restrict access to the port with a firewall, or remove the `ports:` entry of `pgbouncer` if only services in the stack connect to the database.
+
 umh-core does not write to the database by itself. To store data in it, follow [Use the Historian](../../../../usage/historian/use-the-historian.md).
 
 To chart the stored data, add [Grafana](grafana.md). The [Recommended UMH Stack](recommended-umh-stack.md) runs both.
