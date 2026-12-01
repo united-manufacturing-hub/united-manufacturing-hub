@@ -6,34 +6,19 @@ A bridge (UI: "Bridges", YAML: `protocolConverter:`) connects the Unified Namesp
 
 It combines a **connection probe**, a **read flow** and a **write flow** under a single name and lifecycle. [Connection Probe](connection-probe.md), [Read Flow](read-flow.md) and [Write Flow](write-flow.md) describe the parts. To create a bridge, see [Create a bridge](create-a-bridge.md).
 
-## UI Capabilities
-
-| Action | Available | Notes |
-|--------|-----------|-------|
-| Create bridges | ✅ | Visual protocol configuration |
-| Create from existing bridge | ✅ | Copy a healthy bridge's configuration |
-| Start from a template | ✅ | 84 pre-configured templates, filtered by vendor and protocol |
-| Select protocols | ✅ | OPC UA, Modbus, S7, MQTT, 50+ more |
-| Configure location path | ✅ | ISA-95 levels (0-4) |
-| Map addresses to topics | ✅ | Dropdown of data model fields for custom data contracts |
-| Monitor connection health | ✅ | Real-time status |
-| View logs | ✅ | Live log streaming |
-| View metrics | ✅ | Throughput monitoring |
-| Edit bridges | ✅ | Modify and redeploy |
-| Delete bridges | ✅ | Clean removal |
-| Advanced mode | ✅ | Direct YAML editing |
-
 ## Managing Bridges
 
 ### View Status
 
-The main view shows all bridges with connection status and throughput:
+The main view shows all bridges with their state and throughput:
 
 ![Bridges Overview](./images/bridges-overview.png)
 
-- **Green dot**: Connected and running
-- **Yellow dot**: Starting or warning state
-- **Grey dot**: Intermediate states (starting, stopping, or stuck in starting state)
+- **Green**: the bridge is `active` or `idle`. An idle bridge is healthy and has no data to process.
+- **Red**: the bridge is degraded -- `degraded_connection`, `degraded_redpanda`, `degraded_dfc` or `degraded_other`.
+- **Grey**: every other state, including a starting state such as `starting_connection`, and `stopped`.
+
+A bridge can be saved without a read flow or a write flow. Once its connection is up and Redpanda is healthy, it waits until you add a flow. Its status shows **Not Configured**, and **Technical Details** shows the state `starting_failed_dfc_missing`. The bridge starts once you add a flow.
 
 ### Context Menu
 
@@ -55,15 +40,14 @@ Track performance and throughput:
 
 ### Enable Debug Logging
 
-When troubleshooting connection or data issues, enable debug logging in your bridge configuration:
+When troubleshooting connection or data issues, enable debug logging in your bridge configuration. A bridge's YAML lives under `protocolConverter:` in `config.yaml`; the Management Console shows the same definitions under **Bridges**. See [Edit the config file](../instances/edit-the-config-file.md).
 
 **Via YAML:**
 ```yaml
 protocolConverter:
   - name: my-plc-bridge
-    debug_level: true  # Enable detailed logging
-    protocolConverterServiceConfig:
-      config:
+    debug_level: true  # Detailed logging while troubleshooting (default: false)
+    # ... the rest of the bridge definition, as in the full example under Configuration
 ```
 
 Debug logging provides:
@@ -72,17 +56,17 @@ Debug logging provides:
 - Data parsing details
 - For OPC UA: Sets `OPC_DEBUG` environment variable for protocol-level debugging
 
-**Remember to disable debug logging** after troubleshooting - it generates significantly more log data.
+**Remember to disable debug logging** after troubleshooting.
 
 To view debug logs, go to the bridge and select **Logs**.
 
-## Important: Data Types from Different Protocols
+## Data Types from Different Protocols
 
 **Industrial protocols (OPC UA, Modbus, S7) only provide time-series data** - snapshots of values at points in time. They cannot directly provide relational records.
 
 **IT protocols (MQTT, HTTP, Kafka) can provide relational data** - when you select "relational" as the data type in the UI, the bridge automatically uses [`nodered_js` processor](https://docs.umh.app/benthos-umh/processing/node-red-javascript-processor) to handle complex business records like work orders or batch reports.
 
-For converting time-series to relational data, see [Stream Processors](stream-processor.md#time-series-to-relational-challenges) or use [Stand-alone Flows](stand-alone-flow.md) with state management.
+For converting time-series to relational data, see [Stream Processors](stream-processor.md) or use [Stand-alone Flows](stand-alone-flow.md).
 
 ## Reference
 
@@ -117,14 +101,14 @@ protocolConverter:
 | `debug_level` | Enable verbose logging for troubleshooting. When `true`, enables DEBUG log level and protocol-specific debugging (e.g., general OPC UA debug logging via the `OPC_DEBUG=debug` environment variable, detailed connection diagnostics). When `false` (default), uses INFO log level. **Use only for troubleshooting** - debug logging generates significantly more log data and may impact performance. Disable after resolving issues. |
 | `protocolConverterServiceConfig.location` | The bridge's levels. The instance location (`agent.location`) plus these levels is the bridge location. Optional, but useful to identify per-machine data. |
 | `protocolConverterServiceConfig.config.dataflowcomponent_write` | Write flow: subscribes to UNS topics and writes to the external system, set with `source`, `processing` and `destination`. |
-| `protocolConverterServiceConfig.variables` | Optional Go-template variables, referenced via `{{ .VARNAME }}` in the template. See [Template Variables Reference](../../reference/variables.md#variables) for details. |
+| `protocolConverterServiceConfig.variables` | Optional Go-template variables, referenced via `{{ .VARNAME }}` in the template. See [Template Variables Reference](../../reference/variables.md#user-defined-variables) for details. |
 
 **Location Path:**
 ```yaml
 location:
   2: area   # the bridge's levels; assumes agent.location sets levels 0 and 1
   3: line
-  4: cell
+  4: machine
 ```
 
 The bridge location is the instance location (`agent.location`) plus the levels set here. The bridge's levels extend the instance location and never overwrite a level that the instance location sets. Any missing level up to the highest one becomes `unknown`.
@@ -147,13 +131,13 @@ Bridges run on FSMv1 and use the standard [FSMv1 metrics](../instances/agent/met
 |---|---|---|
 | The bridge | `protocol_converter_instance` | `mixing-station` |
 
-To alert when a bridge has not been active for 5 minutes, use this rule with `for: 5m`. In Prometheus, write `exported_instance` for `instance`, or keep `instance` if the scrape job sets `honor_labels: true`:
+To alert on a bridge that is not active, idle or stopped, use this rule with `for: 5m`. In Prometheus, write `exported_instance` for `instance`, or keep `instance` if the scrape job sets `honor_labels: true`:
 
 ```promql
 umh_core_service_current_state{component="protocol_converter_instance"} != 3 != 4 != 0
 ```
 
-For the bridge itself, `umh_core_service_current_state` reads 3 when active, 4 when idle and 0 when stopped. The rule does not fire for a bridge that is idle or stopped. A stopped bridge is one you stopped on purpose. When you delete a bridge, umh-core keeps its last state series at -1 until the container restarts, so the rule keeps firing for it. Exclude the deleted name by adding `exported_instance!="<deleted bridge>"` to the selector, or restart the container. The definitions are in [`pkg/metrics/metrics.go`](https://github.com/united-manufacturing-hub/united-manufacturing-hub/blob/staging/umh-core/pkg/metrics/metrics.go).
+For the bridge itself, `umh_core_service_current_state` reads 3 when active, 4 when idle and 0 when stopped. The rule does not fire for a bridge that is idle or stopped. A stopped bridge is one you stopped on purpose. When you delete a bridge, umh-core keeps its last state series at -1 until the instance restarts, so the rule keeps firing for it. Exclude the deleted name by adding `exported_instance!="<deleted bridge>"` to the selector, or [restart the instance](../../production/deployment/restart-an-instance.md), which interrupts this instance's collection. The definitions are in [`pkg/metrics/metrics.go`](https://github.com/united-manufacturing-hub/united-manufacturing-hub/blob/staging/umh-core/pkg/metrics/metrics.go).
 
 ## Next Steps
 

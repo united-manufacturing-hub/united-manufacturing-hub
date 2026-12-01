@@ -1,0 +1,156 @@
+{
+  "deviceScaleFactor": 2,
+  "theme": "dark",
+  "screenshots": [
+    {
+      "story": "pages-topics--number",
+      "published": "umh-core/docs/generated/topic-browser-main.png",
+      "viewport": {
+        "width": 1440,
+        "height": 1653
+      },
+      "element": {
+        "selector": ".region",
+        "crop": {
+          "height": 782,
+          "shows": "the tree, the current value, the chart and the tab row"
+        }
+      },
+      "referencedBy": [
+        {
+          "page": "usage/unified-namespace/topic-browser.md",
+          "heading": "## The Topic Browser screen"
+        }
+      ],
+      "sha256": "b9845c9c46efb0cf3d0cf9422caf7764e08c8e0d5c6f6ac2a5bfd8743b607e8d"
+    },
+    {
+      "story": "pages-topics--string",
+      "published": "umh-core/docs/generated/topic-browser-text-topic.png",
+      "viewport": {
+        "width": 1440,
+        "height": 1057
+      },
+      "element": {
+        "selector": ".region"
+      },
+      "referencedBy": [
+        {
+          "page": "usage/unified-namespace/topic-browser.md",
+          "heading": "### History"
+        }
+      ],
+      "sha256": "0bc5f8d71538dd1cf152f69001ced5b5817aa0b3c0f1dd2457fb630cbad2b76b"
+    },
+    {
+      "story": "pages-topics--relational-topic",
+      "published": "umh-core/docs/generated/topic-browser-relational-topic.png",
+      "viewport": {
+        "width": 1440,
+        "height": 1262
+      },
+      "element": {
+        "selector": ".region"
+      },
+      "referencedBy": [
+        {
+          "page": "usage/unified-namespace/topic-browser.md",
+          "heading": "## Relational topics"
+        }
+      ],
+      "sha256": "0404d87a4c2a69686b489ccaab132ace3910a53f5e00676568a8d6a2eed7b237"
+    },
+    {
+      "story": "pages-topics--several-instances",
+      "published": "umh-core/docs/generated/topic-browser-several-instances.png",
+      "viewport": {
+        "width": 1440,
+        "height": 1668
+      },
+      "element": {
+        "selector": ".region",
+        "crop": {
+          "height": 362,
+          "shows": "the topic string, the current value and the Instance row listing three instances"
+        }
+      },
+      "referencedBy": [
+        {
+          "page": "usage/unified-namespace/topic-browser.md",
+          "heading": "## Topics from several instances"
+        }
+      ],
+      "sha256": "305593f6c60f27c2cca2ba7dafb6e8213996dc59c69b3a19bde7ad3c8d05e68c"
+    },
+    {
+      "story": "regions-topics-details--with-bridge",
+      "published": "umh-core/docs/generated/topic-browser-details-panel.png",
+      "viewport": {
+        "width": 1440,
+        "height": 631
+      },
+      "referencedBy": [
+        {
+          "page": "usage/unified-namespace/topic-browser.md",
+          "heading": "### Details"
+        }
+      ],
+      "sha256": "da93d95e9b74404563c911374e8664a7650d7b0372317a520deb260ca346df1b"
+    },
+    {
+      "story": "regions-topics-sql-query--numbers",
+      "published": "umh-core/docs/generated/topic-browser-sql-query.png",
+      "viewport": {
+        "width": 1440,
+        "height": 686
+      },
+      "referencedBy": [
+        {
+          "page": "usage/unified-namespace/topic-browser.md",
+          "heading": "### SQL query"
+        }
+      ],
+      "sha256": "44f4cc887869587bf78847289ef61ec1c762a81cbe9b022b9e29a2272f25deba"
+    },
+    {
+      "story": "pages-topics--no-topics",
+      "published": "umh-core/docs/generated/topic-browser-empty-tree.png",
+      "viewport": {
+        "width": 1440,
+        "height": 642
+      },
+      "element": {
+        "selector": ".region"
+      },
+      "referencedBy": [
+        {
+          "page": "usage/unified-namespace/topic-does-not-appear-in-the-topic-browser.md",
+          "heading": "# Topic does not appear in the Topic Browser"
+        }
+      ],
+      "sha256": "2fc154074d9ce5878f07655ec024da9ad4eb50e60c3cd18c1ebea8391a08bc3a"
+    },
+    {
+      "story": "pages-topics--number-instance-offline",
+      "published": "umh-core/docs/generated/topic-browser-instance-offline.png",
+      "viewport": {
+        "width": 1440,
+        "height": 1748
+      },
+      "element": {
+        "selector": ".region",
+        "crop": {
+          "height": 446,
+          "shows": "the offline notice, the current value and its age"
+        }
+      },
+      "referencedBy": [
+        {
+          "page": "usage/unified-namespace/topic-does-not-appear-in-the-topic-browser.md",
+          "heading": "### When the instance is offline"
+        }
+      ],
+      "sha256": "93acdcb06bbd67156d4fec0b6bb66128c94a6f2ebe5ed77df728bc7dc529f690"
+    }
+  ]
+}

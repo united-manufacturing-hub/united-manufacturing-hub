@@ -152,7 +152,7 @@ Each card on the **Write Flow** tab stores its text in one key. UMH Core turns t
 | **Processing** | The JavaScript | `processing.code` | One `nodered_js` processor |
 | **Destination** | The settings of the output, as YAML | `destination.code` | The output named in `destination.protocol`, such as `http_client` |
 
-The Management Console writes these sections for you and sets `destination.protocol`. Edit them by hand only on the instance's [Config File](../instances/config-file.md) page.
+The Management Console writes these sections for you and sets `destination.protocol`. Edit them by hand only on the instance's [Config File](../instances/edit-the-config-file.md) page.
 
 This bridge has only a write flow. It writes every `_pump_v1` tag at its bridge location and below to a test MES over HTTP. A bridge with only a write flow still needs a connection probe:
 
