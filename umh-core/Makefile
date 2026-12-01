@@ -141,13 +141,25 @@ download-docker-binaries:
 	@mkdir -p .docker-cache/s6-overlay .docker-cache/benthos .docker-cache/redpanda
 	@echo "Downloading binaries with caching..."
 
-	@# Check and update s6-overlay version
-	@if [ ! -f .docker-cache/s6-overlay/version ] || [ "$$(cat .docker-cache/s6-overlay/version)" != "$(S6_OVERLAY_VERSION)" ]; then \
-		rm -f .docker-cache/s6-overlay/*.tar.xz; \
-		echo "$(S6_OVERLAY_VERSION)" > .docker-cache/s6-overlay/version; \
-		wget -O .docker-cache/s6-overlay/s6-overlay-noarch.tar.xz "https://github.com/just-containers/s6-overlay/releases/download/v$(S6_OVERLAY_VERSION)/s6-overlay-noarch.tar.xz"; \
-		wget -O .docker-cache/s6-overlay/s6-overlay-x86_64.tar.xz "https://github.com/just-containers/s6-overlay/releases/download/v$(S6_OVERLAY_VERSION)/s6-overlay-x86_64.tar.xz"; \
-		wget -O .docker-cache/s6-overlay/s6-overlay-aarch64.tar.xz "https://github.com/just-containers/s6-overlay/releases/download/v$(S6_OVERLAY_VERSION)/s6-overlay-aarch64.tar.xz"; \
+	@# Check and update s6-overlay version. If an archive is missing or empty, all three are downloaded again.
+	@# The version marker is written only after all three archives have downloaded,
+	@# so a failed download is retried on the next run instead of being cached.
+	@# wget writes its errors to stderr, which the integration tests do not print, so they go to stdout.
+	@S6_DIR=.docker-cache/s6-overlay; \
+	if [ "$$(cat $$S6_DIR/version 2>/dev/null)" != "$(S6_OVERLAY_VERSION)" ] \
+		|| [ ! -s $$S6_DIR/s6-overlay-noarch.tar.xz ] \
+		|| [ ! -s $$S6_DIR/s6-overlay-x86_64.tar.xz ] \
+		|| [ ! -s $$S6_DIR/s6-overlay-aarch64.tar.xz ]; then \
+		rm -f $$S6_DIR/*.tar.xz $$S6_DIR/version; \
+		for f in s6-overlay-noarch.tar.xz s6-overlay-x86_64.tar.xz s6-overlay-aarch64.tar.xz; do \
+			if ! wget -O $$S6_DIR/$$f "https://github.com/just-containers/s6-overlay/releases/download/v$(S6_OVERLAY_VERSION)/$$f" 2>&1 \
+				|| [ ! -s $$S6_DIR/$$f ]; then \
+				echo "Error: Failed to download $$f for s6-overlay $(S6_OVERLAY_VERSION). Nothing was cached, run the target again."; \
+				rm -f $$S6_DIR/*.tar.xz; \
+				exit 1; \
+			fi; \
+		done; \
+		echo "$(S6_OVERLAY_VERSION)" > $$S6_DIR/version; \
 	fi
 
 	@# Check and update Benthos version
@@ -190,7 +202,7 @@ download-docker-binaries:
 		docker rm -v $$CONTAINER_ARM64; \
 	fi
 
-	@# Verify all required files exist
+	@# Verify all required files exist and are not empty
 	@echo "Verifying downloaded files..."
 	@for f in \
 		.docker-cache/s6-overlay/s6-overlay-noarch.tar.xz \
@@ -199,8 +211,8 @@ download-docker-binaries:
 		.docker-cache/benthos/benthos-linux-amd64 \
 		.docker-cache/benthos/benthos-linux-arm64; \
 	do \
-		if [ ! -f $$f ]; then \
-			echo "Missing required file: $$f"; \
+		if [ ! -s $$f ]; then \
+			echo "Missing or empty required file: $$f"; \
 			rm -rf .docker-cache/redpanda; \
 			rm -rf .docker-cache/benthos; \
 			rm -rf .docker-cache/s6-overlay; \
