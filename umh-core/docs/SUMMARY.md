@@ -97,6 +97,7 @@
   * [Variables](reference/variables.md)
   * [HTTP API Reference](reference/http-api/README.md)
     * [Topic Browser GraphQL API](reference/http-api/topic-browser-graphql.md)
+  * [Supported Protocols and Systems](reference/supported-protocols-and-systems.md)
 * [UMH Core vs UMH Classic](umh-core-vs-classic-faq.md)
 * [Get Help](get-help.md)
 
