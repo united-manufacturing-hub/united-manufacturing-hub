@@ -96,16 +96,6 @@ func NewContainerMonitorServiceWithPath(fs filesystem.Service, dataPath string) 
 	}
 }
 
-// GetFilesystemService returns the filesystem service - used for testing only.
-func (c *ContainerMonitorService) GetFilesystemService() filesystem.Service {
-	return c.fs
-}
-
-// SetDataPath changes the data path - used for testing only.
-func (c *ContainerMonitorService) SetDataPath(path string) {
-	c.dataPath = path
-}
-
 // GetStatus collects and returns the current container metrics.
 func (c *ContainerMonitorService) GetStatus(ctx context.Context) (*ServiceInfo, error) {
 	// Create a new status with default health (Active)
