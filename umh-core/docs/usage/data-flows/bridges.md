@@ -18,6 +18,8 @@ The main view shows all bridges with their state and throughput:
 - **Red**: the bridge is degraded -- `degraded_connection`, `degraded_redpanda`, `degraded_dfc` or `degraded_other`.
 - **Grey**: every other state, including a starting state such as `starting_connection`, and `stopped`.
 
+[Bridge states](#bridge-states) explains each state.
+
 A bridge can be saved without a read flow or a write flow. Once its connection is up and Redpanda is healthy, it waits until you add a flow. Its status shows **Not Configured**, and **Technical Details** shows the state `starting_failed_dfc_missing`. The bridge starts once you add a flow.
 
 ### Context Menu
@@ -59,6 +61,27 @@ Debug logging provides:
 **Remember to disable debug logging** after troubleshooting.
 
 To view debug logs, go to the bridge and select **Logs**.
+
+## Bridge states
+
+A bridge runs its read flow and its write flow, each in its own Benthos process. In the state names, `dfc` means these flows. The status is a sentence about the state, followed by the reason, such as `Bridge data flow component is degraded (port is open) - flow degraded: degraded: benthos reported 6484 processor errors`. The overview page of the bridge also shows the [connection](connection-probe.md#what-the-management-console-shows) and the [read flow](read-flow.md#what-the-management-console-shows) on cards of their own.
+
+| State | Badge | Meaning |
+|---|---|---|
+| `active` | Active | The bridge processes messages. |
+| `idle` | Active | The bridge runs and is healthy, but has no messages right now. |
+| `starting_connection` | Neutral | The bridge waits until the connection probe reaches the external system. No flow starts before that. See [Connection Probe](connection-probe.md#how-the-connection-affects-the-bridge). |
+| `starting_redpanda` | Neutral | The bridge waits until Redpanda is healthy. |
+| `starting_dfc` | Neutral | umh-core starts the flows and waits until they pass the [checks](README.md#the-first-failed-check-gives-the-reason). |
+| `starting_failed_dfc_missing` | Neutral | The bridge has neither a read flow nor a write flow. Its status shows **Not Configured**. The bridge starts once you add a flow. |
+| `degraded_dfc` | Degraded | A check on a flow failed, or umh-core rejected the configuration of the write flow. In the second case, the reason gives the error, and the read flow keeps running. See [Data Flow Shows Degraded](data-flow-shows-degraded.md). |
+| `degraded_connection` | Degraded | The connection probe no longer reaches the external system, and no flow is connected to it. umh-core stops both flows until the connection is up again. See [Connection Probe](connection-probe.md#how-the-connection-affects-the-bridge). |
+| `degraded_redpanda` | Degraded | Redpanda is not healthy. See [When Redpanda is degraded](../unified-namespace/redpanda.md#when-redpanda-is-degraded). |
+| `degraded_other` | Degraded | The parts of the bridge disagree. For example, a flow is active while Redpanda is idle, or the connection is down while a flow is still connected to the external system. See [Connection Probe](connection-probe.md#how-the-connection-affects-the-bridge). |
+| `stopping` | Neutral | The bridge stops. |
+| `stopped` | Neutral | The bridge is stopped. |
+
+[Data Flows thresholds](README.md#data-flows-thresholds) gives the values of the checks, and [A data flow recovers once every check passes](README.md#a-data-flow-recovers-once-every-check-passes) explains which causes clear by themselves.
 
 ## Data Types from Different Protocols
 
@@ -146,3 +169,4 @@ For the bridge itself, `umh_core_service_current_state` reads 3 when active, 4 w
 - Explore [Metadata and Tracing](../unified-namespace/metadata-and-tracing.md) for debugging
 - Use [Stand-alone Flows](stand-alone-flow.md) for custom processing
 - Configure [Stream Processors](stream-processor.md) to transform data
+- Read [Data Flow Shows Degraded](data-flow-shows-degraded.md) when a bridge shows `degraded_dfc`, and [Connection Probe](connection-probe.md#how-the-connection-affects-the-bridge) when it shows `degraded_connection`
