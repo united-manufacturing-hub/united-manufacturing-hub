@@ -178,6 +178,6 @@ See [Starting the Stack](../setup.md#starting-the-stack) for the other compose c
 
 Once the stack is running, PostgreSQL is reachable through PgBouncer at `localhost:5432`.
 
-umh-core does not write to the database by itself. To store data in it, add the Historian plugin to the instance with host `pgbouncer`, port `5432`, the credentials from `POSTGRES_USER` and `POSTGRES_PASSWORD`, and SSL Mode `disable`, then save the data models you want to keep. See [Use the Historian](../../../../usage/historian/use-the-historian.md).
+umh-core does not write to the database by itself. To store data in it, follow [Use the Historian](../../../../usage/historian/use-the-historian.md).
 
 To chart the stored data, add [Grafana](grafana.md). The [Recommended UMH Stack](recommended-umh-stack.md) runs both.
