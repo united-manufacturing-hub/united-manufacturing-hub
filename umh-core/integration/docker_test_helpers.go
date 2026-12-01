@@ -239,7 +239,8 @@ func buildContainer() error {
 	cmd := exec.Command("make", "build", "IMAGE_NAME="+imageName, "TAG="+tag)
 	cmd.Dir = coreDir // Set working directory to coreDir
 
-	outmake, err = cmd.Output()
+	// Combined, so the errors of the downloads and of docker build show up in the test output.
+	outmake, err = cmd.CombinedOutput()
 	if err != nil {
 		fmt.Printf("Docker build failed: %v\n", err)
 		fmt.Printf("Build output:\n%s\n", outmake)
