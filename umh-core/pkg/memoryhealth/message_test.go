@@ -242,27 +242,23 @@ var _ = Describe("the Technical Details table", func() {
 })
 
 var _ = Describe("BlockReason", func() {
-	DescribeTable("writes one refusal sentence for the top-ranked cause",
-		func(causes []Cause, expected string) {
-			Expect(BlockReason(causes)).To(Equal(expected))
+	DescribeTable("writes the refusal of the top-ranked cause",
+		func(causes []Cause, sentence string) {
+			Expect(BlockReason(causes)).To(Equal(blockPrefix + sentence))
 		},
-		Entry("container limit full", []Cause{{Kind: CauseKindContainerLimitFull}},
-			"Can't add another bridge: this instance is at its memory limit. Raise its memory limit, or reduce the load on it."),
-		Entry("machine memory full", []Cause{{Kind: CauseKindHostMemoryFull}},
-			"Can't add another bridge: the machine's memory is nearly full. Add memory to the machine, or reduce what is running on it."),
-		Entry("memory pressure", []Cause{{Kind: CauseKindMemoryPressure}},
-			"Can't add another bridge: tasks in this instance are waiting for memory. Reduce the load on this instance, or give it more memory."),
-		Entry("OOM kill", []Cause{{Kind: CauseKindOomKill}},
-			"Can't add another bridge: the kernel stopped a process in this instance in the last hour because memory ran out. Give this instance more memory, or reduce the load on it."),
-		Entry("a kind this version does not know", []Cause{{Kind: CauseKind("future-kind")}},
-			"Can't add another bridge: memory is degraded."),
-		Entry("no cause", []Cause{},
-			"Can't add another bridge: memory is degraded."),
+		Entry("container limit full", []Cause{{Kind: CauseKindContainerLimitFull}}, blockLimitFull),
+		Entry("machine memory full", []Cause{{Kind: CauseKindHostMemoryFull}}, blockHostFull),
+		Entry("memory pressure", []Cause{{Kind: CauseKindMemoryPressure}}, blockPressure),
+		Entry("limit and machine both full: the machine remedy, as in the health paragraph",
+			[]Cause{{Kind: CauseKindContainerLimitFull}, {Kind: CauseKindHostMemoryFull}}, blockHostFull),
+		Entry("a kind this version does not know", []Cause{{Kind: CauseKind("future-kind")}}, blockGeneric),
+		Entry("no cause", []Cause{}, blockGeneric),
 	)
 
-	It("gives the machine remedy when the limit and the machine are both full, as the health paragraph does", func() {
-		bothFull := []Cause{{Kind: CauseKindContainerLimitFull}, {Kind: CauseKindHostMemoryFull}}
+	It("gives the OOM refusal the same process count as the health paragraph", func() {
+		oomKills := Cause{Kind: CauseKindOomKill, Value: 3}
 
-		Expect(BlockReason(bothFull)).To(Equal(BlockReason([]Cause{{Kind: CauseKindHostMemoryFull}})))
+		Expect(BlockReason([]Cause{oomKills})).To(ContainSubstring(processCount(oomKills.Value)))
+		Expect(ComposeMessage(degradedBy(oomKills), limitDetails(0.5))).To(ContainSubstring(processCount(oomKills.Value)))
 	})
 })

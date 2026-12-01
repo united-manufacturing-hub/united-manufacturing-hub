@@ -264,29 +264,28 @@ func causeDetails(cause Cause, causes []Cause, details Details) string {
 	}
 }
 
-// BlockReason returns the sentence shown when degraded memory keeps a new
+// BlockReason returns the reason shown when degraded memory keeps a new
 // bridge from starting. It names the top-ranked cause and its remedy.
 func BlockReason(causes []Cause) string {
 	if len(causes) == 0 {
 		return blockPrefix + blockGeneric
 	}
 
-	kind := causes[0].Kind
-	// a full machine leaves no room to raise the limit, so its remedy wins, as in causeDetails
-	if kind == CauseKindContainerLimitFull && hasKind(causes, CauseKindHostMemoryFull) {
-		kind = CauseKindHostMemoryFull
-	}
-
-	return blockPrefix + blockSentence(kind)
+	return blockPrefix + blockSentence(causes[0], causes)
 }
 
-func blockSentence(kind CauseKind) string {
-	switch kind {
+func blockSentence(cause Cause, causes []Cause) string {
+	switch cause.Kind {
 	case CauseKindOomKill:
-		return blockOomKill
+		return fmt.Sprintf(blockOomKill, processCount(cause.Value))
 	case CauseKindMemoryPressure:
 		return blockPressure
 	case CauseKindContainerLimitFull:
+		// a full machine leaves no room to raise the limit, so its remedy wins, as in causeDetails
+		if hasKind(causes, CauseKindHostMemoryFull) {
+			return blockHostFull
+		}
+
 		return blockLimitFull
 	case CauseKindHostMemoryFull:
 		return blockHostFull
@@ -344,7 +343,7 @@ const (
 	detailGeneric   = "Memory is degraded."
 
 	blockPrefix    = "Can't add another bridge: "
-	blockOomKill   = "the kernel stopped a process in this instance in the last hour because memory ran out. Give this instance more memory, or reduce the load on it."
+	blockOomKill   = "the kernel stopped %s in this instance in the last hour because memory ran out. Give this instance more memory, or reduce the load on it."
 	blockPressure  = "tasks in this instance are waiting for memory. Reduce the load on this instance, or give it more memory."
 	blockLimitFull = "this instance is at its memory limit. Raise its memory limit, or reduce the load on it."
 	blockHostFull  = "the machine's memory is nearly full. Add memory to the machine, or reduce what is running on it."
