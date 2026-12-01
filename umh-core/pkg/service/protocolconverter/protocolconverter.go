@@ -28,11 +28,13 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config/connectionserviceconfig"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config/protocolconverterserviceconfig"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/constants"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/cpuhealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm"
 	connectionfsm "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/connection"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/container"
 	dfcfsm "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/dataflowcomponent"
 	redpandafsm "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/redpanda"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/memoryhealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/metrics"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/connection"
@@ -1216,7 +1218,7 @@ func admissionResources(snapshot fsm.SystemSnapshot) resources {
 	serviceInfo := observed.ServiceInfoSnapshot
 
 	containerActive := instance.CurrentState == container.OperationalStateActive
-	classify := func(category models.HealthCategory, health *models.Health) bridgeadmission.Resource {
+	classify := func(category models.HealthCategory, health *models.Health, refusal string) bridgeadmission.Resource {
 		switch category {
 		case models.Degraded:
 			message := ""
@@ -1224,7 +1226,7 @@ func admissionResources(snapshot fsm.SystemSnapshot) resources {
 				message = health.Message
 			}
 
-			return bridgeadmission.Resource{Health: bridgeadmission.Degraded, Message: message}
+			return bridgeadmission.Resource{Health: bridgeadmission.Degraded, Message: message, Refusal: refusal}
 		case models.Active:
 			if containerActive {
 				return bridgeadmission.Resource{Health: bridgeadmission.Healthy}
@@ -1250,11 +1252,39 @@ func admissionResources(snapshot fsm.SystemSnapshot) resources {
 	}
 
 	return resources{
-		CPU:    classify(serviceInfo.CPUHealth, cpuHealth),
-		Memory: classify(serviceInfo.MemoryHealth, memoryHealth),
-		Disk:   classify(serviceInfo.DiskHealth, diskHealth),
+		CPU:    classify(serviceInfo.CPUHealth, cpuHealth, cpuRefusal(serviceInfo.CPU)),
+		Memory: classify(serviceInfo.MemoryHealth, memoryHealth, memoryRefusal(serviceInfo.Memory)),
+		Disk:   classify(serviceInfo.DiskHealth, diskHealth, ""),
 		Cores:  containerCores(serviceInfo.CPU),
 	}
+}
+
+// cpuRefusal returns the one-sentence reason a bridge waits for a degraded CPU
+// verdict, or "" when no degraded verdict was measured.
+func cpuRefusal(cpu *models.CPU) string {
+	if cpu == nil || cpu.CPUHealth == nil {
+		return ""
+	}
+
+	if cpu.CPUHealth.Verdict.State != cpuhealth.StateDegraded {
+		return ""
+	}
+
+	return cpuhealth.BlockReason(cpu.CPUHealth.Verdict.Causes, cpu.CPUHealth.Details)
+}
+
+// memoryRefusal returns the one-sentence reason a bridge waits for a degraded
+// memory verdict, or "" when no degraded verdict was measured.
+func memoryRefusal(memory *models.Memory) string {
+	if memory == nil || memory.MemoryHealth == nil {
+		return ""
+	}
+
+	if memory.MemoryHealth.Verdict.State != memoryhealth.StateDegraded {
+		return ""
+	}
+
+	return memoryhealth.BlockReason(memory.MemoryHealth.Verdict.Causes)
 }
 
 // containerCores reads how many cores the container may use from the CPU
