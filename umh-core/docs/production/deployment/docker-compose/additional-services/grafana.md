@@ -109,11 +109,8 @@ To log into Grafana, use the credentials that you defined in `docker-compose.yam
 
 ## Add the Historian database as a data source
 
-These steps need the [TimescaleDB](timescaledb.md) services in the same stack, as in the [Recommended UMH Stack](recommended-umh-stack.md). Without a database, Grafana has nothing to query.
+This needs the [TimescaleDB](timescaledb.md) services in the same stack, as in the [Recommended UMH Stack](recommended-umh-stack.md). Without a database, Grafana has nothing to query.
 
-1. In Grafana, open **Connections** → **Data sources**, click **Add data source** and choose **PostgreSQL**.
-2. Enter host URL `pgbouncer:5432`, database name `umh`, the username and password from `POSTGRES_USER` and `POSTGRES_PASSWORD`, and TLS/SSL mode `disable`. `pgbouncer` is the name of the PgBouncer service in `docker-compose.yaml`: containers in a Compose stack reach each other by service name. If you rename the service, enter the new name as the host.
-3. Under **Additional settings** → **PostgreSQL Options**, turn on **TimescaleDB**.
-4. Click **Save & test**. Grafana shows "Database Connection OK".
+To add the database as a data source, follow [Step 8 of Use the Historian](../../../../usage/historian/use-the-historian.md#step-8-build-a-grafana-dashboard).
 
 To get a query for a tag, see [Use the Historian](../../../../usage/historian/use-the-historian.md#step-6-get-a-query-for-a-tag).
