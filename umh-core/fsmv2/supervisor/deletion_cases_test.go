@@ -368,6 +368,26 @@ var _ = Describe("Deletion cases", func() {
 		Expect(stops).To(HaveEach(stopSeen{instance: 1, deleted: true}), "the exit never replaces the deletion")
 	})
 
+	It("(g) a parent's restart leaves its children running", func() {
+		cfg.setSpecs([]config.ChildSpec{caseChildSpec("v1")})
+		cfg.parentStopTicks = 2
+		parent := newCaseParent(store)
+
+		parent.TestMarkAsStarted()
+		defer parent.Shutdown()
+
+		tickTimes(ctx, parent, 2)
+		childBefore := childOf(parent, "child1")
+		Expect(childBefore).NotTo(BeNil())
+
+		cfg.restartParent.Store(true)
+		tickTimes(ctx, parent, 5)
+
+		Expect(cfg.recorder.stops("parent")).NotTo(BeEmpty(), "the parent went through its restart")
+		Expect(cfg.recorder.stops("child1")).To(BeEmpty(), "no child saw a stop")
+		Expect(childOf(parent, "child1")).To(BeIdenticalTo(childBefore), "the new parent worker adopted the same child")
+	})
+
 	It("(d) a deletion during a restart reaches the worker the reset creates", func() {
 		root := newCaseRoot(caseChildType, supervisor.Config{
 			WorkerType:              caseChildType,

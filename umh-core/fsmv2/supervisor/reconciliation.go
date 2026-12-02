@@ -93,11 +93,17 @@ func (s *Supervisor[TObserved, TDesired]) storedLifecycleFlags(ctx context.Conte
 }
 
 // reconcileChildrenForWorker applies what the worker this tick used means for
-// its children: a deleted supervisor deletes them, a worker that stops stops
-// them without deleting them, and a running worker gets the children it rendered.
-func (s *Supervisor[TObserved, TDesired]) reconcileChildrenForWorker(rendered []config.ChildSpec, workerPath string, workerStopping bool) error {
+// its children: a deleted supervisor deletes them, a worker that stops for a
+// restart leaves them to the new worker, a worker that stops for any other
+// reason stops them without deleting them, and a running worker gets the
+// children it rendered.
+func (s *Supervisor[TObserved, TDesired]) reconcileChildrenForWorker(rendered []config.ChildSpec, workerPath string, workerRestarting, workerStopping bool) error {
 	if s.isMarkedDeleted() {
 		return s.reconcileChildren(nil, workerPath, true)
+	}
+
+	if workerRestarting {
+		return nil
 	}
 
 	if workerStopping {
@@ -105,6 +111,14 @@ func (s *Supervisor[TObserved, TDesired]) reconcileChildrenForWorker(rendered []
 	}
 
 	return s.reconcileChildren(rendered, workerPath, true)
+}
+
+// restartPending reports whether workerID stops for a restart. During the supervisor's own shutdown a restart becomes a removal.
+func (s *Supervisor[TObserved, TDesired]) restartPending(workerID string) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	return s.started.Load() && s.pendingRestart[workerID]
 }
 
 // tickWorker performs one FSM tick for a specific worker.
@@ -875,6 +889,9 @@ func (s *Supervisor[TObserved, TDesired]) tick(ctx context.Context) (err error) 
 		desiredDoc = s.loadStoredLifecycleFlags(ctx, firstWorkerID)
 	}
 
+	// Read before the tick: the tick that ends a restart clears pendingRestart, while desiredDoc still holds its stop.
+	restarting := s.restartPending(firstWorkerID)
+
 	// Tick the worker first so its state machine progresses before child reconciliation.
 	if err := s.tickWorker(ctx, firstWorkerID); err != nil {
 		return fmt.Errorf("failed to tick worker: %w", err)
@@ -974,7 +991,7 @@ func (s *Supervisor[TObserved, TDesired]) tick(ctx context.Context) (err error) 
 		}
 	}
 
-	if err := s.reconcileChildrenForWorker(childrenSpecs, firstWorkerPath, desiredDoc[FieldShutdownRequested] == true); err != nil {
+	if err := s.reconcileChildrenForWorker(childrenSpecs, firstWorkerPath, restarting, desiredDoc[FieldShutdownRequested] == true); err != nil {
 		return fmt.Errorf("failed to reconcile children: %w", err)
 	}
 
