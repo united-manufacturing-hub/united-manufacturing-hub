@@ -160,7 +160,7 @@ type Supervisor[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] stru
 	restartRequestedAt map[string]time.Time
 	removalWaitSince   map[string]time.Time
 	globalVars         map[string]any
-	pendingReAdds      map[string]deps.Identity
+	pendingReAdds      map[string]pendingReAdd
 	// pendingReAddSentrySent holds the worker IDs whose pending re-add has
 	// already sent its one Sentry error. Later retries log at Debug.
 	pendingReAddSentrySent map[string]bool
@@ -233,6 +233,12 @@ type Supervisor[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] stru
 	noWorkersWarnedOnce atomic.Bool
 	drainTimedOut       atomic.Bool
 	enableTraceLogging  bool
+}
+
+// pendingReAdd is a restart whose re-add failed.
+type pendingReAdd struct {
+	since    time.Time
+	identity deps.Identity
 }
 
 func NewSupervisor[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState](cfg Config) *Supervisor[TObserved, TDesired] {
@@ -322,7 +328,7 @@ func NewSupervisor[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState](c
 		pendingRestart:         make(map[string]bool),
 		restartRequestedAt:     make(map[string]time.Time),
 		removalWaitSince:       make(map[string]time.Time),
-		pendingReAdds:          make(map[string]deps.Identity),
+		pendingReAdds:          make(map[string]pendingReAdd),
 		pendingReAddSentrySent: make(map[string]bool),
 		removing:               make(map[string]chan struct{}),
 		createdAt:              time.Now(),

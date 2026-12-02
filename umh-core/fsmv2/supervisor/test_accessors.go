@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/config"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/persistence"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor/metrics"
 )
@@ -269,4 +270,20 @@ func (s *Supervisor[TObserved, TDesired]) TestSetRemovalWaitSince(workerID strin
 	defer s.mu.Unlock()
 
 	s.removalWaitSince[workerID] = since
+}
+
+// TestSetPendingReAdd records a pending re-add as a failed restart leaves it. DO NOT USE in production code.
+func (s *Supervisor[TObserved, TDesired]) TestSetPendingReAdd(workerID string, identity deps.Identity, since time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.pendingReAdds[workerID] = pendingReAdd{since: since, identity: identity}
+}
+
+// TestSetDeletionMarkedAt moves the time this supervisor was marked deleted. DO NOT USE in production code.
+func (s *Supervisor[TObserved, TDesired]) TestSetDeletionMarkedAt(markedAt time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.deletionMarkedAt = markedAt
 }

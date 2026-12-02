@@ -827,15 +827,39 @@ func (s *Supervisor[TObserved, TDesired]) startWorkerProcesses(workerID string, 
 
 // nextPendingReAdd returns one re-add that a restart left pending, and false
 // when none is pending. It takes s.mu itself.
-func (s *Supervisor[TObserved, TDesired]) nextPendingReAdd() (string, deps.Identity, bool) {
+func (s *Supervisor[TObserved, TDesired]) nextPendingReAdd() (string, pendingReAdd, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	for workerID, identity := range s.pendingReAdds {
-		return workerID, identity, true
+	for workerID, reAdd := range s.pendingReAdds {
+		return workerID, reAdd, true
 	}
 
-	return "", deps.Identity{}, false
+	return "", pendingReAdd{}, false
+}
+
+// RetryableReAddSince returns when the latest pending re-add became pending, and false when there is none or the supervisor is not running.
+func (s *Supervisor[TObserved, TDesired]) RetryableReAddSince() (time.Time, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	if !s.started.Load() {
+		return time.Time{}, false
+	}
+
+	var latest time.Time
+
+	found := false
+
+	for _, reAdd := range s.pendingReAdds {
+		if !found || reAdd.since.After(latest) {
+			latest = reAdd.since
+		}
+
+		found = true
+	}
+
+	return latest, found
 }
 
 // reAddPending reports whether a restart left the re-add of workerID
@@ -854,10 +878,12 @@ func (s *Supervisor[TObserved, TDesired]) reAddPending(workerID string) bool {
 // zero workers: a retry while a worker exists would race the tick loop's own
 // work.
 func (s *Supervisor[TObserved, TDesired]) retryPendingReAdds(ctx context.Context) bool {
-	workerID, identity, pending := s.nextPendingReAdd()
+	workerID, reAdd, pending := s.nextPendingReAdd()
 	if !pending {
 		return false
 	}
+
+	identity := reAdd.identity
 
 	newWorker, err := factory.NewWorkerByType(s.workerType, identity, s.baseLogger, s.store, s.deps)
 	if err != nil {
@@ -984,7 +1010,7 @@ func (s *Supervisor[TObserved, TDesired]) handleWorkerRestart(ctx context.Contex
 		// The old worker is gone and the re-add failed. Remember the re-add,
 		// so the tick retries it until it succeeds (retryPendingReAdds).
 		s.mu.Lock()
-		s.pendingReAdds[workerID] = identity
+		s.pendingReAdds[workerID] = pendingReAdd{since: time.Now(), identity: identity}
 		s.mu.Unlock()
 
 		var cfgErr *config.ConfigError

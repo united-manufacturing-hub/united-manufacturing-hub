@@ -58,6 +58,7 @@ type SupervisorInterface interface {
 	DeletionMarkedAt() (time.Time, bool)
 	SetDisabled(ctx context.Context, disabled bool) error
 	ListWorkers() []string
+	RetryableReAddSince() (time.Time, bool)
 	tick(ctx context.Context) error
 	updateUserSpec(spec config.UserSpec)
 	getUserSpec() config.UserSpec

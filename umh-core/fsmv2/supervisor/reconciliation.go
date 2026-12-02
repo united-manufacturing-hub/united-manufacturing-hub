@@ -1974,17 +1974,23 @@ func (s *Supervisor[TObserved, TDesired]) reconcileChildren(specs []config.Child
 		}
 
 		// Check if child has no more workers (all emitted SignalNeedsRemoval)
-		if len(child.ListWorkers()) == 0 {
-			s.logTrace("lifecycle",
-				deps.String("lifecycle_event", "child_remove_start"),
-				deps.String("child_name", name),
-				deps.String("parent_worker_type", s.workerType))
-
-			s.logger.Debug("child_shutdown_complete",
-				deps.String("child_name", name))
-
-			reapList = append(reapList, childToReap{name: name, child: child})
+		if len(child.ListWorkers()) != 0 {
+			continue
 		}
+
+		if s.childReAddStillAwaited(name, child) {
+			continue
+		}
+
+		s.logTrace("lifecycle",
+			deps.String("lifecycle_event", "child_remove_start"),
+			deps.String("child_name", name),
+			deps.String("parent_worker_type", s.workerType))
+
+		s.logger.Debug("child_shutdown_complete",
+			deps.String("child_name", name))
+
+		reapList = append(reapList, childToReap{name: name, child: child})
 	}
 
 	// Second pass: release parent.mu around child.Shutdown(). Each Shutdown can
@@ -2140,4 +2146,27 @@ func (s *Supervisor[TObserved, TDesired]) classifyDisableMappingError(err error)
 	}
 
 	return "other"
+}
+
+// childReAddStillAwaited reports whether a deleted child without workers still gets time to re-add the worker that cleans up after it.
+func (s *Supervisor[TObserved, TDesired]) childReAddStillAwaited(name string, child SupervisorInterface) bool {
+	markedAt, marked := child.DeletionMarkedAt()
+	if !marked {
+		return false
+	}
+
+	if _, retryable := child.RetryableReAddSince(); !retryable {
+		return false
+	}
+
+	waited := time.Since(markedAt)
+	if waited < DefaultPendingReAddRemovalWait {
+		return true
+	}
+
+	s.logger.SentryWarn(deps.FeatureFSMv2, s.GetHierarchyPathUnlocked(), "child_removed_with_pending_re_add",
+		deps.String("child_name", name),
+		deps.Duration("waited", waited))
+
+	return false
 }
