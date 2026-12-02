@@ -24,6 +24,7 @@ set -euo pipefail
 
 MAKEFILE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../umh-core" && pwd)/Makefile"
 S6_VERSION="$(sed -n 's/^S6_OVERLAY_VERSION = //p' "$MAKEFILE")"
+REDPANDA_VERSION="$(sed -n 's/^REDPANDA_VERSION = //p' "$MAKEFILE")"
 FAILED=0
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -83,7 +84,11 @@ case "$1" in
     case "$2" in
       :*) echo "Error: no container given" >&2; exit 1 ;;
       *:/benthos) echo "binary" >"$3" ;;
-      *:/opt/redpanda) mkdir -p "$3/redpanda" ;;
+      *:/opt/redpanda)
+        mkdir -p "$3/redpanda/bin" "$3/redpanda/libexec"
+        echo "wrapper" >"$3/redpanda/bin/redpanda"
+        echo "binary" >"$3/redpanda/libexec/redpanda"
+        ;;
     esac
     ;;
   rm)
@@ -182,7 +187,8 @@ for failure in \
   DOCKER_FAIL="linux/$arch $image" run_target
   check "a failed $dir $arch pull fails the target" "2" "$CODE"
   contains "a failed $dir $arch pull names the image and architecture" "from $image:" "$OUT"
-  contains "a failed $dir $arch pull names the architecture" "for $arch, see the docker output above" "$OUT"
+  check "a failed $dir $arch pull names the architecture in the error" "1" "$(grep -c "^Error: .* for ${arch}[.,]" <<<"$OUT" || true)"
+  contains "a failed $dir $arch pull points to the docker output" "docker output above" "$OUT"
   contains "a failed $dir $arch pull shows the docker error" "TLS handshake timeout" "$OUT"
   check "a failed $dir $arch pull leaves no $dir version marker" "absent" "$(marker "$dir")"
   : >"$STUB_LOG"
@@ -216,6 +222,21 @@ run_target
 check "an empty cached archive is downloaded again" "0" "$CODE"
 check "an empty cached archive downloads s6-overlay again" "3" "$(s6_downloads)"
 check "an empty cached archive is filled" "archive" "$(cat "$S6/s6-overlay-x86_64.tar.xz" 2>/dev/null || true)"
+
+# A Redpanda cache left by an interrupted copy: the marker matches, but a binary is empty.
+# Older versions of the target wrote the marker before copying.
+fresh
+RP="$CACHE/redpanda"
+for arch in amd64 arm64; do
+  mkdir -p "$RP/$arch/redpanda/bin" "$RP/$arch/redpanda/libexec"
+  echo wrapper >"$RP/$arch/redpanda/bin/redpanda"
+  echo binary >"$RP/$arch/redpanda/libexec/redpanda"
+done
+: >"$RP/arm64/redpanda/libexec/redpanda"
+echo "$REDPANDA_VERSION" >"$RP/version"
+run_target
+check "an empty cached Redpanda binary is extracted again" "0" "$CODE"
+check "an empty cached Redpanda binary is filled" "binary" "$(cat "$RP/arm64/redpanda/libexec/redpanda" 2>/dev/null || true)"
 
 # A clean download succeeds and writes the version markers.
 fresh
