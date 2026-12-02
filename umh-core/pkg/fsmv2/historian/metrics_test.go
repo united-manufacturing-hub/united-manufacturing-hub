@@ -93,6 +93,7 @@ var _ = Describe("recordStatus", func() {
 		Expect(gauges).To(HaveKeyWithValue(string(gaugeHistorianAuthValid), 1.0))
 		Expect(gauges).To(HaveKeyWithValue(string(gaugeHistorianAuthInvalid), 0.0))
 		Expect(gauges).To(HaveKeyWithValue(string(gaugeHistorianAuthUnknown), 0.0))
+		Expect(gauges).To(HaveKeyWithValue(string(gaugeHistorianQueryLatencyReady), 1.0))
 		Expect(gauges).To(HaveKeyWithValue(string(gaugeHistorianQueryLatencySeconds), connectedStatus.LatencyMs/1000))
 		Expect(gauges).To(HaveKeyWithValue(string(gaugeHistorianSummaryReady), 1.0))
 		Expect(gauges).To(HaveKeyWithValue(string(gaugeHistorianOccupiedDiskBytes), float64(fullSummary.HistorianOccupiedDiskBytes)))
@@ -116,11 +117,27 @@ var _ = Describe("recordStatus", func() {
 
 		Expect(gauges).To(HaveKeyWithValue(string(gaugeHistorianReachable), 0.0))
 		Expect(gauges).To(HaveKeyWithValue(string(gaugeHistorianAuthUnknown), 1.0))
+		Expect(gauges).To(HaveKeyWithValue(string(gaugeHistorianQueryLatencyReady), 0.0))
 		Expect(gauges).To(HaveKeyWithValue(string(gaugeHistorianSummaryReady), 0.0))
 		Expect(gauges).To(HaveKeyWithValue(string(gaugeHistorianDatabaseSizeReady), 0.0))
 		Expect(gauges).NotTo(HaveKey(string(gaugeHistorianQueryLatencySeconds)),
 			"a failed check measures no latency, and a 0 would read as a fast database")
 		Expect(gauges).NotTo(HaveKey(BeElementOf(gaugeKeys(figureGauges))))
+	})
+
+	It("marks the last latency and figures as not current after a failed connection check", func() {
+		recorder := deps.NewMetricsRecorder()
+		recordStatus(recorder, connectedStatus)
+		recordStatus(recorder, failedCheckStatus)
+
+		gauges := recorder.Drain().Gauges
+
+		Expect(gauges).To(HaveKeyWithValue(string(gaugeHistorianQueryLatencySeconds), connectedStatus.LatencyMs/1000))
+		Expect(gauges).To(HaveKeyWithValue(string(gaugeHistorianQueryLatencyReady), 0.0))
+		Expect(gauges).To(HaveKeyWithValue(string(gaugeHistorianOccupiedDiskBytes), float64(fullSummary.HistorianOccupiedDiskBytes)))
+		Expect(gauges).To(HaveKeyWithValue(string(gaugeHistorianSummaryReady), 0.0))
+		Expect(gauges).To(HaveKeyWithValue(string(gaugeHistorianDatabaseOccupiedDiskBytes), float64(fullDatabaseOccupiedDiskBytes)))
+		Expect(gauges).To(HaveKeyWithValue(string(gaugeHistorianDatabaseSizeReady), 0.0))
 	})
 })
 

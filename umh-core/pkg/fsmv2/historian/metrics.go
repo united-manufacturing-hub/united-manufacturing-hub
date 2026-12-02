@@ -28,7 +28,8 @@ const (
 	gaugeHistorianAuthInvalid deps.GaugeName = "historian_auth_invalid"
 	gaugeHistorianAuthUnknown deps.GaugeName = "historian_auth_unknown"
 
-	// gaugeHistorianQueryLatencySeconds is current while historian_auth_valid is 1.
+	// gaugeHistorianQueryLatencyReady applies to query_latency_seconds.
+	gaugeHistorianQueryLatencyReady   deps.GaugeName = "historian_query_latency_ready"
 	gaugeHistorianQueryLatencySeconds deps.GaugeName = "historian_query_latency_seconds"
 
 	// gaugeHistorianSummaryReady applies to occupied_disk_bytes, data_span_seconds, jobs and failed_jobs.
@@ -50,7 +51,10 @@ func recordStatus(recorder *deps.MetricsRecorder, status TimescaleStatus) {
 	recorder.SetGaugeFlag(gaugeHistorianAuthUnknown, status.Auth == models.TimescaleAuthUnknown)
 
 	// Poll measures the latency only when the check succeeds; LatencyMs is 0 otherwise.
-	if status.Auth == models.TimescaleAuthValid {
+	latencyMeasured := status.Auth == models.TimescaleAuthValid
+	recorder.SetGaugeFlag(gaugeHistorianQueryLatencyReady, latencyMeasured)
+
+	if latencyMeasured {
 		recorder.SetGauge(gaugeHistorianQueryLatencySeconds, status.LatencyMs/1000)
 	}
 
