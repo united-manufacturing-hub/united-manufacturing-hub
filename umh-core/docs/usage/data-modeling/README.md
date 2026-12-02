@@ -149,7 +149,7 @@ Organizational folders within your data model:
 - **Relational**: Multiple fields in one message
   - Example: Work order with 10 fields
 
-A data model and its data contract validate time-series data only. No data contract validates relational data, so relational data goes to `_raw`. Relational data models and custom payload shapes are deprecated; custom data contracts will replace them.
+Use data models and their data contracts for time-series data. Publish relational data to `_raw`. Relational data models and custom payload shapes are deprecated: existing ones keep working, but do not create new ones.
 
 See [Payload Formats](../unified-namespace/payload-formats.md) for details.
 

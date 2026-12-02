@@ -86,7 +86,7 @@ This creates a message at `enterprise.site._raw.work_order.create`. [Payload For
 ## Custom Shapes (deprecated)
 
 {% hint style="warning" %}
-Custom payload shapes are deprecated, like relational data models. Do not define new ones. Custom data contracts will replace both. Until then, publish relational data to `_raw`, as shown in [Relational Data](#relational-data).
+Custom payload shapes are deprecated, like relational data models. Existing ones keep working, but do not define new ones. Publish relational data to `_raw` instead, as shown in [Relational Data](#relational-data).
 {% endhint %}
 
 A custom shape groups several typed fields into one payload. Payload shapes have no UI component. They are viewed, created and edited in `config.yaml` only, under the `payloadShapes:` section. To open it, select your instance under **Instances**, press `...`, then **Config File**.
