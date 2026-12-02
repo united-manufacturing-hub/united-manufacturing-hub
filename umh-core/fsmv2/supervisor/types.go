@@ -54,7 +54,6 @@ type SupervisorInterface interface {
 	StartAsChild(ctx context.Context)
 	Shutdown()
 	RequestShutdown(ctx context.Context, reason string) error
-	clearStopRequestedByParent()
 	MarkDeleted()
 	DeletionMarkedAt() (time.Time, bool)
 	SetDisabled(ctx context.Context, disabled bool) error

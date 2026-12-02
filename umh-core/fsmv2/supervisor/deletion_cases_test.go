@@ -414,6 +414,53 @@ var _ = Describe("Deletion cases", func() {
 		Expect(deleted).To(BeFalse())
 	})
 
+	It("(j) a child left out for one tick and listed again runs again with a new worker", func() {
+		cfg.setSpecs([]config.ChildSpec{caseChildSpec("v1")})
+
+		parent := newCaseParent(store)
+
+		tickTimes(ctx, parent, 2)
+
+		cfg.setSpecs([]config.ChildSpec{})
+		tickTimes(ctx, parent, 1)
+
+		cfg.setSpecs([]config.ChildSpec{caseChildSpec("v1")})
+		tickTimes(ctx, parent, 6)
+
+		child := childOf(parent, "child1")
+		Expect(child).NotTo(BeNil())
+		Expect(child.ListWorkers()).To(HaveLen(1), "a child listed again must have a running worker")
+
+		stop, deleted := storedStopFlags(ctx, store, caseChildType, "child1-001")
+		Expect(stop).To(BeFalse())
+		Expect(deleted).To(BeFalse())
+	})
+
+	It("(k, ENG-7850) a child added again under the same name during its cleanup runs with the new config", func() {
+		cfg.setSpecs([]config.ChildSpec{caseChildSpec("v1")})
+		cfg.childCleanupTicks = 3
+		parent := newCaseParent(store)
+
+		tickTimes(ctx, parent, 2)
+
+		cfg.setSpecs([]config.ChildSpec{})
+		tickTimes(ctx, parent, 1)
+
+		cfg.setSpecs([]config.ChildSpec{caseChildSpec("v2")})
+		tickTimes(ctx, parent, 10)
+
+		child := childOf(parent, "child1")
+		Expect(child).NotTo(BeNil())
+		Expect(child.ListWorkers()).To(HaveLen(1), "the child added again must have a running worker")
+		Expect(child.TestGetUserSpec().Config).To(Equal("v2"))
+		Expect(cfg.recorder.stops("child1")).To(HaveEach(stopSeen{instance: 1, deleted: true}),
+			"only the old child saw the deletion")
+
+		stop, deleted := storedStopFlags(ctx, store, caseChildType, "child1-001")
+		Expect(stop).To(BeFalse())
+		Expect(deleted).To(BeFalse())
+	})
+
 	It("(d) a deletion during a restart reaches the worker the reset creates", func() {
 		root := newCaseRoot(caseChildType, supervisor.Config{
 			WorkerType:              caseChildType,

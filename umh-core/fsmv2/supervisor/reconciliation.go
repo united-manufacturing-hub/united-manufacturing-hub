@@ -1702,14 +1702,12 @@ func (s *Supervisor[TObserved, TDesired]) reconcileChildren(specs []config.Child
 				deps.String("child_name", spec.Name),
 				deps.String("parent_worker_type", s.workerType))
 
-			// Clear pendingRemoval if child was marked for removal but re-appeared in specs
-			// This handles the case where a child disappears temporarily (e.g., during restart)
-			// and then re-appears in the desired spec before shutdown completes
+			// A name listed again while its child is removed waits: the child is created again once the old one is reaped.
 			if s.pendingRemoval[spec.Name] {
-				s.logger.Debug("child_reappeared_clearing_pending_removal",
+				s.logTrace("child_relisted_waits_for_removal",
 					deps.String("child_name", spec.Name))
-				delete(s.pendingRemoval, spec.Name)
-				child.clearStopRequestedByParent()
+
+				continue
 			}
 
 			// Merge parent User variables with child's (child overrides parent)
