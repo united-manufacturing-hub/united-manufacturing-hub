@@ -81,7 +81,7 @@ msg.payload = {
 return msg;
 ```
 
-This creates a message at `enterprise.site._raw.work_order.create`. [Payload Formats](../unified-namespace/payload-formats.md) describes both formats. [Relational data in `_raw`](data-contracts.md#relational-data-in-_raw) explains how consumers handle unvalidated data in `_raw`.
+If the location path is `enterprise.site`, this creates a message at `umh.v1.enterprise.site._raw.work_order.create`. [Payload Formats](../unified-namespace/payload-formats.md) describes both formats. [Relational data in `_raw`](data-contracts.md#relational-data-in-_raw) explains how consumers handle unvalidated data in `_raw`.
 
 ## Custom Shapes (deprecated)
 
