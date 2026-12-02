@@ -135,7 +135,7 @@ var _ = Describe("two capacity causes on one tick", func() {
 					"Steal not measured (this instance is not running in a virtual machine, so no other virtual machine can take its CPU)."),
 				"limit row first: %v", limitFirst)
 			Expect(BlockReason(verdict.Causes, details)).To(Equal(
-				"Can't add another bridge: the machine is full. Add CPU to the machine, or reduce other software running on it, first."),
+				"Cannot start a new bridge: the machine is full. Add CPU to the machine, or reduce other software running on it, first."),
 				"limit row first: %v", limitFirst)
 		}
 	})

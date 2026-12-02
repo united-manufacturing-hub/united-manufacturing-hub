@@ -342,12 +342,12 @@ const (
 	detailBothFull  = "The machine's memory is nearly full, so raising this instance's memory limit cannot help. Add memory to the machine, or reduce other software running on it. (This instance is also at %d%% of its %s memory limit.)"
 	detailGeneric   = "Memory is degraded."
 
-	blockPrefix    = "Can't add another bridge: "
+	blockPrefix    = "Cannot start a new bridge: "
 	blockOomKill   = "the kernel stopped %s in this instance in the last hour because memory ran out. Give this instance more memory, or reduce the load on it."
 	blockPressure  = "tasks in this instance are waiting for memory. Reduce the load on this instance, or give it more memory."
 	blockLimitFull = "this instance is at its memory limit. Raise its memory limit, or reduce the load on it."
 	blockHostFull  = "the machine's memory is nearly full. Add memory to the machine, or reduce what is running on it."
-	blockGeneric   = "memory is degraded."
+	blockGeneric   = "memory is degraded. Reduce the load on this instance, or give it more memory."
 
 	technicalDetailsLabel = "\nTechnical Details:\n"
 

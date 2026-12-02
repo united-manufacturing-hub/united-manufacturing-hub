@@ -861,7 +861,7 @@ const (
 
 	// The shared refusal-prefix, composed once at the point BlockReason returns.
 	// Each block constant below carries only its own per-cause remainder.
-	blockPrefix = "Can't add another bridge: "
+	blockPrefix = "Cannot start a new bridge: "
 
 	// The bridge-refusal (block) reasons, one per cause kind. The machine-full
 	// kind is dispatched on the instrument that measured it, and its
@@ -881,5 +881,5 @@ const (
 	blockNoHostStats       = "CPU is running near full and host stats are unavailable. Add CPU capacity, or set a CPU limit, first."
 	blockNoLimitHost       = "the machine is full. Add CPU to the machine, or reduce other software running on it, first."
 	blockSaturationOther   = "CPU is running near full. Add CPU capacity, or set a CPU limit, first."
-	blockGeneric           = "CPU is degraded."
+	blockGeneric           = "CPU is degraded. Reduce the load, or give this instance more CPU, first."
 )
