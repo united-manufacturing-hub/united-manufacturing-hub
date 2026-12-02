@@ -392,35 +392,7 @@ func (s *Supervisor[TObserved, TDesired]) newCollector(worker fsmv2.Worker, iden
 			return config.NewChildrenView(s.childInfoSlice())
 		},
 		// Called BEFORE CollectObservedState to compute metrics.
-		FrameworkMetricsProvider: func() *deps.FrameworkMetrics {
-			workerCtx.mu.RLock()
-			defer workerCtx.mu.RUnlock()
-
-			// Copy stateTransitions to avoid race condition with reconciliation goroutine.
-			// Without this copy, the map reference escapes the lock and can be read
-			// while reconciliation writes to it.
-			transitionsCopy := make(map[string]int64, len(workerCtx.stateTransitions))
-			for state, count := range workerCtx.stateTransitions {
-				transitionsCopy[state] = count
-			}
-
-			// Convert stateDurations (map[string]time.Duration) to milliseconds
-			cumulativeTimeMs := make(map[string]int64, len(workerCtx.stateDurations))
-			for state, duration := range workerCtx.stateDurations {
-				cumulativeTimeMs[state] = duration.Milliseconds()
-			}
-
-			return &deps.FrameworkMetrics{
-				TimeInCurrentStateMs:    time.Since(workerCtx.stateEnteredAt).Milliseconds(),
-				StateEnteredAtUnix:      workerCtx.stateEnteredAt.Unix(),
-				StateTransitionsTotal:   workerCtx.totalTransitions,
-				TransitionsByState:      transitionsCopy,
-				CumulativeTimeByStateMs: cumulativeTimeMs,
-				CollectorRestarts:       workerCtx.collectorRestarts,
-				StartupCount:            workerCtx.startupCount,
-				StateReason:             workerCtx.currentStateReason,
-			}
-		},
+		FrameworkMetricsProvider: workerCtx.frameworkMetrics,
 		FrameworkMetricsSetter: func(fm *deps.FrameworkMetrics) {
 			// GetDependenciesAny, not Deps: TDeps is not known here. The
 			// write reaches only a deps that implements SetFrameworkState; a
@@ -525,6 +497,34 @@ func (s *Supervisor[TObserved, TDesired]) newWorkerContext(worker fsmv2.Worker, 
 	workerCtx.collector = s.newCollector(worker, identity, workerLogger, workerCtx)
 
 	return workerCtx
+}
+
+// frameworkMetrics returns the framework metrics of the worker's current state at the moment of the call.
+func (w *WorkerContext[TObserved, TDesired]) frameworkMetrics() *deps.FrameworkMetrics {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+
+	// The maps are copied because the reconciliation goroutine writes them after the lock is released.
+	transitionsByState := make(map[string]int64, len(w.stateTransitions))
+	for state, count := range w.stateTransitions {
+		transitionsByState[state] = count
+	}
+
+	cumulativeTimeByStateMs := make(map[string]int64, len(w.stateDurations))
+	for state, duration := range w.stateDurations {
+		cumulativeTimeByStateMs[state] = duration.Milliseconds()
+	}
+
+	return &deps.FrameworkMetrics{
+		TimeInCurrentStateMs:    time.Since(w.stateEnteredAt).Milliseconds(),
+		StateEnteredAtUnix:      w.stateEnteredAt.Unix(),
+		StateTransitionsTotal:   w.totalTransitions,
+		TransitionsByState:      transitionsByState,
+		CumulativeTimeByStateMs: cumulativeTimeByStateMs,
+		CollectorRestarts:       w.collectorRestarts,
+		StartupCount:            w.startupCount,
+		StateReason:             w.currentStateReason,
+	}
 }
 
 // Caller must hold s.mu.
