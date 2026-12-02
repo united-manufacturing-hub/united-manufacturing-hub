@@ -697,3 +697,56 @@ var _ = Describe("(e) A deletion while a restart's re-add is pending", func() {
 		Consistently(func() int { return len(s.ListWorkers()) }, 200*time.Millisecond, 20*time.Millisecond).Should(BeZero())
 	})
 })
+
+var _ = Describe("(e) A parent deleting a child whose re-add is pending", func() {
+	// The child's worker type has no factory, so each retry of its re-add fails without a config error.
+	const childWorkerType = "readdnofactory"
+
+	var (
+		ctx    context.Context
+		parent *caseSupervisor
+		child  *caseSupervisor
+	)
+
+	childIdentity := deps.Identity{ID: "child1-001", Name: "child1", WorkerType: childWorkerType}
+
+	BeforeEach(func() {
+		ctx = context.Background()
+		store := newMockTriangularStore()
+
+		parent = newParentSupervisorWithSpecs(ctx, store, []config.ChildSpec{})
+		child = supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
+			WorkerType: childWorkerType,
+			Store:      store,
+			Logger:     deps.NewNopFSMLogger(),
+		})
+		parent.TestLinkChild("child1", child)
+	})
+
+	It("waits up to the pending re-add wait before it drops the child", func() {
+		child.TestSetPendingReAdd("child1-001", childIdentity, time.Now())
+
+		child.TestMarkAsStarted()
+		defer child.Shutdown()
+
+		Expect(parent.TestTick(ctx)).To(Succeed())
+		Expect(parent.GetChildren()).To(HaveKey("child1"),
+			"a child without workers but with a pending re-add gets time to re-add the worker that cleans up")
+
+		longAgo := time.Now().Add(-2 * supervisor.DefaultPendingReAddRemovalWait)
+		child.TestSetPendingReAdd("child1-001", childIdentity, longAgo)
+		child.TestSetDeletionMarkedAt(longAgo)
+		Expect(parent.TestTick(ctx)).To(Succeed())
+
+		Expect(parent.GetChildren()).NotTo(HaveKey("child1"),
+			"a re-add that keeps failing must not block the parent's removal")
+	})
+
+	It("does not wait for a child that is shut down, whose re-add is never retried", func() {
+		child.TestSetPendingReAdd("child1-001", childIdentity, time.Now())
+
+		Expect(parent.TestTick(ctx)).To(Succeed())
+
+		Expect(parent.GetChildren()).NotTo(HaveKey("child1"))
+	})
+})
