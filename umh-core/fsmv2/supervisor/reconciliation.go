@@ -353,7 +353,7 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 		return nil
 	}
 
-	// the stored observation holds the framework metrics from collection time, which can predate the last transition
+	// temporary fix until ENG-8473: the stored observation holds the framework metrics from collection time, which can predate the last transition
 	if setter, ok := snapshot.Observed.(interface {
 		SetFrameworkMetrics(deps.FrameworkMetrics) fsmv2.ObservedState
 	}); ok {
