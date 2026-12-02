@@ -133,6 +133,11 @@ new_clone
 check "a patch that puts a file under a directory named like a regenerated file is refused" "1 $START" "$(run) $(origin_head)"
 check "the refusal names the file" "1" "$(grep -c '^umh-core/go.mod/x.go$' "$ROOT/stdout")"
 
+make_patch 'mkdir -p vendor/example.com/dep; git mv main.go vendor/example.com/dep/main.go'
+new_clone
+check "a patch that renames a file that is not regenerated into vendor/ is refused" "1 $START" "$(run) $(origin_head)"
+check "the refusal names the rename source" "1" "$(grep -c '^umh-core/main.go$' "$ROOT/stdout")"
+
 make_patch "echo new > go.sum; mkdir -p $MC/cryptolib; echo 'package cryptolib' > $MC/cryptolib/c.go"
 new_clone
 check "a patch that adds a Management Console path is refused" "1 $START" "$(run) $(origin_head)"

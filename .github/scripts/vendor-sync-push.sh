@@ -27,7 +27,9 @@
 #       BOT_EMAIL          commit author email (required)
 #       GITHUB_REPOSITORY  owner/name of this repository (required)
 #
-# Runnable locally, from umh-core/, after vendor-sync-diff.sh:
+# Runnable locally, from umh-core/ of a clean checkout of the commit the patch
+# was made from. Not the checkout vendor-sync-diff.sh ran in: that one has the
+# patch staged, and the script refuses a staged index.
 #   PATCH=/tmp/vendor-sync.patch HEAD_REF=<branch> PUSH_TOKEN=<token> \
 #     BOT_NAME=<name> BOT_EMAIL=<email> GITHUB_REPOSITORY=<owner/name> \
 #     ../.github/scripts/vendor-sync-push.sh
@@ -62,7 +64,8 @@ patch="$(realpath "$PATCH")"
 git -C "$(git rev-parse --show-toplevel)" apply --index --binary "$patch"
 
 # Compared by name, not with pathspecs: the pathspec go.mod also matches
-# go.mod/x.go.
+# go.mod/x.go. --no-renames lists the source of a rename too, so a patch
+# cannot move main.go into vendor/.
 prefix="$(git rev-parse --show-prefix)"
 regenerated() {
   local p
@@ -74,7 +77,7 @@ regenerated() {
   done
   return 1
 }
-names="$(git diff --cached --name-only)"
+names="$(git diff --cached --no-renames --name-only)"
 outside=""
 while IFS= read -r f; do
   regenerated "$f" || outside+="${f}"$'\n'

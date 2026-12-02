@@ -25,7 +25,8 @@ VENDOR_SYNC_PATHS=(go.mod go.sum go.work go.work.sum vendor/ fsmv2/go.mod fsmv2/
 vendor_sync_refuse_staged_mc() {
   local names staged
   # Not inside the `if`: there, a failing git diff would pass the check.
-  names="$(git diff --cached --name-only)"
+  # --no-renames lists the source of a rename too.
+  names="$(git diff --cached --no-renames --name-only)"
   if staged="$(grep -i 'ManagementConsole' <<< "$names")"; then
     echo "::error::a ManagementConsole path is staged; refusing to commit" >&2
     printf '%s\n' "$staged" >&2
