@@ -261,6 +261,19 @@ func newCaseParent(store *mockTriangularStore) *caseSupervisor {
 	return s
 }
 
+func newStartedCaseParent(ctx context.Context) *caseSupervisor {
+	parent := newCaseRoot(caseParentType, supervisor.Config{
+		WorkerType:              caseParentType,
+		Store:                   createStoreForWorkerTypes(caseParentType, caseChildType),
+		Logger:                  deps.NewNopFSMLogger(),
+		TickInterval:            10 * time.Millisecond,
+		GracefulShutdownTimeout: time.Second,
+	})
+	parent.Start(ctx)
+
+	return parent
+}
+
 func childOf(parent *caseSupervisor, name string) *caseSupervisor {
 	child, exists := parent.GetChildren()[name]
 	if !exists {
@@ -459,6 +472,61 @@ var _ = Describe("Deletion cases", func() {
 		stop, deleted := storedStopFlags(ctx, store, caseChildType, "child1-001")
 		Expect(stop).To(BeFalse())
 		Expect(deleted).To(BeFalse())
+	})
+
+	It("(h2) a removed parent that signals removal on its first stop tick is removed after its children finished their cleanup", func() {
+		cfg.setSpecs([]config.ChildSpec{caseChildSpec("v1")})
+		cfg.childCleanupTicks = 3
+
+		parent := newStartedCaseParent(ctx)
+		defer parent.Shutdown()
+
+		Eventually(func() *caseSupervisor { return childOf(parent, "child1") }, 2*time.Second, 10*time.Millisecond).ShouldNot(BeNil())
+
+		parent.MarkDeleted()
+
+		Eventually(parent.ListWorkers, 2*time.Second, 10*time.Millisecond).Should(BeEmpty())
+
+		stops := cfg.recorder.stops("child1")
+		Expect(len(stops)).To(BeNumerically(">=", cfg.childCleanupTicks), "the child finished its cleanup before its parent was removed")
+		Expect(stops).To(HaveEach(stopSeen{instance: 1, deleted: true}))
+	})
+
+	It("(h2) a removed parent whose child does not finish its cleanup in time shuts the child down and is removed", func() {
+		cfg.setSpecs([]config.ChildSpec{caseChildSpec("v1")})
+		cfg.childCleanupTicks = 1_000_000
+
+		parent := newStartedCaseParent(ctx)
+		defer parent.Shutdown()
+
+		Eventually(func() *caseSupervisor { return childOf(parent, "child1") }, 2*time.Second, 10*time.Millisecond).ShouldNot(BeNil())
+
+		parent.MarkDeleted()
+		Eventually(func() bool { return cfg.recorder.sawDeletion("child1") }, 2*time.Second, 10*time.Millisecond).Should(BeTrue())
+		Consistently(parent.ListWorkers, 200*time.Millisecond, 10*time.Millisecond).Should(HaveLen(1), "the parent waits for its child")
+
+		parent.TestSetRemovalWaitSince("root-worker", time.Now().Add(-2*supervisor.DefaultChildShutdownTimeout))
+
+		Eventually(parent.ListWorkers, 5*time.Second, 10*time.Millisecond).Should(BeEmpty())
+		Expect(parent.GetChildren()).To(BeEmpty())
+	})
+
+	It("(i2) a parent that signals removal on its first stop tick of an exit is removed after its children ran their stop", func() {
+		cfg.setSpecs([]config.ChildSpec{caseChildSpec("v1")})
+		cfg.childCleanupTicks = 3
+
+		parent := newStartedCaseParent(ctx)
+		defer parent.Shutdown()
+
+		Eventually(func() *caseSupervisor { return childOf(parent, "child1") }, 2*time.Second, 10*time.Millisecond).ShouldNot(BeNil())
+
+		requestExit(ctx, parent, "root-worker")
+
+		Eventually(parent.ListWorkers, 2*time.Second, 10*time.Millisecond).Should(BeEmpty())
+
+		stops := cfg.recorder.stops("child1")
+		Expect(len(stops)).To(BeNumerically(">=", cfg.childCleanupTicks), "the child ran its stop before its parent was removed")
+		Expect(stops).To(HaveEach(stopSeen{instance: 1, deleted: false}))
 	})
 
 	It("(d) a deletion during a restart reaches the worker the reset creates", func() {

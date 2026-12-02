@@ -1269,6 +1269,10 @@ func (s *Supervisor[TObserved, TDesired]) processSignal(ctx context.Context, wor
 			return s.handleWorkerRestart(ctx, workerID)
 		}
 
+		if s.removalWaitsForChildren(workerID) {
+			return nil
+		}
+
 		// Original removal flow continues below...
 		s.mu.Lock()
 
@@ -1344,6 +1348,7 @@ func (s *Supervisor[TObserved, TDesired]) processSignal(ctx context.Context, wor
 		s.mu.Lock()
 		delete(s.workers, workerID)
 		delete(s.removing, workerID)
+		delete(s.removalWaitSince, workerID)
 		// Once the lock is released, an AddWorker can register a worker and
 		// replace s.logger, so read it while the lock is held.
 		logger := s.logger
@@ -1383,6 +1388,36 @@ func (s *Supervisor[TObserved, TDesired]) processSignal(ctx context.Context, wor
 
 		return unknownSignalErr
 	}
+}
+
+// A child supervisor has no tick loop, so a Shutdown() inside this tick would end the children without running their stop states.
+func (s *Supervisor[TObserved, TDesired]) removalWaitsForChildren(workerID string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if len(s.children) == 0 {
+		return false
+	}
+
+	waitSince, waiting := s.removalWaitSince[workerID]
+	if !waiting {
+		s.removalWaitSince[workerID] = time.Now()
+		s.logger.Debug("worker_removal_waits_for_children",
+			deps.Int("child_count", len(s.children)))
+
+		return true
+	}
+
+	waited := time.Since(waitSince)
+	if waited < DefaultChildShutdownTimeout {
+		return true
+	}
+
+	s.logger.SentryWarn(deps.FeatureFSMv2, s.GetHierarchyPathUnlocked(), "worker_removal_children_timeout",
+		deps.Int("child_count", len(s.children)),
+		deps.Duration("waited", waited))
+
+	return false
 }
 
 // tombstoneTimeout bounds Tombstone, which runs under s.mu.
