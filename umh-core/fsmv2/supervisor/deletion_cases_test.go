@@ -401,6 +401,22 @@ var _ = Describe("Deletion cases", func() {
 		Expect(childOf(parent, "child1")).To(BeIdenticalTo(childBefore), "the new parent worker adopted the same child")
 	})
 
+	It("(b) an exit of umh-core stops a worker without deleting it", func() {
+		root := newCaseRoot(caseChildType, supervisor.Config{
+			WorkerType:              caseChildType,
+			Store:                   createStoreForWorkerTypes(caseChildType),
+			Logger:                  deps.NewNopFSMLogger(),
+			TickInterval:            10 * time.Millisecond,
+			GracefulShutdownTimeout: 2 * time.Second,
+		})
+
+		root.Start(ctx)
+		root.Shutdown()
+
+		Expect(cfg.recorder.stops("root")).NotTo(BeEmpty(), "the worker drains through its stop state")
+		Expect(cfg.recorder.sawDeletion("root")).To(BeFalse())
+	})
+
 	It("(c) an unresponsive collector resets the worker without deleting it", func() {
 		root := newCaseRoot(caseStaleType, supervisor.Config{
 			WorkerType:              caseStaleType,
@@ -527,6 +543,23 @@ var _ = Describe("Deletion cases", func() {
 		stops := cfg.recorder.stops("child1")
 		Expect(len(stops)).To(BeNumerically(">=", cfg.childCleanupTicks), "the child ran its stop before its parent was removed")
 		Expect(stops).To(HaveEach(stopSeen{instance: 1, deleted: false}))
+	})
+
+	It("(g2, ENG-7885) a parent whose new worker renders no children on its first tick deletes them", func() {
+		cfg.setSpecs([]config.ChildSpec{caseChildSpec("v1")})
+		cfg.emptyFirstRender = true
+		parent := newCaseParent(store)
+
+		parent.TestMarkAsStarted()
+		defer parent.Shutdown()
+
+		tickTimes(ctx, parent, 2)
+
+		cfg.restartParent.Store(true)
+		tickTimes(ctx, parent, 6)
+
+		Expect(cfg.recorder.sawDeletion("child1")).To(BeTrue(),
+			"the restart's stop leaves the child alone, but the new worker's first render deletes it")
 	})
 
 	It("(d) a deletion during a restart reaches the worker the reset creates", func() {
