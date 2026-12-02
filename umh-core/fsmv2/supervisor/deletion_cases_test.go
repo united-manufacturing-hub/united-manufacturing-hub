@@ -739,6 +739,19 @@ var _ = Describe("(e) A parent deleting a child whose re-add is pending", func()
 			"a re-add that keeps failing must not block the parent's removal")
 	})
 
+	It("counts the wait from when the re-add became pending, if that is later than the deletion", func() {
+		child.TestSetPendingReAdd("child1-001", childIdentity, time.Now())
+
+		child.TestMarkAsStarted()
+		defer child.Shutdown()
+
+		Expect(parent.TestTick(ctx)).To(Succeed())
+		child.TestSetDeletionMarkedAt(time.Now().Add(-2 * supervisor.DefaultPendingReAddRemovalWait))
+		Expect(parent.TestTick(ctx)).To(Succeed())
+
+		Expect(parent.GetChildren()).To(HaveKey("child1"))
+	})
+
 	It("does not wait for a child that is shut down, whose re-add is never retried", func() {
 		child.TestSetPendingReAdd("child1-001", childIdentity, time.Now())
 
