@@ -754,6 +754,46 @@ func shutdownRequestable[TDesired any](desired *TDesired) (fsmv2.ShutdownRequest
 	return requestable, ok
 }
 
+// MarkDeleted marks this supervisor deleted. The mark is never cleared. Every
+// tick writes it into the desired state of the worker the supervisor has at
+// that time, so a worker created by a reset or a pending re-add sees it too.
+func (s *Supervisor[TObserved, TDesired]) MarkDeleted() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if !s.deletionMarkedAt.IsZero() {
+		return
+	}
+
+	s.deletionMarkedAt = time.Now()
+
+	s.logger.Info("deletion_marked")
+}
+
+// DeletionMarkedAt returns when this supervisor was marked deleted, and false when it was not.
+func (s *Supervisor[TObserved, TDesired]) DeletionMarkedAt() (time.Time, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	return s.deletionMarkedAt, !s.deletionMarkedAt.IsZero()
+}
+
+func (s *Supervisor[TObserved, TDesired]) isMarkedDeleted() bool {
+	_, marked := s.DeletionMarkedAt()
+
+	return marked
+}
+
+func deletable[TDesired any](desired *TDesired) (fsmv2.Deletable, bool) {
+	if marked, ok := any(*desired).(fsmv2.Deletable); ok {
+		return marked, true
+	}
+
+	marked, ok := any(desired).(fsmv2.Deletable)
+
+	return marked, ok
+}
+
 // reportPendingReAddFailure sends a pending re-add's failure to Sentry the
 // first time and logs it at Debug on every later retry of the same entry.
 // Every tick retries a failing entry, and one Sentry event per entry is enough.

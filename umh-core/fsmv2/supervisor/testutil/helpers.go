@@ -46,10 +46,19 @@ type DesiredState struct {
 	State       string `json:"state"`
 	ShutdownReq bool   `json:"ShutdownRequested"`
 	Disabled    bool   `json:"Disabled"`
+	Deleted     bool   `json:"Deleted"`
 }
 
 func (t *DesiredState) IsShutdownRequested() bool {
-	return t.ShutdownReq
+	return t.ShutdownReq || t.Deleted
+}
+
+func (t *DesiredState) IsDeleted() bool {
+	return t.Deleted
+}
+
+func (t *DesiredState) SetDeleted(deleted bool) {
+	t.Deleted = deleted
 }
 
 func (t *DesiredState) SetShutdownRequested(requested bool) {

@@ -164,6 +164,7 @@ type Supervisor[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] stru
 	// already sent its one Sentry error. Later retries log at Debug.
 	pendingReAddSentrySent map[string]bool
 	stopRequestedByParent  bool
+	deletionMarkedAt       time.Time
 	// removing holds, per worker id, a channel that is closed when the
 	// removal of that worker finishes. The worker stays in workers until its
 	// final observation, and AddWorker waits on this channel for the same id.
