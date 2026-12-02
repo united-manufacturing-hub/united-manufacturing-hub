@@ -353,6 +353,16 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 		return nil
 	}
 
+	// the stored observation holds the framework metrics from collection time, which can predate the last transition
+	if setter, ok := snapshot.Observed.(interface {
+		SetFrameworkMetrics(deps.FrameworkMetrics) fsmv2.ObservedState
+	}); ok {
+		// a type that embeds fsmv2.Observation gets the promoted setter, which returns the inner Observation and not TObserved
+		if refreshed, isObservedType := setter.SetFrameworkMetrics(*workerCtx.frameworkMetrics()).(TObserved); isObservedType {
+			snapshot.Observed = refreshed
+		}
+	}
+
 	result := currentState.Next(*snapshot)
 
 	// Stash children unconditionally so tick() can read the most recent rendered set.
