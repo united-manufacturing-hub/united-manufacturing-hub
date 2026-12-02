@@ -838,7 +838,7 @@ func (s *Supervisor[TObserved, TDesired]) nextPendingReAdd() (string, pendingReA
 	return "", pendingReAdd{}, false
 }
 
-// RetryableReAddSince returns when the latest pending re-add became pending, and false when there is none or the supervisor is not running.
+// RetryableReAddSince returns when the latest pending re-add that can still succeed became pending, and false when there is none or the supervisor is not running.
 func (s *Supervisor[TObserved, TDesired]) RetryableReAddSince() (time.Time, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -852,6 +852,10 @@ func (s *Supervisor[TObserved, TDesired]) RetryableReAddSince() (time.Time, bool
 	found := false
 
 	for _, reAdd := range s.pendingReAdds {
+		if reAdd.configError {
+			continue
+		}
+
 		if !found || reAdd.since.After(latest) {
 			latest = reAdd.since
 		}
@@ -860,6 +864,20 @@ func (s *Supervisor[TObserved, TDesired]) RetryableReAddSince() (time.Time, bool
 	}
 
 	return latest, found
+}
+
+// markReAddFailure records whether the latest attempt of a pending re-add failed on a config error.
+func (s *Supervisor[TObserved, TDesired]) markReAddFailure(workerID string, isConfigError bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	reAdd, pending := s.pendingReAdds[workerID]
+	if !pending {
+		return
+	}
+
+	reAdd.configError = isConfigError
+	s.pendingReAdds[workerID] = reAdd
 }
 
 // reAddPending reports whether a restart left the re-add of workerID
@@ -902,6 +920,8 @@ func (s *Supervisor[TObserved, TDesired]) retryPendingReAdds(ctx context.Context
 		}
 
 		// The entry stays pending, so the next tick retries the re-add.
+		s.markReAddFailure(workerID, cfgErr != nil)
+
 		return false
 	}
 
@@ -1009,12 +1029,13 @@ func (s *Supervisor[TObserved, TDesired]) handleWorkerRestart(ctx context.Contex
 	if err := s.AddWorker(identity, newWorker); err != nil {
 		// The old worker is gone and the re-add failed. Remember the re-add,
 		// so the tick retries it until it succeeds (retryPendingReAdds).
+		var cfgErr *config.ConfigError
+
 		s.mu.Lock()
-		s.pendingReAdds[workerID] = pendingReAdd{since: time.Now(), identity: identity}
+		s.pendingReAdds[workerID] = pendingReAdd{since: time.Now(), identity: identity, configError: errors.As(err, &cfgErr)}
 		s.mu.Unlock()
 
-		var cfgErr *config.ConfigError
-		if errors.As(err, &cfgErr) {
+		if cfgErr != nil {
 			// A config error is the user's mistake: log it once at Info and
 			// keep it out of Sentry.
 			s.logConfigErrorOnce(cfgErr)

@@ -17,6 +17,7 @@ package supervisor_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -721,7 +722,7 @@ var _ = Describe("(e) A parent deleting a child whose re-add is pending", func()
 	})
 
 	It("waits up to the pending re-add wait before it drops the child", func() {
-		child.TestSetPendingReAdd("child1-001", childIdentity, time.Now())
+		child.TestSetPendingReAdd("child1-001", childIdentity, time.Now(), false)
 
 		child.TestMarkAsStarted()
 		defer child.Shutdown()
@@ -731,7 +732,7 @@ var _ = Describe("(e) A parent deleting a child whose re-add is pending", func()
 			"a child without workers but with a pending re-add gets time to re-add the worker that cleans up")
 
 		longAgo := time.Now().Add(-2 * supervisor.DefaultPendingReAddRemovalWait)
-		child.TestSetPendingReAdd("child1-001", childIdentity, longAgo)
+		child.TestSetPendingReAdd("child1-001", childIdentity, longAgo, false)
 		child.TestSetDeletionMarkedAt(longAgo)
 		Expect(parent.TestTick(ctx)).To(Succeed())
 
@@ -740,7 +741,7 @@ var _ = Describe("(e) A parent deleting a child whose re-add is pending", func()
 	})
 
 	It("counts the wait from when the re-add became pending, if that is later than the deletion", func() {
-		child.TestSetPendingReAdd("child1-001", childIdentity, time.Now())
+		child.TestSetPendingReAdd("child1-001", childIdentity, time.Now(), false)
 
 		child.TestMarkAsStarted()
 		defer child.Shutdown()
@@ -752,11 +753,101 @@ var _ = Describe("(e) A parent deleting a child whose re-add is pending", func()
 		Expect(parent.GetChildren()).To(HaveKey("child1"))
 	})
 
-	It("does not wait for a child that is shut down, whose re-add is never retried", func() {
-		child.TestSetPendingReAdd("child1-001", childIdentity, time.Now())
+	It("(f) does not wait for a re-add that failed on a config error, which a deleted child never gets fixed", func() {
+		child.TestSetPendingReAdd("child1-001", childIdentity, time.Now(), true)
+
+		child.TestMarkAsStarted()
+		defer child.Shutdown()
 
 		Expect(parent.TestTick(ctx)).To(Succeed())
 
 		Expect(parent.GetChildren()).NotTo(HaveKey("child1"))
+	})
+
+	It("does not wait for a child that is shut down, whose re-add is never retried", func() {
+		child.TestSetPendingReAdd("child1-001", childIdentity, time.Now(), false)
+
+		Expect(parent.TestTick(ctx)).To(Succeed())
+
+		Expect(parent.GetChildren()).NotTo(HaveKey("child1"))
+	})
+})
+
+// reAddConfigWorker is a reAddFailingWorker whose derive fails with a config error while the user config contains "{{".
+type reAddConfigWorker struct {
+	reAddFailingWorker
+}
+
+func (w *reAddConfigWorker) DeriveDesiredState(spec any) (fsmv2.DesiredState, error) {
+	userSpec, _ := spec.(config.UserSpec)
+	if strings.Contains(userSpec.Config, "{{") {
+		return nil, &config.ConfigError{Field: "config", Err: errors.New(userSpec.Config)}
+	}
+
+	return &config.DesiredState{State: "running"}, nil
+}
+
+var _ = Describe("(f) A pending re-add that failed on a config error", func() {
+	newRestartingRoot := func(workerType string, worker fsmv2.Worker) *caseSupervisor {
+		Expect(factory.RegisterFactoryByType(workerType,
+			func(_ deps.Identity, _ deps.FSMLogger, _ deps.StateReader, _ map[string]any) fsmv2.Worker {
+				return worker
+			})).To(Succeed())
+
+		s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
+			WorkerType:              workerType,
+			Store:                   createStoreForWorkerTypes(workerType),
+			Logger:                  deps.NewNopFSMLogger(),
+			TickInterval:            20 * time.Millisecond,
+			GracefulShutdownTimeout: 500 * time.Millisecond,
+		})
+
+		identity := deps.Identity{ID: "test-worker", Name: "Test Worker", WorkerType: workerType}
+		Expect(s.AddWorker(identity, worker)).To(Succeed())
+
+		return s
+	}
+
+	retryable := func(s *caseSupervisor) bool {
+		_, found := s.RetryableReAddSince()
+
+		return found
+	}
+
+	It("is not retryable when the restart's own re-add fails on the config", func() {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+
+		worker := &restartBrokenConfigWorker{}
+		s := newRestartingRoot("readdconfigrestart", worker)
+
+		s.Start(ctx)
+		defer s.Shutdown()
+
+		Eventually(worker.deriveCalls.Load, 5*time.Second, 10*time.Millisecond).Should(BeNumerically(">=", 2))
+		s.TestUpdateUserSpec(config.UserSpec{Config: "{{ broken"})
+
+		Eventually(func() int { return len(s.ListWorkers()) }, 5*time.Second, 10*time.Millisecond).Should(BeZero())
+		Consistently(func() bool { return retryable(s) }, 200*time.Millisecond, 20*time.Millisecond).Should(BeFalse())
+	})
+
+	It("stops being retryable when a later retry fails on the config", func() {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+
+		worker := &reAddConfigWorker{}
+		s := newRestartingRoot("readdconfigretry", worker)
+
+		worker.collectFails.Store(true)
+
+		s.Start(ctx)
+		defer s.Shutdown()
+
+		Eventually(func() bool { return retryable(s) }, 5*time.Second, 10*time.Millisecond).Should(BeTrue(),
+			"a re-add that failed on broken collection can still succeed")
+
+		s.TestUpdateUserSpec(config.UserSpec{Config: "{{ broken"})
+
+		Eventually(func() bool { return retryable(s) }, 5*time.Second, 10*time.Millisecond).Should(BeFalse())
 	})
 })
