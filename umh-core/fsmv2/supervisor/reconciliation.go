@@ -184,6 +184,13 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 		return fmt.Errorf("failed to load typed desired state: %w", err)
 	}
 
+	// The config-error path saves no desired state, so the mark is also set on the loaded copy.
+	if s.isMarkedDeleted() {
+		if marked, ok := deletable(&desired); ok {
+			marked.SetDeleted(true)
+		}
+	}
+
 	snapshot := &fsmv2.Snapshot{
 		Identity: deps.Identity{
 			ID:            workerID,
@@ -1133,6 +1140,12 @@ func (s *Supervisor[TObserved, TDesired]) saveDerivedDesiredState(
 
 	if shutdown {
 		desiredDoc[FieldShutdownRequested] = true
+	}
+
+	// The mark comes from the supervisor, not from the stored document, which AddWorker replaces on a reset.
+	if s.isMarkedDeleted() {
+		desiredDoc[FieldShutdownRequested] = true
+		desiredDoc[FieldDeleted] = true
 	}
 
 	if disabled {
