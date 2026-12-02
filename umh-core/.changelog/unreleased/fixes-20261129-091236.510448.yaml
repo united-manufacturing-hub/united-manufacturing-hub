@@ -1,3 +1,0 @@
-kind: fixes
-body: 'Debug log: umh-core no longer writes the content of Management Console actions and their replies to its log. With the log level set to Debug, opening or saving the config file wrote the whole file to the log, including the AUTH_TOKEN and every password in it. The Debug log now shows only each action''s type and ID. This keeps those secrets out of log files, which get copied and shared more often than the config file, for example in support requests.'
-time: 2026-11-29T09:12:36.510448606Z
