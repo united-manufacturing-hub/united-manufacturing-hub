@@ -294,11 +294,11 @@ func TestCollectorResetWait(resetsInRun int) time.Duration {
 }
 
 // TestSetPendingReAdd records a pending re-add as a failed restart leaves it. DO NOT USE in production code.
-func (s *Supervisor[TObserved, TDesired]) TestSetPendingReAdd(workerID string, identity deps.Identity, since time.Time) {
+func (s *Supervisor[TObserved, TDesired]) TestSetPendingReAdd(workerID string, identity deps.Identity, since time.Time, configError bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	s.pendingReAdds[workerID] = pendingReAdd{since: since, identity: identity}
+	s.pendingReAdds[workerID] = pendingReAdd{since: since, identity: identity, configError: configError}
 }
 
 // TestSetDeletionMarkedAt moves the time this supervisor was marked deleted. DO NOT USE in production code.
