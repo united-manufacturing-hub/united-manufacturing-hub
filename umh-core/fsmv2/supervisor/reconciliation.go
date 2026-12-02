@@ -2276,11 +2276,17 @@ func (s *Supervisor[TObserved, TDesired]) childReAddStillAwaited(name string, ch
 		return false
 	}
 
-	if _, retryable := child.RetryableReAddSince(); !retryable {
+	reAddSince, retryable := child.RetryableReAddSince()
+	if !retryable {
 		return false
 	}
 
-	waited := time.Since(markedAt)
+	waitStart := markedAt
+	if reAddSince.After(waitStart) {
+		waitStart = reAddSince
+	}
+
+	waited := time.Since(waitStart)
 	if waited < DefaultPendingReAddRemovalWait {
 		return true
 	}
