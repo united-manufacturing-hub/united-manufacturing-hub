@@ -382,6 +382,62 @@ var _ = Describe("Collector", func() {
 			}),
 		)
 
+		It("does not collect when its context is cancelled while it waits for a running collection", func() {
+			var actionHistoryDrains atomic.Int32
+
+			collectionStarted := make(chan struct{})
+			releaseCollection := make(chan struct{})
+
+			var startedOnce sync.Once
+
+			worker := &supervisor.TestWorker{
+				CollectFunc: func(_ context.Context) (fsmv2.ObservedState, error) {
+					startedOnce.Do(func() { close(collectionStarted) })
+					<-releaseCollection
+
+					return supervisor.CreateTestObservedStateWithID("test-worker"), nil
+				},
+			}
+			collector := collection.NewCollector[*supervisor.TestObservedState](collection.CollectorConfig[*supervisor.TestObservedState]{
+				Worker:              worker,
+				Identity:            supervisor.TestIdentity(),
+				Store:               supervisor.CreateTestTriangularStore(),
+				Logger:              deps.NewNopFSMLogger(),
+				ObservationInterval: time.Hour,
+				ObservationTimeout:  5 * time.Second,
+				DesiredStateProvider: func() (fsmv2.DesiredState, error) {
+					return &supervisor.TestDesiredState{}, nil
+				},
+				ActionHistoryProvider: func() []deps.ActionResult {
+					actionHistoryDrains.Add(1)
+
+					return nil
+				},
+			})
+			Expect(collector.Start(context.Background())).To(Succeed())
+
+			finalObservationDone := make(chan struct{})
+			go func() {
+				_ = collector.CollectFinalObservation(context.Background())
+				close(finalObservationDone)
+			}()
+			Eventually(collectionStarted).Should(BeClosed())
+
+			collector.TriggerNow()
+			// gives the loop time to take the trigger and wait for collectionMu
+			time.Sleep(50 * time.Millisecond)
+
+			alreadyCancelled, cancel := context.WithCancel(context.Background())
+			cancel()
+			collector.Stop(alreadyCancelled)
+
+			close(releaseCollection)
+			Eventually(finalObservationDone).Should(BeClosed())
+			Eventually(collector.IsRunning).Should(BeFalse())
+
+			Expect(actionHistoryDrains.Load()).To(Equal(int32(1)))
+		})
+
 		It("should stop gracefully and mark as not running", func() {
 			worker := &supervisor.TestWorker{Observed: supervisor.CreateTestObservedStateWithID("test-worker")}
 			collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
