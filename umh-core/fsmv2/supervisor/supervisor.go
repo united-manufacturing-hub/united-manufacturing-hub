@@ -158,6 +158,7 @@ type Supervisor[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] stru
 	pendingRemoval     map[string]bool
 	pendingRestart     map[string]bool
 	restartRequestedAt map[string]time.Time
+	removalWaitSince   map[string]time.Time
 	globalVars         map[string]any
 	pendingReAdds      map[string]deps.Identity
 	// pendingReAddSentrySent holds the worker IDs whose pending re-add has
@@ -321,6 +322,7 @@ func NewSupervisor[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState](c
 		pendingRemoval:         make(map[string]bool),
 		pendingRestart:         make(map[string]bool),
 		restartRequestedAt:     make(map[string]time.Time),
+		removalWaitSince:       make(map[string]time.Time),
 		pendingReAdds:          make(map[string]deps.Identity),
 		pendingReAddSentrySent: make(map[string]bool),
 		removing:               make(map[string]chan struct{}),
