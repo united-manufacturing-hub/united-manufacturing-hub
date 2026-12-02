@@ -113,10 +113,10 @@ func (a *PullAction) Execute(ctx context.Context, depsAny any) error {
 Worker metrics are part of the framework. A worker only writes into a buffer, and the framework stores, exports and deletes the values.
 
 1. An action or `CollectObservedState` records counters and gauges in `MetricsRecorder`. It is a buffer, and the only part a worker sees.
-2. After `CollectObservedState` returns, the collector drains the buffer. It adds the counter deltas to the counters of the previous observation, takes the latest gauge values, and sets the result on the new observation.
+2. After `CollectObservedState` returns an observation built with `fsmv2.NewObservation` (zero `CollectedAt`), the collector drains the buffer. It adds the counter deltas to the counters of the previous observation, takes the latest gauge values, and sets the result on the new observation. An observation that already has a `CollectedAt` is saved and exported as returned: the collector neither drains the buffer nor changes its metrics.
 3. The collector saves the observation and exports the values as `umh_fsmv2_worker_<name>` series, labelled with the worker's hierarchy path, through the `WorkerMetricsHandle` the supervisor gave it.
 4. The supervisor claims the hierarchy path in `AddWorker` and releases it in `stopWorker`, which runs when the worker is removed, restarted or shut down. The release deletes the series. A collector restart keeps them.
-5. Only the handle that owns the path exports, so a collection that returns after the release cannot bring the series back.
+5. Only the handle that owns the path exports, so a collection that returns after the release cannot bring the series back. The check guards the export only: that collection's save still reaches the store (ENG-8454).
 
 Code: `wrapNewObservation` in `supervisor/internal/collection/collector.go`, and `supervisor/metrics/worker_metrics_handle.go`.
 

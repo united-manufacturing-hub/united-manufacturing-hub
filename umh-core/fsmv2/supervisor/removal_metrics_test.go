@@ -23,11 +23,8 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
-	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/config"
-	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/cse/storage"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/persistence"
-	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/persistence/memory"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor/metrics"
 )
@@ -175,6 +172,8 @@ var _ = Describe("The worker metrics of a worker", func() {
 
 		removedHandle := s.TestWorkerMetrics(mockIdentity().ID)
 		exportTestWorkerMetrics(removedHandle, 1)
+		Expect(seriesLabels(removalTestGaugeMetric, hierarchyPath)).To(HaveLen(1))
+		Expect(seriesLabels(removalTestCounterMetric, hierarchyPath)).To(HaveLen(1))
 
 		Expect(s.RemoveWorkerForRestart(context.Background(), mockIdentity().ID)).To(Succeed())
 		Expect(seriesLabels(removalTestGaugeMetric, hierarchyPath)).To(BeEmpty())
@@ -232,33 +231,6 @@ var _ = Describe("The worker metrics of a worker", func() {
 	})
 })
 
-// stuckRunningState never asks for removal, so Shutdown stops it as a registered worker.
-type stuckRunningState struct{}
-
-func (stuckRunningState) String() string { return "running" }
-
-func (stuckRunningState) LifecyclePhase() config.LifecyclePhase { return config.PhaseRunningHealthy }
-
-func (s stuckRunningState) Next(_ any) fsmv2.NextResult[any, any] {
-	return fsmv2.NextResult[any, any]{Signal: fsmv2.SignalNone, State: s, Reason: "running"}
-}
-
-type stuckRunningWorker struct {
-	id string
-}
-
-func (w *stuckRunningWorker) CollectObservedState(_ context.Context, _ fsmv2.DesiredState) (fsmv2.ObservedState, error) {
-	return &supervisor.TestObservedState{ID: w.id, CollectedAt: time.Now(), Desired: &supervisor.TestDesiredState{}}, nil
-}
-
-func (w *stuckRunningWorker) DeriveDesiredState(_ interface{}) (fsmv2.DesiredState, error) {
-	return &config.DesiredState{State: "running"}, nil
-}
-
-func (w *stuckRunningWorker) GetInitialState() fsmv2.State[any, any] {
-	return stuckRunningState{}
-}
-
 const removalRunningType = "removalmetrics"
 
 var _ = Describe("Shutdown", func() {
@@ -271,11 +243,7 @@ var _ = Describe("Shutdown", func() {
 			HierarchyPath: "removal-metrics-shutdown(" + removalRunningType + ")",
 		}
 
-		basicStore := memory.NewInMemoryStore()
-		for _, suffix := range []string{"_identity", "_desired", "_observed"} {
-			Expect(basicStore.CreateCollection(ctx, removalRunningType+suffix, nil)).To(Succeed())
-		}
-		triangularStore := storage.NewTriangularStore(basicStore, deps.NewNopFSMLogger())
+		triangularStore := supervisor.CreateTestTriangularStoreForWorkerType(removalRunningType)
 
 		root := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
 			WorkerType:              removalRunningType,
@@ -284,14 +252,20 @@ var _ = Describe("Shutdown", func() {
 			TickInterval:            20 * time.Millisecond,
 			GracefulShutdownTimeout: 200 * time.Millisecond,
 		})
-		Expect(root.AddWorker(identity, &stuckRunningWorker{id: identity.ID})).To(Succeed())
 
-		_, err := triangularStore.SaveDesired(ctx, removalRunningType, identity.ID, persistence.Document{
+		// The default TestState never asks for removal, so Shutdown stops the worker while it is still registered.
+		worker := &supervisor.TestWorker{
+			CollectFunc: func(_ context.Context) (fsmv2.ObservedState, error) {
+				return supervisor.CreateTestObservedStateWithID(identity.ID), nil
+			},
+		}
+		Expect(root.AddWorker(identity, worker)).To(Succeed())
+
+		Expect(root.TestSaveDesired(ctx, removalRunningType, identity.ID, persistence.Document{
 			supervisor.FieldID:  identity.ID,
 			"ShutdownRequested": false,
 			"state":             "running",
-		})
-		Expect(err).NotTo(HaveOccurred())
+		})).To(Succeed())
 
 		runCtx, cancel := context.WithCancel(ctx)
 		defer cancel()
