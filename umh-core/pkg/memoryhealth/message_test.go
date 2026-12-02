@@ -242,16 +242,25 @@ var _ = Describe("the Technical Details table", func() {
 })
 
 var _ = Describe("BlockReason", func() {
-	DescribeTable("writes the refusal of the top-ranked cause",
+	DescribeTable("writes the refusal of every cause that speaks, in rank order",
 		func(causes []Cause, sentence string) {
-			Expect(BlockReason(causes)).To(Equal(blockPrefix + sentence))
+			Expect(BlockReason(causes)).To(Equal(sentence))
 		},
 		Entry("container limit full", []Cause{{Kind: CauseKindContainerLimitFull}}, blockLimitFull),
 		Entry("machine memory full", []Cause{{Kind: CauseKindHostMemoryFull}}, blockHostFull),
 		Entry("memory pressure", []Cause{{Kind: CauseKindMemoryPressure}}, blockPressure),
 		Entry("limit and machine both full: the machine remedy, as in the health paragraph",
 			[]Cause{{Kind: CauseKindContainerLimitFull}, {Kind: CauseKindHostMemoryFull}}, blockHostFull),
+		Entry("machine and limit both full, the machine ranked first",
+			[]Cause{{Kind: CauseKindHostMemoryFull}, {Kind: CauseKindContainerLimitFull}}, blockHostFull),
+		Entry("pressure and a full limit: both, the higher-ranked first",
+			[]Cause{{Kind: CauseKindMemoryPressure}, {Kind: CauseKindContainerLimitFull}}, blockPressure+blockJoin+blockLimitFull),
+		Entry("pressure, a full limit and a full machine: the limit stays quiet",
+			[]Cause{{Kind: CauseKindMemoryPressure}, {Kind: CauseKindContainerLimitFull}, {Kind: CauseKindHostMemoryFull}},
+			blockPressure+blockJoin+blockHostFull),
 		Entry("a kind this version does not know", []Cause{{Kind: CauseKind("future-kind")}}, blockGeneric),
+		Entry("two kinds this version does not know: the generic sentence once",
+			[]Cause{{Kind: CauseKind("future-kind")}, {Kind: CauseKind("other-kind")}}, blockGeneric),
 		Entry("no cause", []Cause{}, blockGeneric),
 	)
 
@@ -260,5 +269,12 @@ var _ = Describe("BlockReason", func() {
 
 		Expect(BlockReason([]Cause{oomKills})).To(ContainSubstring(processCount(oomKills.Value)))
 		Expect(ComposeMessage(degradedBy(oomKills), limitDetails(0.5))).To(ContainSubstring(processCount(oomKills.Value)))
+	})
+
+	It("lists OOM kills before pressure", func() {
+		oomKills := Cause{Kind: CauseKindOomKill, Value: 2}
+
+		Expect(BlockReason([]Cause{oomKills, {Kind: CauseKindMemoryPressure}})).To(Equal(
+			fmt.Sprintf(blockOomKill, processCount(oomKills.Value)) + blockJoin + blockPressure))
 	})
 })

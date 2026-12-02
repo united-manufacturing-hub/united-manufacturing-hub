@@ -41,7 +41,8 @@ var _ = Describe("DeployProtocolConverter refused for resources", func() {
 	const (
 		bridgeName   = "refused_bridge"
 		awaitTimeout = time.Second
-		refusal      = "Memory degraded: memory is full"
+		refusalCause = "memory is full."
+		refusal      = "Cannot start a new bridge: " + refusalCause
 	)
 
 	var (
@@ -64,7 +65,7 @@ var _ = Describe("DeployProtocolConverter refused for resources", func() {
 							DesiredState: protocolconverter.OperationalStateActive,
 							LastObservedState: &protocolconverter.ProtocolConverterObservedStateSnapshot{
 								ServiceInfo: protocolconvertersvc.ServiceInfo{
-									Admission:    bridgeadmission.Decision{Cause: cause, Reason: refusal},
+									Admission:    bridgeadmission.Decision{Cause: cause, Reason: refusal, Detail: refusalCause},
 									StatusReason: refusal,
 								},
 							},
@@ -93,7 +94,7 @@ var _ = Describe("DeployProtocolConverter refused for resources", func() {
 		_, _, err := action.Execute()
 		elapsed := time.Since(start)
 
-		Expect(err).To(MatchError(ContainSubstring(refusal)))
+		Expect(err).To(MatchError(ContainSubstring(refusalCause)))
 
 		var errorCode string
 
@@ -159,14 +160,13 @@ var _ = Describe("DeployProtocolConverter refused for resources", func() {
 		Entry("disk", bridgeadmission.Disk, models.ErrBridgeRefusedDisk),
 	)
 
-	It("names the bridge and gives the refusal as its own sentence", func() {
+	It("names the bridge and gives the cause after it, without a second opening", func() {
 		publishRefusal(bridgeadmission.Memory)
 
 		_, _, err := deploy()
 
-		Expect(err).To(MatchError(ContainSubstring(bridgeName)))
-		Expect(err).To(MatchError(ContainSubstring(". " + refusal)))
-		Expect(err).NotTo(MatchError(ContainSubstring(": " + refusal)))
+		Expect(err).To(MatchError(HavePrefix("Bridge '" + bridgeName + "' was not started: " + refusalCause + " ")))
+		Expect(err).NotTo(MatchError(ContainSubstring("Cannot start a new bridge")))
 	})
 
 	DescribeTable("waits for the timeout when the refusal names no resource",

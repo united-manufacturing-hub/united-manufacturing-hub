@@ -35,6 +35,7 @@ package cpuhealth
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -553,23 +554,6 @@ func speaksForCapacity(c Cause, causes []Cause) bool {
 	return c.Kind == CauseKindContainerLimitFull
 }
 
-// speakingCause returns the cause a single-sentence surface renders. It is the
-// dominant one, unless the dominant one is the capacity cause that stays quiet,
-// in which case it is its pair.
-func speakingCause(causes []Cause) Cause {
-	dominant := causes[0]
-	if speaksForCapacity(dominant, causes) {
-		return dominant
-	}
-	for _, c := range causes {
-		if isCapacityKind(c.Kind) && speaksForCapacity(c, causes) {
-			return c
-		}
-	}
-
-	return dominant
-}
-
 // causeDetails returns the curated Technical-Details copy for one cause,
 // interpolating the live number from the cause's Value or from Details.
 //
@@ -673,28 +657,45 @@ func fullMachineBlock(attribution Attribution, details Details) string {
 	}
 }
 
-// BlockReason returns the refusal message shown when a degraded CPU blocks
-// bridge creation. It picks its cause through speakingCause, reads the
-// attribution, and asks the same blend question, all as causeDetails does: the
-// two surfaces must not hand one customer contradictory remedies. An unknown
-// kind falls back to the generic degraded message.
+// BlockReason returns the reason a degraded CPU gives for refusing a new
+// bridge: every cause that speaks, most important first, each with what to do.
+// The caller adds the opening that says what waits. It leaves out the capacity
+// cause that causeDetails leaves out, and shows a sentence two causes share
+// once, so the two surfaces never hand one customer contradictory remedies.
 func BlockReason(causes []Cause, details Details) string {
-	if len(causes) == 0 {
-		return blockPrefix + blockGeneric
+	var sentences []string
+
+	for _, c := range causes {
+		if !speaksForCapacity(c, causes) {
+			continue
+		}
+
+		sentence := blockSentence(c, causes, details)
+		if !slices.Contains(sentences, sentence) {
+			sentences = append(sentences, sentence)
+		}
 	}
 
-	c := speakingCause(causes)
+	if len(sentences) == 0 {
+		return blockGeneric
+	}
 
-	cause := blockGeneric
+	return strings.Join(sentences, blockJoin)
+}
+
+// blockSentence returns the refusal sentence for one cause. It reads the
+// attribution and asks the same blend question as causeDetails. An unknown
+// kind falls back to the generic degraded sentence.
+func blockSentence(c Cause, causes []Cause, details Details) string {
 	switch c.Kind {
 	case CauseKindThrottling:
-		cause = blockThrottling
+		return blockThrottling
 	case CauseKindPressure:
-		cause = blockPressure
+		return blockPressure
 	case CauseKindSteal:
-		cause = blockSteal
+		return blockSteal
 	case CauseKindContainerLimitFull:
-		cause = blockLimitSaturation
+		return blockLimitSaturation
 	case CauseKindHostCpuFull:
 		switch c.Instrument {
 		case instrumentHostHeadroom:
@@ -703,18 +704,18 @@ func BlockReason(causes []Cause, details Details) string {
 			// remedy, so the refusal shown beside it carries the host remedy
 			// too.
 			if hasKind(causes, CauseKindContainerLimitFull) {
-				cause = blockHostFull
-			} else {
-				cause = fullMachineBlock(c.Attribution, details)
+				return blockHostFull
 			}
+
+			return fullMachineBlock(c.Attribution, details)
 		case instrumentUsageFraction:
-			cause = blockNoHostStats
+			return blockNoHostStats
 		default:
-			cause = blockSaturationOther
+			return blockSaturationOther
 		}
 	}
 
-	return blockPrefix + cause
+	return blockGeneric
 }
 
 // round1 rounds a cores value to one decimal place (half away from zero).
@@ -859,9 +860,8 @@ const (
 	// The generic degraded paragraph.
 	detailGeneric = "CPU is degraded."
 
-	// The shared refusal-prefix, composed once at the point BlockReason returns.
-	// Each block constant below carries only its own per-cause remainder.
-	blockPrefix = "Cannot start a new bridge: "
+	// blockJoin goes between two refusal sentences.
+	blockJoin = " Also, "
 
 	// The bridge-refusal (block) reasons, one per cause kind. The machine-full
 	// kind is dispatched on the instrument that measured it, and its

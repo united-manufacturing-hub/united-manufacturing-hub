@@ -85,7 +85,8 @@ var _ = Describe("BridgeAdmission refusal sentence", func() {
 		}))
 
 		Expect(decision.Cause).To(Equal(bridgeadmission.CPU))
-		Expect(decision.Reason).To(Equal(cpuhealth.BlockReason(throttledCPU.Causes, cpuDetails)))
+		Expect(decision.Reason).To(Equal("Cannot start a new bridge: " + cpuhealth.BlockReason(throttledCPU.Causes, cpuDetails)))
+		Expect(decision.Detail).To(Equal(cpuhealth.BlockReason(throttledCPU.Causes, cpuDetails)))
 		Expect(decision.Message()).NotTo(ContainSubstring(fullCPUReport))
 	})
 
@@ -96,7 +97,8 @@ var _ = Describe("BridgeAdmission refusal sentence", func() {
 		}))
 
 		Expect(decision.Cause).To(Equal(bridgeadmission.Memory))
-		Expect(decision.Reason).To(Equal(memoryhealth.BlockReason(fullLimit.Causes)))
+		Expect(decision.Reason).To(Equal("Cannot start a new bridge: " + memoryhealth.BlockReason(fullLimit.Causes)))
+		Expect(decision.Detail).To(Equal(memoryhealth.BlockReason(fullLimit.Causes)))
 		Expect(decision.Message()).NotTo(ContainSubstring(fullMemoryReport))
 	})
 
@@ -106,6 +108,15 @@ var _ = Describe("BridgeAdmission refusal sentence", func() {
 		}))
 
 		Expect(decision.Reason).To(Equal("CPU degraded: " + shortCPUMessage))
+	})
+
+	It("keeps the memory message when the measured verdict is not degraded", func() {
+		decision := admitWith(degradedMemory(&models.Memory{
+			Health:       &models.Health{Message: legacyMemory, Category: models.Degraded},
+			MemoryHealth: &models.MemoryHealth{Verdict: memoryhealth.Verdict{State: memoryhealth.StateHealthy}},
+		}))
+
+		Expect(decision.Reason).To(Equal("Memory degraded: " + legacyMemory))
 	})
 
 	It("keeps the legacy memory message, which carries no verdict", func() {

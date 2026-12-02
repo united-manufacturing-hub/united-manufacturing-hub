@@ -39,6 +39,9 @@ const redpandaReservedCores = 1
 // admission is off.
 const AdmissionOffReason = "Bridge admission is off (agent.enableResourceLimitBlocking: false). New bridges start without waiting for healthy CPU, memory and disk, and without the bridge limit. To turn it back on, set agent.enableResourceLimitBlocking: true in the instance's Config File."
 
+// refusalOpening starts the reason of a resource that gave a Refusal.
+const refusalOpening = "Cannot start a new bridge: "
+
 const emergencyHint = "In an emergency, you can start bridges anyway with the emergency setting Turn off bridge admission: set agent.enableResourceLimitBlocking: false in the instance's Config File. It takes effect without a restart. While it is false, the instance shows as degraded. Set it back to true once the resource problem is fixed."
 
 // Health is what the caller knows about one resource.
@@ -55,9 +58,9 @@ const (
 type Resource struct {
 	Health  Health
 	Message string
-	// Refusal is a short reason that names the cause and what to do when a
-	// bridge waits for this degraded resource. When set, it replaces
-	// "<resource> degraded: <Message>".
+	// Refusal names the cause and what to do when a bridge waits for this
+	// degraded resource. When set, the reason is "Cannot start a new bridge: "
+	// followed by it, instead of "<resource> degraded: <Message>".
 	Refusal string
 }
 
@@ -97,6 +100,10 @@ type Decision struct {
 	// Cause is why the bridge must wait. None admits it.
 	Cause  Cause
 	Reason string
+	// Detail is Reason without the opening that says a bridge cannot start,
+	// for a message that names the bridge first. Without such an opening it
+	// equals Reason.
+	Detail string
 	// MaxBridges is how many bridges this instance may have, or nil when
 	// Decide returned before computing it.
 	MaxBridges *int
@@ -114,11 +121,25 @@ func (d Decision) Message() string {
 		return ""
 	}
 
-	if strings.HasSuffix(d.Reason, ".") {
-		return d.Reason + " " + emergencyHint
+	return withEmergencyHint(d.Reason)
+}
+
+// DetailMessage is Detail with the emergency hint. It is empty when the bridge
+// is admitted.
+func (d Decision) DetailMessage() string {
+	if d.Admitted() {
+		return ""
 	}
 
-	return d.Reason + ". " + emergencyHint
+	return withEmergencyHint(d.Detail)
+}
+
+func withEmergencyHint(reason string) string {
+	if strings.HasSuffix(reason, ".") {
+		return reason + " " + emergencyHint
+	}
+
+	return reason + ". " + emergencyHint
 }
 
 // Decide returns whether a bridge may be created.
@@ -129,6 +150,10 @@ func Decide(in Input) Decision {
 
 	for _, res := range in.resourcesInRefusalOrder() {
 		if res.Health == Degraded {
+			if res.Refusal != "" {
+				return Decision{Cause: res.cause, Reason: refusalOpening + res.Refusal, Detail: res.Refusal}
+			}
+
 			return refuse(res.cause, res.degradedReason())
 		}
 	}
@@ -155,7 +180,7 @@ func Decide(in Input) Decision {
 }
 
 func refuse(cause Cause, reason string) Decision {
-	return Decision{Cause: cause, Reason: reason}
+	return Decision{Cause: cause, Reason: reason, Detail: reason}
 }
 
 type namedResource struct {
@@ -174,10 +199,6 @@ func (in Input) resourcesInRefusalOrder() []namedResource {
 }
 
 func (r namedResource) degradedReason() string {
-	if r.Refusal != "" {
-		return r.Refusal
-	}
-
 	if r.Message == "" {
 		return r.name + " resources degraded"
 	}
