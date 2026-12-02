@@ -98,7 +98,7 @@ flowchart LR
 ### Layer 2: Business Models (Enterprise Metrics)
 Created in TWO ways:
 1. **Aggregation**: Stream processors combine device models into KPIs
-2. **Direct**: Bridges connect to ERP/MES systems for business data
+2. **Direct**: Bridges read time-series business data from ERP/MES systems
 
 - Creates consistent metrics across sites
 - Doesn't disturb site operations
