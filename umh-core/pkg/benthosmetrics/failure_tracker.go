@@ -155,45 +155,50 @@ func (ft *failureTracker) recordLastErrors(increases map[signal]int64, at time.T
 
 // judge builds the FailureReport for the reading current: a RecentErrors per
 // fired error signal, and a NotConnected per connection check with something
-// not connected. A RecentErrors' Count is read off the engine's window as it
-// stands now: a Fired's own Value is frozen at the tick the signal fired.
+// not connected.
 func (ft *failureTracker) judge(fired []diagnosis.Fired, current failureReading) FailureReport {
-	report := FailureReport{ObservedAt: current.at}
-
 	firedSince := make(map[signal]time.Time, len(fired))
 	for _, f := range fired {
 		firedSince[signal(f.Signal)] = f.Since
 	}
 
-	for _, c := range errorCounters {
-		since, ok := firedSince[c.name]
-		if !ok {
-			continue
-		}
+	return FailureReport{
+		ObservedAt:          current.at,
+		OutputErrors:        ft.recentErrors(firedSince, signalOutputError, current.at),
+		ProcessorErrors:     ft.recentErrors(firedSince, signalProcessorError, current.at),
+		InputsNotConnected:  ft.notConnected(signalInputConnection, current),
+		OutputsNotConnected: ft.notConnected(signalOutputConnection, current),
+	}
+}
 
-		count, _ := ft.engine.Reduction(string(c.name), string(c.name)).Get()
-		// Both loops bind c.field(&report) before assigning through it:
-		// nilaway panics on `*c.field(&report) = ...` because field is a
-		// func-typed struct field, not a function.
-		slot := c.field(&report)
-		*slot = &RecentErrors{
-			Count:       int64(count),
-			Since:       since,
-			LastErrorAt: redate(current.at, ft.lastErrorAt[c.name]),
-		}
+// recentErrors returns the RecentErrors of the error counter name as of the
+// scrape at, or nil when its signal did not fire. Count is read off the
+// engine's window as it stands now: a Fired's own Value is frozen at the tick
+// the signal fired.
+func (ft *failureTracker) recentErrors(firedSince map[signal]time.Time, name signal, at time.Time) *RecentErrors {
+	since, ok := firedSince[name]
+	if !ok {
+		return nil
 	}
 
-	for _, c := range connectionChecks {
-		n := current.connections[c.name]
-		if n == 0 {
-			continue
-		}
+	count, _ := ft.engine.Reduction(string(name), string(name)).Get()
 
-		slot := c.field(&report)
-		*slot = &NotConnected{Count: n, Since: ft.notConnectedSince[c.name]}
+	return &RecentErrors{
+		Count:       int64(count),
+		Since:       since,
+		LastErrorAt: redate(at, ft.lastErrorAt[name]),
+	}
+}
+
+// notConnected returns the NotConnected of the connection check name in the
+// reading current, or nil when everything it counts is connected.
+func (ft *failureTracker) notConnected(name signal, current failureReading) *NotConnected {
+	n := current.connections[name]
+	if n == 0 {
+		return nil
 	}
 
-	return report
+	return &NotConnected{Count: n, Since: ft.notConnectedSince[name]}
 }
 
 // firstNotConnectedSince returns, per connection check with something not

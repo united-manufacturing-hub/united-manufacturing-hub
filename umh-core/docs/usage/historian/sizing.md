@@ -1,10 +1,6 @@
 # Historian Sizing
 
-This page tells you what to add to a machine for the Historian and how much disk it needs per year. The figures assume the Historian output's standard settings and no downsampling.
-
-{% hint style="info" %}
-**Early access.** The Historian is not switched on by default. See [Historian](README.md) for how to get started.
-{% endhint %}
+This page tells you what to add to a machine for the Historian and how much disk it needs per year. The figures assume the Historian output's standard settings. Count the values of the data contract that the Historian stores, as they reach the Unified Namespace. A time-series read flow drops unchanged values before they get there, as [umh-core adds a downsampler](../data-flows/read-flow.md#umh-core-adds-a-downsampler) describes.
 
 ## Extra CPU and memory
 
@@ -32,10 +28,10 @@ Example: 2,000 analog values per second need about 400 GB for one year, plus abo
 
 ## Set retention
 
-By default the Historian deletes nothing, so its disk grows until it is full. With `retention` set, the Historian deletes all values older than the retention. Set `retention` in the Historian bridge before it writes its first value, because it applies only when the bridge creates its tables. To change it later, see the [Historian output reference](https://docs.umh.app/benthos-umh/output/historian#changing-compression-or-retention).
+By default the Historian deletes nothing, so its disk grows until it is full. To delete old values, set **Retention** in the [Historian bridge](bridge.md#settings-applied-once). It applies only to tables that hold no data yet. If another bridge already stores the data contract, its tables have data; add the retention policy in the database as in [When a policy is added later](how-the-historian-stores-data.md#when-a-policy-is-added-later).
 
 ## Reduce the volume
 
-The [downsampler](https://docs.umh.app/benthos-umh/processing/downsampler) stores fewer values and so needs less disk, at the cost of some detail.
+The [downsampler](https://docs.umh.app/benthos-umh/processing/downsampler) stores fewer values and so needs less disk, at the cost of some detail. A time-series read flow already has one, as [umh-core adds a downsampler](../data-flows/read-flow.md#umh-core-adds-a-downsampler) describes, along with how to change its options. Add one yourself to a flow that has none.
 
 [^1]: Measured with the Historian output's own tables on TimescaleDB 2.24 and PostgreSQL 17, 17.3 million values per data shape. Compressed, a value took 3 bytes for counters, states and short text, 6 bytes for smooth analog signals and 11 bytes for noisy ones, against about 100 bytes before compression.

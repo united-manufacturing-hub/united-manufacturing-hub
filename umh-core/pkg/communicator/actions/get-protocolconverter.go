@@ -231,7 +231,11 @@ func connectionInfoFromSpec(
 		}
 	}
 
-	if !hasConnectionVars {
+	// Historian bridge specs still contain the unresolved {{ .historian.timescale.port }} template.
+	// Execute reads their resolved host and port from connection state instead.
+	// Skip this fallback to avoid a false parse warning without changing the returned connection.
+	// TODO(ENG-8276): remove this guard and the historian override in Execute once bridge variables are rendered before this action reads the spec.
+	if !hasConnectionVars && !writesToHistorian(spec.Config.DataflowComponentWriteServiceConfig) {
 		if nmap := spec.Config.ConnectionServiceConfig.NmapTemplate; nmap != nil {
 			ip = nmap.Target
 			if nmap.Port != "" {
@@ -338,7 +342,7 @@ func (a *GetProtocolConverterAction) Execute() (interface{}, map[string]interfac
 					return nil, nil, fmt.Errorf("no observed state found for protocol converter %s", instance.ID)
 				}
 
-				// Get IP, port, and template info from observed, rendered spec config
+				// Get IP, port, and template info from the observed spec config, which is not rendered
 				specConfig := observedState.ObservedProtocolConverterSpecConfig
 				ip, port, templateInfo := connectionInfoFromSpec(specConfig, a.actionLogger)
 

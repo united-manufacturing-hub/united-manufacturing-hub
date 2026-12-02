@@ -34,9 +34,8 @@ type errorCounter struct {
 	label string
 	// read sums the counter off one scrape's Metrics.
 	read func(Metrics) int64
-	// field points at this counter's field in a report: judge sets it,
-	// ErrorFree reads it.
-	field func(*FailureReport) **RecentErrors
+	// get reads this counter's field off a report, for ErrorFree.
+	get func(*FailureReport) *RecentErrors
 }
 
 // The signals of the two error counters. They spell the same as the Benthos
@@ -53,13 +52,13 @@ var errorCounters = []errorCounter{
 		name:  signalOutputError,
 		label: "output error",
 		read:  Metrics.outputErrorTotal,
-		field: func(r *FailureReport) **RecentErrors { return &r.OutputErrors },
+		get:   func(r *FailureReport) *RecentErrors { return r.OutputErrors },
 	},
 	{
 		name:  signalProcessorError,
 		label: "processor error",
 		read:  Metrics.processorErrorTotal,
-		field: func(r *FailureReport) **RecentErrors { return &r.ProcessorErrors },
+		get:   func(r *FailureReport) *RecentErrors { return r.ProcessorErrors },
 	},
 }
 
@@ -72,9 +71,8 @@ type connectionCheck struct {
 	label string
 	// notConnected counts the inputs or outputs that are not connected.
 	notConnected func(Metrics) int64
-	// field points at this check's field in a report: judge sets it,
-	// ErrorFree reads it.
-	field func(*FailureReport) **NotConnected
+	// get reads this check's field off a report, for ErrorFree.
+	get func(*FailureReport) *NotConnected
 }
 
 // The signals of the two connection checks. These are our own names for the
@@ -90,13 +88,13 @@ var connectionChecks = []connectionCheck{
 		name:         signalInputConnection,
 		label:        "input",
 		notConnected: inputsNotConnected,
-		field:        func(r *FailureReport) **NotConnected { return &r.InputsNotConnected },
+		get:          func(r *FailureReport) *NotConnected { return r.InputsNotConnected },
 	},
 	{
 		name:         signalOutputConnection,
 		label:        "output",
 		notConnected: outputsNotConnected,
-		field:        func(r *FailureReport) **NotConnected { return &r.OutputsNotConnected },
+		get:          func(r *FailureReport) *NotConnected { return r.OutputsNotConnected },
 	},
 }
 

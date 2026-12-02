@@ -2,7 +2,7 @@
 
 > This article assumes you've completed the [Getting Started guide](../../getting-started/) and understand the [data modeling concepts](README.md).
 
-Payload shapes define the value type of a data model field. The three built-in shapes cover time-series data, the only kind of data a data model validates.
+Payload shapes define the value type of a data model field. The three built-in shapes cover time-series data. Custom shapes for relational data are deprecated; publish relational data to `_raw` instead.
 
 ## Overview
 
@@ -62,7 +62,7 @@ For on/off process values.
 
 ## Relational Data
 
-Relational data, such as a work order or a quality report, has several fields in one message. No data contract validates relational data. Publish it to `_raw`, which accepts any JSON object:
+Relational data, such as a work order or a quality report, has several fields in one message. Publish it to `_raw`, which accepts any JSON object:
 
 ```javascript
 // In a nodered_js processor
@@ -81,7 +81,7 @@ msg.payload = {
 return msg;
 ```
 
-This creates a message at `enterprise.site._raw.work_order.create`. [Payload Formats](../unified-namespace/payload-formats.md) describes both formats.
+This creates a message at `enterprise.site._raw.work_order.create`. [Payload Formats](../unified-namespace/payload-formats.md) describes both formats. [Time-series and relational data](data-contracts.md#time-series-and-relational-data) explains how consumers handle unvalidated data in `_raw`.
 
 ## Custom Shapes (deprecated)
 

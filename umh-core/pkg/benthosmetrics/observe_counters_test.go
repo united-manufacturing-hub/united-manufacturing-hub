@@ -68,7 +68,7 @@ var _ = Describe("The error counters", func() {
 			f := verdictAfterRise(nil, map[string]int64{string(c.name): 1})
 			ok, _ := f.ErrorFree()
 			Expect(ok).To(BeFalse(), "%s 0 -> 1", c.name)
-			Expect(*c.field(&f)).NotTo(BeNil(), "%s raised alone", c.name)
+			Expect(c.get(&f)).NotTo(BeNil(), "%s raised alone", c.name)
 			Expect(failuresIn(f)).To(Equal(1), "%s raised alone", c.name)
 		}
 	})
@@ -144,7 +144,7 @@ var _ = Describe("The error counters", func() {
 			ok, _ := sample.Failures.ErrorFree()
 			Expect(ok).To(BeFalse(), "%s 0 -> 2 on the wire", name)
 
-			errs := *c.field(sample.Failures)
+			errs := c.get(sample.Failures)
 			Expect(errs).NotTo(BeNil(), "%s on the wire", name)
 			Expect(errs.Count).To(Equal(int64(2)), "%s 0 -> 2 on the wire", name)
 		}
