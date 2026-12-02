@@ -152,7 +152,7 @@
 // On timeout:
 //   - Restarts collector with linear backoff
 //   - Max restart attempts: 3 (DefaultMaxRestartAttempts)
-//   - Escalates to shutdown if max attempts exhausted
+//   - Escalates to a reset of the worker if max attempts exhausted
 //
 // States assume data is fresh except during shutdown.
 //
@@ -201,8 +201,10 @@
 //
 // SignalNeedsRemoval:
 //   - Checks if worker should restart instead (pendingRestart flag)
-//   - If restart: resets state to initial and restarts collector
-//   - If removal: collects final observation, stops collector, cleans up children
+//   - If restart: recreates the worker with a fresh desired state and a new collector
+//   - If removal while children remain: waits, while the child reconciliation stops or deletes them;
+//     after DefaultChildShutdownTimeout it shuts them down
+//   - If removal: collects final observation, stops collector, removes the worker
 //
 // SignalNeedsRestart:
 //   - Marks for restart (pendingRestart flag)
@@ -211,7 +213,19 @@
 //   - On SignalNeedsRemoval: restarts instead of removes
 //
 // Restart timeout: 30 seconds (DefaultGracefulRestartTimeout). If exceeded,
-// force-resets state and restarts collector.
+// the worker is recreated as for a graceful restart.
+//
+// # Deletion
+//
+// A parent marks a child supervisor deleted when the child leaves its specs
+// (MarkDeleted). The mark is never cleared. Every tick writes it into the
+// desired state of the child's current worker (Deleted, together with
+// ShutdownRequested), so a worker created by a reset or a retried re-add sees
+// it too. A deleted supervisor deletes its children. A worker that stops for a
+// restart leaves its children to the new worker; one that stops for any other
+// reason stops them without deleting them. A name the parent lists again while
+// its child is removed waits until the old child is reaped, and is then
+// created again with the config listed at that time.
 //
 // See processSignal() in reconciliation.go for implementation.
 //
@@ -282,7 +296,7 @@
 //   - workers map (workerID -> WorkerContext)
 //   - children map (childName -> SupervisorInterface)
 //   - userSpec, globalVars, cachedDesiredState
-//   - pendingRemoval, pendingRestart, restartRequestedAt, removing
+//   - pendingRemoval, pendingRestart, restartRequestedAt, removalWaitSince, removing, deletionMarkedAt
 //
 // Read lock: Accessing workers/children without modification
 // Write lock: Adding/removing workers/children, updating configuration
