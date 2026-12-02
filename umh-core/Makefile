@@ -77,6 +77,11 @@ VALE_VERSION = v3.28.1
 
 # Default values for build arguments
 S6_OVERLAY_VERSION = 3.2.0.2
+# GitHub's release downloads fail now and then with "618 jwt:expired". Each s6-overlay
+# archive is requested again from github.com, which hands out a new download link.
+# wget's own --tries would reuse the expired link.
+S6_DOWNLOAD_ATTEMPTS ?= 5
+S6_DOWNLOAD_RETRY_SECONDS ?= 5
 REDPANDA_VERSION = 24.3.18
 # The files download-docker-binaries requires in each extracted /opt/redpanda. The image's
 # bin/redpanda is a wrapper script that starts libexec/redpanda.
@@ -145,7 +150,7 @@ download-docker-binaries:
 	@echo "Downloading binaries with caching..."
 
 	@# Each block below downloads again if its version marker is stale or its files are missing or empty.
-	@# A failed download stops the target and removes what that block downloaded so far.
+	@# A download that still fails after its retries stops the target and removes what that block downloaded so far.
 	@# The version marker is written last, so the next run downloads again instead of using a broken cache.
 	@S6_DIR=.docker-cache/s6-overlay; \
 	if [ "$$(cat $$S6_DIR/version 2>/dev/null)" != "$(S6_OVERLAY_VERSION)" ] \
@@ -154,12 +159,18 @@ download-docker-binaries:
 		|| [ ! -s $$S6_DIR/s6-overlay-aarch64.tar.xz ]; then \
 		rm -f $$S6_DIR/*.tar.xz $$S6_DIR/version; \
 		for f in s6-overlay-noarch.tar.xz s6-overlay-x86_64.tar.xz s6-overlay-aarch64.tar.xz; do \
-			if ! wget -nv -O $$S6_DIR/$$f "https://github.com/just-containers/s6-overlay/releases/download/v$(S6_OVERLAY_VERSION)/$$f" \
-				|| [ ! -s $$S6_DIR/$$f ]; then \
-				echo "Error: Failed to download $$f for s6-overlay $(S6_OVERLAY_VERSION), see the wget output above."; \
-				rm -f $$S6_DIR/*.tar.xz; \
-				exit 1; \
-			fi; \
+			attempt=1; \
+			until wget -nv -O $$S6_DIR/$$f "https://github.com/just-containers/s6-overlay/releases/download/v$(S6_OVERLAY_VERSION)/$$f" \
+				&& [ -s $$S6_DIR/$$f ]; do \
+				if ! [ $$attempt -lt "$(S6_DOWNLOAD_ATTEMPTS)" ]; then \
+					echo "Error: Failed to download $$f for s6-overlay $(S6_OVERLAY_VERSION) after $$attempt attempts, see the wget output above."; \
+					rm -f $$S6_DIR/*.tar.xz; \
+					exit 1; \
+				fi; \
+				echo "Download of $$f failed (attempt $$attempt of $(S6_DOWNLOAD_ATTEMPTS)), retrying in $(S6_DOWNLOAD_RETRY_SECONDS) s..."; \
+				attempt=$$((attempt + 1)); \
+				sleep $(S6_DOWNLOAD_RETRY_SECONDS); \
+			done; \
 		done; \
 		echo "$(S6_OVERLAY_VERSION)" > $$S6_DIR/version; \
 	fi

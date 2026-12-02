@@ -31,6 +31,7 @@ trap 'rm -rf "$TMP"' EXIT
 
 # The stub wget fails, like wget does, for a URL that contains $WGET_FAIL:
 # it leaves an empty output file and exits 8 (server error response).
+# With $WGET_FAIL_TIMES set, it fails only the first that many requests for that URL.
 # For a URL that contains $WGET_EMPTY, it exits 0 and leaves an empty file.
 mkdir "$TMP/bin"
 cat >"$TMP/bin/wget" <<'STUB'
@@ -45,7 +46,8 @@ while [ $# -gt 0 ]; do
 done
 echo "$url" >>"$STUB_LOG"
 : >"$out"
-if [ -n "${WGET_FAIL:-}" ] && [[ "$url" == *"$WGET_FAIL"* ]]; then
+if [ -n "${WGET_FAIL:-}" ] && [[ "$url" == *"$WGET_FAIL"* ]] \
+  && { [ -z "${WGET_FAIL_TIMES:-}" ] || [ "$(grep -cF "$WGET_FAIL" "$STUB_LOG")" -le "$WGET_FAIL_TIMES" ]; }; then
   echo "$url:" >&2
   echo "2026-12-01 10:44:32 ERROR 618: jwt:expired." >&2
   exit 8
@@ -135,9 +137,10 @@ fresh() {
 }
 
 # Runs the target and sets OUT (stdout and stderr, as the integration tests print it) and CODE.
+# S6_DOWNLOAD_RETRY_SECONDS=0 skips the wait between download retries.
 run_target() {
   CODE=0
-  OUT="$(cd "$WORK" && PATH="$TMP/bin:$PATH" make -s -f "$MAKEFILE" SRC_ROOT="$WORK" VERSION=test TARGETARCH=amd64 \
+  OUT="$(cd "$WORK" && PATH="$TMP/bin:$PATH" make -s -f "$MAKEFILE" SRC_ROOT="$WORK" VERSION=test TARGETARCH=amd64 S6_DOWNLOAD_RETRY_SECONDS=0 \
     download-docker-binaries 2>&1)" || CODE=$?
 }
 
@@ -160,6 +163,31 @@ for arch in noarch x86_64 aarch64; do
   check "a failed $arch download leaves no version marker" "absent" "$(marker s6-overlay)"
   check "a failed $arch download stops before Benthos" "0" "$(grep -c '^docker' "$STUB_LOG" || true)"
 done
+
+# A failed download is requested again from github.com, up to S6_DOWNLOAD_ATTEMPTS times.
+S6_ATTEMPTS="$(sed -n 's/^S6_DOWNLOAD_ATTEMPTS ?= //p' "$MAKEFILE")"
+fresh
+WGET_FAIL="s6-overlay-x86_64.tar.xz" run_target
+check "a download that always fails is tried S6_DOWNLOAD_ATTEMPTS times" "$S6_ATTEMPTS" \
+  "$(grep -c '^https://github.com/.*/s6-overlay-x86_64.tar.xz$' "$STUB_LOG" || true)"
+check "a download that always fails fails the target" "2" "$CODE"
+contains "a download that always fails names the attempts" "after $S6_ATTEMPTS attempts" "$OUT"
+check "a download that always fails removes the other archives" "" "$(ls "$S6"/*.tar.xz 2>/dev/null || true)"
+
+# A broken S6_DOWNLOAD_ATTEMPTS value gives up instead of retrying forever.
+fresh
+CODE=0
+OUT="$(cd "$WORK" && WGET_FAIL="s6-overlay-x86_64.tar.xz" PATH="$TMP/bin:$PATH" \
+  timeout 30 make -s -f "$MAKEFILE" S6_DOWNLOAD_RETRY_SECONDS=0 S6_DOWNLOAD_ATTEMPTS= download-docker-binaries 2>&1)" || CODE=$?
+check "an empty S6_DOWNLOAD_ATTEMPTS fails the target instead of looping" "2" "$CODE"
+
+fresh
+WGET_FAIL="s6-overlay-x86_64.tar.xz" WGET_FAIL_TIMES=2 run_target
+check "a download that fails twice and then succeeds passes the target" "0" "$CODE"
+contains "a retried download says it retries" "Download of s6-overlay-x86_64.tar.xz failed (attempt 2 of $S6_ATTEMPTS)" "$OUT"
+check "a download that fails twice is requested three times" "3" "$(grep -c 's6-overlay-x86_64.tar.xz$' "$STUB_LOG" || true)"
+check "a retried download fills the archive" "archive" "$(cat "$S6/s6-overlay-x86_64.tar.xz" 2>/dev/null || true)"
+check "a retried download writes the version marker" "present" "$(marker s6-overlay)"
 
 # A download that succeeds but leaves an empty file also fails the target.
 fresh
