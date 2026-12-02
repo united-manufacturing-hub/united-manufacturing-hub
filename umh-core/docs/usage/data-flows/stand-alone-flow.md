@@ -127,6 +127,8 @@ dataFlow:
 
 
 
+**Environment variables:** `USE_FSMV2_BENTHOS_METRICS` (default `false`) turns on the early-access metric check that [Data Flow Shows Degraded](data-flow-shows-degraded.md#early-access-metric-check) describes. Set it on the `docker run` command, for example `-e USE_FSMV2_BENTHOS_METRICS=true`. A change needs a new container, because `docker restart` keeps the old environment. [Environment Variables](../../reference/environment-variables.md) lists the values it accepts.
+
 ## Migrating from Benthos
 
 Existing Benthos configurations work with minimal changes:

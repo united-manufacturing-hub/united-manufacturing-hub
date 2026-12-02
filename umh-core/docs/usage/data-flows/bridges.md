@@ -144,6 +144,8 @@ variables:
   SCAN_RATE: "1s"          # Custom variable {{ .SCAN_RATE }}
 ```
 
+**Environment variables:** `USE_FSMV2_BENTHOS_METRICS` (default `false`) turns on the early-access metric check that [Data Flow Shows Degraded](data-flow-shows-degraded.md#early-access-metric-check) describes. Set it on the `docker run` command, for example `-e USE_FSMV2_BENTHOS_METRICS=true`. A change needs a new container, because `docker restart` keeps the old environment. [Environment Variables](../../reference/environment-variables.md) lists the values it accepts.
+
 ### Metrics
 
 The Management Console shows each bridge's message counts. Open the bridge and select **Metrics** (see [View Metrics](#view-metrics)). The view shows messages received and sent, errors, connection status and latency for the bridge's input, processors and output. Port 8080, umh-core's Prometheus endpoint, does not carry per-bridge message counts. It carries the bridge's state and error counts. [Metrics](../instances/agent/metrics.md) explains how to read them, which framework runs bridges and what the labels and the state values mean.

@@ -77,6 +77,8 @@ A count counts errors, so a message that fails in two processors counts twice. E
 
 A count starts when the process starts and does not go down while the process runs. Messages that succeed later do not lower it, so a flow with one counted error stays degraded until its process restarts. The process restarts when you save a change to the flow's configuration, when you stop and start the data flow, when the process exits and starts again, and when the container restarts. A bridge runs its read flow and its write flow in separate processes, so a change to one resets only its own counts. After a restart, the counts start at 0, and log lines from before the restart no longer count.
 
+With `USE_FSMV2_BENTHOS_METRICS=true`, error counts work differently: see [Early access metric check](data-flow-shows-degraded.md#early-access-metric-check).
+
 The `umh_core_errors_total` series on port 8080 counts something else: the errors umh-core hit while it managed the component. See [Metrics](../instances/agent/metrics.md#errors-and-reconcile-time).
 
 ### A data flow recovers once every check passes

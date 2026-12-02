@@ -128,6 +128,8 @@ streamProcessor:
 
 See the [Stream Processors configuration guide](../data-modeling/stream-processors.md) for detailed YAML structure.
 
+**Environment variables:** `USE_FSMV2_BENTHOS_METRICS` (default `false`) turns on the early-access metric check that [Data Flow Shows Degraded](data-flow-shows-degraded.md#early-access-metric-check) describes. Set it on the `docker run` command, for example `-e USE_FSMV2_BENTHOS_METRICS=true`. A change needs a new container, because `docker restart` keeps the old environment. [Environment Variables](../../reference/environment-variables.md) lists the values it accepts.
+
 ## Key Differences from Other Data Flows
 
 The table below sets stream processors apart from the other two data flow types: what each is for, where it reads from and where it writes.
