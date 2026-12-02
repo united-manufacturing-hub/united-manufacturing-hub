@@ -388,6 +388,32 @@ var _ = Describe("Deletion cases", func() {
 		Expect(childOf(parent, "child1")).To(BeIdenticalTo(childBefore), "the new parent worker adopted the same child")
 	})
 
+	It("(c) an unresponsive collector resets the worker without deleting it", func() {
+		root := newCaseRoot(caseStaleType, supervisor.Config{
+			WorkerType:              caseStaleType,
+			Store:                   store,
+			Logger:                  deps.NewNopFSMLogger(),
+			CollectorHealth:         supervisor.CollectorHealthConfig{MaxRestartAttempts: 1},
+			GracefulShutdownTimeout: 100 * time.Millisecond,
+		})
+
+		root.TestMarkAsStarted()
+		defer root.Shutdown()
+
+		root.TestSetRestartCount(1)
+		Expect(root.TestTick(ctx)).To(MatchError(ContainSubstring("collector unresponsive")))
+		Expect(root.TestIsPendingRestart("root-worker")).To(BeTrue())
+
+		Expect(root.TestTick(ctx)).To(Succeed())
+
+		Expect(cfg.recorder.stops("root")).To(Equal([]stopSeen{{instance: 1, deleted: false}}))
+		Expect(root.ListWorkers()).To(HaveLen(1), "the worker is reset, not removed")
+
+		stop, deleted := storedStopFlags(ctx, store, caseStaleType, "root-worker")
+		Expect(stop).To(BeFalse(), "the new worker starts without a stop request")
+		Expect(deleted).To(BeFalse())
+	})
+
 	It("(d) a deletion during a restart reaches the worker the reset creates", func() {
 		root := newCaseRoot(caseChildType, supervisor.Config{
 			WorkerType:              caseChildType,

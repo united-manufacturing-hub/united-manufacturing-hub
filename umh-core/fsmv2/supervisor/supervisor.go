@@ -129,7 +129,7 @@ const (
 // 4-layer defense for data freshness:
 //   - Layer 1: Pause FSM when data is stale (>10s)
 //   - Layer 2: Restart collector when data times out (>20s)
-//   - Layer 3: Request graceful shutdown after max restart attempts
+//   - Layer 3: Reset the worker after max restart attempts
 //   - Layer 4: Logging and metrics
 //
 // Single-node coordination only; distributed deployments require a different storage backend.
