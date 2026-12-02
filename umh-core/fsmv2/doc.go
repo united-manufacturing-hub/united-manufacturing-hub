@@ -178,8 +178,10 @@
 //
 //   - Include a child in the slice: the supervisor creates it if absent,
 //     otherwise leaves it running.
-//   - Omit a child from the slice: the supervisor despawns it. Absence is
-//     the despawn signal; there is no separate remove-child call.
+//   - Omit a child from the slice: the supervisor deletes it. The child sees
+//     snap.IsDeleted, cleans up what it owns and is then removed. Absence is
+//     the deletion signal; there is no separate remove-child call. A child
+//     listed again during its cleanup is created again once it is removed.
 //   - Include a child with Enabled=false: the child stays resident in its
 //     Stopped state without resuming, preserving dependency state (e.g.,
 //     the transport push worker's buffer).
@@ -348,7 +350,10 @@
 // Active states check snap.ShouldStop() as the first conditional in Next().
 // ShouldStop() is true when shutdown is requested and when the parent disabled
 // the worker. Stopped states check snap.IsShutdownRequested first and return
-// SignalNeedsRemoval, then check snap.IsDisabled and stay stopped. The
+// SignalNeedsRemoval, then check snap.IsDisabled and stay stopped.
+// snap.IsDeleted tells a stopping worker that its parent no longer lists it,
+// so it deletes what it owns; on any other stop it leaves it for its next
+// instance. The
 // architecture test rejects an active state whose first conditional is not
 // snap.ShouldStop() or snap.IsShutdownRequested || snap.IsDisabled. It also
 // rejects a Stopped state that can leave Stopped before its snap.IsDisabled
