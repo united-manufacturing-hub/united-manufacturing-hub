@@ -702,9 +702,9 @@ func (s *Supervisor[TObserved, TDesired]) requestShutdown(ctx context.Context, w
 // A parent calls it on a child when the parent's worker stops; a child that
 // its parent no longer lists gets MarkDeleted instead.
 //
-// The request is also kept on the supervisor until the parent lists the child
-// again, so a worker that a restart or a retried re-add creates afterwards
-// stops as well.
+// The request is also kept on the supervisor and never cleared, so a worker
+// that a restart or a retried re-add creates afterwards stops as well. A child
+// that the parent lists again is reaped and created anew.
 func (s *Supervisor[TObserved, TDesired]) RequestShutdown(ctx context.Context, reason string) error {
 	s.mu.Lock()
 	s.stopRequestedByParent = true
@@ -735,13 +735,6 @@ func (s *Supervisor[TObserved, TDesired]) isStopRequestedByParent() bool {
 	defer s.mu.RUnlock()
 
 	return s.stopRequestedByParent
-}
-
-func (s *Supervisor[TObserved, TDesired]) clearStopRequestedByParent() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	s.stopRequestedByParent = false
 }
 
 func shutdownRequestable[TDesired any](desired *TDesired) (fsmv2.ShutdownRequestable, bool) {
