@@ -191,6 +191,13 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 		}
 	}
 
+	// The config-error path saves no desired state, so the deletion mark is also set on the loaded copy.
+	if s.isMarkedDeleted() {
+		if marked, ok := deletable(&desired); ok {
+			marked.SetDeleted(true)
+		}
+	}
+
 	snapshot := &fsmv2.Snapshot{
 		Identity: deps.Identity{
 			ID:            workerID,
@@ -1141,6 +1148,12 @@ func (s *Supervisor[TObserved, TDesired]) saveDerivedDesiredState(
 	// The parent's stop comes from the supervisor, not from the stored document, which a restart clears.
 	if shutdown || s.isStopRequestedByParent() {
 		desiredDoc[FieldShutdownRequested] = true
+	}
+
+	// The mark comes from the supervisor, not from the stored document, which AddWorker replaces on a reset.
+	if s.isMarkedDeleted() {
+		desiredDoc[FieldShutdownRequested] = true
+		desiredDoc[FieldDeleted] = true
 	}
 
 	if disabled {

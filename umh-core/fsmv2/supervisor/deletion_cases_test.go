@@ -1,0 +1,361 @@
+// Copyright 2025 UMH Systems GmbH
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package supervisor_test
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/config"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/factory"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor"
+)
+
+type caseSupervisor = supervisor.Supervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState]
+
+const (
+	caseChildType  = "casechild"
+	caseParentType = "caseparent"
+	caseStaleType  = "casestale"
+	caseParentID   = "parent-worker"
+)
+
+type stopSeen struct {
+	instance int
+	deleted  bool
+}
+
+type caseRecorder struct {
+	mu        sync.Mutex
+	seen      map[string][]stopSeen
+	instances map[string]int
+}
+
+func newCaseRecorder() *caseRecorder {
+	return &caseRecorder{seen: map[string][]stopSeen{}, instances: map[string]int{}}
+}
+
+func (r *caseRecorder) nextInstance(name string) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	r.instances[name]++
+
+	return r.instances[name]
+}
+
+func (r *caseRecorder) record(name string, instance int, deleted bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	r.seen[name] = append(r.seen[name], stopSeen{instance: instance, deleted: deleted})
+}
+
+func (r *caseRecorder) stops(name string) []stopSeen {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	return append([]stopSeen{}, r.seen[name]...)
+}
+
+func (r *caseRecorder) sawDeletion(name string) bool {
+	for _, seen := range r.stops(name) {
+		if seen.deleted {
+			return true
+		}
+	}
+
+	return false
+}
+
+func (r *caseRecorder) instanceSawDeletion(name string, instance int) bool {
+	for _, seen := range r.stops(name) {
+		if seen.instance == instance && seen.deleted {
+			return true
+		}
+	}
+
+	return false
+}
+
+type caseConfig struct {
+	recorder          *caseRecorder
+	childCleanupTicks int
+	parentStopTicks   int
+
+	mu               sync.Mutex
+	specs            []config.ChildSpec
+	emptyFirstRender bool
+	restartParent    atomic.Bool
+}
+
+func (c *caseConfig) setSpecs(specs []config.ChildSpec) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.specs = specs
+}
+
+func (c *caseConfig) currentSpecs() []config.ChildSpec {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	return append([]config.ChildSpec{}, c.specs...)
+}
+
+type caseWorker struct {
+	cfg      *caseConfig
+	name     string
+	instance int
+	stale    bool
+	parent   bool
+}
+
+func (w *caseWorker) CollectObservedState(context.Context, fsmv2.DesiredState) (fsmv2.ObservedState, error) {
+	collectedAt := time.Now()
+	if w.stale {
+		collectedAt = collectedAt.Add(-time.Hour)
+	}
+
+	return &supervisor.TestObservedState{ID: w.name, CollectedAt: collectedAt}, nil
+}
+
+func (w *caseWorker) DeriveDesiredState(any) (fsmv2.DesiredState, error) {
+	return &config.DesiredState{State: "running"}, nil
+}
+
+func (w *caseWorker) GetInitialState() fsmv2.State[any, any] {
+	return &caseState{worker: w}
+}
+
+type caseState struct {
+	worker    *caseWorker
+	ticks     int
+	stopTicks int
+}
+
+func (s *caseState) String() string { return "case" }
+
+func (s *caseState) LifecyclePhase() config.LifecyclePhase { return config.PhaseRunningHealthy }
+
+func (s *caseState) Next(snapshotAny any) fsmv2.NextResult[any, any] {
+	snap := snapshotAny.(fsmv2.Snapshot)
+	cfg := s.worker.cfg
+
+	if snap.Desired.IsShutdownRequested() {
+		marked, deletable := snap.Desired.(fsmv2.Deletable)
+		cfg.recorder.record(s.worker.name, s.worker.instance, deletable && marked.IsDeleted())
+		s.stopTicks++
+
+		cleanupTicks := cfg.childCleanupTicks
+		if s.worker.parent {
+			cleanupTicks = cfg.parentStopTicks
+		}
+
+		if s.stopTicks < cleanupTicks {
+			return fsmv2.NextResult[any, any]{State: s, Reason: "cleaning up"}
+		}
+
+		return fsmv2.NextResult[any, any]{Signal: fsmv2.SignalNeedsRemoval, State: s, Reason: "cleaned up"}
+	}
+
+	if !s.worker.parent {
+		return fsmv2.NextResult[any, any]{State: s, Reason: "running"}
+	}
+
+	if cfg.restartParent.CompareAndSwap(true, false) {
+		return fsmv2.NextResult[any, any]{Signal: fsmv2.SignalNeedsRestart, State: s, Reason: "restart", Children: cfg.currentSpecs()}
+	}
+
+	s.ticks++
+	if s.ticks == 1 && s.worker.instance > 1 && cfg.emptyFirstRender {
+		return fsmv2.NextResult[any, any]{State: s, Reason: "starting", Children: []config.ChildSpec{}}
+	}
+
+	return fsmv2.NextResult[any, any]{State: s, Reason: "running", Children: cfg.currentSpecs()}
+}
+
+func registerCaseWorkerType(cfg *caseConfig, workerType string, stale, parent bool) {
+	Expect(factory.RegisterFactoryByType(workerType,
+		func(identity deps.Identity, _ deps.FSMLogger, _ deps.StateReader, _ map[string]any) fsmv2.Worker {
+			return &caseWorker{
+				cfg:      cfg,
+				name:     identity.Name,
+				instance: cfg.recorder.nextInstance(identity.Name),
+				stale:    stale,
+				parent:   parent,
+			}
+		})).To(Succeed())
+
+	Expect(factory.RegisterSupervisorFactoryByType(workerType, func(cfg any) any {
+		return supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](cfg.(supervisor.Config))
+	})).To(Succeed())
+}
+
+func newCaseWorker(workerType string, name string) fsmv2.Worker {
+	worker, err := factory.NewWorkerByType(workerType, deps.Identity{Name: name}, deps.NewNopFSMLogger(), nil, nil)
+	Expect(err).NotTo(HaveOccurred())
+
+	return worker
+}
+
+func newCaseRoot(workerType string, rootConfig supervisor.Config) *caseSupervisor {
+	s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](rootConfig)
+
+	identity := deps.Identity{
+		ID:            "root-worker",
+		Name:          "root",
+		WorkerType:    workerType,
+		HierarchyPath: "root-worker(" + workerType + ")",
+	}
+	Expect(s.AddWorker(identity, newCaseWorker(workerType, "root"))).To(Succeed())
+
+	return s
+}
+
+func requestRestart(ctx context.Context, s *caseSupervisor, workerID string) {
+	s.TestSetPendingRestart(workerID)
+	Expect(s.TestRequestShutdown(ctx, workerID, "restart_requested")).To(Succeed())
+}
+
+func tickTimes(ctx context.Context, s *caseSupervisor, times int) {
+	for range times {
+		_ = s.TestTick(ctx)
+	}
+}
+
+var _ = Describe("Deletion cases", func() {
+	var (
+		ctx   context.Context
+		store *mockTriangularStore
+		cfg   *caseConfig
+	)
+
+	BeforeEach(func() {
+		ctx = context.Background()
+		store = newMockTriangularStore()
+		cfg = &caseConfig{recorder: newCaseRecorder(), childCleanupTicks: 1, parentStopTicks: 1}
+
+		registerCaseWorkerType(cfg, caseChildType, false, false)
+		registerCaseWorkerType(cfg, caseParentType, false, true)
+		registerCaseWorkerType(cfg, caseStaleType, true, false)
+	})
+
+	It("(d) a deletion during a restart reaches the worker the reset creates", func() {
+		root := newCaseRoot(caseChildType, supervisor.Config{
+			WorkerType:              caseChildType,
+			Store:                   store,
+			Logger:                  deps.NewNopFSMLogger(),
+			GracefulShutdownTimeout: 100 * time.Millisecond,
+		})
+
+		root.TestMarkAsStarted()
+		defer root.Shutdown()
+
+		requestRestart(ctx, root, "root-worker")
+		root.MarkDeleted()
+
+		Expect(root.TestTick(ctx)).To(Succeed())
+		Expect(root.ListWorkers()).To(HaveLen(1), "the restart recreates the worker")
+
+		tickTimes(ctx, root, 2)
+
+		Expect(cfg.recorder.instanceSawDeletion("root", 2)).To(BeTrue(), "the recreated worker must see the deletion")
+		Expect(root.ListWorkers()).To(BeEmpty(), "the recreated worker cleans up and is removed")
+	})
+})
+
+type reAddFailingWorker struct {
+	signaled        atomic.Bool
+	collectFails    atomic.Bool
+	collectsSucceed atomic.Int64
+}
+
+func (w *reAddFailingWorker) CollectObservedState(context.Context, fsmv2.DesiredState) (fsmv2.ObservedState, error) {
+	if w.collectFails.Load() {
+		return nil, errors.New("collection temporarily broken")
+	}
+
+	w.collectsSucceed.Add(1)
+
+	return &supervisor.TestObservedState{ID: "test-worker", CollectedAt: time.Now()}, nil
+}
+
+func (w *reAddFailingWorker) DeriveDesiredState(any) (fsmv2.DesiredState, error) {
+	return &config.DesiredState{State: "running"}, nil
+}
+
+func (w *reAddFailingWorker) GetInitialState() fsmv2.State[any, any] {
+	return restartOnceState{signaled: &w.signaled}
+}
+
+var _ = Describe("(e) A deletion while a restart's re-add is pending", func() {
+	const workerType = "readdfailing"
+
+	It("reaches the re-added worker, which then removes itself", func() {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+
+		worker := &reAddFailingWorker{}
+
+		Expect(factory.RegisterFactoryByType(workerType,
+			func(_ deps.Identity, _ deps.FSMLogger, _ deps.StateReader, _ map[string]any) fsmv2.Worker {
+				return worker
+			})).To(Succeed())
+
+		Expect(factory.RegisterSupervisorFactoryByType(workerType, func(cfg any) any {
+			return supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](cfg.(supervisor.Config))
+		})).To(Succeed())
+
+		s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
+			WorkerType:              workerType,
+			Store:                   createStoreForWorkerTypes(workerType),
+			Logger:                  deps.NewNopFSMLogger(),
+			TickInterval:            20 * time.Millisecond,
+			GracefulShutdownTimeout: 500 * time.Millisecond,
+		})
+
+		identity := deps.Identity{ID: "test-worker", Name: "Test Worker", WorkerType: workerType}
+		Expect(s.AddWorker(identity, worker)).To(Succeed())
+
+		worker.collectFails.Store(true)
+
+		s.Start(ctx)
+		defer s.Shutdown()
+
+		Eventually(func() int { return len(s.ListWorkers()) }, 5*time.Second, 10*time.Millisecond).Should(BeZero(),
+			"the restart removes the worker and its re-add fails while collection is broken")
+
+		s.MarkDeleted()
+
+		collectsBeforeReAdd := worker.collectsSucceed.Load()
+		worker.collectFails.Store(false)
+
+		Eventually(worker.collectsSucceed.Load, 5*time.Second, 10*time.Millisecond).Should(BeNumerically(">", collectsBeforeReAdd),
+			"the pending re-add succeeds once collection works again")
+
+		Eventually(func() int { return len(s.ListWorkers()) }, 5*time.Second, 10*time.Millisecond).Should(BeZero(),
+			"the re-added worker must start with the deletion and remove itself, not keep running")
+		Consistently(func() int { return len(s.ListWorkers()) }, 200*time.Millisecond, 20*time.Millisecond).Should(BeZero())
+	})
+})
