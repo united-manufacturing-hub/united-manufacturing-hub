@@ -104,20 +104,32 @@ Historian bridges report like any other bridge; see [Bridges: Metrics](../data-f
 
 ### Database figures
 
-The same check also exports the figures the Management Console shows for the Historian. The figures
-read from the database refresh once a minute, the database size every 15 minutes. A figure is
-current only while its ready series is 1. While the database cannot be read, the figures keep their
-last value, and the ready series stays 0 until the next read succeeds. A ready series can also be 0
-for one check while a due figure is read again. All series disappear when you remove the
-`historian:` section.
+The same check also exports the figures the Management Console shows for the Historian. Each figure
+has a ready series, and a figure is current only while its ready series is 1. When a figure cannot
+be read, it keeps its last value and its ready series is 0. A panel that shows only the figure then
+shows a value that no longer changes. To show a gap instead, combine the figure with its ready
+series:
+
+```promql
+umh_fsmv2_worker_historian_occupied_disk_bytes and umh_fsmv2_worker_historian_summary_ready == 1
+```
+
+The figures read from the database refresh once a minute, the database size every 15 minutes. A
+ready series of 1 means that the last read succeeded, so a figure can be up to one minute or
+15 minutes old. After a failed read, the ready series stays 0 until the next read, which is up to
+one minute or 15 minutes later. When a check runs out of time before a due read starts, the ready
+series is 0 for that check, and the next check reads again. When you change the connection settings
+in the `historian:` section, the next check reads the figures again. All series disappear when you
+remove the `historian:` section.
 
 | Name | Type | Reports |
 |---|---|---|
 | `umh_fsmv2_worker_historian_reachable` | gauge | 1 while TimescaleDB answers. 0 while it does not, and also when umh-core cannot build a connection from the `historian:` section, for example because of an invalid `sslmode`. |
 | `umh_fsmv2_worker_historian_auth_valid` | gauge | 1 while TimescaleDB accepts the credentials and the database name. |
 | `umh_fsmv2_worker_historian_auth_invalid` | gauge | 1 while TimescaleDB rejects the credentials or the database name. |
-| `umh_fsmv2_worker_historian_auth_unknown` | gauge | 1 while the credentials could not be checked, for example because TimescaleDB does not answer. |
-| `umh_fsmv2_worker_historian_query_latency_seconds` | gauge | Duration of the test query the check sends to TimescaleDB, in seconds. Current only while `umh_fsmv2_worker_historian_auth_valid` is 1. |
+| `umh_fsmv2_worker_historian_auth_unknown` | gauge | 1 while umh-core cannot tell whether the credentials are valid, for example because TimescaleDB does not answer, or because the user is not allowed to connect to the database. |
+| `umh_fsmv2_worker_historian_query_latency_ready` | gauge | 1 while the next series is current. |
+| `umh_fsmv2_worker_historian_query_latency_seconds` | gauge | Duration of the test query the check sends to TimescaleDB, in seconds. |
 | `umh_fsmv2_worker_historian_summary_ready` | gauge | 1 while the next four series are current. |
 | `umh_fsmv2_worker_historian_occupied_disk_bytes` | gauge | Disk space of the Historian tables, in bytes. |
 | `umh_fsmv2_worker_historian_data_span_seconds` | gauge | Seconds between the oldest and the newest stored value. |
