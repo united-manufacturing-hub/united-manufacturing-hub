@@ -54,9 +54,10 @@ func (s *timeInStateFirstState) LifecyclePhase() config.LifecyclePhase {
 	return config.PhaseRunningHealthy
 }
 
-// timeInStateSecondState records the time in state its first Next call reads.
+// timeInStateSecondState records the time in state its first Next call reads, and when that call ran.
 type timeInStateSecondState struct {
 	readTimeInStateMs atomic.Int64
+	calledAtUnixNano  atomic.Int64
 	called            atomic.Bool
 }
 
@@ -66,6 +67,7 @@ func (s *timeInStateSecondState) Next(snapshotAny any) fsmv2.NextResult[any, any
 
 	if s.called.CompareAndSwap(false, true) {
 		s.readTimeInStateMs.Store(observation.Metrics.Framework.TimeInCurrentStateMs)
+		s.calledAtUnixNano.Store(time.Now().UnixNano())
 	}
 
 	return fsmv2.Transition(s, fsmv2.SignalNone, nil, "in second state", nil)
@@ -152,11 +154,14 @@ var _ = Describe("Time in state after a transition (ENG-7940)", func() {
 		Expect(sup.TestTick(ctx)).To(Succeed())
 		Expect(sup.TestTick(ctx)).To(Succeed())
 
-		maximumTimeInSecondStateMs := time.Since(transitionStartedAt).Milliseconds()
-
-		Expect(storedTimeInStateMs()).To(BeNumerically(">=", firstStateMinimumMs),
+		staleTimeInStateMs := storedTimeInStateMs()
+		Expect(staleTimeInStateMs).To(BeNumerically(">=", firstStateMinimumMs),
 			"the stored observation must still hold the first state's time in state, or the spec does not test the stale path")
 		Expect(second.called.Load()).To(BeTrue(), "the second state's Next must have run")
+
+		maximumTimeInSecondStateMs := time.Unix(0, second.calledAtUnixNano.Load()).Sub(transitionStartedAt).Milliseconds()
+		Expect(maximumTimeInSecondStateMs).To(BeNumerically("<", staleTimeInStateMs),
+			"the ticks took as long as the first state's stored time in state, so the spec cannot tell the two values apart")
 		Expect(second.readTimeInStateMs.Load()).To(BeNumerically("<=", maximumTimeInSecondStateMs),
 			"the second state read a time in state longer than it has existed, so the value belongs to the first state")
 	})
