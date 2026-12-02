@@ -699,8 +699,8 @@ func (s *Supervisor[TObserved, TDesired]) requestShutdown(ctx context.Context, w
 // Workers continue ticking and can complete their FSM shutdown transitions.
 // This does NOT cancel the context - use Shutdown() for forced stop.
 //
-// This method is used by parent supervisors to request graceful shutdown of
-// child supervisors when children are removed from ChildrenSpecs.
+// A parent calls it on a child when the parent's worker stops; a child that
+// its parent no longer lists gets MarkDeleted instead.
 //
 // The request is also kept on the supervisor until the parent lists the child
 // again, so a worker that a restart or a retried re-add creates afterwards

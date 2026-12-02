@@ -233,6 +233,47 @@ func newCaseRoot(workerType string, rootConfig supervisor.Config) *caseSuperviso
 	return s
 }
 
+func caseChildSpec(configText string) config.ChildSpec {
+	return config.ChildSpec{
+		Name:       "child1",
+		WorkerType: caseChildType,
+		Enabled:    true,
+		UserSpec:   config.UserSpec{Config: configText},
+	}
+}
+
+func newCaseParent(store *mockTriangularStore) *caseSupervisor {
+	s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
+		WorkerType:              caseParentType,
+		Logger:                  deps.NewNopFSMLogger(),
+		Store:                   store,
+		GracefulShutdownTimeout: 100 * time.Millisecond,
+	})
+
+	identity := deps.Identity{
+		ID:            caseParentID,
+		Name:          "parent",
+		WorkerType:    caseParentType,
+		HierarchyPath: caseParentID + "(" + caseParentType + ")",
+	}
+	Expect(s.AddWorker(identity, newCaseWorker(caseParentType, "parent"))).To(Succeed())
+
+	return s
+}
+
+func childOf(parent *caseSupervisor, name string) *caseSupervisor {
+	child, exists := parent.GetChildren()[name]
+	if !exists {
+		return nil
+	}
+
+	return child.(*caseSupervisor)
+}
+
+func requestExit(ctx context.Context, s *caseSupervisor, workerID string) {
+	Expect(s.TestRequestShutdown(ctx, workerID, "supervisor_shutdown")).To(Succeed())
+}
+
 func requestRestart(ctx context.Context, s *caseSupervisor, workerID string) {
 	s.TestSetPendingRestart(workerID)
 	Expect(s.TestRequestShutdown(ctx, workerID, "restart_requested")).To(Succeed())
@@ -259,6 +300,72 @@ var _ = Describe("Deletion cases", func() {
 		registerCaseWorkerType(cfg, caseChildType, false, false)
 		registerCaseWorkerType(cfg, caseParentType, false, true)
 		registerCaseWorkerType(cfg, caseStaleType, true, false)
+	})
+
+	It("(a) a child removed from the specs sees the deletion, cleans up and is reaped", func() {
+		cfg.setSpecs([]config.ChildSpec{caseChildSpec("v1")})
+
+		parent := newCaseParent(store)
+
+		tickTimes(ctx, parent, 2)
+		Expect(parent.GetChildren()).To(HaveKey("child1"))
+
+		cfg.setSpecs([]config.ChildSpec{})
+		tickTimes(ctx, parent, 4)
+
+		Expect(cfg.recorder.sawDeletion("child1")).To(BeTrue())
+		Expect(parent.GetChildren()).NotTo(HaveKey("child1"))
+	})
+
+	It("(h) a removed parent deletes its children", func() {
+		cfg.setSpecs([]config.ChildSpec{caseChildSpec("v1")})
+		cfg.parentStopTicks = 2
+		parent := newCaseParent(store)
+
+		tickTimes(ctx, parent, 2)
+
+		parent.MarkDeleted()
+		tickTimes(ctx, parent, 3)
+
+		Expect(cfg.recorder.sawDeletion("child1")).To(BeTrue())
+	})
+
+	It("(i) a parent's exit stops its children without deleting them", func() {
+		cfg.setSpecs([]config.ChildSpec{caseChildSpec("v1")})
+		cfg.parentStopTicks = 2
+		parent := newCaseParent(store)
+
+		tickTimes(ctx, parent, 2)
+
+		requestExit(ctx, parent, caseParentID)
+		tickTimes(ctx, parent, 2)
+
+		Expect(cfg.recorder.stops("child1")).NotTo(BeEmpty())
+		Expect(cfg.recorder.sawDeletion("child1")).To(BeFalse())
+	})
+
+	It("(l) a deleted child whose parent exits during its cleanup keeps the deletion until it is removed", func() {
+		cfg.setSpecs([]config.ChildSpec{caseChildSpec("v1")})
+		cfg.childCleanupTicks = 5
+		parent := newCaseRoot(caseParentType, supervisor.Config{
+			WorkerType:              caseParentType,
+			Store:                   createStoreForWorkerTypes(caseParentType, caseChildType),
+			Logger:                  deps.NewNopFSMLogger(),
+			TickInterval:            10 * time.Millisecond,
+			GracefulShutdownTimeout: 2 * time.Second,
+		})
+
+		parent.Start(ctx)
+		Eventually(func() *caseSupervisor { return childOf(parent, "child1") }, 2*time.Second, 10*time.Millisecond).ShouldNot(BeNil())
+
+		cfg.setSpecs([]config.ChildSpec{})
+		Eventually(func() bool { return cfg.recorder.sawDeletion("child1") }, 2*time.Second, 10*time.Millisecond).Should(BeTrue())
+
+		parent.Shutdown()
+
+		stops := cfg.recorder.stops("child1")
+		Expect(len(stops)).To(BeNumerically(">=", cfg.childCleanupTicks), "the child finishes its cleanup")
+		Expect(stops).To(HaveEach(stopSeen{instance: 1, deleted: true}), "the exit never replaces the deletion")
 	})
 
 	It("(d) a deletion during a restart reaches the worker the reset creates", func() {
