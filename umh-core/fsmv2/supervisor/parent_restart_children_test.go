@@ -95,7 +95,11 @@ var _ = Describe("A parent worker restarts", func() {
 		Eventually(func() int { return cfg.instanceCount(treeChildName) }, 5*time.Second, 10*time.Millisecond).Should(Equal(1))
 
 		cfg.parentStale.Store(true)
-		Eventually(func() int { return cfg.instanceCount("parent") }, 10*time.Second, 10*time.Millisecond).Should(Equal(2),
+		Eventually(func() bool { return parent.TestIsPendingRestart(treeRootID) }, 10*time.Second, 10*time.Millisecond).Should(BeTrue(),
+			"the unresponsive collector requested a reset of the parent worker")
+		// A reset worker whose observation stays stale is recreated only by the restart timeout, so the spec moves its request back.
+		parent.TestSetRestartRequestedAt(treeRootID, time.Now().Add(-supervisor.DefaultGracefulRestartTimeout-time.Second))
+		Eventually(func() int { return cfg.instanceCount("parent") }, 5*time.Second, 10*time.Millisecond).Should(Equal(2),
 			"the unresponsive collector reset the parent worker")
 
 		Consistently(func() []treeStop { return cfg.deletionsOf(treeChildName) }, time.Second, 10*time.Millisecond).Should(BeEmpty(),
