@@ -92,6 +92,21 @@ func (s *Supervisor[TObserved, TDesired]) storedLifecycleFlags(ctx context.Conte
 	return false, false, nil
 }
 
+// reconcileChildrenForWorker applies what the worker this tick used means for
+// its children: a deleted supervisor deletes them, a worker that stops stops
+// them without deleting them, and a running worker gets the children it rendered.
+func (s *Supervisor[TObserved, TDesired]) reconcileChildrenForWorker(rendered []config.ChildSpec, workerPath string, workerStopping bool) error {
+	if s.isMarkedDeleted() {
+		return s.reconcileChildren(nil, workerPath, true)
+	}
+
+	if workerStopping {
+		return s.reconcileChildren(nil, workerPath, false)
+	}
+
+	return s.reconcileChildren(rendered, workerPath, true)
+}
+
 // tickWorker performs one FSM tick for a specific worker.
 func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, workerID string) error {
 	s.logTrace("lifecycle",
@@ -952,13 +967,7 @@ func (s *Supervisor[TObserved, TDesired]) tick(ctx context.Context) (err error) 
 		}
 	}
 
-	// During shutdown, pass nil so reconcileChildren removes children instead of
-	// re-creating them. This wins over whatever the state machine rendered.
-	if desiredDoc[FieldShutdownRequested] == true {
-		childrenSpecs = nil
-	}
-
-	if err := s.reconcileChildren(childrenSpecs, firstWorkerPath); err != nil {
+	if err := s.reconcileChildrenForWorker(childrenSpecs, firstWorkerPath, desiredDoc[FieldShutdownRequested] == true); err != nil {
 		return fmt.Errorf("failed to reconcile children: %w", err)
 	}
 
@@ -1655,8 +1664,10 @@ func (s *Supervisor[TObserved, TDesired]) getEscalationSteps(childName string) s
 }
 
 // workerPath is the hierarchy path of the worker whose children these are:
-// the worker whose lastRenderedChildren the caller's tick used.
-func (s *Supervisor[TObserved, TDesired]) reconcileChildren(specs []config.ChildSpec, workerPath string) error {
+// the worker whose lastRenderedChildren the caller's tick used. A child that
+// is not in specs is marked deleted when deleteMissing is true; otherwise it
+// is only requested to shut down.
+func (s *Supervisor[TObserved, TDesired]) reconcileChildren(specs []config.ChildSpec, workerPath string, deleteMissing bool) error {
 	startTime := time.Now()
 
 	s.mu.Lock()
@@ -1858,32 +1869,35 @@ func (s *Supervisor[TObserved, TDesired]) reconcileChildren(specs []config.Child
 		s.applyDisableMapping(context.Background(), specs)
 	}
 
-	// Phase 1: Request shutdown for children not in specs (mark as pendingRemoval)
-	for name := range s.children {
-		if !specNames[name] && !s.pendingRemoval[name] {
-			s.logTrace("lifecycle",
-				deps.String("lifecycle_event", "child_shutdown_requested"),
-				deps.String("child_name", name),
-				deps.String("parent_worker_type", s.workerType))
+	// Phase 1: delete or stop the children not in specs. Each one stays until its workers signal removal.
+	for name, child := range s.children {
+		if specNames[name] || child == nil {
+			continue
+		}
 
-			s.logger.Debug("child_shutdown_requesting",
+		if deleteMissing {
+			child.MarkDeleted()
+		}
+
+		if s.pendingRemoval[name] {
+			continue
+		}
+
+		s.logTrace("lifecycle",
+			deps.String("lifecycle_event", "child_shutdown_requested"),
+			deps.String("child_name", name),
+			deps.String("parent_worker_type", s.workerType))
+
+		s.pendingRemoval[name] = true
+
+		if deleteMissing {
+			continue
+		}
+
+		if err := child.RequestShutdown(context.Background(), "parent_stopping"); err != nil {
+			s.logger.SentryWarn(deps.FeatureFSMv2, s.GetHierarchyPathUnlocked(), "child_shutdown_request_failed",
+				deps.Err(err),
 				deps.String("child_name", name))
-
-			// Mark child as pending removal
-			s.pendingRemoval[name] = true
-
-			child := s.children[name]
-			if child != nil {
-				// Request shutdown - sets ShutdownRequested=true on child's workers
-				// Child continues ticking and will emit SignalNeedsRemoval when ready
-				ctx := context.Background()
-				if err := child.RequestShutdown(ctx, "removed_from_specs"); err != nil {
-					s.logger.SentryWarn(deps.FeatureFSMv2, s.GetHierarchyPathUnlocked(), "child_shutdown_request_failed",
-						deps.Err(err),
-						deps.String("child_name", name))
-				}
-			}
-			// DON'T delete here - wait for child's workers to complete shutdown
 		}
 	}
 
