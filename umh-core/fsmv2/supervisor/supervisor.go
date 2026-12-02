@@ -240,6 +240,8 @@ type Supervisor[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] stru
 type pendingReAdd struct {
 	since    time.Time
 	identity deps.Identity
+	// configError: the last attempt failed on the user's config, which a deleted child never gets fixed.
+	configError bool
 }
 
 func NewSupervisor[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState](cfg Config) *Supervisor[TObserved, TDesired] {
