@@ -1405,11 +1405,27 @@ func (s *Supervisor[TObserved, TDesired]) tombstoneWorker(ctx context.Context, w
 	}
 }
 
-// checkRestartTimeouts checks for workers that have been pending restart too long
-// and force-resets them. Called from tick() to handle stuck restart requests.
+// checkRestartTimeouts recreates workers whose graceful restart took longer than DefaultGracefulRestartTimeout.
 func (s *Supervisor[TObserved, TDesired]) checkRestartTimeouts(ctx context.Context) {
+	for _, workerID := range s.takeTimedOutRestarts() {
+		s.logger.Info("worker_restart_force_reset",
+			deps.HierarchyPath(s.GetHierarchyPathUnlocked()),
+			deps.String("target_worker_id", workerID))
+
+		if err := s.handleWorkerRestart(ctx, workerID); err != nil {
+			s.logger.SentryWarn(deps.FeatureFSMv2, s.GetHierarchyPathUnlocked(), "restart_force_reset_failed",
+				deps.Err(err),
+				deps.String("target_worker_id", workerID))
+		}
+	}
+}
+
+// takeTimedOutRestarts removes the timed-out pending restarts and returns the workers to recreate; during shutdown it returns none.
+func (s *Supervisor[TObserved, TDesired]) takeTimedOutRestarts() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
+	var timedOut []string
 
 	for workerID := range s.pendingRestart {
 		requestedAt, exists := s.restartRequestedAt[workerID]
@@ -1417,56 +1433,27 @@ func (s *Supervisor[TObserved, TDesired]) checkRestartTimeouts(ctx context.Conte
 			continue
 		}
 
-		if time.Since(requestedAt) > DefaultGracefulRestartTimeout {
-			s.logger.SentryWarn(deps.FeatureFSMv2, s.GetHierarchyPathUnlocked(), "restart_graceful_timeout",
-				deps.String("target_worker_id", workerID),
-				deps.Duration("timeout", DefaultGracefulRestartTimeout),
-				deps.Duration("waited", time.Since(requestedAt)))
-
-			workerCtx, workerExists := s.workers[workerID]
-			if !workerExists {
-				delete(s.pendingRestart, workerID)
-				delete(s.restartRequestedAt, workerID)
-
-				continue
-			}
-
-			// Force reset (skip waiting for SignalNeedsRemoval)
-			// Acquire workerCtx.mu to safely access/modify currentState.
-			// Lock order: Supervisor.mu (already held) -> WorkerContext.mu
-			workerCtx.mu.Lock()
-
-			fromState := "nil"
-			if workerCtx.currentState != nil {
-				fromState = workerCtx.currentState.String()
-			}
-
-			s.logger.Info("worker_restart_force_reset",
-				deps.HierarchyPath(workerCtx.identity.HierarchyPath),
-				deps.String("from_state", fromState))
-
-			workerCtx.currentState = workerCtx.worker.GetInitialState()
-
-			toState := "nil"
-			if workerCtx.currentState != nil {
-				toState = workerCtx.currentState.String()
-			}
-
-			workerCtx.mu.Unlock()
-
-			if workerCtx.collector != nil {
-				workerCtx.collector.TriggerNow()
-			}
-
-			// Clear pending restart
-			delete(s.pendingRestart, workerID)
-			delete(s.restartRequestedAt, workerID)
-
-			s.logger.Info("worker_restart_force_complete",
-				deps.HierarchyPath(workerCtx.identity.HierarchyPath),
-				deps.String("to_state", toState))
+		waited := time.Since(requestedAt)
+		if waited <= DefaultGracefulRestartTimeout {
+			continue
 		}
+
+		s.logger.SentryWarn(deps.FeatureFSMv2, s.GetHierarchyPathUnlocked(), "restart_graceful_timeout",
+			deps.String("target_worker_id", workerID),
+			deps.Duration("timeout", DefaultGracefulRestartTimeout),
+			deps.Duration("waited", waited))
+
+		delete(s.pendingRestart, workerID)
+		delete(s.restartRequestedAt, workerID)
+
+		if _, workerExists := s.workers[workerID]; !workerExists || !s.started.Load() {
+			continue
+		}
+
+		timedOut = append(timedOut, workerID)
 	}
+
+	return timedOut
 }
 
 // buildObservedStateName constructs the observed state name from a lifecycle phase and state string.
