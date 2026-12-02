@@ -283,16 +283,21 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 			s.mu.RUnlock()
 
 			if restartCount >= s.collectorHealth.maxRestartAttempts {
-				// Max attempts reached - escalate to shutdown (Layer 3)
+				// Max attempts reached - escalate to a reset of the worker (Layer 3)
 				maxAttemptsErr := fmt.Errorf("collector unresponsive after %d restart attempts", s.collectorHealth.maxRestartAttempts)
 				s.logger.SentryError(deps.FeatureForWorker(s.workerType), s.GetHierarchyPathUnlocked(), maxAttemptsErr, "collector_unresponsive_max_attempts",
 					deps.Attempts(s.collectorHealth.maxRestartAttempts))
 
-				if shutdownErr := s.requestShutdown(ctx, workerID, maxAttemptsErr.Error()); shutdownErr != nil {
+				s.mu.Lock()
+				s.pendingRestart[workerID] = true
+				s.restartRequestedAt[workerID] = time.Now()
+				s.mu.Unlock()
+
+				if shutdownErr := s.requestShutdown(ctx, workerID, "collector_unresponsive"); shutdownErr != nil {
 					s.logger.SentryError(deps.FeatureForWorker(s.workerType), workerCtx.identity.HierarchyPath, shutdownErr, "shutdown_request_failed")
 				}
 
-				return errors.New("collector unresponsive, shutdown requested")
+				return errors.New("collector unresponsive, worker reset requested")
 			}
 
 			// I4: Safe to restart (restartCount < maxRestartAttempts)

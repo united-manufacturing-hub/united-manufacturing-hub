@@ -153,6 +153,7 @@ var _ = Describe("DataFreshness Full Cycle Integration", func() {
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(ContainSubstring("collector unresponsive"))
 		Expect(shutdownRequested).To(BeTrue(), "shutdown should be requested after max restart attempts")
+		Expect(s.TestIsPendingRestart("test-worker")).To(BeTrue(), "an unresponsive collector resets the worker instead of removing it")
 
 		// Phase 5: Collector recovers (reset counter)
 		s.TestSetRestartCount(2) // Had previous failures
