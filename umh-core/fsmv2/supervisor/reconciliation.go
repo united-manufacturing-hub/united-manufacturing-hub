@@ -261,23 +261,25 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 		workerCtx.mu.Unlock()
 	}
 
-	// Shutdown bypass: Allow FSM to process shutdown even with stale data.
-	// During graceful shutdown, child supervisors shut down first (correct order),
-	// which causes parent's observation to become stale (collectors can't observe gone children).
-	// The shutdown transition only needs the ShutdownRequested flag, not fresh observation data.
 	isShutdownRequested := desired.IsShutdownRequested()
 
 	// I3: Check data freshness BEFORE calling state.Next()
-	// This is the trust boundary: states assume data is always fresh
-	// EXCEPT when shutdown is requested - shutdown doesn't need fresh observation
-	if !isShutdownRequested && !s.checkDataFreshness(observationTimestamp, workerCtx.identity.HierarchyPath) {
+	// This is the trust boundary: states assume data is always fresh.
+	// The exit drain skips it: Shutdown() stops the collectors, so the drain runs on the last observation.
+	if !s.exitDraining.Load() && !s.checkDataFreshness(observationTimestamp, workerCtx.identity.HierarchyPath) {
 		if s.freshnessChecker.IsTimeout(observationTimestamp) {
 			// I4: Check if we've exhausted restart attempts
 			// Acquire lock to read mutable collectorHealth fields (restartCount)
 			// Note: maxRestartAttempts is immutable (set in constructor), no lock needed
 			s.mu.RLock()
 			restartCount := s.collectorHealth.restartCount
+			resetPending := s.pendingRestart[workerID]
 			s.mu.RUnlock()
+
+			// A second request would move restartRequestedAt, and the restart timeout would never expire.
+			if resetPending {
+				return nil
+			}
 
 			if restartCount >= s.collectorHealth.maxRestartAttempts {
 				// Max attempts reached - escalate to a reset of the worker (Layer 3)

@@ -230,6 +230,7 @@ type Supervisor[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] stru
 	circuitOpen         atomic.Bool
 	panicCircuitOpen    atomic.Bool
 	started             atomic.Bool
+	exitDraining        atomic.Bool
 	noWorkersWarnedOnce atomic.Bool
 	drainTimedOut       atomic.Bool
 	enableTraceLogging  bool

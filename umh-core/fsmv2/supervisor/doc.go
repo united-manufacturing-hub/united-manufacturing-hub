@@ -147,14 +147,18 @@
 //   - Stale threshold: Data older than expected but not yet timeout
 //   - Timeout threshold: Data old enough to indicate collector failure
 //
-// Freshness check skipped during shutdown (collectors already stopped).
+// The check also runs while a worker stops or is deleted, because cleanup
+// acts on what the observation reports. Only the exit drain in Shutdown()
+// skips it, because Shutdown() stops the collectors first.
 //
 // On timeout:
 //   - Restarts collector with linear backoff
 //   - Max restart attempts: 3 (DefaultMaxRestartAttempts)
 //   - Escalates to a reset of the worker if max attempts exhausted
+//   - Requests the reset once: while it is pending, the worker stays paused
+//     until its observation is fresh again or the restart timeout recreates it
 //
-// States assume data is fresh except during shutdown.
+// States assume data is fresh except during the exit drain.
 //
 // 3. Action-observation gating
 //
