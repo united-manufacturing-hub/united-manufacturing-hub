@@ -17,7 +17,7 @@ umh-core does not start these bridges.
 2. In **UMH Topics**, switch to **Code**. The **Visual** mode cannot show the old topic.
    Replace the topic pattern with one that starts at the bridge location and names the data contract and
    its versions. For a bridge at `enterprise.site` that stores `pump` versions 1 and 2:
-   `^umh\.v1\.enterprise\.site\.(?:[^._][^.]*\.)*_pump_v[1-2]\.`
+   `^umh\.v1\.enterprise\.site\.(?:[^._][^.]*\.)*_pump_v(?:1|2)\.`
 3. Click **Save & Deploy**.
 
 If the message names another problem, see

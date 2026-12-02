@@ -12,4 +12,4 @@ A version added later is not included automatically; see
 ## What to do
 
 Hover over the **Historian** column on **Data Models** to see the stored versions. Add the new
-version to the topic pattern in Code mode, for example `_pump_v[1-3]\.`.
+version to the topic pattern in Code mode, for example `_pump_v(?:1|2|3)\.`.
