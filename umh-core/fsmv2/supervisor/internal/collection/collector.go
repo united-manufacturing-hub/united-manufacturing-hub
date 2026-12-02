@@ -396,45 +396,43 @@ func (c *Collector[TObserved]) observationLoop() {
 			return
 
 		case <-restartChan:
-			// select picks a ready case at random, so a trigger can win over a cancelled ctx
-			if ctx.Err() != nil {
-				return
-			}
-
 			c.config.Logger.Debug("collector_restart_triggered")
 
-			collectCtx, cancel := context.WithTimeout(ctx, timeout)
-
-			c.collectionMu.Lock()
-			err := c.collectAndSaveObservedState(collectCtx)
-			c.collectionMu.Unlock()
-
-			if err != nil {
-				c.config.Logger.SentryError(deps.FeatureForWorker(c.config.Identity.WorkerType), c.config.Identity.HierarchyPath, err, "collector_observation_failed",
-					deps.String("trigger", "restart"))
-			}
-
-			cancel()
-
-		case <-ticker.C:
-			if ctx.Err() != nil {
+			if collected := c.collectUnlessCancelled(ctx, timeout, "restart"); !collected {
 				return
 			}
 
-			collectCtx, cancel := context.WithTimeout(ctx, timeout)
-
-			c.collectionMu.Lock()
-			err := c.collectAndSaveObservedState(collectCtx)
-			c.collectionMu.Unlock()
-
-			if err != nil {
-				c.config.Logger.SentryError(deps.FeatureForWorker(c.config.Identity.WorkerType), c.config.Identity.HierarchyPath, err, "collector_observation_failed",
-					deps.String("trigger", "ticker"))
+		case <-ticker.C:
+			if collected := c.collectUnlessCancelled(ctx, timeout, "ticker"); !collected {
+				return
 			}
-
-			cancel()
 		}
 	}
+}
+
+// collectUnlessCancelled runs one collection and returns false when ctx was cancelled before it could start.
+func (c *Collector[TObserved]) collectUnlessCancelled(ctx context.Context, timeout time.Duration, trigger string) bool {
+	collectCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	c.collectionMu.Lock()
+	// checked after Lock: select picks a ready case at random (https://go.dev/ref/spec#Select_statements),
+	// and the loop can be cancelled while it waits here for a hung collection
+	if ctx.Err() != nil {
+		c.collectionMu.Unlock()
+
+		return false
+	}
+
+	err := c.collectAndSaveObservedState(collectCtx)
+	c.collectionMu.Unlock()
+
+	if err != nil {
+		c.config.Logger.SentryError(deps.FeatureForWorker(c.config.Identity.WorkerType), c.config.Identity.HierarchyPath, err, "collector_observation_failed",
+			deps.String("trigger", trigger))
+	}
+
+	return true
 }
 
 func (c *Collector[TObserved]) collectAndSaveObservedState(ctx context.Context) (err error) {
