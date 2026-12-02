@@ -630,7 +630,7 @@ func checkFolderMatchesWorkerType(filename string) []Violation {
 }
 
 // ValidateNoCustomLifecycleFields checks that DesiredState structs do NOT have custom lifecycle fields.
-// Lifecycle is controlled by BaseDesiredState.ShutdownRequested and Disabled.
+// Lifecycle is controlled by BaseDesiredState.ShutdownRequested, Deleted and Disabled.
 func ValidateNoCustomLifecycleFields(baseDir string) []Violation {
 	var violations []Violation
 
@@ -685,7 +685,7 @@ func checkNoCustomLifecycleFields(filename string) []Violation {
 							Line: pos.Line,
 							Type: "CUSTOM_LIFECYCLE_FIELD",
 							Message: fmt.Sprintf("DesiredState %s has forbidden lifecycle field '%s' - "+
-								"lifecycle is controlled by ShutdownRequested and Disabled "+
+								"lifecycle is controlled by ShutdownRequested, Deleted and Disabled "+
 								"(from BaseDesiredState). "+
 								"Custom lifecycle fields are never populated correctly and break parent-child coordination.",
 								typeSpec.Name.Name, name.Name),

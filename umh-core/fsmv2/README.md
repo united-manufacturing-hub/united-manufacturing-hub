@@ -416,7 +416,7 @@ Developers implement business logic; the supervisor handles:
 | **Actions** | Worker pool, panic recovery, timeout | 10 workers, 30s timeout, auto-retry |
 | **Metrics** | FrameworkMetrics auto-injected | TimeInCurrentStateMs, StateTransitionsTotal |
 | **Persistence** | Delta checking (skips unchanged writes) | Automatic I/O reduction |
-| **Shutdown** | `IsShutdownRequested()` propagated to all states | Graceful cleanup |
+| **Shutdown** | `IsShutdownRequested()` for every stop, `IsDeleted` when the parent no longer lists the worker | Graceful cleanup; a deleted worker cleans up what it owns |
 | **Templates** | Variable expansion (User/Global/Internal) | Strict mode (fails on missing) |
 | **Children** | Spawn, manage, reconcile child workers | Automatic lifecycle |
 
@@ -457,7 +457,7 @@ In your states' `Next()`:
   - Children hold state that must survive a pause (e.g., the transport's push buffer): call `RenderChildren(cfg, false)` so children stay resident in Stopped.
   - Children are stateless: return an empty slice `[]config.ChildSpec{}` so children despawn.
 
-The supervisor reconciles from this slice. Omitting a child despawns it; including it with `Enabled=false` keeps it resident in Stopped.
+The supervisor reconciles from this slice. Omitting a child deletes it: the child sees `snap.IsDeleted`, cleans up what it owns and is removed. Including it with `Enabled=false` keeps it resident in Stopped.
 
 > **Note:** children are disabled by default. `Enabled` is a plain bool whose zero value is `false`, so a spec that never sets it produces a child that spawns but stays in Stopped — with no validation error. Set `Enabled` explicitly in every spec, or build specs via `config.NewChildSpec`, which requires it as a parameter.
 
@@ -498,7 +498,7 @@ Available via `snapshot.Observed.Metrics.Framework`:
 The supervisor handles stale observations:
 1. Data older than 10s → FSM paused with clear logging
 2. Data older than 20s → collector restarted with exponential backoff
-3. Max 3 restart attempts → graceful shutdown requested
+3. Max 3 restart attempts → the worker is reset (recreated with a new collector)
 4. Circuit breaker state → observable via Prometheus
 
 ## Testing

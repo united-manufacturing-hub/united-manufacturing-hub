@@ -137,6 +137,8 @@ func (s *StoppedState) Next(snapAny any) fsmv2.NextResult[any, any] {
 func (s *StoppedState) String() string { return helpers.DeriveStateName(s) }
 ```
 
+`snap.IsShutdownRequested` is true for every stop: umh-core exits, FSMv2 resets the worker, its parent stops, or it is deleted. `snap.IsDeleted` is true only when the parent no longer lists the worker. Delete what the worker owns, such as a service or files, only when `snap.IsDeleted` is true. On any other stop, leave it for the worker's next instance.
+
 ### 3. Convert callbacks to State.Next() methods
 
 **FSMv1 callback:**
