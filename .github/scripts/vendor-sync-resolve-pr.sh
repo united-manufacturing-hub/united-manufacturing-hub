@@ -18,8 +18,8 @@
 #
 # Fails if the pull request's head is in a fork. The job's `if` lets every
 # workflow_dispatch through, so only this stops a run on a fork's pull request.
-# It would run the fork's Makefile in a job that holds both tokens, and push to
-# this repository, not the fork.
+# It would regenerate the fork's vendor tree with the Management Console read
+# token, and push the result to this repository, not the fork.
 #
 # Env:  NUMBER             number of the pull request (required)
 #       GITHUB_REPOSITORY  owner/name of this repository (required)

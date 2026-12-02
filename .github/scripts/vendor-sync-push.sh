@@ -13,48 +13,80 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Commits the regenerated go.mod, go.sum and vendor tree of the umh-core
-# directory it runs in, and pushes the commit to $HEAD_REF. Does nothing if
-# none of them changed.
+# Applies $PATCH, written by vendor-sync-diff.sh, to the umh-core directory it
+# runs in, commits it and pushes the commit to $HEAD_REF.
 #
-# Env:  HEAD_REF           branch to push to (required)
+# The patch comes from a job that ran the pull request's Makefile, so this
+# refuses it if it changes anything but the regenerated files or adds a
+# ManagementConsole path.
+#
+# Env:  PATCH              patch to apply (required)
+#       HEAD_REF           branch to push to (required)
 #       PUSH_TOKEN         token that can push to this repository (required)
 #       BOT_NAME           commit author name (required)
 #       BOT_EMAIL          commit author email (required)
 #       GITHUB_REPOSITORY  owner/name of this repository (required)
 #
-# Runnable locally, from umh-core/:
-#   HEAD_REF=<branch> PUSH_TOKEN=<token> BOT_NAME=<name> BOT_EMAIL=<email> \
-#     GITHUB_REPOSITORY=<owner/name> ../.github/scripts/vendor-sync-push.sh
+# Runnable locally, from umh-core/, after vendor-sync-diff.sh:
+#   PATCH=/tmp/vendor-sync.patch HEAD_REF=<branch> PUSH_TOKEN=<token> \
+#     BOT_NAME=<name> BOT_EMAIL=<email> GITHUB_REPOSITORY=<owner/name> \
+#     ../.github/scripts/vendor-sync-push.sh
 
 set -euo pipefail
 
+: "${PATCH:?PATCH is required}"
 : "${HEAD_REF:?HEAD_REF is required}"
 : "${PUSH_TOKEN:?PUSH_TOKEN is required}"
 : "${BOT_NAME:?BOT_NAME is required}"
 : "${BOT_EMAIL:?BOT_EMAIL is required}"
 : "${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is required}"
 
-paths=(go.mod go.sum go.work go.work.sum vendor/ fsmv2/go.mod fsmv2/go.sum)
+# shellcheck source=SCRIPTDIR/vendor-sync-lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/vendor-sync-lib.sh"
 
-git add -- "${paths[@]}"
-
-# vendor-sync-check-mc-absent.sh checks the working tree; this checks what is
-# staged.
-if staged="$(git diff --cached --name-only | grep -i 'ManagementConsole')"; then
-  echo "::error::a ManagementConsole path is staged; refusing to commit" >&2
-  printf '%s\n' "$staged" >&2
+# git commit commits the whole index, so anything staged before would go in.
+if ! git diff --cached --quiet; then
+  echo "::error::the index already has staged changes; refusing to commit them" >&2
+  git diff --cached --name-only >&2
   exit 1
 fi
 
-# Checks the index, not the working tree, so that new vendor files count too.
-if git diff --cached --quiet; then
+if [ ! -s "$PATCH" ]; then
   echo "Vendor tree already consistent - nothing to push."
   exit 0
 fi
 
-# After checkout, only this step has the push token in its environment, so
-# `make vet` does not. Mask the base64 form too: it works as a credential.
+# From the root, so that a patch that changes files outside umh-core/ applies
+# and is refused below, instead of being skipped in silence.
+patch="$(realpath "$PATCH")"
+git -C "$(git rev-parse --show-toplevel)" apply --index --binary "$patch"
+
+# Compared by name, not with pathspecs: the pathspec go.mod also matches
+# go.mod/x.go.
+prefix="$(git rev-parse --show-prefix)"
+regenerated() {
+  local p
+  for p in "${VENDOR_SYNC_PATHS[@]}"; do
+    case "$p" in
+      */) [[ "$1" == "${prefix}${p}"* ]] && return 0 ;;
+      *) [[ "$1" == "${prefix}${p}" ]] && return 0 ;;
+    esac
+  done
+  return 1
+}
+names="$(git diff --cached --name-only)"
+outside=""
+while IFS= read -r f; do
+  regenerated "$f" || outside+="${f}"$'\n'
+done <<< "$names"
+if [ -n "$outside" ]; then
+  echo "::error::the patch changes files that are not regenerated; refusing to commit" >&2
+  printf '%s' "$outside" >&2
+  exit 1
+fi
+vendor_sync_refuse_staged_mc
+
+# Mask the base64 form too: it works as a credential.
 auth="$(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 | tr -d '\n')"
 echo "::add-mask::${auth}"
 export GIT_CONFIG_COUNT=1

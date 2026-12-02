@@ -18,8 +18,8 @@
 #
 # The Management Console source must never be committed to this public
 # repository. vendor-sync-regenerate.sh deletes it, this checks the working
-# tree, and vendor-sync-push.sh checks what is staged. Do not weaken any of
-# the three.
+# tree, and vendor-sync-diff.sh and vendor-sync-push.sh check what is staged.
+# Do not weaken any of them.
 #
 # Runnable locally:
 #   .github/scripts/vendor-sync-check-mc-absent.sh

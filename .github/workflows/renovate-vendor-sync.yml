@@ -39,7 +39,9 @@ on:
         type: string
 
 jobs:
-  regenerate-vendor:
+  # Gets no token that can push. Hands `push` a patch, which `push` checks
+  # again, and the pull request's head branch and commit.
+  regenerate:
     name: Regenerate vendor tree
     # Renovate adds its labels right after opening a pull request. Only the
     # test label runs the job, so Renovate's labels don't run it a second time.
@@ -51,27 +53,22 @@ jobs:
        github.event.label.name == 'vendor-sync-test')
     runs-on: depot-ubuntu-24.04
     timeout-minutes: 30
-    permissions: {}
+    permissions:
+      contents: read
+      pull-requests: read
     # On the job, not the workflow. At workflow level, a run whose `if` skips
     # the job would still queue in the group, and a newly queued run cancels a
     # pending one, so it could cancel a pending job that does the work.
     concurrency:
-      group: renovate-vendor-sync-${{ github.event.pull_request.number || inputs.pr }}
+      group: renovate-vendor-sync-regenerate-${{ github.event.pull_request.number || inputs.pr }}
       cancel-in-progress: false
+    outputs:
+      ref: ${{ steps.target.outputs.ref }}
+      sha: ${{ steps.target.outputs.sha }}
+      changed: ${{ steps.diff.outputs.changed }}
     env:
       SCRIPTS: ${{ github.workspace }}/.ci-tooling/.github/scripts
     steps:
-      # Not github.token: its pushes start no workflow runs, so the pull
-      # request's required checks would never run on the pushed commit.
-      - name: Generate a push token for this repository
-        id: push-token
-        uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3
-        with:
-          app-id: ${{ secrets.RELEASE_APP_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-          permission-contents: write
-          permission-pull-requests: read
-
       # The push app cannot read the ManagementConsole repository; this app can.
       - name: Generate a read token for the Management Console module
         id: mc-token
@@ -90,7 +87,6 @@ jobs:
         with:
           ref: ${{ github.workflow_sha }}
           path: .ci-tooling
-          token: ${{ steps.push-token.outputs.token }}
           filter: blob:none
           sparse-checkout: .github/scripts
           persist-credentials: false
@@ -98,16 +94,9 @@ jobs:
       - name: Resolve the pull request's head
         id: target
         env:
-          GH_TOKEN: ${{ steps.push-token.outputs.token }}
+          GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
         run: '"${SCRIPTS}/vendor-sync-resolve-pr.sh"'
-
-      - name: Resolve the bot identity
-        id: bot
-        env:
-          GH_TOKEN: ${{ steps.push-token.outputs.token }}
-          SLUG: ${{ steps.push-token.outputs.app-slug }}
-        run: '"${SCRIPTS}/vendor-sync-bot-identity.sh"'
 
       # Into pr/, because a checkout into the workspace root would delete
       # .ci-tooling/.
@@ -116,9 +105,6 @@ jobs:
         with:
           ref: ${{ steps.target.outputs.sha }}
           path: pr
-          token: ${{ steps.push-token.outputs.token }}
-          # `make vet` runs the pull request's own Makefile, so the push token
-          # must not stay in .git/config. The push step supplies it itself.
           persist-credentials: false
 
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
@@ -134,22 +120,93 @@ jobs:
           MC_READ_TOKEN: ${{ steps.mc-token.outputs.token }}
         run: '"${SCRIPTS}/vendor-sync-regenerate.sh"'
 
+      # Before the upload: anyone can download the artifact.
       - name: Refuse to continue if the Management Console source survived
         working-directory: ./pr
         run: '"${SCRIPTS}/vendor-sync-check-mc-absent.sh"'
 
-      # Passes without the Management Console source: only
-      # cmd/managementconsole_module.go imports it, behind the
-      # `managementconsole` build tag.
-      - name: Check that the regenerated tree compiles
-        working-directory: ./pr/umh-core
-        run: make vet
-
-      - name: Commit and push if anything changed
+      - name: Write the regenerated files as a patch
+        id: diff
         working-directory: ./pr/umh-core
         env:
-          HEAD_REF: ${{ steps.target.outputs.ref }}
+          PATCH: ${{ runner.temp }}/vendor-sync.patch
+        run: '"${SCRIPTS}/vendor-sync-diff.sh"'
+
+      - name: Upload the patch
+        if: steps.diff.outputs.changed == 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: vendor-sync-patch
+          path: ${{ runner.temp }}/vendor-sync.patch
+          if-no-files-found: error
+          retention-days: 1
+
+  # Holds the push token. Neither job runs code from the pull request, such as
+  # its Makefile: that would see the Management Console source in the module
+  # cache, or could replace the patch. The pull request's own checks run
+  # `make vet` on the pushed commit.
+  push:
+    name: Push the regenerated vendor tree
+    needs: regenerate
+    if: needs.regenerate.outputs.changed == 'true'
+    runs-on: depot-ubuntu-24.04
+    timeout-minutes: 10
+    permissions: {}
+    concurrency:
+      group: renovate-vendor-sync-push-${{ github.event.pull_request.number || inputs.pr }}
+      cancel-in-progress: false
+    env:
+      SCRIPTS: ${{ github.workspace }}/.ci-tooling/.github/scripts
+    steps:
+      # Not github.token: its pushes start no workflow runs, so the pull
+      # request's required checks would never run on the pushed commit.
+      - name: Generate a push token for this repository
+        id: push-token
+        uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3
+        with:
+          app-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+
+      - name: Checkout the vendor-sync scripts
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .ci-tooling
+          token: ${{ steps.push-token.outputs.token }}
+          filter: blob:none
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Resolve the bot identity
+        id: bot
+        env:
+          GH_TOKEN: ${{ steps.push-token.outputs.token }}
+          SLUG: ${{ steps.push-token.outputs.app-slug }}
+        run: '"${SCRIPTS}/vendor-sync-bot-identity.sh"'
+
+      - name: Checkout the pull request head
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: ${{ needs.regenerate.outputs.sha }}
+          path: pr
+          token: ${{ steps.push-token.outputs.token }}
+          # The push step supplies the token itself.
+          persist-credentials: false
+
+      - name: Download the patch
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: vendor-sync-patch
+          path: ${{ runner.temp }}/patch
+
+      - name: Apply the patch, commit and push
+        working-directory: ./pr/umh-core
+        env:
+          PATCH: ${{ runner.temp }}/patch/vendor-sync.patch
+          HEAD_REF: ${{ needs.regenerate.outputs.ref }}
           PUSH_TOKEN: ${{ steps.push-token.outputs.token }}
           BOT_NAME: ${{ steps.bot.outputs.name }}
           BOT_EMAIL: ${{ steps.bot.outputs.email }}
         run: '"${SCRIPTS}/vendor-sync-push.sh"'
+

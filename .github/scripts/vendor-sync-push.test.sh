@@ -13,8 +13,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Tests for vendor-sync-push.sh. Each case clones a throwaway repository that
-# stands in for origin, changes the clone and runs the script in its umh-core/.
+# Tests for vendor-sync-push.sh. Each case writes a patch, clones a throwaway
+# repository that stands in for origin and runs the script in the clone's
+# umh-core/.
 #
 # Runnable locally:
 #   .github/scripts/vendor-sync-push.test.sh
@@ -55,9 +56,19 @@ new_clone() {
   cd "$dir/umh-core"
 }
 
+# Writes the staged changes of a scratch clone, made by the commands in $1, to
+# $ROOT/patch, as vendor-sync-diff.sh does. Takes any change, so a test can
+# write a patch that vendor-sync-diff.sh would not.
+make_patch() {
+  local dir
+  dir="$(mktemp -d "$ROOT/scratch.XXXXXX")"
+  git clone -q -b renovate/all-deps "$ROOT/origin.git" "$dir"
+  (cd "$dir/umh-core" && eval "$1" && git add -A -f . .. && git diff --cached --binary > "$ROOT/patch")
+}
+
 run() {
   local rc=0
-  HEAD_REF=renovate/all-deps PUSH_TOKEN=secret \
+  PATCH="$ROOT/patch" HEAD_REF=renovate/all-deps PUSH_TOKEN=secret \
     BOT_NAME='umh-release-bot[bot]' BOT_EMAIL='1+umh-release-bot[bot]@users.noreply.github.com' \
     GITHUB_REPOSITORY=owner/repo "$SCRIPT" > "$ROOT/stdout" 2>&1 || rc=$?
   echo "$rc"
@@ -79,23 +90,24 @@ check() {
 
 START="$(origin_head)"
 
+: > "$ROOT/patch"
 new_clone
-check "no changes push nothing" "0 $START" "$(run) $(origin_head)"
-check "no changes say so" "1" "$(grep -c 'nothing to push' "$ROOT/stdout")"
+check "an empty patch pushes nothing" "0 $START" "$(run) $(origin_head)"
+check "an empty patch says so" "1" "$(grep -c 'nothing to push' "$ROOT/stdout")"
 
+make_patch 'echo new > go.sum'
+new_clone
+echo changed > go.mod
+git add go.mod
+check "a change staged before the script runs is refused, even to a regenerated file" "1 $START" "$(run) $(origin_head)"
+check "the refusal names the staged file" "1" "$(grep -c '^umh-core/go.mod$' "$ROOT/stdout")"
+
+make_patch 'echo new > go.sum; mkdir -p vendor/example.com/dep; echo "package dep" > vendor/example.com/dep/d.go'
 new_clone
 echo changed > main.go
-check "a change outside the regenerated files pushes nothing" "0 $START" "$(run) $(origin_head)"
-
-new_clone
-echo new > go.sum
-mkdir -p vendor/example.com/dep "$MC/cryptolib"
-echo "package dep" > vendor/example.com/dep/d.go
-echo "package cryptolib" > "$MC/cryptolib/c.go"
-echo changed > main.go
-check "regenerated files are pushed" "0" "$(run)"
+check "the patch is pushed" "0" "$(run)"
 check "the pushed commit is on top of the branch" "$START" "$(git --git-dir="$ROOT/origin.git" rev-parse renovate/all-deps^)"
-check "the pushed commit has only the regenerated files" \
+check "the pushed commit has only the patch's files, new vendor files included" \
   "umh-core/go.sum|umh-core/vendor/example.com/dep/d.go" \
   "$(git --git-dir="$ROOT/origin.git" diff --name-only renovate/all-deps^ renovate/all-deps | paste -sd '|')"
 check "the pushed commit's author and committer are the bot" \
@@ -105,26 +117,29 @@ check "the base64 form of the token is masked" "::add-mask::$(printf 'x-access-t
   "$(grep '::add-mask::' "$ROOT/stdout")"
 
 START="$(origin_head)"
+make_patch 'echo new > go.sum; echo evil > main.go'
 new_clone
-mkdir -p vendor/example.com/new
-echo "package new" > vendor/example.com/new/n.go
-check "a new vendor file alone is pushed" "0 umh-core/vendor/example.com/new/n.go" \
-  "$(run) $(git --git-dir="$ROOT/origin.git" diff --name-only "$START" renovate/all-deps)"
-
-START="$(origin_head)"
-new_clone
-echo "" > .gitignore
-mkdir -p "$MC/cryptolib"
-echo "package cryptolib" > "$MC/cryptolib/c.go"
-echo newer > go.sum
-check "a staged Management Console path is refused and nothing is pushed" "1 $START" "$(run) $(origin_head)"
-check "the refusal names the staged path" "1" "$(grep -c "^umh-core/${MC}/cryptolib/c.go$" "$ROOT/stdout")"
+check "a patch that changes a file in umh-core/ that is not regenerated is refused" "1 $START" "$(run) $(origin_head)"
+check "the refusal names the file" "1" "$(grep -c '^umh-core/main.go$' "$ROOT/stdout")"
 check "nothing is committed" "$START" "$(git rev-parse HEAD)"
 
+make_patch 'echo new > go.sum; mkdir -p ../.github/scripts; echo evil > ../.github/scripts/x.sh'
 new_clone
-echo "" > .gitignore
-mkdir -p vendor/github.com/united-manufacturing-hub/managementconsole
-echo x > vendor/github.com/united-manufacturing-hub/managementconsole/x.go
-check "the staged check ignores case" "1 $START" "$(run) $(origin_head)"
+check "a patch that changes a file outside umh-core/ is refused" "1 $START" "$(run) $(origin_head)"
+check "the refusal names the file" "1" "$(grep -c '^.github/scripts/x.sh$' "$ROOT/stdout")"
+
+make_patch 'rm go.mod; mkdir go.mod; echo evil > go.mod/x.go'
+new_clone
+check "a patch that puts a file under a directory named like a regenerated file is refused" "1 $START" "$(run) $(origin_head)"
+check "the refusal names the file" "1" "$(grep -c '^umh-core/go.mod/x.go$' "$ROOT/stdout")"
+
+make_patch "echo new > go.sum; mkdir -p $MC/cryptolib; echo 'package cryptolib' > $MC/cryptolib/c.go"
+new_clone
+check "a patch that adds a Management Console path is refused" "1 $START" "$(run) $(origin_head)"
+check "the refusal names the path" "1" "$(grep -c "^umh-core/${MC}/cryptolib/c.go$" "$ROOT/stdout")"
+
+make_patch 'mkdir -p vendor/github.com/united-manufacturing-hub/managementconsole; echo x > vendor/github.com/united-manufacturing-hub/managementconsole/x.go'
+new_clone
+check "the Management Console check ignores case" "1 $START" "$(run) $(origin_head)"
 
 exit "$FAILED"

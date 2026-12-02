@@ -48,4 +48,5 @@ jobs:
           .github/scripts/vendor-sync-bot-identity.test.sh
           .github/scripts/vendor-sync-regenerate.test.sh
           .github/scripts/vendor-sync-check-mc-absent.test.sh
+          .github/scripts/vendor-sync-diff.test.sh
           .github/scripts/vendor-sync-push.test.sh
