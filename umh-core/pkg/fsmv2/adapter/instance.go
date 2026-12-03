@@ -144,12 +144,12 @@ func newAdaptedInstance[TConfig, TStatus any](
 	}
 }
 
-// staleAfterFor returns 3 × the worker type's registered observation interval,
-// falling back to unregisteredStaleFallback when the type has no registered
-// interval.
+// staleAfterFor returns fsmv2.MaxObservationAge of the worker type's registered
+// observation interval, falling back to unregisteredStaleFallback when the type
+// has no registered interval.
 func staleAfterFor(workerType string) time.Duration {
 	if interval, ok := fsmv2.ObservationIntervalFor(workerType); ok {
-		return 3 * interval
+		return fsmv2.MaxObservationAge(interval)
 	}
 
 	return unregisteredStaleFallback
