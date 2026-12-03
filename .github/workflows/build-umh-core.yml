@@ -164,16 +164,9 @@ jobs:
           fi
 
       # Runs visibly, so a download failure shows its real error; the build below hides its output.
-      # Retries like .github/actions/download-image-binaries, which the test jobs use.
-      # That action is inlined here because a release build checks out inputs.ref,
-      # an older commit that may not contain the action yet.
       - name: Download image binaries
-        uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4
-        with:
-          timeout_minutes: 10
-          max_attempts: 3
-          retry_wait_seconds: 10
-          command: make -C umh-core download-docker-binaries
+        working-directory: ./umh-core
+        run: make download-docker-binaries
 
       # The official image includes a private module.
       # Its build output is hidden, because it can name private files.

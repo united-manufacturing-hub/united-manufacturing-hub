@@ -26,7 +26,6 @@ code:
   - ".github/workflows/build-umh-core.yml"
   - ".github/workflows/test-umh-core.yml"
   - ".github/workflows/go-analysis.yml"
-  - ".github/actions/download-image-binaries/**"
   - ".github/path-filters.yml"
 changelog:
   - "umh-core/CHANGELOG.md"

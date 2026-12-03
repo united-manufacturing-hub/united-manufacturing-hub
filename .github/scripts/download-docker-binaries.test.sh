@@ -14,7 +14,7 @@
 # limitations under the License.
 
 # Tests for `make download-docker-binaries` in umh-core/Makefile.
-# Runs the real target in a throwaway directory, with stub wget and docker
+# Runs the real target in a throwaway directory, with stub curl and docker
 # commands on PATH, so no network or Docker daemon is needed.
 #
 # Runnable locally:
@@ -29,30 +29,28 @@ FAILED=0
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-# The stub wget fails, like wget does, for a URL that contains $WGET_FAIL:
-# it leaves an empty output file and exits 8 (server error response).
-# With $WGET_FAIL_TIMES set, it fails only the first that many requests for that URL.
-# For a URL that contains $WGET_EMPTY, it exits 0 and leaves an empty file.
+# The stub curl fails, like `curl -f` does, for a URL that contains $CURL_FAIL:
+# it writes no output file and exits 22 (HTTP error). The real curl retries first.
+# For a URL that contains $CURL_EMPTY, it exits 0 and leaves an empty file.
 mkdir "$TMP/bin"
-cat >"$TMP/bin/wget" <<'STUB'
+cat >"$TMP/bin/curl" <<'STUB'
 #!/usr/bin/env bash
 out="" url=""
 while [ $# -gt 0 ]; do
   case "$1" in
-    -O) out="$2"; shift 2 ;;
+    -o) out="$2"; shift 2 ;;
+    --connect-timeout | --max-time | --retry | --retry-delay | --retry-max-time) shift 2 ;;
     -*) shift ;;
     *) url="$1"; shift ;;
   esac
 done
 echo "$url" >>"$STUB_LOG"
-: >"$out"
-if [ -n "${WGET_FAIL:-}" ] && [[ "$url" == *"$WGET_FAIL"* ]] \
-  && { [ -z "${WGET_FAIL_TIMES:-}" ] || [ "$(grep -cF "$WGET_FAIL" "$STUB_LOG")" -le "$WGET_FAIL_TIMES" ]; }; then
-  echo "$url:" >&2
-  echo "2026-12-01 10:44:32 ERROR 618: jwt:expired." >&2
-  exit 8
+if [ -n "${CURL_FAIL:-}" ] && [[ "$url" == *"$CURL_FAIL"* ]]; then
+  echo "curl: (22) The requested URL returned error: 618" >&2
+  exit 22
 fi
-if [ -n "${WGET_EMPTY:-}" ] && [[ "$url" == *"$WGET_EMPTY"* ]]; then
+: >"$out"
+if [ -n "${CURL_EMPTY:-}" ] && [[ "$url" == *"$CURL_EMPTY"* ]]; then
   exit 0
 fi
 echo "archive" >"$out"
@@ -98,7 +96,7 @@ case "$1" in
     ;;
 esac
 STUB
-chmod +x "$TMP/bin/wget" "$TMP/bin/docker"
+chmod +x "$TMP/bin/curl" "$TMP/bin/docker"
 
 check() {
   local name="$1" want="$2" got="$3"
@@ -137,10 +135,9 @@ fresh() {
 }
 
 # Runs the target and sets OUT (stdout and stderr, as the integration tests print it) and CODE.
-# S6_DOWNLOAD_RETRY_SECONDS=0 skips the wait between download retries.
 run_target() {
   CODE=0
-  OUT="$(cd "$WORK" && PATH="$TMP/bin:$PATH" make -s -f "$MAKEFILE" SRC_ROOT="$WORK" VERSION=test TARGETARCH=amd64 S6_DOWNLOAD_RETRY_SECONDS=0 \
+  OUT="$(cd "$WORK" && PATH="$TMP/bin:$PATH" make -s -f "$MAKEFILE" SRC_ROOT="$WORK" VERSION=test TARGETARCH=amd64 \
     download-docker-binaries 2>&1)" || CODE=$?
 }
 
@@ -156,50 +153,25 @@ s6_downloads() {
 # A failed download stops the target and names the file, wherever it is in the list.
 for arch in noarch x86_64 aarch64; do
   fresh
-  WGET_FAIL="s6-overlay-$arch.tar.xz" run_target
+  CURL_FAIL="s6-overlay-$arch.tar.xz" run_target
   check "a failed $arch download fails the target" "2" "$CODE"
   contains "a failed $arch download names the file" "Failed to download s6-overlay-$arch.tar.xz" "$OUT"
-  contains "a failed $arch download shows the HTTP error" "618: jwt:expired" "$OUT"
+  contains "a failed $arch download shows the HTTP error" "returned error: 618" "$OUT"
   check "a failed $arch download leaves no version marker" "absent" "$(marker s6-overlay)"
   check "a failed $arch download stops before Benthos" "0" "$(grep -c '^docker' "$STUB_LOG" || true)"
 done
 
-# A failed download is requested again from github.com, up to S6_DOWNLOAD_ATTEMPTS times.
-S6_ATTEMPTS="$(sed -n 's/^S6_DOWNLOAD_ATTEMPTS ?= //p' "$MAKEFILE")"
-fresh
-WGET_FAIL="s6-overlay-x86_64.tar.xz" run_target
-check "a download that always fails is tried S6_DOWNLOAD_ATTEMPTS times" "$S6_ATTEMPTS" \
-  "$(grep -c '^https://github.com/.*/s6-overlay-x86_64.tar.xz$' "$STUB_LOG" || true)"
-check "a download that always fails fails the target" "2" "$CODE"
-contains "a download that always fails names the attempts" "after $S6_ATTEMPTS attempts" "$OUT"
-check "a download that always fails removes the other archives" "" "$(ls "$S6"/*.tar.xz 2>/dev/null || true)"
-
-# A broken S6_DOWNLOAD_ATTEMPTS value gives up instead of retrying forever.
-fresh
-CODE=0
-OUT="$(cd "$WORK" && WGET_FAIL="s6-overlay-x86_64.tar.xz" PATH="$TMP/bin:$PATH" \
-  timeout 30 make -s -f "$MAKEFILE" S6_DOWNLOAD_RETRY_SECONDS=0 S6_DOWNLOAD_ATTEMPTS= download-docker-binaries 2>&1)" || CODE=$?
-check "an empty S6_DOWNLOAD_ATTEMPTS fails the target instead of looping" "2" "$CODE"
-
-fresh
-WGET_FAIL="s6-overlay-x86_64.tar.xz" WGET_FAIL_TIMES=2 run_target
-check "a download that fails twice and then succeeds passes the target" "0" "$CODE"
-contains "a retried download says it retries" "Download of s6-overlay-x86_64.tar.xz failed (attempt 2 of $S6_ATTEMPTS)" "$OUT"
-check "a download that fails twice is requested three times" "3" "$(grep -c 's6-overlay-x86_64.tar.xz$' "$STUB_LOG" || true)"
-check "a retried download fills the archive" "archive" "$(cat "$S6/s6-overlay-x86_64.tar.xz" 2>/dev/null || true)"
-check "a retried download writes the version marker" "present" "$(marker s6-overlay)"
-
 # A download that succeeds but leaves an empty file also fails the target.
 fresh
-WGET_EMPTY="s6-overlay-x86_64.tar.xz" run_target
+CURL_EMPTY="s6-overlay-x86_64.tar.xz" run_target
 check "an empty download fails the target" "2" "$CODE"
 contains "an empty download names the file" "s6-overlay-x86_64.tar.xz" "$OUT"
 check "an empty download leaves no version marker" "absent" "$(marker s6-overlay)"
 
-# CI retries the target when it fails, so a failed run must not leave a cache that
-# breaks the next one. Each case fails once, then runs again with a healthy source.
+# A failed run must not leave a cache that breaks the next run.
+# Each case fails once, then runs again with a healthy source.
 fresh
-WGET_FAIL="s6-overlay-x86_64.tar.xz" run_target
+CURL_FAIL="s6-overlay-x86_64.tar.xz" run_target
 : >"$STUB_LOG"
 run_target
 check "a re-run after a failed s6-overlay download succeeds" "0" "$CODE"
