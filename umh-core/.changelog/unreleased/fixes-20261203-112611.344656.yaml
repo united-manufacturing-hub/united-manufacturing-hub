@@ -1,0 +1,6 @@
+kind: fixes
+body: |-
+    The container image is now based on Red Hat UBI 10 minimal instead of Alpine 3.24, because Alpine has no fixed coreutils package. It ships coreutils 9.5-14.el10_3, which fixes CVE-2026-56391 and CVE-2026-56392. umh-core does not run the affected `uniq` and `unexpand` options. If you run commands inside the container: BusyBox is gone, so use `curl` instead of `wget`, and `apk` is not available. Tools such as `ps` and `ping` are no longer in the image.
+
+      Update to reduce your attack surface.
+time: 2026-12-03T11:26:11.344656194Z

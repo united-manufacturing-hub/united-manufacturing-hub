@@ -26,8 +26,11 @@ COPY .docker-cache/redpanda/arm64/ /redpanda/arm64/
 
 
 # --- Downloader Stage (using cached files) ---
+# Unpacks s6-overlay, benthos and redpanda into /rootfs, which the runner copies
+# onto its own root. Nothing else from this stage reaches the final image.
 FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS downloader
-RUN apk add --no-cache bash curl jq tzdata ca-certificates xz bc
+RUN apk add --no-cache xz
+RUN mkdir -p /rootfs/usr/local/bin /rootfs/opt
 
 ARG S6_OVERLAY_VERSION=MUST_BE_SET_BY_MAKEFILE
 ARG BENTHOS_UMH_VERSION=MUST_BE_SET_BY_MAKEFILE
@@ -39,14 +42,14 @@ ARG TARGETARCH
 COPY --from=cache /s6-overlay/s6-overlay-noarch.tar.xz /tmp/
 
 # s6-overlay noarch
-RUN tar -C / -Jxpf /tmp/s6-overlay-noarch.tar.xz && rm /tmp/s6-overlay-noarch.tar.xz
+RUN tar -C /rootfs -Jxpf /tmp/s6-overlay-noarch.tar.xz && rm /tmp/s6-overlay-noarch.tar.xz
 
 # s6-overlay arch-specific
 COPY --from=cache /s6-overlay/s6-overlay-aarch64.tar.xz /s6-overlay/s6-overlay-aarch64.tar.xz
 COPY --from=cache /s6-overlay/s6-overlay-x86_64.tar.xz /s6-overlay/s6-overlay-x86_64.tar.xz
 RUN S6_ARCH=$([ "${TARGETARCH}" = "arm64" ] && echo "aarch64" || echo "x86_64") && \
     cp /s6-overlay/s6-overlay-${S6_ARCH}.tar.xz /tmp/ && \
-    tar -C / -Jxpf /tmp/s6-overlay-${S6_ARCH}.tar.xz && rm /tmp/s6-overlay-${S6_ARCH}.tar.xz
+    tar -C /rootfs -Jxpf /tmp/s6-overlay-${S6_ARCH}.tar.xz && rm /tmp/s6-overlay-${S6_ARCH}.tar.xz
 
 # Note: syslogd overlay is NOT installed because it requires root privileges
 # (creates /var/log/syslogd, drops privileges via s6-applyuidgid). umh-core
@@ -60,18 +63,21 @@ RUN case "${TARGETARCH}" in \
     "arm64") BENTHOS_ARCH="arm64" ;; \
     *) echo "Unsupported architecture: ${TARGETARCH}" && exit 1 ;; \
     esac && \
-    cp /benthos/benthos-linux-${BENTHOS_ARCH} /usr/local/bin/benthos && \
-    chmod +x /usr/local/bin/benthos
+    cp /benthos/benthos-linux-${BENTHOS_ARCH} /rootfs/usr/local/bin/benthos && \
+    chmod +x /rootfs/usr/local/bin/benthos
 
 # Redpanda installation
-COPY --from=cache /redpanda/${TARGETARCH}/ /opt/
-RUN chmod +x /opt/redpanda/bin/redpanda
+COPY --from=cache /redpanda/${TARGETARCH}/ /rootfs/opt/
+RUN chmod +x /rootfs/opt/redpanda/bin/redpanda
 
 # Cleanup all the files we don't need
 RUN rm -rf /s6-overlay /benthos /redpanda
 
-FROM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build-base
-RUN apk add --no-cache gcc musl-dev
+# Debian, not Alpine: the debug (-race) and pprof builds use cgo, and the
+# binary they produce must run on the glibc of the UBI runner. Bookworm's glibc
+# (2.36) is older than UBI 10's (2.39), so the binary finds every symbol it needs.
+# The image ships gcc, the C library headers and git.
+FROM golang:1.27.4-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34 AS build-base
 WORKDIR /go/src/github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core
 # Copy dependency manifests first — only invalidated when deps change
 COPY ./go.mod ./go.sum ./go.work ./go.work.sum ./
@@ -89,7 +95,6 @@ FROM build-base AS managementconsole-false
 # comes in as the build secret github_token and is sent only as an HTTP header
 # inside this step, so it reaches no layer and no log.
 FROM build-base AS managementconsole-true
-RUN apk add --no-cache git
 RUN --mount=type=secret,id=github_token,required=true \
     set -eu; \
     auth="$(printf 'x-access-token:%s' "$(cat /run/secrets/github_token)" | base64 | tr -d '\n')"; \
@@ -128,6 +133,12 @@ ARG REDPANDA_VERSION=MUST_BE_SET_BY_MAKEFILE
 ARG APP_VERSION=MUST_BE_SET_BY_MAKEFILE
 ARG DEBUG=false
 ARG PPROF=false
+ARG DLV_VERSION=MUST_BE_SET_BY_MAKEFILE
+# Delve is a debugger for Go (https://github.com/go-delve/delve/), used for
+# remote debugging of the debug image. Built static, so it runs on the runner.
+RUN if [ "$DEBUG" = "true" ]; then \
+    cd /tmp && CGO_ENABLED=0 GOBIN=/go/bin go install github.com/go-delve/delve/cmd/dlv@${DLV_VERSION}; \
+    fi
 # Copy source code — most frequently changing layer
 COPY ./cmd ./cmd
 COPY ./pkg ./pkg
@@ -174,39 +185,49 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
     fi
 
 # --- Final Stage ---
-FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS runner
-# Copy everything from the downloader stage
-COPY --from=downloader / /
+# Red Hat UBI 10 minimal, not Alpine: Alpine 3.24 ships coreutils 9.11, which
+# has CVE-2026-56391 and CVE-2026-56392, and has no fixed package. Red Hat
+# fixed both (RHSA-2026:67886).
+FROM registry.access.redhat.com/ubi10/ubi-minimal:10.3@sha256:aebb7daff686a9f738ef94f0727a933de3280ecece334b0c235bbeffe8824332 AS runner
 
-# Copy built application
-COPY --from=build /go/bin/umh-core /usr/local/bin/umh-core
+# Tools the runtime calls, beyond what the base image ships (bash, curl,
+# coreutils-single, findutils):
+#   gzip and xxd         the benthos and redpanda monitor scripts
+#   util-linux-core      flock, for the S6 supervisor lock check
+#   tzdata               time zones for a TZ the user sets
+#   vim-minimal          vi, for editing /data/config.yaml in the container
+# The upgrade installs the fixes Red Hat released after the base image.
+RUN microdnf -y upgrade --refresh --nodocs --setopt=install_weak_deps=0 && \
+    microdnf -y install --nodocs --setopt=install_weak_deps=0 \
+    gzip xxd util-linux-core tzdata vim-minimal && \
+    microdnf clean all
 
-# Install coreutils (this allows date resolution beyond seconds)
-RUN apk add --no-cache coreutils
+# coreutils provides date with nanoseconds (date +%s%9N) for the monitor scripts.
+# 9.5-14.el10_3 carries the fixes for CVE-2026-56391 and CVE-2026-56392 that
+# RHSA-2026:67886 ships for RHEL 10.2. The floor fails the build rather than
+# ship an older version.
+RUN evr="$(rpm -q --qf '%{EVR}' coreutils-single)" && \
+    [ "$(rpm --eval "%{lua:print(rpm.vercmp('${evr}', '9.5-14.el10_3'))}")" -ge 0 ] \
+    || { echo "coreutils-single ${evr} is older than 9.5-14.el10_3"; exit 1; }
 
-# Added manually for Aikido findings: the alpine base image ships openssl 3.5.9-r0 and
-# zlib 1.3.2-r1 (CVE-2026-4738). The floors fail the build rather than ship an older version.
-# Must stay after the COPY --from=downloader, which replaces this stage's root.
-RUN apk add --no-cache --upgrade 'libcrypto3>=3.5.9-r1' 'libssl3>=3.5.9-r1' 'zlib>=1.4-r0'
+# s6-overlay, benthos and redpanda
+COPY --from=downloader /rootfs/ /
 
-# Create non-root user and set ownership at build-time
-RUN adduser -D -u 1000 -s /bin/sh umhuser && \
+# Copy built application, and dlv in a debug build
+COPY --from=build /go/bin/ /usr/local/bin/
+
+# Create non-root user and set ownership at build-time. The base image has no
+# useradd, so the user is written to /etc/passwd and /etc/group directly.
+RUN ! grep -qE '^[^:]*:[^:]*:1000:' /etc/passwd /etc/group && \
+    echo 'umhuser:x:1000:1000::/home/umhuser:/bin/sh' >> /etc/passwd && \
+    echo 'umhuser:x:1000:' >> /etc/group && \
+    mkdir -p /home/umhuser && chown 1000:1000 /home/umhuser && \
     mkdir -p /data/logs /data/logs/umh-core /data/services /data/benthos /data/redpanda/coredump && \
     chown -R umhuser:umhuser /data
 
 # Set ownership of S6 overlay config for non-root operation
 # Note: /run permissions handled by S6_YES_I_WANT_A_WORLD_WRITABLE_RUN_BECAUSE_KUBERNETES=1
 RUN chown -R umhuser:umhuser /etc/s6-overlay
-
-# Handle DEBUG mode - install Go and Delve when DEBUG=true
-# Delve is a debugger for Go (https://github.com/go-delve/delve/)
-# We can use it for remote debugging of the UMH Core
-ARG DEBUG=false
-ARG DLV_VERSION=MUST_BE_SET_BY_MAKEFILE
-RUN if [ "$DEBUG" = "true" ]; then \
-    apk add --no-cache go && \
-    GOBIN=/usr/local/bin go install github.com/go-delve/delve/cmd/dlv@${DLV_VERSION}; \
-    fi
 
 RUN chmod +x /usr/local/bin/umh-core && \
     ls -la /usr/local/bin/umh-core && \

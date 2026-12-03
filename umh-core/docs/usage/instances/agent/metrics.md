@@ -4,10 +4,10 @@ This page explains how to read the Prometheus metrics that a UMH Core instance s
 
 ## Read the metrics
 
-Every instance serves its metrics on port 8080, at the path `/metrics`, in the Prometheus text format. The endpoint runs inside the container, so you can read it when the Management Console cannot reach the instance. To read the metrics once, run `wget -qO- -Y off http://localhost:8080/metrics` inside the container, the way your [deployment](../../../production/deployment/README.md) runs a command in a container. The `-Y off` keeps `wget` from sending the request through the proxy of the container. With Docker:
+Every instance serves its metrics on port 8080, at the path `/metrics`, in the Prometheus text format. The endpoint runs inside the container, so you can read it when the Management Console cannot reach the instance. To read the metrics once, run `curl -s --noproxy '*' http://localhost:8080/metrics` inside the container, the way your [deployment](../../../production/deployment/README.md) runs a command in a container. The `--noproxy '*'` keeps `curl` from sending the request through the proxy of the container. With Docker:
 
 ```bash
-docker exec <container name> wget -qO- -Y off http://localhost:8080/metrics
+docker exec <container name> curl -s --noproxy '*' http://localhost:8080/metrics
 ```
 
 The install command from the Management Console names the container `umh-core` and does not publish port 8080. For Prometheus to scrape the instance, remove the container and start it again with the same `docker run` command plus `-p <host-ip>:8080:8080`. `docker restart` keeps the old port mappings. The endpoint has no authentication, so give `<host-ip>` an address on a trusted network, for example `127.0.0.1` when Prometheus runs directly on the same host. When Prometheus runs in a container on a Docker bridge network, `127.0.0.1` is that container itself, so give an address of the host that the Prometheus container can reach. Without it, Docker publishes the port on every interface of the host.
