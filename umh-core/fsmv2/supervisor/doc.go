@@ -148,8 +148,10 @@
 //   - Timeout threshold: Data old enough to indicate collector failure
 //
 // The check also runs while a worker stops or is deleted, because cleanup
-// acts on what the observation reports. Only the exit drain in Shutdown()
-// skips it, because Shutdown() stops the collectors first.
+// acts on what the observation reports. Only the exit drain skips it, because
+// Shutdown() stops the collectors first. The exit drain starts when the root
+// supervisor shuts down; a child that its parent shuts down while umh-core
+// runs keeps the check.
 //
 // On timeout:
 //   - Restarts collector with linear backoff
