@@ -28,7 +28,7 @@ If a supported path is not enough for what you need, [tell us](get-help.md) what
 
 A provisional path is a way to use UMH Core that works today and that we have not committed to keep. It may change, and you may have to move your setup to something else. For example, linking two UMH Core instances with Kafka bridges is a provisional path. The supported path is a write flow with `http_client` on one instance and a read flow with `http_server` on the other, as [Redundant Data Collection](production/architecture-patterns/redundant-data-collection.md) shows.
 
-The documentation does not describe provisional paths. If you rely on one, [tell us](get-help.md), so that we know who to warn.
+The documentation describes a provisional path only where no product feature or supported path does the job yet. The page that describes it calls it a provisional path. If you rely on one, [tell us](get-help.md), so that we know who to warn.
 
 ## Forced actions
 
