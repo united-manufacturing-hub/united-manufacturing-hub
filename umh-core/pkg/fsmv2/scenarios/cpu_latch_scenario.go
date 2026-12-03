@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/fsmv2client"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/scenariorunner"
@@ -155,7 +156,7 @@ var CPULatchScenario = scenariorunner.Scenario{
 				return false, "", err
 			}
 
-			if age := time.Since(obs.CollectedAt); age > fsmv2cpu.MaxObservationAge {
+			if age := time.Since(obs.CollectedAt); age > fsmv2.MaxObservationAge(fsmv2cpu.PollInterval) {
 				return false, "", fmt.Errorf("the CPU reading is %s old, not Fresh, while waiting for the re-fire", age)
 			}
 
