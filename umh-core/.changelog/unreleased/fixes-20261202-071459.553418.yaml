@@ -1,0 +1,3 @@
+kind: fixes
+body: 'EtherNet/IP input (ethernetip): when the PLC closed the connection on every read, the input reconnected as fast as the PLC answered, more than ten times per second, opening a new session each time. It now waits one poll interval before it reconnects'
+time: 2026-12-02T07:14:59.553418513Z

@@ -1,0 +1,3 @@
+kind: fixes
+body: 'EtherNet/IP input (ethernetip): when a PLC refused the connection, for example with CIP status 0x01 (connection failure), every retry left one more TCP session open on the PLC, about one per second. Over time this can use up the PLC''s connection slots and block other clients such as HMIs or SCADA. The input now closes its connection to the PLC after each failed attempt'
+time: 2026-12-02T07:14:58.547693351Z
