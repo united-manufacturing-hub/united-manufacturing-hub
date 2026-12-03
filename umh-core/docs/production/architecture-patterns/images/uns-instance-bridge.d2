@@ -1,0 +1,21 @@
+vars: {
+  d2-config: {
+    layout-engine: elk
+  }
+}
+
+direction: right
+
+lower: "Lower site: UMH Core" {
+  uns: "Unified Namespace"
+  sender: "Stand-alone flow\nuns_instance_bridge_sender"
+  uns -> sender: "kafka input"
+}
+
+higher: "Higher site: UMH Core" {
+  receiver: "Stand-alone flow\nuns_instance_bridge_receiver"
+  uns: "Unified Namespace"
+  receiver -> uns: "uns output"
+}
+
+lower.sender -> higher.receiver: "http_client output\nHTTPS POST through nginx\nopened by the lower site"
