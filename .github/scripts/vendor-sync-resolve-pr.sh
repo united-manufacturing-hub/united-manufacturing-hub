@@ -21,8 +21,8 @@
 # its head is in this repository and it targets $BASE_BRANCH. A pull request
 # from a fork would get its vendor tree regenerated with the Management
 # Console read token and pushed to this repository. On a workflow_dispatch,
-# only this checks it. On a pull_request, GitHub gives a fork's run no secrets,
-# and the job's `if` skips it.
+# only this checks it. On a pull_request_target, the job's `if` checks the fork
+# too.
 #
 # Env:  NUMBER             number of the pull request (required)
 #       BASE_BRANCH        branch the pull request must target (required)
