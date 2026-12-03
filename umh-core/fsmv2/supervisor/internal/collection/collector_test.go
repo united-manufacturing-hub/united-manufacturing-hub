@@ -438,6 +438,31 @@ var _ = Describe("Collector", func() {
 
 			collector.Stop(context.Background())
 		})
+
+		It("rejects a Restart call before Start while Start runs (checked by the race detector)", func() {
+			collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
+				Worker:              &supervisor.TestWorker{},
+				Identity:            supervisor.TestIdentity(),
+				WorkerMetrics:       metrics.ClaimWorkerMetrics(supervisor.TestIdentity().HierarchyPath),
+				Store:               supervisor.CreateTestTriangularStore(),
+				Logger:              deps.NewNopFSMLogger(),
+				ObservationInterval: 1 * time.Second,
+				ObservationTimeout:  3 * time.Second,
+			})
+
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+
+			go collector.Restart()
+
+			// No synchronisation with the Restart goroutine: a happens-before edge would hide the race.
+			time.Sleep(50 * time.Millisecond)
+			Expect(collector.Start(ctx)).To(Succeed())
+
+			defer collector.Stop(context.Background())
+
+			Eventually(collector.IsRunning, time.Second).Should(BeTrue())
+		})
 	})
 
 	Context("when context is cancelled during collection", func() {
