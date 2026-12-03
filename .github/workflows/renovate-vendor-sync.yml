@@ -23,15 +23,21 @@
 # The Management Console source must never be committed to this public
 # repository.
 #
-# The jobs hold tokens, so they run only trusted code. pull_request_target
-# runs this file and .github/scripts from the default branch, and a
-# workflow_dispatch runs only on the default branch. No step runs a file from
-# the pull request, such as its Makefile or scripts: the pull request checkout
-# is data, which go reads once vendor-sync-check-manifests.sh has refused any
-# change to the manifests but require, go and toolchain lines, such as a new
-# replace or use. Keep it that way, and keep caches and persisted credentials
-# off: a cache written here is saved for the default branch, and every branch
-# can restore it.
+# The jobs hold tokens. They run on pull_request, so GitHub gives a run for a
+# fork pull request no secrets, whatever the fork's copy of this file says. A
+# pull request from this repository runs its own copy of this file and of
+# .github/scripts, as every pull_request workflow here does, so only someone
+# who can already push to this repository can change them. Renovate's pull
+# requests that start this workflow change only the manifests. A
+# workflow_dispatch runs only on the default branch.
+#
+# No step runs a file from the pull request's umh-core/, such as its Makefile
+# or Go code: that checkout is data, which go reads once
+# vendor-sync-check-manifests.sh has refused any change to the manifests but
+# require, go and toolchain lines, such as a new replace or use. Keep it that
+# way, and keep caches and persisted credentials off: the module cache would
+# hold the Management Console source, a cache a dispatch writes is saved for
+# the default branch, and every branch can restore it.
 #
 # To test this on a pull request from this repository, add the
 # `vendor-sync-test` label.
@@ -39,11 +45,12 @@
 name: Renovate Vendor Sync
 
 on:
-  # Not pull_request: that runs the pull request's own copy of this file and
-  # of .github/scripts.
-  pull_request_target:
-    # Only the default branch: the scripts come from the base branch. Filters
-    # take no expressions, so this names it.
+  # Not the variant that runs the base branch's copy of this file: it hands
+  # secrets to runs for fork pull requests too, so only the `if` below would
+  # stop them. GitHub starts no pull_request run while the pull request has a
+  # merge conflict; Renovate rebases, and a dispatch still works.
+  pull_request:
+    # Only the default branch. Filters take no expressions, so this names it.
     branches: [staging]
     types: [opened, synchronize, reopened, labeled]
     # Only pull requests that change a manifest need a new vendor tree.
@@ -63,15 +70,15 @@ jobs:
   # again, and the pull request's head branch and commit.
   regenerate:
     name: Regenerate vendor tree
-    # Fork pull requests and dispatches from other branches never start: both
-    # would run with secrets. vendor-sync-resolve-pr.sh checks the fork again,
-    # before any token exists.
+    # Skips fork pull requests, whose runs get no secrets, and dispatches from
+    # other branches, which would. On a dispatch, vendor-sync-resolve-pr.sh
+    # checks the fork, before any token exists.
     # Renovate adds its labels right after opening a pull request. Only the
     # test label runs the job, so Renovate's labels don't run it a second time.
     if: >-
       (github.event_name == 'workflow_dispatch' &&
        github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) ||
-      (github.event_name == 'pull_request_target' &&
+      (github.event_name == 'pull_request' &&
        github.event.pull_request.head.repo.full_name == github.repository &&
        ((github.event.action != 'labeled' &&
          github.event.pull_request.user.login == 'renovate[bot]') ||
@@ -95,8 +102,10 @@ jobs:
     env:
       SCRIPTS: ${{ github.workspace }}/.ci-tooling/.github/scripts
     steps:
-      # github.workflow_sha is the default branch's head on pull_request_target,
-      # and the dispatched commit of the default branch on workflow_dispatch.
+      # github.workflow_sha is the commit this file runs from: the pull
+      # request's merge commit on pull_request, and the dispatched commit of the
+      # default branch on workflow_dispatch. Not the pull request checkout
+      # below, which is data.
       - name: Checkout the vendor-sync scripts
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
@@ -190,7 +199,7 @@ jobs:
           retention-days: 1
 
   # Holds the push token, on a runner that never held the Management Console
-  # source. Runs only scripts from the default branch, and applies the patch
+  # source. Runs only the scripts this file came with, and applies the patch
   # only after checking it. The pull request's own checks run `make vet` on the
   # pushed commit.
   push:
