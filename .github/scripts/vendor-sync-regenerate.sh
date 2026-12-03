@@ -36,9 +36,12 @@ if [ -z "${MC_READ_TOKEN:-}" ] && [ "${CI:-}" = true ]; then
   exit 1
 fi
 
-# The Go that is installed, not one a toolchain line in go.mod downloads.
-export GOTOOLCHAIN=local
-export GOPRIVATE="$MC_MODULE"
+# In CI, the Go that is installed, not one a toolchain line in go.mod
+# downloads. Locally, go may switch toolchains as usual.
+if [ "${CI:-}" = true ]; then
+  export GOTOOLCHAIN=local
+fi
+export GOPRIVATE="${GOPRIVATE:+${GOPRIVATE},}${MC_MODULE}"
 
 if [ -n "${MC_READ_TOKEN:-}" ]; then
   # Mask the base64 form too: it works as a credential. Only in Actions:

@@ -74,11 +74,15 @@ run() {
   local dir rc=0
   dir="$(mktemp -d "$ROOT/head.XXXXXX")"
   cp -R "$ROOT/base/." "$dir"
-  (
+  if ! (
+    set -e
     cd "$dir"
     export GOTOOLCHAIN=local GOWORK=off
     eval "$1"
-  )
+  ); then
+    echo setup-failed
+    return
+  fi
   (cd "$dir" && BASE="$ROOT/base" "$SCRIPT") > "$ROOT/stdout" 2>&1 || rc=$?
   echo "$rc"
 }
@@ -99,6 +103,15 @@ check "the refusal names fsmv2/go.mod" "1" "$(grep -c '::error::fsmv2/go.mod cha
 check "a renamed module is refused" "1" "$(run 'go mod edit -module=example.com/renamed')"
 check "an exclude is refused" "1" "$(run 'go mod edit -exclude=example.com/dep@v1.1.0')"
 check "a retract is refused" "1" "$(run 'go mod edit -retract=v1.0.0')"
+check "a lowered go line is refused" "1" "$(run 'go mod edit -go=1.20')"
+check "the refusal says so" "1" "$(grep -c '::error::go.mod lowers its go or toolchain line' "$ROOT/stdout")"
+check "a lowered go line in go.work is refused" "1" "$(run 'go work edit -go=1.20 go.work')"
+cp "$ROOT/base/go.mod" "$ROOT/go.mod.saved"
+(cd "$ROOT/base" && GOTOOLCHAIN=local GOWORK=off go mod edit -toolchain=go1.21.5)
+check "a lowered toolchain line is refused" "1" "$(run 'go mod edit -toolchain=go1.21.1')"
+check "a dropped toolchain line is refused" "1" "$(run 'go mod edit -toolchain=none')"
+check "a raised toolchain line passes" "0" "$(run 'go mod edit -toolchain=go1.22.0')"
+mv "$ROOT/go.mod.saved" "$ROOT/base/go.mod"
 check "a godebug line is refused" "1" "$(run 'go mod edit -godebug=default=go1.20')"
 check "a tool line is refused" "1" "$(run 'go mod edit -go=1.24 -tool=example.com/dep/cmd')"
 check "an ignore line is refused" "1" "$(run 'go mod edit -go=1.25 -ignore=./testdata')"
@@ -111,6 +124,10 @@ check "a dropped use in go.work is refused" "1" "$(run 'go work edit -dropuse=./
 check "a missing go.work is refused" "1" "$(run 'rm go.work')"
 check "the refusal names go.work" "1" "$(grep -c '::error::cannot read go.work of the pull request' "$ROOT/stdout")"
 check "a missing fsmv2/go.mod is refused" "1" "$(run 'rm fsmv2/go.mod')"
+check "the refusal says it cannot read it" "1" "$(grep -c '::error::cannot read fsmv2/go.mod of the pull request' "$ROOT/stdout")"
+mv "$ROOT/base/fsmv2/go.mod" "$ROOT/fsmv2.go.mod.saved"
+check "a go.mod missing on both sides is refused" "1" "$(run ':')"
+mv "$ROOT/fsmv2.go.mod.saved" "$ROOT/base/fsmv2/go.mod"
 check "a go.mod go cannot parse is refused" "1" "$(run 'echo "not a go.mod" > go.mod')"
 check "every manifest is checked, not only the first refused one" "2" \
   "$(run 'go mod edit -replace=example.com/dep=./a; go work edit -replace=example.com/dep=./b go.work' > /dev/null; grep -c '^::error::' "$ROOT/stdout")"

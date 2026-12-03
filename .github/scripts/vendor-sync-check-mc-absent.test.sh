@@ -20,6 +20,10 @@
 
 set -euo pipefail
 
+# None of git's repository variables may come from the caller, such as a hook.
+# shellcheck disable=SC2046 # one variable name per word
+unset $(git rev-parse --local-env-vars)
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPT="$SCRIPT_DIR/vendor-sync-check-mc-absent.sh"
 FAILED=0

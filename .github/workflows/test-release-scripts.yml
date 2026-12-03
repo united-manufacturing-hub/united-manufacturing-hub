@@ -45,17 +45,11 @@ jobs:
           go-version-file: umh-core/go.mod
           cache: false
 
+      # Every test, so that a new one cannot be left out.
       - name: Run tests
         run: |
-          .github/scripts/resolve-release.test.sh
-          .github/scripts/next-release-version.test.sh
-          .github/scripts/release-notes.test.sh
-          .github/scripts/resolve-base-ref.test.sh
-          .github/scripts/vendor-sync-resolve-pr.test.sh
-          .github/scripts/vendor-sync-bot-identity.test.sh
-          .github/scripts/vendor-sync-check-manifests.test.sh
-          .github/scripts/vendor-sync-regenerate.test.sh
-          .github/scripts/vendor-sync-check-mc-absent.test.sh
-          .github/scripts/vendor-sync-check-mc-content.test.sh
-          .github/scripts/vendor-sync-diff.test.sh
-          .github/scripts/vendor-sync-push.test.sh
+          rc=0
+          for t in .github/scripts/*.test.sh; do
+            "$t" || rc=1
+          done
+          exit "$rc"

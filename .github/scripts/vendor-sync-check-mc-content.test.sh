@@ -22,6 +22,10 @@
 
 set -euo pipefail
 
+# None of git's repository variables may come from the caller, such as a hook.
+# shellcheck disable=SC2046 # one variable name per word
+unset $(git rev-parse --local-env-vars)
+
 SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/vendor-sync-check-mc-content.sh"
 FAILED=0
 ROOT="$(mktemp -d)"
@@ -99,7 +103,7 @@ check "the refusal says so" "1" "$(grep -c 'module cache has no Management Conso
 
 # git reads relative paths from a repository's root, not from umh-core/.
 new_dir
-git init -q ..
+GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git init -q ..
 cp "$MC_CACHE/cryptolib@v0.0.1/a.go" vendor/example.com/dep/a.go
 check "a private file is refused in a subdirectory of a repository too" "1" "$(run)"
 check "by the content check" "1" "$(grep -c '^::error::the vendor tree has the content of 1' "$ROOT/stdout")"

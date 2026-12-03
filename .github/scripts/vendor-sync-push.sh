@@ -49,7 +49,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/vendor-sync-lib.sh"
 # git commit commits the whole index, so anything staged before would go in.
 if ! git diff --cached --quiet; then
   echo "::error::the index already has staged changes; refusing to commit them" >&2
-  git diff --cached --name-only >&2
+  git diff --cached --name-only | grep -vi 'ManagementConsole' >&2 || true
   exit 1
 fi
 
@@ -77,6 +77,9 @@ regenerated() {
   done
   return 1
 }
+# First, so that the list of refused files below never names a private path.
+vendor_sync_refuse_staged_mc
+
 names="$(git diff --cached --no-renames --name-only)"
 mapfile -t files <<< "$names"
 outside=""
@@ -88,7 +91,6 @@ if [ -n "$outside" ]; then
   printf '%s' "$outside" >&2
   exit 1
 fi
-vendor_sync_refuse_staged_mc
 
 # Mask the base64 form too: it works as a credential.
 auth="$(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 | tr -d '\n')"
@@ -100,5 +102,5 @@ export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth}"
 export GIT_AUTHOR_NAME="$BOT_NAME" GIT_AUTHOR_EMAIL="$BOT_EMAIL"
 export GIT_COMMITTER_NAME="$BOT_NAME" GIT_COMMITTER_EMAIL="$BOT_EMAIL"
 git commit -q -m "[renovate]chore(deps): regenerate go.sum and vendor tree"
-git push origin "HEAD:${HEAD_REF}"
+git push origin "HEAD:refs/heads/${HEAD_REF}"
 echo "Pushed. CI now runs on the pushed commit."

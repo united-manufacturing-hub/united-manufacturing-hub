@@ -15,7 +15,8 @@
 
 # Fails unless go.mod, fsmv2/go.mod and go.work of the umh-core directory it
 # runs in differ from those in $BASE only in their require, go and toolchain
-# lines.
+# lines, and the go and toolchain lines are not lowered: setup-go installs the
+# version they name, and that go runs with the read token.
 #
 # Renovate changes only those. Every other directive, such as replace or use,
 # decides which source `go work vendor` copies into the vendor tree, so a
@@ -54,6 +55,22 @@ fixed_part() {
   jq -S 'del(.Require, .Go, .Toolchain)' <<< "$json" || return 1
 }
 
+# Prints the go and toolchain versions of manifest $2 in directory $1, one per
+# line, without the go prefix of the toolchain.
+versions() {
+  local json
+  case "$2" in
+    go.work) json="$(go work edit -json "$1/$2")" || return 1 ;;
+    *) json="$(go mod edit -json "$1/$2")" || return 1 ;;
+  esac
+  jq -r '(.Go // ""), ((.Toolchain // "") | ltrimstr("go"))' <<< "$json" || return 1
+}
+
+# True if version $2 is lower than version $1. An unset version is lowest.
+lowered() {
+  [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -1)" = "$2" ]
+}
+
 refused=0
 for manifest in go.mod fsmv2/go.mod go.work; do
   if ! head_part="$(fixed_part "$head_dir" "$manifest")"; then
@@ -65,6 +82,18 @@ for manifest in go.mod fsmv2/go.mod go.work; do
     echo "::error::cannot read ${manifest} of the merge base; refusing" >&2
     refused=1
     continue
+  fi
+  if ! base_versions="$(versions "$base_dir" "$manifest")" ||
+     ! head_versions="$(versions "$head_dir" "$manifest")"; then
+    echo "::error::cannot read the go and toolchain lines of ${manifest}; refusing" >&2
+    refused=1
+    continue
+  fi
+  { read -r base_go; read -r base_toolchain || true; } <<< "$base_versions"
+  { read -r head_go; read -r head_toolchain || true; } <<< "$head_versions"
+  if lowered "$base_go" "$head_go" || lowered "$base_toolchain" "$head_toolchain"; then
+    echo "::error::${manifest} lowers its go or toolchain line; refusing" >&2
+    refused=1
   fi
   if [ "$head_part" != "$base_part" ]; then
     echo "::error::${manifest} changes more than require, go and toolchain; refusing. A human regenerates the vendor tree for this change." >&2

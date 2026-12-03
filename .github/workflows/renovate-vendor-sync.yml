@@ -46,6 +46,11 @@ on:
     # take no expressions, so this names it.
     branches: [staging]
     types: [opened, synchronize, reopened, labeled]
+    # Only pull requests that change a manifest need a new vendor tree.
+    paths:
+      - umh-core/go.mod
+      - umh-core/fsmv2/go.mod
+      - umh-core/go.work
   workflow_dispatch:
     inputs:
       pr:

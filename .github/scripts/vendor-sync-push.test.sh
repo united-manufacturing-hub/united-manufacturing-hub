@@ -22,6 +22,10 @@
 
 set -euo pipefail
 
+# None of git's repository variables may come from the caller, such as a hook.
+# shellcheck disable=SC2046 # one variable name per word
+unset $(git rev-parse --local-env-vars)
+
 SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/vendor-sync-push.sh"
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com
 export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
@@ -137,6 +141,19 @@ make_patch 'mkdir -p vendor/example.com/dep; git mv main.go vendor/example.com/d
 new_clone
 check "a patch that renames a file that is not regenerated into vendor/ is refused" "1 $START" "$(run) $(origin_head)"
 check "the refusal names the rename source" "1" "$(grep -c '^umh-core/main.go$' "$ROOT/stdout")"
+
+make_patch 'mkdir -p pkg/vendor; echo evil > pkg/vendor/x.go'
+new_clone
+check "a vendor/ directory other than umh-core/vendor/ is refused" "1 $START" "$(run) $(origin_head)"
+
+make_patch 'mkdir -p pkg/x; echo evil > pkg/x/go.sum'
+new_clone
+check "a go.sum other than the regenerated ones is refused" "1 $START" "$(run) $(origin_head)"
+
+make_patch 'mkdir -p pkg/ManagementConsole/cryptolib; echo "package cryptolib" > pkg/ManagementConsole/cryptolib/c.go'
+new_clone
+check "a ManagementConsole path outside vendor/ is refused" "1 $START" "$(run) $(origin_head)"
+check "the refusal names no private path" "0" "$(grep -c 'cryptolib' "$ROOT/stdout" || true)"
 
 make_patch "echo new > go.sum; mkdir -p $MC/cryptolib; echo 'package cryptolib' > $MC/cryptolib/c.go"
 new_clone

@@ -33,7 +33,7 @@ cat > "$ROOT/bin/go" <<'EOF'
 #!/usr/bin/env bash
 echo "$(basename "$PWD"): go $*" >> "$FAKE_GO_LOG"
 env | grep -E '^(GOPRIVATE|GOTOOLCHAIN|GIT_TERMINAL_PROMPT|GIT_CONFIG_[A-Z_0-9]+)=' | sort >> "$FAKE_GO_ENV"
-[ -n "${FAKE_GO_FAIL:-}" ] && exit 1
+[ "${FAKE_GO_FAIL:-}" = "$(basename "$PWD"): go $*" ] && exit 1
 if [ "$*" = "work vendor" ]; then
   mkdir -p vendor/github.com/united-manufacturing-hub/ManagementConsole/cryptolib vendor/example.com/dep
   echo "package cryptolib" > vendor/github.com/united-manufacturing-hub/ManagementConsole/cryptolib/c.go
@@ -44,7 +44,7 @@ EOF
 chmod +x "$ROOT/bin/go"
 export PATH="$ROOT/bin:$PATH"
 # The stand-in records these, so none may come from the caller.
-unset GOPRIVATE GOTOOLCHAIN GIT_TERMINAL_PROMPT GIT_CONFIG_COUNT GITHUB_ACTIONS
+unset GOPRIVATE GOTOOLCHAIN GIT_TERMINAL_PROMPT GITHUB_ACTIONS GIT_CONFIG_PARAMETERS "${!GIT_CONFIG_@}"
 
 check() {
   local name="$1" want="$2" got="$3"
@@ -91,8 +91,8 @@ check "a missing token in CI fails before go runs" "1 0" "$RC $(wc -l < "$FAKE_G
 # As the Makefile targets run it, with the developer's own git credentials.
 run '' ''
 check "a missing token outside CI uses git's own credentials" "0" "$RC"
-check "go then sees no git settings, only the private module and the toolchain" \
-  "GOPRIVATE=github.com/united-manufacturing-hub/ManagementConsole|GOTOOLCHAIN=local" \
+check "go then sees no git settings and may switch toolchains, only the private module is set" \
+  "GOPRIVATE=github.com/united-manufacturing-hub/ManagementConsole" \
   "$(sort -u "$FAKE_GO_ENV" | paste -sd '|' -)"
 check "the Management Console source is deleted without a token too" "absent" \
   "$([ -e "$MC" ] && echo present || echo absent)"
@@ -102,7 +102,14 @@ run secret ''
 check "a token outside Actions works" "0" "$RC"
 check "the credential is not printed outside Actions" "" "$(cat "$ROOT/stdout")"
 
-FAKE_GO_FAIL=1 run secret
-check "a go failure fails the script" "1" "$RC"
+for call in "fsmv2: go mod tidy" "umh-core: go mod tidy" "umh-core: go work vendor"; do
+  FAKE_GO_FAIL="$call" run secret
+  check "a failing '${call}' fails the script" "1" "$RC"
+done
+
+GOPRIVATE=example.com/mine run '' ''
+check "a GOPRIVATE of the developer is kept" \
+  "GOPRIVATE=example.com/mine,github.com/united-manufacturing-hub/ManagementConsole" \
+  "$(sort -u "$FAKE_GO_ENV" | paste -sd '|' -)"
 
 exit "$FAILED"
