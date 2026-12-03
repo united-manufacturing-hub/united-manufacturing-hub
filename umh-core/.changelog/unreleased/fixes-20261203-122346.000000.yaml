@@ -1,7 +1,0 @@
-kind: fixes
-body: |-
-    Updated dependencies with known vulnerabilities:
-      - BusyBox, now 1.37.0-r32. The flaw (CVE-2026-140044) is in a BusyBox service that the umh-core image does not include, so it was not reachable.
-
-      Update to reduce your attack surface.
-time: 2026-12-03T12:23:46.000000000Z
