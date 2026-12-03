@@ -42,7 +42,7 @@ Individual sensor values with timestamps. One value per message.
 
 ## Relational Data
 
-Structured records with multiple fields. Used for business data and aggregated metrics.
+Structured records with multiple fields, such as work orders. Publish relational data to `_raw`.
 
 **Format:**
 ```json
@@ -121,5 +121,5 @@ Payload: {"timestamp_ms": 1733904005123, "value": 42.1}
 ## Next Steps
 
 - [Bridges](../data-flows/bridges.md) - Read from external systems into the UNS
-- [Stream Processors](../data-modeling/stream-processors.md) - Transform time-series to relational
-- [Data Models](../data-modeling/data-models.md) - Define structure for both formats
+- [Stream Processors](../data-modeling/stream-processors.md) - Aggregate time-series data into business models
+- [Data Models](../data-modeling/data-models.md) - Define the structure of time-series data

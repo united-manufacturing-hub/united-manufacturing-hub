@@ -6,7 +6,7 @@ A field's value type is declared at one of two levels. A data model field refere
 
 ## Field Types (`_type`)
 
-A [payload shape](payload-shapes.md) field's `_type` is one of:
+A [payload shape](../usage/data-modeling/payload-shapes.md) field's `_type` is one of:
 
 | `_type`   | Meaning                             | Example value |
 |-----------|-------------------------------------|---------------|
@@ -26,7 +26,7 @@ When defining the `_payloadshape` to be timeseries data, the name of the payload
 | `timeseries-string`  | `string`     | Text status values              |
 | `timeseries-boolean` | `boolean`    | On/off, true/false state        |
 
-Each built-in timeseries shape also carries `timestamp_ms` (a `number`) next to `value`. Both fields come from the built-in shape definition, so you never declare `timestamp_ms` yourself. See [Built-in Shapes](payload-shapes.md#built-in-shapes) for the full payload structure.
+Each built-in timeseries shape also carries `timestamp_ms` (a `number`) next to `value`. Both fields come from the built-in shape definition, so you never declare `timestamp_ms` yourself. See [Built-in Shapes](../usage/data-modeling/payload-shapes.md#built-in-shapes) for the full payload structure.
 
 A `_payloadshape` reference must name one of the three built-ins above or a shape defined under `payloadShapes:`. Any other name fails validation with `referenced payload shape '<name>' does not exist`.
 
@@ -92,7 +92,7 @@ dataModels:
             _payloadshape: timeseries-string
 ```
 
-Define a custom [payload shape](payload-shapes.md) (top-level `payloadShapes:`), then reference it:
+A custom [payload shape](../usage/data-modeling/payload-shapes.md) is defined under the top-level `payloadShapes:` key and referenced by name. Custom payload shapes are deprecated; [Custom Shapes](../usage/data-modeling/payload-shapes.md#custom-shapes-deprecated) explains what to use instead.
 
 ```yaml
 payloadShapes:
@@ -134,11 +134,11 @@ Rules a data model field must follow:
 
 ## Related
 
-- [Data Modeling](README.md) - Concepts and the component chain
-- [Payload Shapes](payload-shapes.md) - Built-in and custom shapes
-- [Data Models](data-models.md) - Structure, `_refModel`, versions
-- [Data Contracts](data-contracts.md) - Enforcement at ingress
-- [Payload Formats](../unified-namespace/payload-formats.md) - UNS payload structure
+- [Data Modeling](../usage/data-modeling/README.md) - Concepts and the component chain
+- [Payload Shapes](../usage/data-modeling/payload-shapes.md) - Built-in and custom shapes
+- [Data Models](../usage/data-modeling/data-models.md) - Structure, `_refModel`, versions
+- [Data Contracts](../usage/data-modeling/data-contracts.md) - Enforcement at ingress
+- [Payload Formats](../usage/unified-namespace/payload-formats.md) - UNS payload structure
 
 > ### Note: the `integer` type
 > The YAML validator also accepts `_type: integer` inside a custom payload shape defined in an instance's config file.
