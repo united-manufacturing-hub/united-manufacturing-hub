@@ -119,7 +119,7 @@ streamProcessor:
 
 ### Expression Language
 
-Mappings use JavaScript expressions with dependency-based evaluation:
+Mappings use JavaScript expressions with dependency-based evaluation. Each mapping is one expression over the source aliases, without statements such as `var` or `return`. This `mapping:` section goes into a stream processor template:
 
 ```yaml
 mapping:
@@ -131,13 +131,10 @@ mapping:
   average: "(source1 + source2) / 2"
 
   # Conditionals
-  status: "value > 100 ? 'HIGH' : 'NORMAL'"
+  status: "source1 > 100 ? 'HIGH' : 'NORMAL'"
 
-  # Complex logic
-  efficiency: |
-    var produced = source1;
-    var planned = source2;
-    return (produced / planned) * 100;
+  # Percentage
+  efficiency: "(source1 / source2) * 100"
 ```
 
 **Evaluation behavior:**
