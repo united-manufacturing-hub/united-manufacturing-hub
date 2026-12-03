@@ -1026,7 +1026,7 @@ func (s *BenthosService) ReconcileManager(ctx context.Context, services servicer
 }
 
 // IsLogsFine reports true when recent Benthos logs (within the supplied
-// window) contain no line that lineDegrades marks as degrading.
+// window) contain no line that ClassifyLogLine marks as degrading.
 //
 // It returns:
 //
@@ -1048,7 +1048,7 @@ func (s *BenthosService) IsLogsFine(
 			continue // outside the window
 		}
 
-		if lineDegrades(l.Content) {
+		if degrades, _, _ := ClassifyLogLine(l.Content); degrades {
 			return false, l
 		}
 	}

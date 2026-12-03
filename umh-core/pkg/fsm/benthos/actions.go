@@ -767,7 +767,8 @@ func (b *BenthosInstance) processLifetime(currentTime time.Time) time.Duration {
 }
 
 // IsBenthosLogsFine reports true when no suspicious entries are found in the
-// recent log window.
+// recent log window. It also queues the plugin errors in log lines it has not
+// scanned before for Sentry (see reportPluginErrorsAsync).
 //
 // It returns:
 //
@@ -780,8 +781,7 @@ func (b *BenthosInstance) IsBenthosLogsFine(currentTime time.Time, logWindow tim
 
 	logs := b.ObservedState.ServiceInfo.BenthosStatus.BenthosLogs
 
-	// Tagged plugin warnings of every error_owner go to Sentry although they
-	// do not degrade the instance, so the scan runs on every call.
+	// Plugin errors include tagged warnings, which do not degrade the instance.
 	b.pluginErrorsScannedUntil = reportPluginErrorsAsync(
 		dataflowcomponentserviceconfig.BenthosPluginName(b.config.Input),
 		dataflowcomponentserviceconfig.BenthosPluginName(b.config.Output),

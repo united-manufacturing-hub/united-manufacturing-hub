@@ -82,6 +82,8 @@ var _ = Describe("Benthos plugin error reporting", func() {
 		Entry("tagged line of an output processor", `level=error msg="x" error_kind="ads::internal_bug" error_owner=umh path=root.output.processors.1`, []string{}),
 		Entry("quoted path of the input", `level=error msg="x" error_kind="ads::internal_bug" error_owner=umh path="root.input"`, []string{"ads::internal_bug"}),
 		Entry("untagged degrading line without a path", `Config lint error: unknown field`, []string{}),
+		Entry("fields only inside msg of a processor line", `level=error msg="failed at path=root.input error_kind=ads::phantom_kind error_owner=umh" path=root.pipeline.processors.0`, []string{}),
+		Entry("a key that only ends in error_kind", `level=warning msg="slow read" previous_error_kind=ads::read_gap path=root.input`, []string{}),
 		Entry("user warning", `level=warning msg="x" error_kind="ads::batch_read_fallback" error_owner=user path=root.input`, []string{"ads::batch_read_fallback"}),
 		Entry("user error", `level=error msg="x" error_kind="ads::connection_dropped" error_owner=user path=root.input`, []string{"ads::connection_dropped"}),
 		Entry("untagged warning that does not degrade", `level=warning msg="slow read" path=root.input`, []string{}),
@@ -124,6 +126,14 @@ var _ = Describe("Benthos plugin error reporting", func() {
 
 		found, _ = pluginErrorsToReport("ads", "", instanceID+"-other", entries(line), time.Time{}, now, window)
 		Expect(errorKinds(found)).To(Equal([]string{"ads::read_gap"}), "another bridge has its own debounce")
+	})
+
+	It("scans the window again after the wall clock steps back", func() {
+		line := `level=warning msg="x" error_kind="ads::read_gap" error_owner=umh path=root.input`
+
+		found, scannedUntil := pluginErrorsToReport("ads", "", instanceID, entries(line), now.Add(time.Hour), now, window)
+		Expect(errorKinds(found)).To(Equal([]string{"ads::read_gap"}))
+		Expect(scannedUntil).To(BeTemporally("<", now))
 	})
 
 	It("queues two different error_kinds on one bridge within an hour", func() {

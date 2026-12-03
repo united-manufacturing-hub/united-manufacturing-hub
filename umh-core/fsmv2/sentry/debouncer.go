@@ -66,6 +66,15 @@ func (d *FingerprintDebouncer) ShouldCapture(fingerprint string) bool {
 	return true
 }
 
+// Forget removes fingerprint, so the next ShouldCapture for it returns true.
+// A caller that could not deliver a captured error uses it to try again.
+func (d *FingerprintDebouncer) Forget(fingerprint string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	delete(d.lastSeen, fingerprint)
+}
+
 // Stop signals the cleanup goroutine to exit and waits for it to finish.
 // Call this when the debouncer is no longer needed to prevent goroutine leaks.
 func (d *FingerprintDebouncer) Stop() {

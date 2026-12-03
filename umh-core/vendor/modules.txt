@@ -28,7 +28,7 @@ github.com/DataDog/gostackparse
 # github.com/Masterminds/semver/v3 v3.5.0
 ## explicit; go 1.21
 github.com/Masterminds/semver/v3
-# github.com/Microsoft/go-winio v0.6.3
+# github.com/Microsoft/go-winio v0.6.4
 ## explicit; go 1.26.0
 github.com/Microsoft/go-winio
 github.com/Microsoft/go-winio/internal/fs
@@ -125,8 +125,8 @@ github.com/containerd/errdefs/pkg/internal/cause
 # github.com/containerd/log v0.1.0
 ## explicit; go 1.20
 github.com/containerd/log
-# github.com/containerd/platforms v0.2.1
-## explicit; go 1.20
+# github.com/containerd/platforms v1.0.0-rc.4
+## explicit; go 1.24
 github.com/containerd/platforms
 # github.com/cpuguy83/dockercfg v0.3.2
 ## explicit; go 1.13
@@ -456,8 +456,6 @@ github.com/pelletier/go-toml/v2
 github.com/pelletier/go-toml/v2/internal/parserbridge
 github.com/pelletier/go-toml/v2/internal/tracker
 github.com/pelletier/go-toml/v2/unstable
-# github.com/pingcap/errors v0.11.5-0.20250523034308-74f78ae071ee
-## explicit; go 1.14
 # github.com/pkg/errors v0.9.1
 ## explicit
 github.com/pkg/errors
@@ -649,6 +647,9 @@ github.com/united-manufacturing-hub/ManagementConsole/cryptolib/syncengine/insta
 github.com/united-manufacturing-hub/ManagementConsole/cryptolib/syncengine/instance/pin
 github.com/united-manufacturing-hub/ManagementConsole/cryptolib/syncengine/instance/replies
 github.com/united-manufacturing-hub/ManagementConsole/cryptolib/syncengine/instance/route
+# github.com/united-manufacturing-hub/benthos-umh v0.17.1-0.20261203164122-832ece698531
+## explicit; go 1.27.4
+github.com/united-manufacturing-hub/benthos-umh/pkg/umh/errclass/errfield
 # github.com/united-manufacturing-hub/expiremap/v2 v2.1.0
 ## explicit; go 1.20
 github.com/united-manufacturing-hub/expiremap/v2/pkg/expiremap
