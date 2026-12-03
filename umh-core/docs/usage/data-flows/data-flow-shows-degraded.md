@@ -11,7 +11,7 @@ Read the reason on the status of the data flow. [The first failed check gives th
 | `restarting service`, or `failed to restart service: <error>` | Wait for the process to start again. If the reason keeps coming back, the process exits soon after it starts: open the flow's **Logs** to see why. |
 | `uptime 4 s (< 10 s threshold)` | Wait. If the reason keeps coming back, the process keeps restarting: open the flow's **Logs** to see why. |
 | `found error (clears in 4m12s): <the log line>` | Fix what the log line names. The flow's **Logs** show the lines around it. |
-| `benthos reported 3 output errors`, or `benthos reported 6484 processor errors` | Open the flow's **Metrics** to see which part counted the errors, and its **Logs** for the errors behind the count. For a stand-alone flow, [`debug_level: true`](stand-alone-flow.md#enable-debug-logging) logs more detail. After the fix, reset the counts as described in [After the fix](#after-the-fix). |
+| `benthos reported 3 output errors`, or `benthos reported 6484 processor errors` | Open the flow's **Metrics** to see which part counted the errors, and its **Logs** for the errors behind the count. `debug_level: true` logs more detail. See [Enable debug logging](enable-debug-logging.md) for a bridge and [Stand-alone Flow](stand-alone-flow.md#enable-debug-logging) for a stand-alone flow. After the fix, reset the counts as described in [After the fix](#after-the-fix). |
 | `healthchecks did not pass: live=true, ready=false` | Check that the input and the output of the flow can connect. The flow's **Logs** show the connection errors. |
 | `healthchecks passing but not stable yet (40 %)` | Wait. The reason clears after 5 seconds. |
 

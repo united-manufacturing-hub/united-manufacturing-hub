@@ -38,6 +38,7 @@
         * [Set up a write flow](usage/data-flows/set-up-a-write-flow.md)
         * [Write Flow Topics Rejected](usage/data-flows/write-flow-topics-rejected.md)
       * [Create a bridge](usage/data-flows/create-a-bridge.md)
+      * [Enable debug logging](usage/data-flows/enable-debug-logging.md)
       * [Bridges Do Not Start](usage/data-flows/bridges-do-not-start.md)
     * [Stand-alone Flow](usage/data-flows/stand-alone-flow.md)
     * [Stream Processors](usage/data-flows/stream-processor.md)

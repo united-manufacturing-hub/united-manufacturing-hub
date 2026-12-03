@@ -6,9 +6,9 @@ A bridge (UI: "Bridges", YAML: `protocolConverter:`) connects the Unified Namesp
 
 It combines a **connection probe**, a **read flow** and a **write flow** under a single name and lifecycle. [Connection Probe](connection-probe.md), [Read Flow](read-flow.md) and [Write Flow](write-flow.md) describe the parts. To create a bridge, see [Create a bridge](create-a-bridge.md).
 
-## Managing Bridges
+## What the Management Console shows
 
-### View Status
+### Status
 
 The main view shows all bridges with their state and throughput:
 
@@ -28,39 +28,19 @@ Right-click any bridge for quick actions:
 
 ![Bridge Context Menu](./images/bridges-overview-context-menu.png)
 
-### View Logs
+### Logs
 
 Monitor bridge activity in real-time:
 
 ![Bridge Logs](./images/bridges-logs.png)
 
-### View Metrics
+To log more detail while troubleshooting, see [Enable debug logging](enable-debug-logging.md).
+
+### Metrics view
 
 Track performance and throughput:
 
 ![Bridge Metrics](./images/bridges-metrics.png)
-
-### Enable Debug Logging
-
-When troubleshooting connection or data issues, enable debug logging in your bridge configuration. A bridge's YAML lives under `protocolConverter:` in `config.yaml`; the Management Console shows the same definitions under **Bridges**. See [Edit the config file](../instances/edit-the-config-file.md).
-
-**Via YAML:**
-```yaml
-protocolConverter:
-  - name: my-plc-bridge
-    debug_level: true  # Detailed logging while troubleshooting (default: false)
-    # ... the rest of the bridge definition, as in the full example under Configuration
-```
-
-Debug logging provides:
-- Detailed protocol communication logs
-- Connection state transitions
-- Data parsing details
-- For OPC UA: Sets `OPC_DEBUG` environment variable for protocol-level debugging
-
-**Remember to disable debug logging** after troubleshooting.
-
-To view debug logs, go to the bridge and select **Logs**.
 
 ## Bridge states
 
@@ -121,7 +101,7 @@ protocolConverter:
 |---|---|
 | `name` | Unique name of the bridge |
 | `desiredState` | `active` to run immediately, or `stopped` to keep it defined but off. |
-| `debug_level` | Enable verbose logging for troubleshooting. When `true`, enables DEBUG log level and protocol-specific debugging (e.g., general OPC UA debug logging via the `OPC_DEBUG=debug` environment variable, detailed connection diagnostics). When `false` (default), uses INFO log level. **Use only for troubleshooting** - debug logging generates significantly more log data and may impact performance. Disable after resolving issues. |
+| `debug_level` | `true` logs at the DEBUG level and, for OPC UA, sets the `OPC_DEBUG=debug` environment variable. `false` (default) logs at the INFO level. A change restarts the read flow and the write flow. See [Enable debug logging](enable-debug-logging.md). |
 | `protocolConverterServiceConfig.location` | The bridge's levels. The instance location (`agent.location`) plus these levels is the bridge location. Optional, but useful to identify per-machine data. |
 | `protocolConverterServiceConfig.config.dataflowcomponent_write` | Write flow: subscribes to UNS topics and writes to the external system, set with `source`, `processing` and `destination`. |
 | `protocolConverterServiceConfig.variables` | Optional Go-template variables, referenced via `{{ .VARNAME }}` in the template. See [Template Variables Reference](../../reference/variables.md#user-defined-variables) for details. |
@@ -148,7 +128,7 @@ variables:
 
 ### Metrics
 
-The Management Console shows each bridge's message counts. Open the bridge and select **Metrics** (see [View Metrics](#view-metrics)). The view shows messages received and sent, errors, connection status and latency for the bridge's input, processors and output. Port 8080, umh-core's Prometheus endpoint, does not carry per-bridge message counts. It carries the bridge's state and error counts. [Metrics](../instances/agent/metrics.md) explains how to read them, which framework runs bridges and what the labels and the state values mean.
+The Management Console shows each bridge's message counts. Open the bridge and select **Metrics** (see [Metrics view](#metrics-view)). The view shows messages received and sent, errors, connection status and latency for the bridge's input, processors and output. Port 8080, umh-core's Prometheus endpoint, does not carry per-bridge message counts. It carries the bridge's state and error counts. [Metrics](../instances/agent/metrics.md) explains how to read them, which framework runs bridges and what the labels and the state values mean.
 
 Bridges run on FSMv1 and use the standard [FSMv1 metrics](../instances/agent/metrics.md#fsmv1-metrics). For a bridge named `mixing-station`, the series carry these labels. The labels of the connection are in [Connection Probe](connection-probe.md#metrics), the labels of the read flow are in [Read Flow](read-flow.md#metrics), and the labels of the write flow are in [Write Flow](write-flow.md#metrics).
 
