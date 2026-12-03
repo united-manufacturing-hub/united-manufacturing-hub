@@ -16,36 +16,52 @@
 # Regenerates go.sum and the vendor tree of the umh-core directory it runs in,
 # then deletes the Management Console source from the vendor tree.
 #
-# Env:  MC_READ_TOKEN  token that can read the ManagementConsole repository
-#                      (required)
+# The one place that strips the Management Console source: the workflow and
+# the Makefile targets update-go-dependencies and bump-managementconsole all
+# run this.
+#
+# Env:  MC_READ_TOKEN  token that can read the ManagementConsole repository.
+#                      Without it, git uses your own credentials. Required in
+#                      CI, where there are none.
 #
 # Runnable locally, from umh-core/:
-#   MC_READ_TOKEN=<token> ../.github/scripts/vendor-sync-regenerate.sh
+#   ../.github/scripts/vendor-sync-regenerate.sh
 
 set -euo pipefail
 
-: "${MC_READ_TOKEN:?MC_READ_TOKEN is required}"
+MC_MODULE=github.com/united-manufacturing-hub/ManagementConsole
 
-MC_VENDOR_DIR=vendor/github.com/united-manufacturing-hub/ManagementConsole
+if [ -z "${MC_READ_TOKEN:-}" ] && [ "${CI:-}" = true ]; then
+  echo "::error::MC_READ_TOKEN is required in CI" >&2
+  exit 1
+fi
 
-# Mask the base64 form too: it works as a credential.
-auth="$(printf 'x-access-token:%s' "$MC_READ_TOKEN" | base64 | tr -d '\n')"
-echo "::add-mask::${auth}"
-# As in umh-core/Dockerfile: git sends the token only to the ManagementConsole
-# repository.
-export GOPRIVATE=github.com/united-manufacturing-hub/ManagementConsole
-export GIT_TERMINAL_PROMPT=0
-export GIT_CONFIG_COUNT=1
-export GIT_CONFIG_KEY_0=http.https://github.com/united-manufacturing-hub/ManagementConsole.extraheader
-export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth}"
+# The Go that is installed, not one a toolchain line in go.mod downloads.
+export GOTOOLCHAIN=local
+export GOPRIVATE="$MC_MODULE"
 
-# `make update-go-dependencies` without `go get -u`: Renovate already chose the
-# versions in go.mod. fsmv2 first, because umh-core's go.mod replaces the fsmv2
-# module with ./fsmv2.
+if [ -n "${MC_READ_TOKEN:-}" ]; then
+  # Mask the base64 form too: it works as a credential. Only in Actions:
+  # elsewhere the line would print it.
+  auth="$(printf 'x-access-token:%s' "$MC_READ_TOKEN" | base64 | tr -d '\n')"
+  if [ "${GITHUB_ACTIONS:-}" = true ]; then
+    echo "::add-mask::${auth}"
+  fi
+  # As in umh-core/Dockerfile: git sends the token only to the
+  # ManagementConsole repository.
+  export GIT_TERMINAL_PROMPT=0
+  export GIT_CONFIG_COUNT=1
+  export GIT_CONFIG_KEY_0="http.https://${MC_MODULE}.extraheader"
+  export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth}"
+fi
+
+# Renovate, or the Makefile target that runs this, already chose the versions
+# in go.mod. fsmv2 first, because umh-core's go.mod replaces the fsmv2 module
+# with ./fsmv2.
 (cd fsmv2 && go mod tidy)
 go mod tidy
 go work vendor
 
 # vendor/modules.txt still lists the Management Console packages and stays
 # committed, because umh-core/Dockerfile reads it to fetch them.
-rm -rf "$MC_VENDOR_DIR"
+rm -rf "vendor/${MC_MODULE}"

@@ -517,12 +517,15 @@ redpanda-extended-test: pre-test
 badssl-test: pre-test
 	go run github.com/onsi/ginkgo/v2/ginkgo -r --tags=test --label-filter='tls' --fail-fast ./...
 
+# vendor-sync-regenerate.sh tidies, vendors and strips the Management Console
+# source, as the Renovate vendor sync does. It uses MC_READ_TOKEN if set, and
+# your git credentials otherwise, and the installed Go (GOTOOLCHAIN=local).
+VENDOR_SYNC_REGENERATE := $(ROOT_DIR)/.github/scripts/vendor-sync-regenerate.sh
+
 update-go-dependencies:
 	go get -u ./...
-	cd $(FSMV2_DIR) && go get -u ./... && go mod tidy
-	go mod tidy
-	go work vendor
-	rm -rf vendor/$(MC_MODULE)
+	cd $(FSMV2_DIR) && go get -u ./...
+	$(VENDOR_SYNC_REGENERATE)
 
 MC_MODULE := github.com/united-manufacturing-hub/ManagementConsole
 
@@ -534,9 +537,7 @@ bump-managementconsole:
 	GOPRIVATE=$(MC_MODULE) go get $(MC_MODULE)/cryptolib@$(REF)
 	version="$$(go list -m -f '{{.Version}}' $(MC_MODULE)/cryptolib)"; \
 	  go mod edit -replace=$(MC_MODULE)/shared@v0.0.0=$(MC_MODULE)/shared@$$version
-	GOPRIVATE=$(MC_MODULE) go mod tidy
-	GOPRIVATE=$(MC_MODULE) go work vendor
-	rm -rf vendor/$(MC_MODULE)
+	$(VENDOR_SYNC_REGENERATE)
 
 # Print version variables for use in other scripts/tools
 print-versions:

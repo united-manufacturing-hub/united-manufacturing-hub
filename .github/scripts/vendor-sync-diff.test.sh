@@ -30,6 +30,13 @@ ROOT="$(mktemp -d)"
 trap 'rm -rf "$ROOT"' EXIT
 MC=vendor/github.com/united-manufacturing-hub/ManagementConsole
 
+# Stands in for the module cache that vendor-sync-check-mc-content.sh compares
+# the vendor tree with. The file is an inert placeholder.
+export GOMODCACHE="$ROOT/modcache"
+MC_CACHE_FILE="$GOMODCACHE/github.com/united-manufacturing-hub/!management!console/cryptolib@v0.0.1/a.go"
+mkdir -p "$(dirname "$MC_CACHE_FILE")"
+echo "// placeholder" > "$MC_CACHE_FILE"
+
 # A repository with every file the regeneration changes, and the ignore rule
 # of umh-core/.gitignore.
 git init -q -b staging "$ROOT/seed"
@@ -71,7 +78,7 @@ check() {
 
 # The files the patch changes.
 patched() {
-  git -C .. apply --numstat "$ROOT/patch" | cut -f3 | paste -sd '|'
+  git -C .. apply --numstat "$ROOT/patch" | cut -f3 | paste -sd '|' -
 }
 
 new_repo
@@ -96,7 +103,8 @@ mkdir -p "$MC/cryptolib"
 echo "package cryptolib" > "$MC/cryptolib/c.go"
 echo new > go.sum
 check "a staged Management Console path is refused" "1" "$(run)"
-check "the refusal names the staged path" "1" "$(grep -c "^umh-core/${MC}/cryptolib/c.go$" "$ROOT/stdout")"
+check "the refusal counts the staged paths" "1" "$(grep -c '^::error::1 ManagementConsole path(s) are staged' "$ROOT/stdout")"
+check "the refusal names no private path" "0" "$(grep -c 'cryptolib' "$ROOT/stdout" || true)"
 check "no output is written" "" "$(cat "$ROOT/output")"
 
 new_repo
@@ -104,5 +112,15 @@ echo "" > .gitignore
 mkdir -p vendor/github.com/united-manufacturing-hub/managementconsole
 echo x > vendor/github.com/united-manufacturing-hub/managementconsole/x.go
 check "the staged check ignores case" "1" "$(run)"
+
+new_repo
+echo new > go.sum
+echo "previous patch" > "$ROOT/patch"
+cp "$MC_CACHE_FILE" vendor/example.com-dep.go
+check "a vendor file with Management Console content is refused" "1" "$(run)"
+check "the content check refuses it" "1" "$(grep -c '^::error::the vendor tree has the content of 1' "$ROOT/stdout")"
+check "no patch is written" "absent" "$([ -e "$ROOT/patch" ] && echo present || echo absent)"
+check "no output is written" "" "$(cat "$ROOT/output")"
+check "nothing is staged" "" "$(git diff --cached --name-only)"
 
 exit "$FAILED"

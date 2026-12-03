@@ -31,12 +31,19 @@ permissions:
 jobs:
   test:
     name: Release script tests
+    # Shell tests that take seconds; ubuntu-latest starts faster than Depot.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           persist-credentials: false
+
+      # vendor-sync-check-manifests.test.sh runs go mod edit.
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        with:
+          go-version-file: umh-core/go.mod
+          cache: false
 
       - name: Run tests
         run: |
@@ -46,7 +53,9 @@ jobs:
           .github/scripts/resolve-base-ref.test.sh
           .github/scripts/vendor-sync-resolve-pr.test.sh
           .github/scripts/vendor-sync-bot-identity.test.sh
+          .github/scripts/vendor-sync-check-manifests.test.sh
           .github/scripts/vendor-sync-regenerate.test.sh
           .github/scripts/vendor-sync-check-mc-absent.test.sh
+          .github/scripts/vendor-sync-check-mc-content.test.sh
           .github/scripts/vendor-sync-diff.test.sh
           .github/scripts/vendor-sync-push.test.sh

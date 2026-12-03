@@ -32,7 +32,7 @@ mkdir "$ROOT/bin"
 cat > "$ROOT/bin/go" <<'EOF'
 #!/usr/bin/env bash
 echo "$(basename "$PWD"): go $*" >> "$FAKE_GO_LOG"
-env | grep -E '^(GOPRIVATE|GIT_TERMINAL_PROMPT|GIT_CONFIG_[A-Z_0-9]+)=' | sort >> "$FAKE_GO_ENV"
+env | grep -E '^(GOPRIVATE|GOTOOLCHAIN|GIT_TERMINAL_PROMPT|GIT_CONFIG_[A-Z_0-9]+)=' | sort >> "$FAKE_GO_ENV"
 [ -n "${FAKE_GO_FAIL:-}" ] && exit 1
 if [ "$*" = "work vendor" ]; then
   mkdir -p vendor/github.com/united-manufacturing-hub/ManagementConsole/cryptolib vendor/example.com/dep
@@ -43,6 +43,8 @@ fi
 EOF
 chmod +x "$ROOT/bin/go"
 export PATH="$ROOT/bin:$PATH"
+# The stand-in records these, so none may come from the caller.
+unset GOPRIVATE GOTOOLCHAIN GIT_TERMINAL_PROMPT GIT_CONFIG_COUNT GITHUB_ACTIONS
 
 check() {
   local name="$1" want="$2" got="$3"
@@ -55,7 +57,8 @@ check() {
 }
 
 # Changes into a new, empty umh-core directory and runs the script with the
-# token $1. Sets RC to its exit code and keeps its stdout in $ROOT/stdout.
+# token $1, CI=$2 and GITHUB_ACTIONS=$2 (both default true). Sets RC to its
+# exit code and keeps its stdout in $ROOT/stdout.
 run() {
   local dir
   dir="$(mktemp -d "$ROOT/case.XXXXXX")"
@@ -64,7 +67,7 @@ run() {
   export FAKE_GO_LOG="$dir/go.log" FAKE_GO_ENV="$dir/go.env"
   touch "$FAKE_GO_LOG" "$FAKE_GO_ENV"
   RC=0
-  MC_READ_TOKEN="$1" "$SCRIPT" > "$ROOT/stdout" 2>/dev/null || RC=$?
+  MC_READ_TOKEN="$1" CI="${2-true}" GITHUB_ACTIONS="${2-true}" "$SCRIPT" > "$ROOT/stdout" 2>/dev/null || RC=$?
 }
 
 AUTH="$(printf 'x-access-token:secret' | base64)"
@@ -76,14 +79,28 @@ check "the rest of the vendor tree stays" "present" "$([ -e vendor/example.com/d
 check "vendor/modules.txt stays" "present" "$([ -e vendor/modules.txt ] && echo present || echo absent)"
 check "fsmv2 is tidied first, then umh-core, then vendored" \
   "fsmv2: go mod tidy|umh-core: go mod tidy|umh-core: go work vendor" \
-  "$(paste -sd '|' "$FAKE_GO_LOG")"
+  "$(paste -sd '|' - < "$FAKE_GO_LOG")"
 check "go sees the token only as a header for the ManagementConsole repository" \
-  "GIT_CONFIG_COUNT=1|GIT_CONFIG_KEY_0=http.https://github.com/united-manufacturing-hub/ManagementConsole.extraheader|GIT_CONFIG_VALUE_0=AUTHORIZATION: basic ${AUTH}|GIT_TERMINAL_PROMPT=0|GOPRIVATE=github.com/united-manufacturing-hub/ManagementConsole" \
-  "$(sort -u "$FAKE_GO_ENV" | paste -sd '|')"
+  "GIT_CONFIG_COUNT=1|GIT_CONFIG_KEY_0=http.https://github.com/united-manufacturing-hub/ManagementConsole.extraheader|GIT_CONFIG_VALUE_0=AUTHORIZATION: basic ${AUTH}|GIT_TERMINAL_PROMPT=0|GOPRIVATE=github.com/united-manufacturing-hub/ManagementConsole|GOTOOLCHAIN=local" \
+  "$(sort -u "$FAKE_GO_ENV" | paste -sd '|' -)"
 check "the base64 form of the token is masked" "::add-mask::${AUTH}" "$(cat "$ROOT/stdout")"
 
-run ''
-check "a missing token fails before go runs" "1 0" "$RC $(wc -l < "$FAKE_GO_LOG" | tr -d ' ')"
+run '' true
+check "a missing token in CI fails before go runs" "1 0" "$RC $(wc -l < "$FAKE_GO_LOG" | tr -d ' ')"
+
+# As the Makefile targets run it, with the developer's own git credentials.
+run '' ''
+check "a missing token outside CI uses git's own credentials" "0" "$RC"
+check "go then sees no git settings, only the private module and the toolchain" \
+  "GOPRIVATE=github.com/united-manufacturing-hub/ManagementConsole|GOTOOLCHAIN=local" \
+  "$(sort -u "$FAKE_GO_ENV" | paste -sd '|' -)"
+check "the Management Console source is deleted without a token too" "absent" \
+  "$([ -e "$MC" ] && echo present || echo absent)"
+check "nothing is masked without a token" "" "$(cat "$ROOT/stdout")"
+
+run secret ''
+check "a token outside Actions works" "0" "$RC"
+check "the credential is not printed outside Actions" "" "$(cat "$ROOT/stdout")"
 
 FAKE_GO_FAIL=1 run secret
 check "a go failure fails the script" "1" "$RC"

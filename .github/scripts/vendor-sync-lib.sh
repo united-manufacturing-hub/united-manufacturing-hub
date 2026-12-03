@@ -22,14 +22,15 @@ VENDOR_SYNC_PATHS=(go.mod go.sum go.work go.work.sum vendor/ fsmv2/go.mod fsmv2/
 
 # Fails if a staged path contains ManagementConsole, in any case.
 # vendor-sync-check-mc-absent.sh checks the working tree; this checks the index.
+# Prints only how many: the paths name private packages, and the log is public.
 vendor_sync_refuse_staged_mc() {
-  local names staged
+  local names count
   # Not inside the `if`: there, a failing git diff would pass the check.
   # --no-renames lists the source of a rename too.
   names="$(git diff --cached --no-renames --name-only)"
-  if staged="$(grep -i 'ManagementConsole' <<< "$names")"; then
-    echo "::error::a ManagementConsole path is staged; refusing to commit" >&2
-    printf '%s\n' "$staged" >&2
+  count="$(grep -ci 'ManagementConsole' <<< "$names" || true)"
+  if [ "$count" -ne 0 ]; then
+    echo "::error::${count} ManagementConsole path(s) are staged; refusing to commit" >&2
     exit 1
   fi
 }

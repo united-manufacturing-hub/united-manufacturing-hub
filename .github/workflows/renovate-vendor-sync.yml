@@ -23,13 +23,28 @@
 # The Management Console source must never be committed to this public
 # repository.
 #
-# To test this on any pull request, add the `vendor-sync-test` label.
+# The jobs hold tokens, so they run only trusted code. pull_request_target
+# runs this file and .github/scripts from the default branch, and a
+# workflow_dispatch runs only on the default branch. No step runs a file from
+# the pull request, such as its Makefile or scripts: the pull request checkout
+# is data, which go reads once vendor-sync-check-manifests.sh has refused any
+# change to the manifests but require, go and toolchain lines, such as a new
+# replace or use. Keep it that way, and keep caches and persisted credentials
+# off: a cache written here is saved for the default branch, and every branch
+# can restore it.
+#
+# To test this on a pull request from this repository, add the
+# `vendor-sync-test` label.
 
 name: Renovate Vendor Sync
 
 on:
-  pull_request:
-    branches: ["**"]
+  # Not pull_request: that runs the pull request's own copy of this file and
+  # of .github/scripts.
+  pull_request_target:
+    # Only the default branch: the scripts come from the base branch. Filters
+    # take no expressions, so this names it.
+    branches: [staging]
     types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
     inputs:
@@ -43,14 +58,20 @@ jobs:
   # again, and the pull request's head branch and commit.
   regenerate:
     name: Regenerate vendor tree
+    # Fork pull requests and dispatches from other branches never start: both
+    # would run with secrets. vendor-sync-resolve-pr.sh checks the fork again,
+    # before any token exists.
     # Renovate adds its labels right after opening a pull request. Only the
     # test label runs the job, so Renovate's labels don't run it a second time.
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.action != 'labeled' &&
-       github.event.pull_request.user.login == 'renovate[bot]') ||
-      (github.event.action == 'labeled' &&
-       github.event.label.name == 'vendor-sync-test')
+      (github.event_name == 'workflow_dispatch' &&
+       github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) ||
+      (github.event_name == 'pull_request_target' &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       ((github.event.action != 'labeled' &&
+         github.event.pull_request.user.login == 'renovate[bot]') ||
+        (github.event.action == 'labeled' &&
+         github.event.label.name == 'vendor-sync-test')))
     runs-on: depot-ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -69,19 +90,8 @@ jobs:
     env:
       SCRIPTS: ${{ github.workspace }}/.ci-tooling/.github/scripts
     steps:
-      # The push app cannot read the ManagementConsole repository; this app can.
-      - name: Generate a read token for the Management Console module
-        id: mc-token
-        uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3
-        with:
-          app-id: ${{ secrets.PR_APP_ID }}
-          private-key: ${{ secrets.PR_APP_PK }}
-          repositories: ManagementConsole
-          permission-contents: read
-
-      # The scripts come from the commit this workflow file was read from, not
-      # from the pull request head checked out below. A workflow_dispatch runs
-      # the scripts of the branch it was started on.
+      # github.workflow_sha is the default branch's head on pull_request_target,
+      # and the dispatched commit of the default branch on workflow_dispatch.
       - name: Checkout the vendor-sync scripts
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
@@ -96,7 +106,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
         run: '"${SCRIPTS}/vendor-sync-resolve-pr.sh"'
+
+      # Only the manifests vendor-sync-check-manifests.sh compares with.
+      - name: Checkout the manifests of the merge base
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: ${{ steps.target.outputs.base }}
+          path: base
+          filter: blob:none
+          sparse-checkout: |
+            umh-core/go.mod
+            umh-core/go.work
+            umh-core/fsmv2/go.mod
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
 
       # Into pr/, because a checkout into the workspace root would delete
       # .ci-tooling/.
@@ -110,9 +135,26 @@ jobs:
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
         with:
           go-version-file: pr/umh-core/go.mod
-          # The module cache would hold the Management Console source, and
-          # other branches and forks can restore a saved cache.
+          # The module cache would hold the Management Console source, and a
+          # saved cache is restored elsewhere.
           cache: false
+
+      - name: Refuse manifest changes other than require, go and toolchain
+        working-directory: ./pr/umh-core
+        env:
+          BASE: ${{ github.workspace }}/base/umh-core
+        run: '"${SCRIPTS}/vendor-sync-check-manifests.sh"'
+
+      # Only now: every check that needs no token has passed. The push app
+      # cannot read the ManagementConsole repository; this app can.
+      - name: Generate a read token for the Management Console module
+        id: mc-token
+        uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3
+        with:
+          app-id: ${{ secrets.PR_APP_ID }}
+          private-key: ${{ secrets.PR_APP_PK }}
+          repositories: ManagementConsole
+          permission-contents: read
 
       - name: Regenerate go.sum and the vendor tree
         working-directory: ./pr/umh-core
@@ -125,6 +167,7 @@ jobs:
         working-directory: ./pr
         run: '"${SCRIPTS}/vendor-sync-check-mc-absent.sh"'
 
+      # Refuses vendor files with Management Console content first.
       - name: Write the regenerated files as a patch
         id: diff
         working-directory: ./pr/umh-core
@@ -141,14 +184,17 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # Holds the push token. Neither job runs code from the pull request, such as
-  # its Makefile: that would see the Management Console source in the module
-  # cache, or could replace the patch. The pull request's own checks run
-  # `make vet` on the pushed commit.
+  # Holds the push token, on a runner that never held the Management Console
+  # source. Runs only scripts from the default branch, and applies the patch
+  # only after checking it. The pull request's own checks run `make vet` on the
+  # pushed commit.
   push:
     name: Push the regenerated vendor tree
     needs: regenerate
-    if: needs.regenerate.outputs.changed == 'true'
+    if: >-
+      needs.regenerate.outputs.changed == 'true' &&
+      needs.regenerate.outputs.ref != '' &&
+      needs.regenerate.outputs.sha != ''
     runs-on: depot-ubuntu-24.04
     timeout-minutes: 10
     permissions: {}
@@ -209,4 +255,3 @@ jobs:
           BOT_NAME: ${{ steps.bot.outputs.name }}
           BOT_EMAIL: ${{ steps.bot.outputs.email }}
         run: '"${SCRIPTS}/vendor-sync-push.sh"'
-

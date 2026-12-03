@@ -16,9 +16,9 @@
 # Applies $PATCH, written by vendor-sync-diff.sh, to the umh-core directory it
 # runs in, commits it and pushes the commit to $HEAD_REF.
 #
-# The patch comes from a job that ran the pull request's Makefile, so this
-# refuses it if it changes anything but the regenerated files or adds a
-# ManagementConsole path.
+# The patch comes from another job, as an artifact. This refuses it if it
+# changes anything but the regenerated files or adds a ManagementConsole path,
+# so that a patch that job did not write cannot push anything else.
 #
 # Env:  PATCH              patch to apply (required)
 #       HEAD_REF           branch to push to (required)
@@ -78,10 +78,11 @@ regenerated() {
   return 1
 }
 names="$(git diff --cached --no-renames --name-only)"
+mapfile -t files <<< "$names"
 outside=""
-while IFS= read -r f; do
+for f in "${files[@]}"; do
   regenerated "$f" || outside+="${f}"$'\n'
-done <<< "$names"
+done
 if [ -n "$outside" ]; then
   echo "::error::the patch changes files that are not regenerated; refusing to commit" >&2
   printf '%s' "$outside" >&2

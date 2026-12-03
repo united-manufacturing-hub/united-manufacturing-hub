@@ -17,14 +17,19 @@
 # directory it runs in to $PATCH as a binary patch, and changed=true or
 # changed=false to $GITHUB_OUTPUT.
 #
+# Before it writes anything, vendor-sync-check-mc-content.sh refuses a vendor
+# tree that has Management Console Go source under any path, because the patch
+# is uploaded as an artifact, which anyone can download.
+#
 # The push job applies the patch. It runs in another job, so that the push
 # token is never on the runner that held the Management Console source, and it
 # checks the patch again before it commits it.
 #
 # Env:  PATCH          file the patch goes to (required)
 #       GITHUB_OUTPUT  file the step outputs go to (required)
+#       GOMODCACHE     module cache (default: go env GOMODCACHE)
 #
-# Runnable locally, from umh-core/:
+# Runnable locally, from umh-core/, after vendor-sync-regenerate.sh:
 #   PATCH=/tmp/vendor-sync.patch GITHUB_OUTPUT=/dev/stdout ../.github/scripts/vendor-sync-diff.sh
 
 set -euo pipefail
@@ -34,6 +39,10 @@ set -euo pipefail
 
 # shellcheck source=SCRIPTDIR/vendor-sync-lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/vendor-sync-lib.sh"
+
+# Nothing is written to $PATCH unless this passes.
+rm -f "$PATCH"
+"$(dirname "${BASH_SOURCE[0]}")/vendor-sync-check-mc-content.sh"
 
 # Staging first makes new vendor files part of the patch.
 git add -- "${VENDOR_SYNC_PATHS[@]}"

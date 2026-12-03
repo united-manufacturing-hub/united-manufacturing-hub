@@ -109,7 +109,7 @@ check "the patch is pushed" "0" "$(run)"
 check "the pushed commit is on top of the branch" "$START" "$(git --git-dir="$ROOT/origin.git" rev-parse renovate/all-deps^)"
 check "the pushed commit has only the patch's files, new vendor files included" \
   "umh-core/go.sum|umh-core/vendor/example.com/dep/d.go" \
-  "$(git --git-dir="$ROOT/origin.git" diff --name-only renovate/all-deps^ renovate/all-deps | paste -sd '|')"
+  "$(git --git-dir="$ROOT/origin.git" diff --name-only renovate/all-deps^ renovate/all-deps | paste -sd '|' -)"
 check "the pushed commit's author and committer are the bot" \
   "umh-release-bot[bot] <1+umh-release-bot[bot]@users.noreply.github.com>|umh-release-bot[bot] <1+umh-release-bot[bot]@users.noreply.github.com>" \
   "$(git --git-dir="$ROOT/origin.git" log -1 --format='%an <%ae>|%cn <%ce>' renovate/all-deps)"
@@ -141,7 +141,8 @@ check "the refusal names the rename source" "1" "$(grep -c '^umh-core/main.go$' 
 make_patch "echo new > go.sum; mkdir -p $MC/cryptolib; echo 'package cryptolib' > $MC/cryptolib/c.go"
 new_clone
 check "a patch that adds a Management Console path is refused" "1 $START" "$(run) $(origin_head)"
-check "the refusal names the path" "1" "$(grep -c "^umh-core/${MC}/cryptolib/c.go$" "$ROOT/stdout")"
+check "the refusal counts the path and names none" "1 0" \
+  "$(grep -c '^::error::1 ManagementConsole path(s) are staged' "$ROOT/stdout") $(grep -c 'cryptolib' "$ROOT/stdout" || true)"
 
 make_patch 'mkdir -p vendor/github.com/united-manufacturing-hub/managementconsole; echo x > vendor/github.com/united-manufacturing-hub/managementconsole/x.go'
 new_clone
