@@ -58,6 +58,7 @@ import (
 	// Blank imports populate the factory registry via init(). If any of these is
 	// forgotten, ListRegisteredTypes() returns fewer types and the HaveLen(13)
 	// floor below fails loudly instead of letting the test pass trivially.
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor/metrics"
 	_ "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsmv2/historian"
 	_ "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsmv2/nmap"
 	_ "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsmv2/workers/application"
@@ -199,6 +200,7 @@ func probeFrameworkMetrics(workerType string, w fsmv2.Worker, sentinel int64) in
 	cfg := testutil.CollectorConfig[fsmv2.ObservedState]{
 		Worker:               w,
 		Identity:             id,
+		WorkerMetrics:        metrics.NewWorkerMetricsHandle(id.HierarchyPath),
 		Store:                store,
 		Logger:               deps.NewNopFSMLogger(),
 		ObservationInterval:  time.Hour, // No background ticks; exactly one synchronous tick below.

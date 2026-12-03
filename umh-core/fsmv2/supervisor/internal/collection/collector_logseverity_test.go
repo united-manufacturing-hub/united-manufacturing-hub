@@ -25,6 +25,7 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor/internal/collection"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor/metrics"
 )
 
 // logEntry records the level and message of a single log call.
@@ -108,6 +109,7 @@ var _ = Describe("Collector log severity", func() {
 				collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
 					Worker:              &supervisor.TestWorker{},
 					Identity:            supervisor.TestIdentity(),
+					WorkerMetrics:       metrics.NewWorkerMetricsHandle(supervisor.TestIdentity().HierarchyPath),
 					Store:               supervisor.CreateTestTriangularStore(),
 					Logger:              logger,
 					ObservationInterval: 1 * time.Second,
@@ -154,6 +156,7 @@ var _ = Describe("Collector log severity", func() {
 			collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
 				Worker:              &supervisor.TestWorker{},
 				Identity:            supervisor.TestIdentity(),
+				WorkerMetrics:       metrics.NewWorkerMetricsHandle(supervisor.TestIdentity().HierarchyPath),
 				Store:               supervisor.CreateTestTriangularStore(),
 				Logger:              logger,
 				ObservationInterval: 1 * time.Second,
@@ -193,6 +196,7 @@ var _ = Describe("Collector log severity", func() {
 			collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
 				Worker:              &supervisor.TestWorker{},
 				Identity:            supervisor.TestIdentity(),
+				WorkerMetrics:       metrics.NewWorkerMetricsHandle(supervisor.TestIdentity().HierarchyPath),
 				Store:               supervisor.CreateTestTriangularStore(),
 				Logger:              logger,
 				ObservationInterval: 1 * time.Second,

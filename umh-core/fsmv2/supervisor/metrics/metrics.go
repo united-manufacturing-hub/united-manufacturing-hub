@@ -44,7 +44,6 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
 
-	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
 )
 
@@ -479,22 +478,6 @@ var workerMetricsExporter = &WorkerMetricsExporter{
 	counters:     make(map[string]*prometheus.CounterVec),
 	gauges:       make(map[string]*prometheus.GaugeVec),
 	prevCounters: make(map[string]int64),
-}
-
-// ExportWorkerMetrics exports metrics from ObservedState to Prometheus.
-// No-op if observed does not implement MetricsHolder.
-func ExportWorkerMetrics(hierarchyPath string, observed fsmv2.ObservedState) {
-	holder, ok := observed.(deps.MetricsHolder)
-	if !ok {
-		return
-	}
-
-	metrics := holder.GetWorkerMetrics()
-	if metrics.Counters == nil && metrics.Gauges == nil {
-		return
-	}
-
-	workerMetricsExporter.export(hierarchyPath, &metrics)
 }
 
 func (e *WorkerMetricsExporter) export(hierarchyPath string, metrics *deps.Metrics) {

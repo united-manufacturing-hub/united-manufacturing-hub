@@ -28,6 +28,7 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor/internal/collection"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor/metrics"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 	"go.uber.org/zap/zaptest/observer"
@@ -55,6 +56,7 @@ var _ = Describe("Collector Panic Recovery", func() {
 			collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
 				Worker:              worker,
 				Identity:            supervisor.TestIdentity(),
+				WorkerMetrics:       metrics.NewWorkerMetricsHandle(supervisor.TestIdentity().HierarchyPath),
 				Store:               supervisor.CreateTestTriangularStore(),
 				Logger:              logger,
 				ObservationInterval: 50 * time.Millisecond,
@@ -108,6 +110,7 @@ var _ = Describe("Collector Panic Recovery", func() {
 			collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
 				Worker:              worker,
 				Identity:            supervisor.TestIdentity(),
+				WorkerMetrics:       metrics.NewWorkerMetricsHandle(supervisor.TestIdentity().HierarchyPath),
 				Store:               supervisor.CreateTestTriangularStore(),
 				Logger:              logger,
 				ObservationInterval: 50 * time.Millisecond,
@@ -159,6 +162,7 @@ var _ = Describe("Collector Panic Type Classification", func() {
 		collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
 			Worker:              worker,
 			Identity:            supervisor.TestIdentity(),
+			WorkerMetrics:       metrics.NewWorkerMetricsHandle(supervisor.TestIdentity().HierarchyPath),
 			Store:               supervisor.CreateTestTriangularStore(),
 			Logger:              logger,
 			ObservationInterval: 50 * time.Millisecond,
@@ -206,6 +210,7 @@ var _ = Describe("Collector Panic Type Classification", func() {
 		collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
 			Worker:              worker,
 			Identity:            supervisor.TestIdentity(),
+			WorkerMetrics:       metrics.NewWorkerMetricsHandle(supervisor.TestIdentity().HierarchyPath),
 			Store:               supervisor.CreateTestTriangularStore(),
 			Logger:              logger,
 			ObservationInterval: 50 * time.Millisecond,
@@ -254,6 +259,7 @@ var _ = Describe("Collector Double Panic", func() {
 		collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
 			Worker:              worker,
 			Identity:            supervisor.TestIdentity(),
+			WorkerMetrics:       metrics.NewWorkerMetricsHandle(supervisor.TestIdentity().HierarchyPath),
 			Store:               supervisor.CreateTestTriangularStore(),
 			Logger:              logger,
 			ObservationInterval: 50 * time.Millisecond,

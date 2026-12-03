@@ -27,6 +27,7 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor/internal/collection"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor/metrics"
 )
 
 var _ = Describe("Collector", func() {
@@ -36,6 +37,7 @@ var _ = Describe("Collector", func() {
 			collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
 				Worker:              worker,
 				Identity:            supervisor.TestIdentity(),
+				WorkerMetrics:       metrics.NewWorkerMetricsHandle(supervisor.TestIdentity().HierarchyPath),
 				Store:               supervisor.CreateTestTriangularStore(),
 				Logger:              deps.NewNopFSMLogger(),
 				ObservationInterval: 1 * time.Second,
@@ -63,6 +65,7 @@ var _ = Describe("Collector", func() {
 			collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
 				Worker:              worker,
 				Identity:            supervisor.TestIdentity(),
+				WorkerMetrics:       metrics.NewWorkerMetricsHandle(supervisor.TestIdentity().HierarchyPath),
 				Store:               supervisor.CreateTestTriangularStore(),
 				Logger:              deps.NewNopFSMLogger(),
 				ObservationInterval: 1 * time.Second,
@@ -104,10 +107,24 @@ var _ = Describe("Collector", func() {
 	})
 
 	Context("Invariant I8: Collector lifecycle validation", func() {
+		It("should panic when built without a WorkerMetrics handle", func() {
+			Expect(func() {
+				collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
+					Worker:              &supervisor.TestWorker{},
+					Identity:            supervisor.TestIdentity(),
+					Store:               supervisor.CreateTestTriangularStore(),
+					Logger:              deps.NewNopFSMLogger(),
+					ObservationInterval: 1 * time.Second,
+					ObservationTimeout:  3 * time.Second,
+				})
+			}).To(PanicWith("NewCollector: WorkerMetrics cannot be nil"))
+		})
+
 		It("should panic when Start() is called twice", func() {
 			collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
 				Worker:              &supervisor.TestWorker{},
 				Identity:            supervisor.TestIdentity(),
+				WorkerMetrics:       metrics.NewWorkerMetricsHandle(supervisor.TestIdentity().HierarchyPath),
 				Store:               supervisor.CreateTestTriangularStore(),
 				Logger:              deps.NewNopFSMLogger(),
 				ObservationInterval: 1 * time.Second,
@@ -134,6 +151,7 @@ var _ = Describe("Collector", func() {
 			collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
 				Worker:              &supervisor.TestWorker{},
 				Identity:            supervisor.TestIdentity(),
+				WorkerMetrics:       metrics.NewWorkerMetricsHandle(supervisor.TestIdentity().HierarchyPath),
 				Store:               supervisor.CreateTestTriangularStore(),
 				Logger:              deps.NewNopFSMLogger(),
 				ObservationInterval: 1 * time.Second,
@@ -148,6 +166,7 @@ var _ = Describe("Collector", func() {
 			collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
 				Worker:              &supervisor.TestWorker{},
 				Identity:            supervisor.TestIdentity(),
+				WorkerMetrics:       metrics.NewWorkerMetricsHandle(supervisor.TestIdentity().HierarchyPath),
 				Store:               supervisor.CreateTestTriangularStore(),
 				Logger:              deps.NewNopFSMLogger(),
 				ObservationInterval: 1 * time.Second,
@@ -166,6 +185,7 @@ var _ = Describe("Collector", func() {
 			collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
 				Worker:              &supervisor.TestWorker{},
 				Identity:            supervisor.TestIdentity(),
+				WorkerMetrics:       metrics.NewWorkerMetricsHandle(supervisor.TestIdentity().HierarchyPath),
 				Store:               supervisor.CreateTestTriangularStore(),
 				Logger:              deps.NewNopFSMLogger(),
 				ObservationInterval: 1 * time.Second,
@@ -179,6 +199,7 @@ var _ = Describe("Collector", func() {
 			collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
 				Worker:              &supervisor.TestWorker{},
 				Identity:            supervisor.TestIdentity(),
+				WorkerMetrics:       metrics.NewWorkerMetricsHandle(supervisor.TestIdentity().HierarchyPath),
 				Store:               supervisor.CreateTestTriangularStore(),
 				Logger:              deps.NewNopFSMLogger(),
 				ObservationInterval: 1 * time.Second,
@@ -206,6 +227,7 @@ var _ = Describe("Collector", func() {
 			collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
 				Worker:              worker,
 				Identity:            supervisor.TestIdentity(),
+				WorkerMetrics:       metrics.NewWorkerMetricsHandle(supervisor.TestIdentity().HierarchyPath),
 				Store:               supervisor.CreateTestTriangularStore(),
 				Logger:              deps.NewNopFSMLogger(),
 				ObservationInterval: 1 * time.Second,
@@ -237,6 +259,7 @@ var _ = Describe("Collector", func() {
 			collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
 				Worker:              &supervisor.TestWorker{},
 				Identity:            supervisor.TestIdentity(),
+				WorkerMetrics:       metrics.NewWorkerMetricsHandle(supervisor.TestIdentity().HierarchyPath),
 				Store:               supervisor.CreateTestTriangularStore(),
 				Logger:              deps.NewNopFSMLogger(),
 				ObservationInterval: 1 * time.Second,
@@ -254,6 +277,7 @@ var _ = Describe("Collector", func() {
 			collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
 				Worker:              worker,
 				Identity:            supervisor.TestIdentity(),
+				WorkerMetrics:       metrics.NewWorkerMetricsHandle(supervisor.TestIdentity().HierarchyPath),
 				Store:               supervisor.CreateTestTriangularStore(),
 				Logger:              deps.NewNopFSMLogger(),
 				ObservationInterval: 50 * time.Millisecond, // Short interval for fast test
@@ -286,6 +310,7 @@ var _ = Describe("Collector", func() {
 			collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
 				Worker:              worker,
 				Identity:            supervisor.TestIdentity(),
+				WorkerMetrics:       metrics.NewWorkerMetricsHandle(supervisor.TestIdentity().HierarchyPath),
 				Store:               supervisor.CreateTestTriangularStore(),
 				Logger:              deps.NewNopFSMLogger(),
 				ObservationInterval: 50 * time.Millisecond,
@@ -323,6 +348,7 @@ var _ = Describe("Collector", func() {
 			collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
 				Worker:              worker,
 				Identity:            supervisor.TestIdentity(),
+				WorkerMetrics:       metrics.NewWorkerMetricsHandle(supervisor.TestIdentity().HierarchyPath),
 				Store:               supervisor.CreateTestTriangularStore(),
 				Logger:              deps.NewNopFSMLogger(),
 				ObservationInterval: 1 * time.Second,
@@ -359,6 +385,7 @@ var _ = Describe("Collector", func() {
 			collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
 				Worker:              trackedWorker,
 				Identity:            supervisor.TestIdentity(),
+				WorkerMetrics:       metrics.NewWorkerMetricsHandle(supervisor.TestIdentity().HierarchyPath),
 				Store:               supervisor.CreateTestTriangularStore(),
 				Logger:              deps.NewNopFSMLogger(),
 				ObservationInterval: 50 * time.Millisecond,
@@ -404,6 +431,7 @@ var _ = Describe("Collector", func() {
 			collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
 				Worker:               worker,
 				Identity:             supervisor.TestIdentity(),
+				WorkerMetrics:        metrics.NewWorkerMetricsHandle(supervisor.TestIdentity().HierarchyPath),
 				Store:                supervisor.CreateTestTriangularStore(),
 				Logger:               deps.NewNopFSMLogger(),
 				ObservationInterval:  50 * time.Millisecond,
