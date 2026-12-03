@@ -249,7 +249,10 @@ func (s *Supervisor[TObserved, TDesired]) Shutdown() {
 	}
 
 	s.started.Store(false)
-	s.exitDraining.Store(true)
+
+	if s.parent == nil {
+		s.exitDraining.Store(true)
+	}
 
 	s.logger.Info("supervisor_shutting_down")
 

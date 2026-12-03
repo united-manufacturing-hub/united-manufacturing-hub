@@ -499,7 +499,7 @@ The supervisor handles stale observations:
 3. Max 3 restart attempts → the worker is reset (recreated with a new collector). A collector that stays unresponsive resets the worker again after 1 minute, then 2, 4 and at most 5 minutes. A run of resets sends one Sentry error. A fresh observation starts the count again.
 4. Circuit breaker state → observable via Prometheus
 
-These steps also apply while a worker stops or is deleted. Only the exit drain of `Shutdown()` runs on the last observation.
+These steps also apply while a worker stops or is deleted. Only the exit drain, which starts when the root supervisor shuts down, runs on the last observation. A child that its parent shuts down while umh-core runs keeps the check.
 
 ## Testing
 
