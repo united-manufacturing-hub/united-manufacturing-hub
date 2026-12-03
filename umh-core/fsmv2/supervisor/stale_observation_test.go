@@ -506,4 +506,29 @@ var _ = Describe("Stale observations while a worker stops", func() {
 		Expect(shutdownTook).To(BeNumerically("<", 2*time.Second), "the drain budget ends it")
 		Expect(staleEventCount(recorder, "graceful_shutdown_timeout")).To(BeNumerically(">=", 1))
 	})
+
+	It("does not call Next on a deleted child's stale observation when its parent shuts the child down while umh-core runs", func() {
+		parent := startDeletedChild()
+		defer parent.Shutdown()
+
+		child := staleChildOf(parent)
+		Expect(child).NotTo(BeNil())
+
+		env.hangInstance.Store(1)
+		time.Sleep(2 * staleThreshold)
+
+		shutdownStart := time.Now()
+
+		child.Shutdown()
+
+		var staleCalls []staleNextCall
+
+		for _, call := range env.callsSince(shutdownStart) {
+			if call.calledAt.Sub(call.observedAt) > staleThreshold+2*staleObservationInterval {
+				staleCalls = append(staleCalls, call)
+			}
+		}
+
+		Expect(staleCalls).To(BeEmpty(), summarizeStaleCalls(staleCalls).String())
+	})
 })
