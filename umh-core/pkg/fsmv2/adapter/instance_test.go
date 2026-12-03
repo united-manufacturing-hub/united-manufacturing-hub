@@ -168,9 +168,9 @@ var _ = Describe("AdaptedInstance", func() {
 	// them. The words are inlined (not the package constants) so the specs see
 	// stable values independent of any constant the implementation may later
 	// delete.
-	newInstance := func(desiredState string, isDisabled bool) *AdaptedInstance[testConfig, probeStatus] {
+	newInstanceFor := func(instanceRef dynamicchildren.Ref, desiredState string, isDisabled bool) *AdaptedInstance[testConfig, probeStatus] {
 		return newAdaptedInstance(
-			ref, cfg, desiredState, 0, mapFresh, mapObserved, isDisabled, nil,
+			instanceRef, cfg, desiredState, 0, mapFresh, mapObserved, isDisabled, nil,
 			StateVocabulary{
 				Starting:       "starting",
 				Degraded:       "degraded",
@@ -179,6 +179,10 @@ var _ = Describe("AdaptedInstance", func() {
 			},
 			false,
 		)
+	}
+
+	newInstance := func(desiredState string, isDisabled bool) *AdaptedInstance[testConfig, probeStatus] {
+		return newInstanceFor(ref, desiredState, isDisabled)
 	}
 
 	// stageClient publishes a global client whose store returns the given
@@ -260,6 +264,39 @@ var _ = Describe("AdaptedInstance", func() {
 		inst := newInstance("running", false)
 
 		Expect(inst.GetCurrentFSMState()).To(Equal("degraded"))
+	})
+
+	Context("for a worker type with a registered observation interval", func() {
+		const registeredInterval = 2 * time.Second
+
+		registeredRef := dynamicchildren.Ref{WorkerType: "adapter-probe-registered", Name: "probe-1"}
+
+		observedAgo := func(age time.Duration) *fsmv2.Observation[probeStatus] {
+			return &fsmv2.Observation[probeStatus]{
+				CollectedAt: time.Now().Add(-age),
+				Status:      probeStatus{PortState: "open"},
+			}
+		}
+
+		BeforeEach(func() {
+			fsmv2.RegisterObservationInterval(registeredRef.WorkerType, registeredInterval)
+		})
+
+		It("an observation two intervals old is Fresh and returns the mapFresh output", func() {
+			stageClient(observedAgo(2*registeredInterval), nil)
+
+			inst := newInstanceFor(registeredRef, "running", false)
+
+			Expect(inst.GetCurrentFSMState()).To(Equal("open"))
+		})
+
+		It("an observation four intervals old is Stale and returns the Degraded word", func() {
+			stageClient(observedAgo(4*registeredInterval), nil)
+
+			inst := newInstanceFor(registeredRef, "running", false)
+
+			Expect(inst.GetCurrentFSMState()).To(Equal("degraded"))
+		})
 	})
 
 	It("a Fresh healthy observation returns the mapFresh output", func() {
