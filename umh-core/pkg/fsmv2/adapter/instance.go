@@ -80,7 +80,7 @@ type AdaptedInstance[TConfig, TStatus any] struct {
 
 	minRequiredTime time.Duration
 	// staleAfter is the observation-age threshold for Stale classification:
-	// 3 × the worker type's registered observation interval, or the 1s fallback
+	// fsmv2.MaxObservationAge of the worker type's registered interval, or the 1s fallback
 	// when unregistered. Framework-owned, not a developer knob.
 	staleAfter time.Duration
 
