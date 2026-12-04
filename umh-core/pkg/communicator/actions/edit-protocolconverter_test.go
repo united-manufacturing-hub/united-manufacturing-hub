@@ -2121,13 +2121,7 @@ var _ = Describe("EditProtocolConverter", func() {
 				}
 				Expect(rollingBack).To(Equal(1))
 
-				events := sentryRec.eventNames()
-				Expect(events).To(ContainElement("edit_protocol_converter_render_failure_rolled_back"))
-				Expect(events).NotTo(ContainElement("edit_protocol_converter_rollout_failed"))
-				rolledBack := sentryRec.eventsNamed("edit_protocol_converter_render_failure_rolled_back")
-				Expect(rolledBack).To(HaveLen(1))
-				Expect(rolledBack[0].fieldKeys()).To(ConsistOf(
-					"protocolConverter", "protocolConverterUUID", "renderErr"))
+				Expect(sentryRec.eventNames()).To(BeEmpty(), "invalid YAML is the user's to fix")
 			})
 
 			It("keeps waiting while the render error keeps changing, aborting only after it stabilises", func() {
@@ -2247,8 +2241,7 @@ var _ = Describe("EditProtocolConverter", func() {
 				Expect(final.message).To(ContainSubstring("yaml:"))
 
 				events := sentryRec.eventNames()
-				Expect(events).To(ContainElement("edit_protocol_converter_render_failure_rollback_failed"))
-				Expect(events).NotTo(ContainElement("edit_protocol_converter_rollout_failed"))
+				Expect(events).To(ConsistOf("edit_protocol_converter_render_failure_rollback_failed"))
 				failed := sentryRec.eventsNamed("edit_protocol_converter_render_failure_rollback_failed")
 				Expect(failed).To(HaveLen(1))
 				Expect(failed[0].fieldKeys()).To(ConsistOf(
@@ -2328,7 +2321,7 @@ var _ = Describe("EditProtocolConverter", func() {
 				Expect(localAction.LastRenderErr()).NotTo(HaveOccurred())
 			})
 
-			It("fires the generic rollout_failed Sentry event on a plain timeout", func() {
+			It("reports a plain timeout once, under the state the bridge timed out in", func() {
 				updateSnapshot(observedStateWithInject("benign"))
 				startCollector(nil)
 
@@ -2344,7 +2337,7 @@ var _ = Describe("EditProtocolConverter", func() {
 				Expect(execErr).To(HaveOccurred())
 				Expect(execErr.Error()).To(ContainSubstring("did not become"))
 
-				Expect(sentryRec.eventNames()).To(ContainElement("edit_protocol_converter_rollout_failed"))
+				Expect(sentryRec.eventNames()).To(ConsistOf("edit_protocol_converter_timeout_in_idle"))
 
 				final := finalFailureReply()
 				Expect(final.errorCode).To(Equal(models.ErrRetryRollbackTimeout))
@@ -2604,9 +2597,7 @@ var _ = Describe("EditProtocolConverter", func() {
 				}
 				Expect(progressWithRender).NotTo(BeEmpty())
 
-				events := sentryRec.eventNames()
-				Expect(events).To(ContainElement("edit_protocol_converter_render_failure_rolled_back"))
-				Expect(events).NotTo(ContainElement("edit_protocol_converter_rollout_failed"))
+				Expect(sentryRec.eventNames()).To(BeEmpty(), "invalid YAML is the user's to fix")
 			})
 
 			// ── ENG-5103 templateVars/connectionIP divergence specs ──────────────

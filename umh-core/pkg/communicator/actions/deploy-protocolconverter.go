@@ -53,6 +53,7 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/dataflowcomponent"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/protocolconverter"
+	fsmv2nmap "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsmv2/nmap"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/s6"
 )
@@ -191,6 +192,7 @@ func (a *DeployProtocolConverterAction) Execute() (interface{}, map[string]inter
 		errorMsg := fmt.Sprintf("Failed to read current config: %v", err)
 		SendActionReplyV2(a.instanceUUID, a.userEmail, a.actionUUID, models.ActionFinishedWithFailure,
 			errorMsg, models.ErrRetryConfigReadFailed, nil, a.outboundChannel, models.DeployProtocolConverter, nil)
+		a.fsmLogger.SentryError(deps.FeatureDeploymentSaveConfig, "", err, "deploy_protocol_converter_read_config_failed")
 
 		return nil, nil, fmt.Errorf("%s", errorMsg)
 	}
@@ -247,7 +249,7 @@ func (a *DeployProtocolConverterAction) Execute() (interface{}, map[string]inter
 
 	// check against observedState
 	if a.systemSnapshotManager != nil && !a.ignoreHealthCheck {
-		errCode, lastSnapshot, flowsWithConfigError, err := a.waitForComponentToAppear(pcConfig.DesiredFSMState)
+		errCode, lastSnapshot, flowsWithConfigError, err := a.waitForComponentToAppear(pcConfig)
 		if err != nil {
 			// err is already a self-contained user message, so send it as-is
 			// instead of wrapping it again.
@@ -265,13 +267,6 @@ func (a *DeployProtocolConverterAction) Execute() (interface{}, map[string]inter
 				models.DeployProtocolConverter,
 				nil,
 			)
-
-			// A terminal failure is the user's to fix, not a bug.
-			if !isTerminalFailureCode(errCode) {
-				a.fsmLogger.SentryError(deps.FeatureDeploymentSaveConfig, "", err, "deploy_protocol_converter_wait_failed",
-					deps.String("pcConfig", pcConfig.String()),
-					deps.String("desiredState", pcConfig.DesiredFSMState))
-			}
 
 			stopCtx, stopCancel := context.WithTimeout(context.Background(), constants.ActionTimeout)
 			defer stopCancel()
@@ -444,12 +439,14 @@ func (a *DeployProtocolConverterAction) GetParsedPayload() models.ProtocolConver
 // waitForComponentToAppear polls live FSM state until the new component
 // reaches the desired state, a flow logs a benthos config error, or the timeout hits.
 // errCode tells the frontend whether a retry can help; err is the user-facing error.
-func (a *DeployProtocolConverterAction) waitForComponentToAppear(desiredState string) (
+func (a *DeployProtocolConverterAction) waitForComponentToAppear(pcConfig config.ProtocolConverterConfig) (
 	errCode string,
 	lastSnapshot *protocolconverter.ProtocolConverterObservedStateSnapshot,
 	flowsWithConfigError DFCType,
 	err error,
 ) {
+	desiredState := pcConfig.DesiredFSMState
+
 	tickInterval := a.tickInterval
 	if tickInterval == 0 {
 		tickInterval = constants.ActionTickerTime
@@ -468,6 +465,14 @@ func (a *DeployProtocolConverterAction) waitForComponentToAppear(desiredState st
 
 	// Track last known blocking reason for timeout error message
 	var lastStatusReason string
+
+	// what the last tick saw, for deciding at timeout who must fix the bridge
+	var (
+		lastState                string
+		lastWriteFlowConfigError bool
+		scannedSinceStart        bool
+		deviceUnreachable        bool
+	)
 
 	var sentReadLogs, sentWriteLogs []s6.LogEntry
 
@@ -491,12 +496,25 @@ func (a *DeployProtocolConverterAction) waitForComponentToAppear(desiredState st
 				errorMsg += ". Please check system load or component configuration and try again"
 			}
 
-			a.fsmLogger.SentryWarn(deps.FeatureDeploymentSaveConfig, "", "deploy_protocol_converter_timeout",
-				deps.String("name", a.payload.Name),
-				deps.String("desiredState", desiredState),
-				deps.String("lastStatusReason", lastStatusReason))
+			timeoutErr := errors.New(errorMsg)
+			// In the connection states the bridge waits for a scan of its device. No scan
+			// since the deploy started means the scan is stuck, which only UMH can fix.
+			// Other states don't wait for a scan: admission, for example, holds a bridge
+			// back before it is ever scanned.
+			waitingForScan := lastState == protocolconverter.OperationalStateStartingConnection ||
+				lastState == protocolconverter.OperationalStateDegradedConnection
+			notScanned := waitingForScan && !scannedSinceStart
 
-			return models.ErrDeployTimeout, lastSnapshot, DFCTypeEmpty, fmt.Errorf("%s", errorMsg)
+			event := rolloutTimeoutSentryEvent("deploy_protocol_converter", lastState, deviceUnreachable, notScanned, lastWriteFlowConfigError)
+			if event != "" {
+				a.fsmLogger.SentryError(deps.FeatureDeploymentSaveConfig, "", timeoutErr, event,
+					deps.String("name", a.payload.Name),
+					deps.String("pcConfig", pcConfig.String()),
+					deps.String("desiredState", desiredState),
+					deps.String("lastStatusReason", lastStatusReason))
+			}
+
+			return models.ErrDeployTimeout, lastSnapshot, DFCTypeEmpty, timeoutErr
 
 		case <-ticker.C:
 			// the snapshot manager holds the latest system snapshot which is asynchronously updated by the other goroutines
@@ -513,6 +531,7 @@ func (a *DeployProtocolConverterAction) waitForComponentToAppear(desiredState st
 					}
 
 					found = true
+					lastState = instance.CurrentState
 
 					// Check if the protocol converter has reached the desired state
 					// For "active" state: accept "active", "idle", or "starting_failed_dfc_missing" (empty bridges)
@@ -547,6 +566,22 @@ func (a *DeployProtocolConverterAction) waitForComponentToAppear(desiredState st
 					pcSnapshot, ok := instance.LastObservedState.(*protocolconverter.ProtocolConverterObservedStateSnapshot)
 					if ok && pcSnapshot != nil {
 						lastSnapshot = pcSnapshot
+						// a failing read flow is not explained by the write flow's config
+						readFlowState := pcSnapshot.ServiceInfo.DataflowComponentReadFSMState
+						readFlowRunsOrIsOff := readFlowState == "" ||
+							readFlowState == dataflowcomponent.OperationalStateStopped ||
+							isDFCHealthy(readFlowState)
+						lastWriteFlowConfigError = pcSnapshot.ServiceInfo.WriteFlowConfigError && readFlowRunsOrIsOff
+
+						connection := pcSnapshot.ServiceInfo.ConnectionObservedState.ServiceInfo
+						lastScan := connection.NmapObservedState.ServiceInfo.NmapStatus.LastScan
+						// a scan from before this deploy may have checked an old endpoint
+						scanIsFromThisDeploy := lastScan != nil && lastScan.Timestamp.After(startTime)
+
+						if scanIsFromThisDeploy {
+							scannedSinceStart = true
+							deviceUnreachable = lastScan.PortResult.State != string(fsmv2nmap.PortStateOpen)
+						}
 
 						if pcSnapshot.ServiceInfo.StatusReason != "" {
 							// Use the raw status reason from FSM - frontend will handle enhancement
