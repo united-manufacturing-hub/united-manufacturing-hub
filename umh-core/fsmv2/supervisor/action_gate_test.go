@@ -112,11 +112,52 @@ func (a actionGateHungAction) Execute(context.Context, any) error {
 	return nil
 }
 
+type actionGateNamedHungAction struct {
+	name string
+	hung actionGateHungAction
+}
+
+func (a actionGateNamedHungAction) Name() string { return a.name }
+
+func (a actionGateNamedHungAction) Execute(ctx context.Context, deps any) error {
+	return a.hung.Execute(ctx, deps)
+}
+
 type actionGateInstantAction struct{}
 
 func (actionGateInstantAction) Name() string { return "action-gate-instant" }
 
 func (actionGateInstantAction) Execute(context.Context, any) error { return nil }
+
+type actionGateTwoActionsState struct {
+	env    *actionGateEnv
+	first  fsmv2.Action[any]
+	second fsmv2.Action[any]
+}
+
+func (actionGateTwoActionsState) String() string { return "actiongatetwoactions" }
+
+func (actionGateTwoActionsState) LifecyclePhase() config.LifecyclePhase {
+	return config.PhaseRunningHealthy
+}
+
+func (s actionGateTwoActionsState) Next(snapshotAny any) fsmv2.NextResult[any, any] {
+	snap := snapshotAny.(fsmv2.Snapshot)
+
+	s.env.record(actionGateNextCall{
+		observedAt: snap.Observed.GetTimestamp(),
+		stop:       snap.Desired.IsShutdownRequested(),
+	})
+
+	switch len(s.env.recordedCalls()) {
+	case 1:
+		return fsmv2.NextResult[any, any]{State: s, Action: s.first, Reason: "starting the first action"}
+	case 2:
+		return fsmv2.NextResult[any, any]{State: s, Action: s.second, Reason: "starting the second action"}
+	default:
+		return fsmv2.NextResult[any, any]{Signal: fsmv2.SignalNeedsRemoval, State: s, Reason: "stopped"}
+	}
+}
 
 type actionGateState struct {
 	env    *actionGateEnv
@@ -232,6 +273,45 @@ var _ = Describe("Action gate", func() {
 		Consistently(func() int { return len(env.recordedCalls()) }, supervisor.TestActionGateExitLimit()+500*time.Millisecond, 50*time.Millisecond).Should(Equal(1),
 			"Next ran on an observation collected before the action finished")
 		Expect(staleEventCount(recorder, "action_gate_shutdown_escape")).To(BeZero())
+	})
+
+	It("does not open for the late result of an older action that finishes after the exit escape", func() {
+		env := &actionGateEnv{}
+		releaseFirst := make(chan struct{})
+		releaseSecond := make(chan struct{})
+		firstRunning := &atomic.Bool{}
+		secondRunning := &atomic.Bool{}
+		state := actionGateTwoActionsState{
+			env:    env,
+			first:  actionGateNamedHungAction{name: "action-gate-first", hung: actionGateHungAction{release: releaseFirst, running: firstRunning}},
+			second: actionGateNamedHungAction{name: "action-gate-second", hung: actionGateHungAction{release: releaseSecond, running: secondRunning}},
+		}
+
+		sup := newActionGateSupervisorInState(state, time.Now, deps.NewNopFSMLogger(), supervisor.TestActionGateExitLimit()+5*time.Second)
+		sup.Start(context.Background())
+
+		Eventually(firstRunning.Load, 2*time.Second, 10*time.Millisecond).Should(BeTrue())
+
+		shutdownDone := make(chan struct{})
+
+		go func() {
+			defer close(shutdownDone)
+
+			sup.Shutdown()
+		}()
+
+		Eventually(secondRunning.Load, supervisor.TestActionGateExitLimit()+2*time.Second, 10*time.Millisecond).Should(BeTrue(),
+			"the exit escape did not let Next start the second action")
+
+		close(releaseFirst)
+		Eventually(firstRunning.Load, time.Second, 10*time.Millisecond).Should(BeFalse())
+
+		Consistently(func() int { return len(env.recordedCalls()) }, 500*time.Millisecond, 10*time.Millisecond).Should(Equal(2),
+			"the first action's late result opened the gate while the second action still runs")
+
+		close(releaseSecond)
+		Eventually(shutdownDone, 2*time.Second).Should(BeClosed())
+		Expect(env.recordedCalls()).To(HaveLen(3))
 	})
 
 	It("counts an action dropped after three times its timeout as finished", func() {
