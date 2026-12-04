@@ -22,7 +22,7 @@
           "heading": "## The Topic Browser screen"
         }
       ],
-      "sha256": "b9845c9c46efb0cf3d0cf9422caf7764e08c8e0d5c6f6ac2a5bfd8743b607e8d"
+      "sha256": "b5b7e9dab1c2a118952b5913032b12712843c0fc9e93b79d112f20621cf161da"
     },
     {
       "story": "pages-topics--string",
@@ -40,7 +40,7 @@
           "heading": "### History"
         }
       ],
-      "sha256": "0bc5f8d71538dd1cf152f69001ced5b5817aa0b3c0f1dd2457fb630cbad2b76b"
+      "sha256": "8ec74bdf3dc7738b8601350e6e97a8bb63c4f13af0358ee89f54b7f8c196de3c"
     },
     {
       "story": "pages-topics--relational-topic",
@@ -58,7 +58,7 @@
           "heading": "## Relational topics"
         }
       ],
-      "sha256": "0404d87a4c2a69686b489ccaab132ace3910a53f5e00676568a8d6a2eed7b237"
+      "sha256": "1d6ed2b69933f8aecb0a957490aa00a9c14a54e806940a5f4872e21772109877"
     },
     {
       "story": "pages-topics--several-instances",
@@ -80,7 +80,7 @@
           "heading": "## Topics from several instances"
         }
       ],
-      "sha256": "305593f6c60f27c2cca2ba7dafb6e8213996dc59c69b3a19bde7ad3c8d05e68c"
+      "sha256": "df538e1b35b9e0f4b891af51f37686e58a2c7c63f386b6ab5ba2d7490eb9549e"
     },
     {
       "story": "regions-topics-details--with-bridge",
@@ -95,7 +95,7 @@
           "heading": "### Details"
         }
       ],
-      "sha256": "da93d95e9b74404563c911374e8664a7650d7b0372317a520deb260ca346df1b"
+      "sha256": "63942aa1486024d110ac34f1ff58cf8aab3192c4df65537dd4452465fb7bc12a"
     },
     {
       "story": "regions-topics-sql-query--numbers",
@@ -110,7 +110,7 @@
           "heading": "### SQL query"
         }
       ],
-      "sha256": "44f4cc887869587bf78847289ef61ec1c762a81cbe9b022b9e29a2272f25deba"
+      "sha256": "31f75b9bb09db3e67a3c01e0c502c53ea5128770428b3d0fc05ab85820c15d37"
     },
     {
       "story": "pages-topics--no-topics",
@@ -128,7 +128,7 @@
           "heading": "# Topic does not appear in the Topic Browser"
         }
       ],
-      "sha256": "2fc154074d9ce5878f07655ec024da9ad4eb50e60c3cd18c1ebea8391a08bc3a"
+      "sha256": "8c9ba3dacbec36eaecd51594a4fc6048dcbcb3702436206758610edb9b72236e"
     },
     {
       "story": "pages-topics--number-instance-offline",
@@ -150,7 +150,7 @@
           "heading": "### When the instance is offline"
         }
       ],
-      "sha256": "93acdcb06bbd67156d4fec0b6bb66128c94a6f2ebe5ed77df728bc7dc529f690"
+      "sha256": "f2e435e800807f306d0a4a041e686df8686e6a329755aa6995ba2e15cdc6030c"
     }
   ]
 }
