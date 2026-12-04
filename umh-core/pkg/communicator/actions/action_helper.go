@@ -48,6 +48,18 @@ func ConsumeOutboundMessages(outboundChannel chan *models.UMHMessage, messages *
 	}
 }
 
+func StartConsumingOutboundMessages(outboundChannel chan *models.UMHMessage, messages *[]*models.UMHMessage, messagesMutex *sync.Mutex, logMessages bool) <-chan struct{} {
+	consumerDone := make(chan struct{})
+
+	go func() {
+		defer close(consumerDone)
+
+		ConsumeOutboundMessages(outboundChannel, messages, messagesMutex, logMessages)
+	}()
+
+	return consumerDone
+}
+
 // SendLimitedLogs sends a maximum of 10 logs to the user and a message about remaining logs.
 // Returns the updated lastLogs array that includes all logs, even those not sent.
 func SendLimitedLogs(
