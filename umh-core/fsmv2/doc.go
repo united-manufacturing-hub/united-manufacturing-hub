@@ -403,7 +403,9 @@
 // (e.g., RunningState, TryingToConnectState).
 //
 // State (string): Observation.State holds State.String() (e.g., "Connected").
-// The collector writes it into every observation for debugging and logging.
+// The collector writes it into every observation for debugging and logging,
+// from the same FrameworkMetrics as the state reason and time in state, so the
+// three always describe one state.
 // The observed state name is a second string: LifecyclePhase.Prefix() +
 // lowercase(State.String()) (e.g., "running_healthy_connected"; a stopped
 // worker is "stopped"). Parent supervisors read it via GetObservedStateName().

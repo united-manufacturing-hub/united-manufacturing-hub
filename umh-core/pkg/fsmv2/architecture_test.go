@@ -247,8 +247,8 @@ var _ = Describe("FSMv2 Architecture Validation", func() {
 			})
 		})
 
-		Describe("ObservedState SetState Method (Invariant: StateProvider Callback)", func() {
-			It("should have SetState(string) method for StateProvider injection", func() {
+		Describe("ObservedState SetState Method (Invariant: Collector State Name Injection)", func() {
+			It("should have SetState(string) method for the collector's state name injection", func() {
 				violations := validator.ValidateObservedStateHasSetState(getFsmv2Dir())
 
 				if len(violations) > 0 {

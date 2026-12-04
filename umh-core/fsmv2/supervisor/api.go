@@ -343,16 +343,6 @@ func (s *Supervisor[TObserved, TDesired]) newCollector(worker fsmv2.Worker, iden
 		Logger:              workerLogger,
 		ObservationInterval: observationInterval,
 		ObservationTimeout:  s.collectorHealth.observationTimeout,
-		StateProvider: func() string {
-			workerCtx.mu.RLock()
-			defer workerCtx.mu.RUnlock()
-
-			if workerCtx.currentState == nil {
-				return "unknown"
-			}
-
-			return workerCtx.currentState.String()
-		},
 		ShutdownRequestedProvider: func() bool {
 			ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 			defer cancel()
@@ -515,7 +505,13 @@ func (w *WorkerContext[TObserved, TDesired]) frameworkMetrics() *deps.FrameworkM
 		cumulativeTimeByStateMs[state] = duration.Milliseconds()
 	}
 
+	stateName := "unknown"
+	if w.currentState != nil {
+		stateName = w.currentState.String()
+	}
+
 	return &deps.FrameworkMetrics{
+		StateName:               stateName,
 		TimeInCurrentStateMs:    time.Since(w.stateEnteredAt).Milliseconds(),
 		StateEnteredAtUnix:      w.stateEnteredAt.Unix(),
 		StateTransitionsTotal:   w.totalTransitions,

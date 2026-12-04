@@ -268,7 +268,7 @@ var _ = Describe("Collector post-COS wrapping", func() {
 			bd.MetricsRecorder().IncrementCounter("new_counter", 1)
 			bd.MetricsRecorder().SetGauge("new_gauge", 3.14)
 
-			expectedFM := &deps.FrameworkMetrics{TimeInCurrentStateMs: 42}
+			expectedFM := &deps.FrameworkMetrics{StateName: "running", TimeInCurrentStateMs: 42}
 			expectedAH := []deps.ActionResult{{ActionType: "test-action", Success: true}}
 
 			worker := &wrappingTestWorker{
@@ -288,7 +288,6 @@ var _ = Describe("Collector post-COS wrapping", func() {
 				FrameworkMetricsSetter:   func(fm *deps.FrameworkMetrics) { bd.SetFrameworkState(fm) },
 				ActionHistoryProvider:    func() []deps.ActionResult { return expectedAH },
 				ActionHistorySetter:      func(ah []deps.ActionResult) { bd.SetActionHistory(ah) },
-				StateProvider:            func() string { return "running" },
 			})
 
 			err = c.Start(ctx)
@@ -326,7 +325,7 @@ var _ = Describe("Collector post-COS wrapping", func() {
 			Expect(loaded.Metrics.Worker.Gauges["new_gauge"]).To(Equal(3.14))
 			Expect(loaded.Metrics.Worker.Gauges["old_gauge"]).To(Equal(2.0))
 
-			// State injected by collector's SetState duck-type (separate from wrapping).
+			// State injected from the framework metrics by the collector's SetState duck-type (separate from wrapping).
 			Expect(loaded.State).To(Equal("running"))
 		})
 	})
@@ -563,7 +562,6 @@ var _ = Describe("Collector post-COS wrapping", func() {
 				cfg.FrameworkMetricsSetter = func(_ *deps.FrameworkMetrics) {
 					fmSetterCalls++
 				}
-				cfg.StateProvider = func() string { return "running" }
 			})
 			runSyncTick(ctx, coll)
 
@@ -587,7 +585,6 @@ var _ = Describe("Collector post-COS wrapping", func() {
 					return []deps.ActionResult{{ActionType: "test-action", Success: true}}
 				}
 				// ActionHistorySetter left nil: the split guard still fetches.
-				cfg.StateProvider = func() string { return "running" }
 			})
 			runSyncTick(ctx, coll)
 
@@ -614,7 +611,6 @@ var _ = Describe("Collector post-COS wrapping", func() {
 					return []deps.ActionResult{{ActionType: "test-action", Success: true}}
 				}
 				// ActionHistorySetter left nil: fetch must still happen once.
-				cfg.StateProvider = func() string { return "running" }
 			})
 
 			Expect(coll.Start(ctx)).To(Succeed())
@@ -640,7 +636,6 @@ var _ = Describe("Collector post-COS wrapping", func() {
 			coll, store := newWrappingCollector(&wrappingTestWorkerStructDeps{observed: testWrappingObservedState{}}, id, deps.NewNopFSMLogger(), func(cfg *collection.CollectorConfig[testWrappingObservedState]) {
 				cfg.FrameworkMetricsProvider = func() *deps.FrameworkMetrics { return &deps.FrameworkMetrics{TimeInCurrentStateMs: 111222} }
 				// FrameworkMetricsSetter left nil: the split-guard case.
-				cfg.StateProvider = func() string { return "running" }
 			})
 			runSyncTick(ctx, coll)
 
@@ -669,9 +664,7 @@ var _ = Describe("Collector post-COS wrapping", func() {
 			structDepsLogger := &severityCapturingLogger{}
 			structDepsID := wrappingTestIdentity("struct-deps-e")
 
-			structDepsColl, _ := newWrappingCollector(&wrappingTestWorkerStructDeps{observed: testWrappingObservedState{}}, structDepsID, structDepsLogger, func(cfg *collection.CollectorConfig[testWrappingObservedState]) {
-				cfg.StateProvider = func() string { return "running" }
-			})
+			structDepsColl, _ := newWrappingCollector(&wrappingTestWorkerStructDeps{observed: testWrappingObservedState{}}, structDepsID, structDepsLogger, func(*collection.CollectorConfig[testWrappingObservedState]) {})
 			runSyncTick(ctx, structDepsColl)
 
 			Expect(structDepsLogger.has("debug", "wrap_new_observation_no_base_deps_accessor")).To(BeTrue(),

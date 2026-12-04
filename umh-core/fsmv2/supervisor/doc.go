@@ -324,6 +324,9 @@
 //   - Runs in separate goroutine per worker
 //   - Timeout: DefaultObservationTimeout (2.2s)
 //   - Saves observation to database (database handles concurrency)
+//   - Takes the state name, state reason and time in state in one read of
+//     the worker's state before the worker collects, so all three belong to
+//     the same state even when a transition runs during the collection
 //   - Does not modify supervisor state directly
 //
 // State.Next():

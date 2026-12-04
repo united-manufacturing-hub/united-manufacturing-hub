@@ -60,8 +60,7 @@ type CollectorConfig[TObserved any] struct {
 	Worker                    fsmv2.Worker
 	Store                     storage.TriangularStoreInterface
 	Logger                    deps.FSMLogger
-	StateProvider             func() string // Returns current FSM state name (injected by supervisor)
-	ShutdownRequestedProvider func() bool   // Returns current shutdown requested status (injected by supervisor)
+	ShutdownRequestedProvider func() bool // Returns current shutdown requested status (injected by supervisor)
 	// ChildrenCountsProvider is the legacy two-int interface. New workers should
 	// consume ChildrenView instead and read HealthyCount / UnhealthyCount as fields.
 	// The collector still calls both setters during migration; counts agree because
@@ -72,9 +71,10 @@ type CollectorConfig[TObserved any] struct {
 	ChildrenViewProvider func() config.ChildrenView
 	// FrameworkMetricsProvider returns current framework metrics from supervisor.
 	// Called before collection; the value is captured into a collector local and
-	// injected onto the Observation in wrapNewObservation, so this must be set for
-	// any worker that needs framework metrics on its Observation. The provider
-	// captures workerCtx and acquires RLock when called (thread-safe).
+	// injected onto the Observation in wrapNewObservation, and its StateName becomes
+	// the observation's state, so this must be set for any worker that needs
+	// framework metrics or a state name on its Observation. The provider captures
+	// workerCtx and acquires RLock when called (thread-safe).
 	FrameworkMetricsProvider func() *deps.FrameworkMetrics
 	// FrameworkMetricsSetter writes the captured framework metrics into worker
 	// dependencies before CollectObservedState, so a worker can read
@@ -510,13 +510,11 @@ func (c *Collector[TObserved]) collectAndSaveObservedState(ctx context.Context) 
 		observed = c.wrapNewObservation(ctx, observed, frameworkMetrics, actionHistory)
 	}
 
-	// Inject FSM state via callback to preserve "Collector-only writes ObservedState" boundary
-	if c.config.StateProvider != nil {
-		stateName := c.config.StateProvider()
+	if frameworkMetrics != nil {
 		if setter, ok := observed.(interface {
 			SetState(string) fsmv2.ObservedState
 		}); ok {
-			observed = setter.SetState(stateName)
+			observed = setter.SetState(frameworkMetrics.StateName)
 		}
 	}
 

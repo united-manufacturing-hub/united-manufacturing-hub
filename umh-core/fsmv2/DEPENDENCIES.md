@@ -16,6 +16,8 @@ This guide covers dependency injection patterns for FSMv2 workers.
 
 **ActionHistory** follows the same pattern as FrameworkMetrics. The collector holds both values and writes them onto the Observation after `CollectObservedState` returns. That happens for every worker, whatever its `TDeps` is. It also writes them into the deps before `CollectObservedState`. A worker that reads `deps.GetActionHistory()` or `deps.GetFrameworkState()` during collection therefore still works. That second path needs a `TDeps` embedding `*deps.BaseDependencies`, so a worker with no dependencies does not get it.
 
+The observation's `state` comes from the same `FrameworkMetrics` value (`FrameworkMetrics.StateName`). The supervisor builds that value in one read of the worker's state before `CollectObservedState`. So a client that reads `state`, `metrics.framework.state_reason` and `metrics.framework.time_in_current_state_ms` from one observation reads values of one state, even when a transition ran during the collection. `StateName` itself is not stored; read the state name from the observation's `state`.
+
 Custom dependencies (e.g., `Transport`, `ConnectionPool`, channels) can be added by embedding `BaseDependencies` in your own struct. See `workers/communicator/dependencies.go` for an example.
 
 ## Global Variables Flow
