@@ -27,6 +27,7 @@ func (s *Supervisor[TObserved, TDesired]) armActionGate(workerCtx *WorkerContext
 
 	workerCtx.pendingActionID = actionID
 	workerCtx.actionFinishedAt = time.Time{}
+	workerCtx.actionGateExitWaitSince = time.Time{}
 }
 
 func (s *Supervisor[TObserved, TDesired]) releaseActionGate(workerCtx *WorkerContext[TObserved, TDesired]) (blockedTicks int64) {
@@ -37,6 +38,7 @@ func (s *Supervisor[TObserved, TDesired]) releaseActionGate(workerCtx *WorkerCon
 
 	workerCtx.pendingActionID = ""
 	workerCtx.actionFinishedAt = time.Time{}
+	workerCtx.actionGateExitWaitSince = time.Time{}
 	workerCtx.gatingExplainedOnce = false
 	workerCtx.gatingBlockedCount = 0
 
@@ -77,9 +79,39 @@ func (s *Supervisor[TObserved, TDesired]) actionGateBlocks(workerCtx *WorkerCont
 		return false
 	}
 
-	s.recordActionGateBlocked(workerCtx, pendingActionID, actionFinishedAt, collectedAt)
+	if !s.exitDraining.Load() {
+		s.recordActionGateBlocked(workerCtx, pendingActionID, actionFinishedAt, collectedAt)
 
-	return true
+		return true
+	}
+
+	exitWait := s.actionGateExitWait(workerCtx)
+	if exitWait < actionGateExitLimit {
+		s.recordActionGateBlocked(workerCtx, pendingActionID, actionFinishedAt, collectedAt)
+
+		return true
+	}
+
+	s.releaseActionGate(workerCtx)
+
+	s.logger.SentryWarn(deps.FeatureFSMv2, workerCtx.identity.HierarchyPath, "action_gate_shutdown_escape",
+		deps.String("action_id", pendingActionID),
+		deps.Bool("action_finished", actionFinished),
+		deps.Duration("waited", exitWait),
+		deps.String("observation_time", collectedAt.Format(time.RFC3339Nano)))
+
+	return false
+}
+
+func (s *Supervisor[TObserved, TDesired]) actionGateExitWait(workerCtx *WorkerContext[TObserved, TDesired]) time.Duration {
+	workerCtx.mu.Lock()
+	defer workerCtx.mu.Unlock()
+
+	if workerCtx.actionGateExitWaitSince.IsZero() {
+		workerCtx.actionGateExitWaitSince = time.Now()
+	}
+
+	return time.Since(workerCtx.actionGateExitWaitSince)
 }
 
 func (s *Supervisor[TObserved, TDesired]) recordActionGateBlocked(workerCtx *WorkerContext[TObserved, TDesired], pendingActionID string, actionFinishedAt, collectedAt time.Time) {

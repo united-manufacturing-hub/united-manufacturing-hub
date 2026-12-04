@@ -261,8 +261,6 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 		workerCtx.mu.Unlock()
 	}
 
-	isShutdownRequested := desired.IsShutdownRequested()
-
 	// I3: Check data freshness BEFORE calling state.Next()
 	// This is the trust boundary: states assume data is always fresh.
 	// The exit drain skips it: Shutdown() stops the collectors, so the drain runs on the last observation.
@@ -335,7 +333,7 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 			deps.Attempts(restartCount))
 	}
 
-	if !isShutdownRequested && s.actionGateBlocks(workerCtx, observationTimestamp) {
+	if s.actionGateBlocks(workerCtx, observationTimestamp) {
 		return nil
 	}
 
