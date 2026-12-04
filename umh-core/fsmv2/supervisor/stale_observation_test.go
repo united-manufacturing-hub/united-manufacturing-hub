@@ -488,7 +488,7 @@ var _ = Describe("Stale observations while a worker stops", func() {
 		Expect(env.instances.Load()).To(Equal(int64(1)), "nothing recreates the worker before the restart timeout")
 	})
 
-	It("keeps calling Next on a deleted child's frozen observation during the exit drain, until the drain budget ends", func() {
+	It("does not call Next on a deleted child's frozen observation during the exit drain while its action gate holds, until the drain budget ends", func() {
 		parent := startDeletedChild()
 
 		env.hangInstance.Store(1)
@@ -501,8 +501,7 @@ var _ = Describe("Stale observations while a worker stops", func() {
 		shutdownTook := time.Since(shutdownStart)
 
 		summary := summarizeStaleCalls(env.callsSince(shutdownStart))
-		Expect(summary.count).To(BeNumerically(">", 0), "the drain keeps calling Next on the frozen observation")
-		Expect(summary.distinctObservedAts).To(Equal(1), summary.String())
+		Expect(summary.count).To(BeZero(), "the cleanup action is pending, and no observation collected after it finished arrives: "+summary.String())
 		Expect(shutdownTook).To(BeNumerically("<", 2*time.Second), "the drain budget ends it")
 		Expect(staleEventCount(recorder, "graceful_shutdown_timeout")).To(BeNumerically(">=", 1))
 	})

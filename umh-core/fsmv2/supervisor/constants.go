@@ -16,6 +16,8 @@ package supervisor
 
 import (
 	"time"
+
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
 )
 
 const (
@@ -41,6 +43,8 @@ const (
 	// post-join budget slack (postJoinSlack) derives from this value, which
 	// keeps the slack one tick interval wide as the granularity changes.
 	drainTickInterval = 100 * time.Millisecond
+
+	actionGateExitLimit = 2 * fsmv2.DefaultObservationTimeout
 
 	// DefaultMetricsReportInterval is the default interval for recording hierarchy metrics.
 	// Longer intervals reduce Prometheus cardinality at the cost of staler metrics.

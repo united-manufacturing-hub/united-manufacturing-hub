@@ -437,7 +437,7 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 			deps.Int("resets_in_run", resetsInRun))
 	}
 
-	if !isShutdownRequested && s.actionGateBlocks(workerCtx, collectionStartedAt(observed)) {
+	if s.actionGateBlocks(workerCtx, collectionStartedAt(observed)) {
 		return nil
 	}
 
