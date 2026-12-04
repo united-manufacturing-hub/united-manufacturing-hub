@@ -507,6 +507,10 @@ type FrameworkMetrics struct {
 
 	// === State Information ===
 
+	// StateName is the name of the state the other fields of this snapshot were measured for.
+	// The store keeps it only as the observation's state field, so it is empty in a loaded observation.
+	StateName string `json:"-"`
+
 	// StateReason is a human-readable explanation for the current state.
 	// Set by the supervisor during state transitions from NextResult.Reason.
 	// Useful for understanding WHY the worker is in its current state.
