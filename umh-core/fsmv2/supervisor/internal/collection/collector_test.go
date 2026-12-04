@@ -255,6 +255,91 @@ var _ = Describe("Collector", func() {
 			Eventually(collector.IsRunning, 2*time.Second, 50*time.Millisecond).Should(BeFalse())
 		})
 
+		It("accepts TriggerNow calls while Restart replaces the observation loop (checked by the race detector)", func() {
+			collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
+				Worker:              &supervisor.TestWorker{Observed: supervisor.CreateTestObservedStateWithID("test-worker")},
+				Identity:            supervisor.TestIdentity(),
+				WorkerMetrics:       metrics.ClaimWorkerMetrics(supervisor.TestIdentity().HierarchyPath),
+				Store:               supervisor.CreateTestTriangularStore(),
+				Logger:              deps.NewNopFSMLogger(),
+				ObservationInterval: 1 * time.Second,
+				ObservationTimeout:  3 * time.Second,
+			})
+
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+
+			Expect(collector.Start(ctx)).To(Succeed())
+
+			triggering := make(chan struct{})
+			triggerDone := make(chan struct{})
+
+			go func() {
+				defer close(triggerDone)
+
+				for {
+					select {
+					case <-triggering:
+						return
+					default:
+						collector.TriggerNow()
+					}
+				}
+			}()
+
+			for range 5 {
+				collector.Restart()
+			}
+
+			close(triggering)
+			<-triggerDone
+
+			Expect(collector.IsRunning()).To(BeTrue())
+		})
+
+		It("accepts TriggerNow calls during a hung collection while Restart replaces the observation loop (checked by the race detector)", func() {
+			collecting := make(chan struct{}, 1)
+			worker := &supervisor.TestWorker{CollectFunc: func(ctx context.Context) (fsmv2.ObservedState, error) {
+				select {
+				case collecting <- struct{}{}:
+				default:
+				}
+
+				<-ctx.Done()
+
+				return nil, ctx.Err()
+			}}
+			collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
+				Worker:              worker,
+				Identity:            supervisor.TestIdentity(),
+				WorkerMetrics:       metrics.ClaimWorkerMetrics(supervisor.TestIdentity().HierarchyPath),
+				Store:               supervisor.CreateTestTriangularStore(),
+				Logger:              deps.NewNopFSMLogger(),
+				ObservationInterval: 10 * time.Millisecond,
+				ObservationTimeout:  3 * time.Second,
+				DesiredStateProvider: func() (fsmv2.DesiredState, error) {
+					return &supervisor.TestDesiredState{}, nil
+				},
+			})
+
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+
+			Expect(collector.Start(ctx)).To(Succeed())
+			Eventually(collecting, 2*time.Second).Should(Receive())
+
+			go func() {
+				collector.TriggerNow()
+				collector.TriggerNow()
+			}()
+
+			// No synchronisation with the trigger goroutine: a happens-before edge would hide the race.
+			time.Sleep(50 * time.Millisecond)
+			collector.Restart()
+
+			Expect(collector.IsRunning()).To(BeTrue())
+		})
+
 		It("should handle Restart() gracefully when called before Start()", func() {
 			collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
 				Worker:              &supervisor.TestWorker{},
@@ -268,6 +353,31 @@ var _ = Describe("Collector", func() {
 
 			// Should not panic - logs error and returns
 			collector.Restart()
+		})
+
+		It("rejects a Restart call before Start while Start runs (checked by the race detector)", func() {
+			collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
+				Worker:              &supervisor.TestWorker{},
+				Identity:            supervisor.TestIdentity(),
+				WorkerMetrics:       metrics.ClaimWorkerMetrics(supervisor.TestIdentity().HierarchyPath),
+				Store:               supervisor.CreateTestTriangularStore(),
+				Logger:              deps.NewNopFSMLogger(),
+				ObservationInterval: 1 * time.Second,
+				ObservationTimeout:  3 * time.Second,
+			})
+
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+
+			go collector.Restart()
+
+			// No synchronisation with the Restart goroutine: a happens-before edge would hide the race.
+			time.Sleep(50 * time.Millisecond)
+			Expect(collector.Start(ctx)).To(Succeed())
+
+			defer collector.Stop(context.Background())
+
+			Eventually(collector.IsRunning, time.Second).Should(BeTrue())
 		})
 	})
 
