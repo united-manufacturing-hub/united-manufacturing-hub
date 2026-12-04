@@ -16,6 +16,7 @@ package integration_test
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config/dataflowcomponentserviceconfig"
@@ -225,6 +226,25 @@ func (b *DataFlowComponentBuilder) StopDataFlowComponent(name string) *DataFlowC
 	}
 
 	return b
+}
+
+func (b *DataFlowComponentBuilder) RemoveDataFlowComponent(name string) *DataFlowComponentBuilder {
+	b.full.DataFlow = slices.DeleteFunc(b.full.DataFlow, func(component config.DataFlowComponentConfig) bool {
+		return component.Name == name
+	})
+	delete(b.activeComponents, name)
+
+	return b
+}
+
+func (b *DataFlowComponentBuilder) HasDataFlowComponent(name string) bool {
+	return slices.ContainsFunc(b.full.DataFlow, func(component config.DataFlowComponentConfig) bool {
+		return component.Name == name
+	})
+}
+
+func (b *DataFlowComponentBuilder) CountDataFlowComponents() int {
+	return len(b.full.DataFlow)
 }
 
 // CountActiveDataFlowComponents returns the number of active DataFlowComponent services.
