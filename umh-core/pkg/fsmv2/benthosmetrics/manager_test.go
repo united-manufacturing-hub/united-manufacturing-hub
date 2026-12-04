@@ -243,9 +243,9 @@ var _ = Describe("GetLastObservedState across a failing store read", func() {
 		},
 	}
 
-	// One failed store read must not read as a dead Benthos, and the 3 s
-	// rule must still age the held status out.
-	It("holds the Benthos live through one failed read, and not past three seconds of them", func() {
+	// One failed store read must not read as a dead Benthos, and the
+	// freshness rule must still age the held status out.
+	It("holds the Benthos live through one failed read, and not past the freshness rule", func() {
 		t0 := time.Now()
 		reader := &stubManagerReader{}
 		fsmv2client.SetClient(fsmv2client.NewFSMv2Client(dynamicchildren.NewWriter(), reader))
@@ -290,7 +290,7 @@ var _ = Describe("GetLastObservedState across a failing store read", func() {
 		})
 		defer restore()
 		Expect(readIsLive()).To(BeFalse(),
-			"past three seconds of failed reads the Benthos must read not live")
+			"past the freshness rule the Benthos must read not live")
 	})
 })
 
