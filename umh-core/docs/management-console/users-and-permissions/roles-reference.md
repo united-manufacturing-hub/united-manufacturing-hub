@@ -9,7 +9,7 @@ Three roles apply at the locations a user or instance is assigned to.
 | Role | What it allows |
 | --- | --- |
 | Account Owner | Everything Admin allows, at every location. The Account Owner cannot be demoted, see [Emergency Access](fallback-access.md) |
-| Admin | Everything Editor allows, plus creating, updating and deleting instances, and inviting users at the locations where they are an admin. See [Managing users](managing-access.md#managing-users) |
+| Admin | Everything Editor allows, plus creating, updating and deleting instances, and inviting users at the locations where they are an admin. In a company with [one role for the whole company](#one-role-for-the-whole-company), only the Account Owner can invite and manage users. See [Managing users](managing-access.md#managing-users) |
 | Editor | Create and modify resources, such as bridges and data models. Cannot manage users or instances. |
 | Viewer | Read-only. See resources and their state, change nothing |
 
@@ -32,3 +32,5 @@ Here your role is not tied to a location. **Current Role** on the **Permissions*
 | Company actions | Company-level operations |
 
 Expand a group in the matrix to see the individual actions in it. The matrix is generated from the role you hold, so it is the list for your own account rather than a general one. Like the roles above, it covers the console only, see [What roles do not cover](README.md#what-roles-do-not-cover).
+
+In this setup, only the Account Owner can invite and manage users: invite them, see who belongs to the company, change their permissions and remove them. The Management Console refuses these actions for every other user, Admins included. See [Managing users](managing-access.md#managing-users).
