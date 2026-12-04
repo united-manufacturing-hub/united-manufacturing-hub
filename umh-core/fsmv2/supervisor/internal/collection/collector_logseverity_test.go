@@ -109,7 +109,7 @@ var _ = Describe("Collector log severity", func() {
 				collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
 					Worker:              &supervisor.TestWorker{},
 					Identity:            supervisor.TestIdentity(),
-					WorkerMetrics:       metrics.NewWorkerMetricsHandle(supervisor.TestIdentity().HierarchyPath),
+					WorkerMetrics:       metrics.ClaimWorkerMetrics(supervisor.TestIdentity().HierarchyPath),
 					Store:               supervisor.CreateTestTriangularStore(),
 					Logger:              logger,
 					ObservationInterval: 1 * time.Second,
@@ -156,7 +156,7 @@ var _ = Describe("Collector log severity", func() {
 			collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
 				Worker:              &supervisor.TestWorker{},
 				Identity:            supervisor.TestIdentity(),
-				WorkerMetrics:       metrics.NewWorkerMetricsHandle(supervisor.TestIdentity().HierarchyPath),
+				WorkerMetrics:       metrics.ClaimWorkerMetrics(supervisor.TestIdentity().HierarchyPath),
 				Store:               supervisor.CreateTestTriangularStore(),
 				Logger:              logger,
 				ObservationInterval: 1 * time.Second,
@@ -196,7 +196,7 @@ var _ = Describe("Collector log severity", func() {
 			collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
 				Worker:              &supervisor.TestWorker{},
 				Identity:            supervisor.TestIdentity(),
-				WorkerMetrics:       metrics.NewWorkerMetricsHandle(supervisor.TestIdentity().HierarchyPath),
+				WorkerMetrics:       metrics.ClaimWorkerMetrics(supervisor.TestIdentity().HierarchyPath),
 				Store:               supervisor.CreateTestTriangularStore(),
 				Logger:              logger,
 				ObservationInterval: 1 * time.Second,

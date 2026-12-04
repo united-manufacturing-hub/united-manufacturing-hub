@@ -42,7 +42,7 @@ A switch is an environment variable of the container. umh-core reads it once at 
 Components that run under FSMv2 report two kinds of series:
 
 - Standard series, named `umh_fsmv2_<name>`. Every FSMv2 component can report them.
-- Component series, named `umh_fsmv2_worker_<name>`. Only the component that records the value reports them. The component pages explain them.
+- Component series, named `umh_fsmv2_worker_<name>`. Only the component that records the value reports them. The component pages explain them. When umh-core removes the component, its component series disappear from `/metrics`. When it restarts the component, it deletes them, and the restarted component reports them again.
 
 Both kinds carry the label `hierarchy_path`. It names the component that reports the series. FSMv2 components form a tree. A component can start child components, and each child can start its own children. The path lists every component from the top of the tree down to the one that reports, separated by `/`. Each step is written as `<id>(<type>)`. For example, the part of the communicator that sends messages to the Management Console has this path:
 

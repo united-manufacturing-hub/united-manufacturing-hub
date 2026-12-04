@@ -24,7 +24,7 @@ Do not filter with `-run Architecture`. The whole Ginkgo suite is one Go test, `
 | `WorkerBase`, `BindDeps` and the typed deps accessor | `worker_base.go` |
 | Registration and dependencies a parent passes to its children | `register/` |
 | Child specs and `Enabled` | `config/childspec.go` |
-| Observations and worker metrics | `NewObservation` in `observation.go`, `wrapNewObservation` in `supervisor/internal/collection/collector.go` |
+| Observations and worker metrics | `NewObservation` in `observation.go`; the worker-metrics pipeline in [`DEPENDENCIES.md`](DEPENDENCIES.md#worker-metrics) |
 | Supervisor, tick loop, graceful shutdown budget | `supervisor/doc.go` |
 | Dependencies | `DEPENDENCIES.md` |
 | The dependency map: the keys production sets in `cmd/main.go` | `../pkg/fsmv2/DEPENDENCY-MAP.md` |
