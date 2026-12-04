@@ -27,8 +27,10 @@ import (
 
 const (
 	staleProbeRegisteredWorkerType   = "stale-probe-registered"
+	staleProbeSlowWorkerType         = "stale-probe-slow"
 	staleProbeUnregisteredWorkerType = "stale-probe-unregistered"
 	staleProbeRegisteredInterval     = 2 * time.Second
+	staleProbeSlowInterval           = 5 * time.Second
 )
 
 // supervisorWithObservationAge returns a supervisor of the given worker type
@@ -52,6 +54,7 @@ func supervisorWithObservationAge(workerType string, observationAge time.Duratio
 var _ = Describe("IsObservationStale", func() {
 	BeforeEach(func() {
 		fsmv2.RegisterObservationInterval(staleProbeRegisteredWorkerType, staleProbeRegisteredInterval)
+		fsmv2.RegisterObservationInterval(staleProbeSlowWorkerType, staleProbeSlowInterval)
 	})
 
 	Context("for a worker type with a registered observation interval", func() {
@@ -66,6 +69,16 @@ var _ = Describe("IsObservationStale", func() {
 			Expect(observationAge).To(BeNumerically("<", DefaultStaleThreshold))
 
 			supervisor := supervisorWithObservationAge(staleProbeRegisteredWorkerType, observationAge)
+
+			Expect(supervisor.IsObservationStale()).To(BeTrue())
+		})
+	})
+
+	Context("for a worker type whose maximum observation age exceeds the default stale threshold", func() {
+		It("reports an observation older than the default stale threshold as stale", func() {
+			Expect(fsmv2.MaxObservationAge(staleProbeSlowInterval)).To(BeNumerically(">", DefaultStaleThreshold+time.Second))
+
+			supervisor := supervisorWithObservationAge(staleProbeSlowWorkerType, DefaultStaleThreshold+time.Second)
 
 			Expect(supervisor.IsObservationStale()).To(BeTrue())
 		})
