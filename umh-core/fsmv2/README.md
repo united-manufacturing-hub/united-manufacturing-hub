@@ -501,6 +501,8 @@ The supervisor handles stale observations:
 3. Max 3 restart attempts → the worker is reset (recreated with a new collector)
 4. Circuit breaker state → observable via Prometheus
 
+These steps also apply while a worker stops or is deleted. Only the exit drain, which starts when the root supervisor shuts down, runs on the last observation. A child that its parent shuts down while umh-core runs keeps the check.
+
 ## Testing
 
 ### Local runner
