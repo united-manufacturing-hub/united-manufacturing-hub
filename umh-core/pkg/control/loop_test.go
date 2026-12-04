@@ -376,7 +376,7 @@ var _ = Describe("ControlLoop", func() {
 		})
 
 		// Combination fuzz test for maximum chaos
-		It("should handle combined failures and delays", func() {
+		It("should handle combined delays and manager errors", func() {
 			// Create a more complex test environment
 			complexCtx, complexCancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 			defer complexCancel()
@@ -385,7 +385,6 @@ var _ = Describe("ControlLoop", func() {
 				// Create a local random generator for each iteration
 				rng := rand.New(rand.NewSource(time.Now().UnixNano() + int64(i)))
 
-				// Mix of config delays, manager delays and manager failures
 				mockConfig.ConfigDelay = time.Duration(rng.Intn(30)) * time.Millisecond
 				mockManager.SetReconcileDelay(time.Duration(rng.Intn(30)) * time.Millisecond)
 
