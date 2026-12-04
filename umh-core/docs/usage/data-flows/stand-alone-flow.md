@@ -131,17 +131,19 @@ dataFlow:
 
 ## Migrating from Benthos
 
-Existing Benthos configurations work with minimal changes:
+Existing Benthos configurations work with minimal changes. This Benthos config:
 
 ```yaml
-# Original Benthos config
 input:
   mqtt:
     urls: ["tcp://broker:1883"]
 output:
   stdout: {}
+```
 
-# As UMH Core stand-alone flow
+becomes this stand-alone flow in `config.yaml`:
+
+```yaml
 dataFlow:
   - name: migrated-flow
     desiredState: active
