@@ -68,7 +68,8 @@ func ObservationIntervalFor(workerType string) (time.Duration, bool) {
 
 // MaxObservationAge returns the oldest an observation of a worker that observes
 // every interval may be and still count as fresh: one missed observation, the wait
-// for the next check, and a check that runs to DefaultObservationTimeout.
+// for the next check, a check that runs to DefaultObservationTimeout, and one
+// MaxCgroupThrottlePeriod of scheduling delay. It assumes the default timeout.
 func MaxObservationAge(interval time.Duration) time.Duration {
-	return 2*interval + DefaultObservationTimeout
+	return 2*interval + DefaultObservationTimeout + MaxCgroupThrottlePeriod
 }

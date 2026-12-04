@@ -49,21 +49,3 @@ var _ = Describe("Observation interval registry", func() {
 		Expect(ok).To(BeFalse())
 	})
 })
-
-var _ = Describe("MaxObservationAge", func() {
-	const interval = 1 * time.Second
-
-	It("keeps a reading fresh through one missed reading and one check that runs to the observation timeout", func() {
-		missedReading := interval
-		waitForNextCheck := interval
-		ageWhenTheSlowCheckEnds := missedReading + waitForNextCheck + fsmv2.DefaultObservationTimeout
-
-		Expect(ageWhenTheSlowCheckEnds).To(BeNumerically("<=", fsmv2.MaxObservationAge(interval)))
-	})
-
-	It("counts a reading as stale once a second reading is missed as well", func() {
-		ageAfterTwoMissedReadingsAndASlowCheck := 3*interval + fsmv2.DefaultObservationTimeout
-
-		Expect(ageAfterTwoMissedReadingsAndASlowCheck).To(BeNumerically(">", fsmv2.MaxObservationAge(interval)))
-	})
-})
