@@ -2,7 +2,14 @@
 
 You can run UMH across several sites by connecting UMH Core instances to each other. Each site runs its own UMH Core instance, for example at the edge, in each plant and at a central site in the cloud. An **instance bridge** copies the data of one instance into the next higher one, so the central site has the data of every plant in its [Unified Namespace](../../usage/unified-namespace/README.md). You do not need a separate Kafka cluster or MQTT broker between the sites.
 
-![Three UMH Core instances at an edge site, a plant site and a central site, each with its own Unified Namespace. An instance bridge connects the edge site to the plant site, and another connects the plant site to the central site. The lower site opens each connection.](./images/uns-across-several-sites.svg)
+```mermaid
+flowchart LR
+    E["Edge site<br/>UMH Core with its Unified Namespace<br/>bridges read from machines and PLCs"]
+    P["Plant site<br/>UMH Core with its Unified Namespace<br/>bridges read from the MES and ERP"]
+    C["Central site<br/>UMH Core with its Unified Namespace<br/>write flows and stream processors"]
+    E -- "instance bridge<br/>opened by the edge site" --> P
+    P -- "instance bridge<br/>opened by the plant site" --> C
+```
 
 ## How it works
 
