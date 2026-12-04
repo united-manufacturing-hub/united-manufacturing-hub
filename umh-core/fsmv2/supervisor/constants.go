@@ -60,6 +60,9 @@ const (
 	// DefaultGracefulRestartTimeout is how long to wait for graceful restart before force resetting.
 	DefaultGracefulRestartTimeout = 30 * time.Second
 
+	// DefaultPendingReAddRemovalWait is how long a parent keeps a deleted child whose restart left a re-add pending.
+	DefaultPendingReAddRemovalWait = 30 * time.Second
+
 	// DefaultChildShutdownTimeout is how long to wait for a child supervisor's done channel
 	// to close after calling Shutdown(). If exceeded, the parent logs a warning and proceeds.
 	DefaultChildShutdownTimeout = 30 * time.Second
