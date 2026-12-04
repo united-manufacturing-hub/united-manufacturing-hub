@@ -41,6 +41,7 @@ var _ = Describe("DeployStreamProcessor", func() {
 		actionUUID      uuid.UUID
 		instanceUUID    uuid.UUID
 		outboundChannel chan *models.UMHMessage
+		consumerDone    <-chan struct{}
 		mockConfig      *config.MockConfigManager
 		spName          string
 		spModel         models.StreamProcessorModelRef
@@ -124,16 +125,13 @@ var _ = Describe("DeployStreamProcessor", func() {
 		stateMocker.Tick()
 		action = actions.NewDeployStreamProcessorAction(userEmail, actionUUID, instanceUUID, outboundChannel, mockConfig, nil)
 
-		go actions.ConsumeOutboundMessages(outboundChannel, &messages, &mu, true)
+		consumerDone = actions.StartConsumingOutboundMessages(outboundChannel, &messages, &mu, true)
 	})
 
 	// Cleanup after each test
 	AfterEach(func() {
-		// Drain the outbound channel to prevent goroutine leaks
-		for len(outboundChannel) > 0 {
-			<-outboundChannel
-		}
 		close(outboundChannel)
+		<-consumerDone
 	})
 
 	Describe("Parse", func() {

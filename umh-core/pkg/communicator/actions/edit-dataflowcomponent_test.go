@@ -40,6 +40,7 @@ var _ = Describe("EditDataflowComponent", func() {
 		actionUUID      uuid.UUID
 		instanceUUID    uuid.UUID
 		outboundChannel chan *models.UMHMessage
+		consumerDone    <-chan struct{}
 		mockConfig      *config.MockConfigManager
 		componentName   string
 		componentUUID   uuid.UUID
@@ -108,17 +109,14 @@ var _ = Describe("EditDataflowComponent", func() {
 
 		action = actions.NewEditDataflowComponentAction(userEmail, actionUUID, instanceUUID, outboundChannel, mockConfig, mockManagerSnapshot)
 
-		go actions.ConsumeOutboundMessages(outboundChannel, &messages, &mu, true)
+		consumerDone = actions.StartConsumingOutboundMessages(outboundChannel, &messages, &mu, true)
 
 	})
 
 	// Cleanup after each test
 	AfterEach(func() {
-		// Drain the outbound channel to prevent goroutine leaks
-		for len(outboundChannel) > 0 {
-			<-outboundChannel
-		}
 		close(outboundChannel)
+		<-consumerDone
 	})
 
 	Describe("Parse", func() {
