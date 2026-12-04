@@ -83,19 +83,7 @@ var _ = Describe("ControlLoop", func() {
 
 	Describe("Reconcile", func() {
 		It("should fetch config and call manager's reconcile", func() {
-			expectedConfig := config.FullConfig{
-				Internal: config.InternalConfig{
-					Services: []config.S6FSMConfig{
-						{
-							FSMInstanceConfig: config.FSMInstanceConfig{
-								Name:            "test-service",
-								DesiredFSMState: "running",
-							},
-						},
-					},
-				},
-			}
-			mockConfig.Config = expectedConfig
+			mockConfig.Config = config.FullConfig{}
 
 			err := controlLoop.Reconcile(ctx, tick)
 			tick++
