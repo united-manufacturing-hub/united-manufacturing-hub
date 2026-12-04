@@ -3,12 +3,12 @@
 You can run UMH across several sites by connecting UMH Core instances to each other. Each site runs its own UMH Core instance, for example at the edge, in each plant and at a central site in the cloud. **Instance bridges** connect the instances and copy data between them, so the central site can have the data of every plant in its [Unified Namespace](../../usage/unified-namespace/README.md).
 
 ```mermaid
-flowchart LR
-    E["Edge site<br/>UMH Core with its Unified Namespace<br/>bridges read from machines and PLCs"]
-    P["Plant site<br/>UMH Core with its Unified Namespace<br/>bridges read from the MES and ERP"]
+flowchart TB
     C["Central site<br/>UMH Core with its Unified Namespace<br/>write flows and stream processors"]
-    E <-->|instance bridge| P
-    P <-->|instance bridge| C
+    P["Plant site<br/>UMH Core with its Unified Namespace<br/>bridges read from the MES and ERP"]
+    E["Edge site<br/>UMH Core with its Unified Namespace<br/>bridges read from machines and PLCs"]
+    C <-->|instance bridge| P
+    P <-->|instance bridge| E
 ```
 
 ## How it works
