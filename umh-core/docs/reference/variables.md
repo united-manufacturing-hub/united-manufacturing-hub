@@ -57,7 +57,7 @@ These variables provide hierarchical location information for data organization 
 | `{{ index .location "1" }}` | Site level (second location) | `line1` | Internal | Current |
 | `{{ index .location "2" }}` | Area level (third location) | `machine1` | Internal | Current |
 
-A single level needs `index`, because the keys of `.location` are numbers. `{{ .location.0 }}` is not a valid template.
+The keys of `.location` are strings such as `"0"`, so a single level needs `index`. `{{ .location.0 }}` is not a valid template.
 
 **Usage Example:**
 ```yaml
@@ -81,7 +81,7 @@ These variables provide runtime metadata and system integration information.
 
 | Variable | Description | Example Value | Source | Status |
 |----------|-------------|---------------|---------|---------|
-| `{{ .internal.bridged_by }}` | Identifier of the bridge, built from its name | `protocol-converter_unimplemented_opcua-bridge` | Internal | Current |
+| `{{ .internal.bridged_by }}` | Identifier of the bridge, built from its name | `protocol-converter_<node>_<bridge-name>` | Internal | Current |
 | `{{ .internal.id }}` | Name of the bridge | `opcua-bridge` | Internal | Current |
 
 **Usage Example:**
