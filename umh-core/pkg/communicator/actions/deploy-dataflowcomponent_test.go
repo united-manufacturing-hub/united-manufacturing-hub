@@ -635,9 +635,8 @@ var _ = Describe("DeployDataflowComponent", func() {
 			stateMocker.Stop()
 
 			// Verify the failure message content
-			mu.Lock()
-			decodedMessage, err := encoding.DecodeMessageFromUMHInstanceToUser(messages[1].Content)
-			mu.Unlock()
+			Eventually(capturedMessageCount).WithArguments(&messages, &mu).Should(BeNumerically(">=", 2))
+			decodedMessage, err := encoding.DecodeMessageFromUMHInstanceToUser(capturedMessage(&messages, &mu, 1).Content)
 			Expect(err).NotTo(HaveOccurred())
 
 			// Extract the ActionReplyPayload from the decoded message
