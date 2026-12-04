@@ -363,12 +363,7 @@ var _ = Describe("ControlLoop", func() {
 			}
 		})
 
-		// Combination fuzz test for maximum chaos
 		It("should handle combined delays and manager errors", func() {
-			// Create a more complex test environment
-			complexCtx, complexCancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
-			defer complexCancel()
-
 			for i := range 5 {
 				// Create a local random generator for each iteration
 				rng := rand.New(rand.NewSource(time.Now().UnixNano() + int64(i)))
@@ -376,20 +371,26 @@ var _ = Describe("ControlLoop", func() {
 				mockConfig.ConfigDelay = time.Duration(rng.Intn(30)) * time.Millisecond
 				mockManager.SetReconcileDelay(time.Duration(rng.Intn(30)) * time.Millisecond)
 
-				// Add random manager failures
-				if rng.Float64() < 0.3 {
-					mockManager.SetReconcileError(fmt.Errorf("random manager error #%d", i))
-				} else {
-					mockManager.SetReconcileError(nil)
+				var managerError error
+				if i%2 == 0 {
+					managerError = fmt.Errorf("manager error #%d", i)
 				}
 
-				// Run the control loop
-				err := controlLoop.Reconcile(complexCtx, tick)
+				mockManager.SetReconcileError(managerError)
+
+				iterationCtx, iterationCancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+				err := controlLoop.Reconcile(iterationCtx, tick)
+
+				iterationCancel()
 				tick++
 
-				if err != nil {
-					GinkgoWriter.Println("Complex fuzz error:", err.Error())
+				if managerError == nil {
+					Expect(err).NotTo(HaveOccurred())
+
+					continue
 				}
+
+				Expect(err).To(MatchError(managerError))
 			}
 		})
 	})
