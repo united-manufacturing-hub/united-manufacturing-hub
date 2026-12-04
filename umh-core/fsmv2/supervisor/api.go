@@ -734,17 +734,15 @@ func (s *Supervisor[TObserved, TDesired]) IsObservationStale() bool {
 	return true
 }
 
-// staleThresholdForParent returns the observation age after which a parent sees
-// this worker as stale: the maximum observation age of its registered interval,
-// or the supervisor's stale threshold when the worker type registered none. The
-// supervisor's own freshness check keeps the stale threshold.
+// staleThresholdForParent never exceeds the stale threshold, so a parent sees a
+// child stale no later than the child pauses itself.
 func (s *Supervisor[TObserved, TDesired]) staleThresholdForParent() time.Duration {
 	interval, registered := fsmv2.ObservationIntervalFor(s.workerType)
 	if !registered {
 		return s.collectorHealth.staleThreshold
 	}
 
-	return fsmv2.MaxObservationAge(interval)
+	return min(fsmv2.MaxObservationAge(interval), s.collectorHealth.staleThreshold)
 }
 
 // updateUserSpec implements SupervisorInterface.
