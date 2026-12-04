@@ -15,7 +15,7 @@ flowchart TB
 
 - Every site runs one UMH Core instance with its own Unified Namespace. The bridges of a site read from its machines and business systems.
 - An instance bridge is a pair of [stand-alone flows](../../usage/data-flows/stand-alone-flow.md), one on each instance. The table below lists them for each direction.
-- The plant site opens the connection over HTTPS in both directions, so it needs outbound access only. An nginx at each site forwards the requests. [Nginx](../deployment/docker-compose/additional-services/nginx.md) shows how to add it next to UMH Core. Allow only your own sites to reach the paths of the central site, for example with TLS client certificates.
+- The plant site opens the connection over HTTPS in both directions, so it needs outbound access only. An nginx at each site forwards the incoming requests to the instance bridge. Terminate TLS and check who connects at the nginx, because the HTTP inputs in UMH Core have no built-in authentication. See [Network Security](../security/umh-core/deployment-security.md#network-security) in the umh-core security page. You configure TLS, the certificates and the access rules, and you keep any credentials or tokens that your instance bridges use safe. [Nginx](../deployment/docker-compose/additional-services/nginx.md) shows how to add it next to UMH Core. Allow only your own sites to reach the paths of the central site, for example with TLS client certificates.
 - Every message keeps its topic, so a machine has the same topic in every instance its data reaches. The data of an edge site reaches the central site through the plant site.
 - Create the same [data models and data contracts](../../usage/data-modeling/data-contracts.md) on every instance that the data reaches.
 
