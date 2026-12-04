@@ -33,11 +33,6 @@ const (
 	// storeReadTimeout bounds how long getFreshStatus blocks on a CSE store read.
 	// The StateReader non-blocking contract requires a deadline-bounded context.
 	storeReadTimeout = 100 * time.Millisecond
-
-	// unregisteredStaleFallback is the staleAfter window applied when the worker
-	// type has no registered observation interval. Hardcoded (rather than reading
-	// the supervisor's DefaultObservationInterval) to keep the adapter cycle-free.
-	unregisteredStaleFallback = 1 * time.Second
 )
 
 // HealthReporter is the verdict-reading seam the adapter owns. The stored status
@@ -79,9 +74,8 @@ type AdaptedInstance[TConfig, TStatus any] struct {
 	desiredState string
 
 	minRequiredTime time.Duration
-	// staleAfter is the observation-age threshold for Stale classification:
-	// fsmv2.MaxObservationAge of the worker type's registered interval, or the 1s fallback
-	// when unregistered. Framework-owned, not a developer knob.
+	// staleAfter is the observation-age threshold for Stale classification, from
+	// staleAfterFor. Framework-owned, not a developer knob.
 	staleAfter time.Duration
 
 	// holdLastStatusOnUnknown turns on the hold-and-re-map rule of
@@ -144,15 +138,14 @@ func newAdaptedInstance[TConfig, TStatus any](
 	}
 }
 
-// staleAfterFor returns fsmv2.MaxObservationAge of the worker type's registered
-// observation interval, falling back to unregisteredStaleFallback when the type
-// has no registered interval.
+// staleAfterFor returns fsmv2.MaxObservationAge of the interval the collector uses
+// for the worker type: its registered one, else fsmv2.DefaultObservationInterval.
 func staleAfterFor(workerType string) time.Duration {
 	if interval, ok := fsmv2.ObservationIntervalFor(workerType); ok {
 		return fsmv2.MaxObservationAge(interval)
 	}
 
-	return unregisteredStaleFallback
+	return fsmv2.MaxObservationAge(fsmv2.DefaultObservationInterval)
 }
 
 // getFreshStatus reads the child status for ref, bounded by storeReadTimeout.

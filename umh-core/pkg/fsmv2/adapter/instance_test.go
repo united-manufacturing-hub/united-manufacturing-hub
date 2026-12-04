@@ -50,10 +50,10 @@ import (
 // WorkerManagerSpec[TConfig, TStatus]), NOT the old skeleton's [TStatus, TConfig].
 //
 // staleAfter is NOT a constructor parameter. Per the brief it is framework-owned:
-//   staleAfter = 3 × fsmv2.ObservationIntervalFor(ref.WorkerType); fallback 1s
-//   when the worker type is unregistered.
-// These specs use an UNREGISTERED worker type ("adapter-probe") so staleAfter is
-// the 1s fallback, which the Fresh/Stale CollectedAt offsets below straddle.
+//   staleAfter = fsmv2.MaxObservationAge of the registered interval, or of
+//   fsmv2.DefaultObservationInterval when the worker type is unregistered.
+// These specs use an UNREGISTERED worker type ("adapter-probe"), so staleAfter is
+// the default interval's age, which the Fresh/Stale CollectedAt offsets below straddle.
 //
 // mapFresh / mapObserved take (cfg, status) ONLY — the verdict is NOT a mapper
 // input. The framework reads the degraded verdict off the stored status via the
@@ -153,7 +153,7 @@ func (*flipReader) LoadDesiredTyped(_ context.Context, _, _ string, _ any) error
 }
 
 var _ = Describe("AdaptedInstance", func() {
-	// Unregistered worker type → staleAfter falls back to 1s.
+	// Unregistered worker type → staleAfter uses the default observation interval.
 	ref := dynamicchildren.Ref{WorkerType: "adapter-probe", Name: "probe-1"}
 
 	cfg := testConfig{Target: "192.0.2.1"}
@@ -256,7 +256,7 @@ var _ = Describe("AdaptedInstance", func() {
 
 	It("a Stale observation (older than staleAfter) returns the Degraded word", func() {
 		stale := &fsmv2.Observation[probeStatus]{
-			CollectedAt: time.Now().Add(-5 * time.Second), // > 1s fallback staleAfter
+			CollectedAt: time.Now().Add(-5 * time.Second), // > staleAfter of the default interval
 			Status:      probeStatus{PortState: "open"},
 		}
 		stageClient(stale, nil)
@@ -264,6 +264,18 @@ var _ = Describe("AdaptedInstance", func() {
 		inst := newInstance("running", false)
 
 		Expect(inst.GetCurrentFSMState()).To(Equal("degraded"))
+	})
+
+	It("an unregistered worker type's observation stays fresh through one missed poll and one check that runs to the timeout", func() {
+		worstGapOfAWorkingWorker := 2*fsmv2.DefaultObservationInterval + fsmv2.DefaultObservationTimeout
+		stageClient(&fsmv2.Observation[probeStatus]{
+			CollectedAt: time.Now().Add(-worstGapOfAWorkingWorker),
+			Status:      probeStatus{PortState: "open"},
+		}, nil)
+
+		inst := newInstance("running", false)
+
+		Expect(inst.GetCurrentFSMState()).To(Equal("open"))
 	})
 
 	Context("for a worker type with a registered observation interval", func() {
