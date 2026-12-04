@@ -12,7 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Runs the tests of the release scripts in .github/scripts.
+# Runs the tests of the release scripts in .github/scripts, and of the
+# download-docker-binaries target in umh-core/Makefile.
 
 name: Test Release Scripts
 
@@ -21,6 +22,7 @@ on:
     paths:
       - ".github/scripts/**"
       - ".github/workflows/test-release-scripts.yml"
+      - "umh-core/Makefile"
 
 permissions:
   contents: read
@@ -28,6 +30,7 @@ permissions:
 jobs:
   test:
     name: Release script tests
+    # Runs a few shell scripts, so ubuntu-latest starts faster than a Depot runner.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -41,3 +44,4 @@ jobs:
           .github/scripts/next-release-version.test.sh
           .github/scripts/release-notes.test.sh
           .github/scripts/resolve-base-ref.test.sh
+          .github/scripts/download-docker-binaries.test.sh

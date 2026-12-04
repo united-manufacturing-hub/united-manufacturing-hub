@@ -2,7 +2,7 @@
 
 > This article assumes you've completed the [Getting Started guide](../../getting-started/) and understand the [data modeling concepts](README.md).
 
-Payload shapes define the structure and validation rules for message payloads. While built-in shapes handle most time-series data, custom shapes enable relational data modeling for complex business records.
+Payload shapes define the value type of a data model field. The three built-in shapes cover time-series data. Custom shapes are deprecated; publish relational data to `_raw` instead.
 
 ## Overview
 
@@ -60,24 +60,36 @@ For on/off process values.
 
 **Use cases:** Machine running, alarm active, valve open/closed, any true/false state
 
-## When to Use Custom Shapes
+## Relational Data
 
-Custom shapes are specifically for **relational data** - business records with multiple related fields that must stay together.
+Relational data, such as a work order or a quality report, has several fields in one message. Publish it to `_raw`, which accepts any JSON object:
 
-**Time-series vs Relational:**
+```javascript
+// In a nodered_js processor
+msg.meta.location_path = "{{ .location_path }}";
+msg.meta.data_contract = "_raw";
+msg.meta.virtual_path = "work_order";
+msg.meta.tag_name = "create";
 
-| Data Type | Shape | Example |
-|-----------|-------|----------|
-| Single values over time | Built-in timeseries-* | Temperature readings |
-| Complex business records | Custom shape | Work orders, quality inspections |
+msg.payload = {
+  orderId: "WO-" + Date.now(),
+  productId: msg.product,
+  quantity: msg.qty,
+  status: "created"
+};
 
-Learn more: [Payload Formats](../unified-namespace/payload-formats.md)
+return msg;
+```
 
-## Configuration
+If the location path is `enterprise.site`, this creates a message at `umh.v1.enterprise.site._raw.work_order.create`. [Payload Formats](../unified-namespace/payload-formats.md) describes both formats. [Relational data in `_raw`](data-contracts.md#relational-data-in-_raw) explains how consumers handle unvalidated data in `_raw`.
 
-Access configuration via: Instances → Select instance → `...` → Config File
+## Custom Shapes (deprecated)
 
-Payload shapes have no UI component. They are viewed, created and edited in `config.yaml` only, under the `payloadShapes:` section.
+{% hint style="warning" %}
+Custom payload shapes are deprecated, like relational data models. Existing ones keep working, but do not define new ones. Publish relational data to `_raw` instead, as shown in [Relational Data](#relational-data).
+{% endhint %}
+
+A custom shape groups several typed fields into one payload. Payload shapes have no UI component. They are viewed, created and edited in `config.yaml` only, under the `payloadShapes:` section. To open it, select your instance under **Instances**, press `...`, then **Config File**.
 
 ### Defining Custom Shapes
 
@@ -107,7 +119,7 @@ payloadShapes:
 
 ### Using Custom Shapes in Models
 
-Reference custom shapes in your data models to create CRUD-like endpoints:
+A data model references a custom shape like a built-in one:
 
 ```yaml
 dataModels:
@@ -127,31 +139,6 @@ This creates topics like:
 - `enterprise.site._work_order_v1.create` - New work orders
 - `enterprise.site._work_order_v1.update` - Update existing orders
 - `enterprise.site._work_order_v1.delete` - Delete orders
-
-## Processing Relational Data
-
-### Example: Processing Work Orders
-
-```javascript
-// In nodered_js processor for work order creation
-msg.meta.data_contract = "_work_order_v1";
-msg.meta.tag_name = "create";  // Maps to the 'create' endpoint
-
-// Build work order record
-msg.payload = {
-  orderId: "WO-" + Date.now(),
-  productId: msg.product,
-  quantity: msg.qty,
-  status: "created",
-  operatorId: msg.operator,
-  timestamp: new Date().toISOString()
-};
-
-return msg;
-```
-
-This creates a message at `enterprise.site._work_order_v1.create` with the complete work order data.
-
 
 ## Relationship to Other Components
 

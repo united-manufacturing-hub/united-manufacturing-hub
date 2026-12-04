@@ -18,7 +18,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"regexp"
 	"runtime/debug"
 	"sync"
 	"time"
@@ -128,8 +127,9 @@ func HandleActionMessage(instanceUUID uuid.UUID, payload models.ActionMessagePay
 		}
 	}()
 
-	// Start a new transaction for this action
-	log.Debugf("Handling action message: Type: %s, Payload: %v", payload.ActionType, redactSensitive(payload.ActionPayload))
+	// The payload is not logged: it can hold secrets inside YAML strings,
+	// which key-based redaction cannot see.
+	log.Debugf("Handling action message: type=%s, actionUUID=%s", payload.ActionType, payload.ActionUUID)
 
 	action := newActionFromPayloadFn(instanceUUID, payload, sender, outboundChannel, systemSnapshotManager, configManager, log, fsmLogger)
 	if action == nil {
@@ -195,15 +195,10 @@ func HandleActionMessage(instanceUUID uuid.UUID, payload models.ActionMessagePay
 		return
 	}
 
-	// Normally, the action.go logs the execution result that is sent back to the frontend. For the get-logs action,
-	// this introduced a problem: in the frontend, we auto-refresh the logs of the companion. The get-logs action
-	// reply is then the whole current log of the companion. If we log this action reply, we double the amount of
-	// log lines on every get-logs call. This exponential growth of logs leads after a short time to problems.
-	// To avoid this, we do not log the get-logs result.
-	// This behavior is signaled to the frontend via the "log-logs-suppression" supported feature flag.
-	if payload.ActionType != models.GetLogs {
-		log.Debugf("Action executed, sending reply: %v", result)
-	}
+	// The reply is not logged: a get-logs reply is the whole log, so logging it
+	// would grow the log on every call (the frontend relies on this through the
+	// "log-logs-suppression" feature flag), and other replies can hold secrets.
+	log.Debugf("Action executed, sending reply: type=%s, actionUUID=%s", payload.ActionType, payload.ActionUUID)
 
 	SendActionReplyWithAdditionalContext(instanceUUID, sender, payload.ActionUUID, models.ActionFinishedSuccessfull, result, outboundChannel, payload.ActionType, metadata)
 }
@@ -626,41 +621,6 @@ func generateUMHMessage(instanceUUID uuid.UUID, userEmail string, messageType mo
 // Example usage:
 //
 //	myPayload, err := ParseActionPayload[MyCustomStruct](actionPayload)
-//
-// sensitiveKeyPattern matches map keys whose values must never be logged, so a
-// debug-level payload dump cannot leak a historian password, connection secret,
-// or auth token into support bundles or Sentry.
-var sensitiveKeyPattern = regexp.MustCompile(`(?i)(passwd|password|secret|token|credential|api[_-]?key|private[_-]?key)`)
-
-// redactSensitive returns a copy of v with the values of sensitive-looking keys
-// masked, recursing into nested maps and slices. It only shapes what gets
-// logged — the original payload is untouched, so parsing and execution still see
-// the real values.
-func redactSensitive(v interface{}) interface{} {
-	switch val := v.(type) {
-	case map[string]interface{}:
-		out := make(map[string]interface{}, len(val))
-		for k, vv := range val {
-			if sensitiveKeyPattern.MatchString(k) {
-				out[k] = "[REDACTED]"
-			} else {
-				out[k] = redactSensitive(vv)
-			}
-		}
-
-		return out
-	case []interface{}:
-		out := make([]interface{}, len(val))
-		for i, vv := range val {
-			out[i] = redactSensitive(vv)
-		}
-
-		return out
-	default:
-		return v
-	}
-}
-
 func ParseActionPayload[T any](actionPayload interface{}) (T, error) {
 	var payload T
 

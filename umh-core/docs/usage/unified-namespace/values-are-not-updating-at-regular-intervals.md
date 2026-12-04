@@ -27,7 +27,7 @@ Open the **Details** tab and compare **Measured** with **Arrived in UMH**. A lar
 If the source publishes as often as you expect, the gaps you see come from how the Topic Browser sends updates. These are normal:
 
 - **The gaps between values change over time.** The Topic Browser adapts the interval between its batches to the amount of data it has recently read and to the CPU use of its own process. Less data lengthens the gaps, and so does high CPU use.
-- **The History tab shows fewer values than the source publishes.** Each batch carries at most one value per topic, the latest. A source that publishes every 100 milliseconds still shows one value per batch, so the History tab is a sample. To store the values that reach the Unified Namespace, save the data contract with a Historian bridge, as [Save data to the Historian](../historian/save-to-historian.md) describes. The Historian drops two cases it cannot write: a tag whose datatype flips between numeric and text, and a second, different value of a tag at the same millisecond. Its [Troubleshooting](../historian/save-to-historian.md#troubleshooting) section describes both. A value that a downsampler drops never reaches the Unified Namespace, so no Historian bridge stores it.
+- **The History tab shows fewer values than the source publishes.** Each batch carries at most one value per topic, the latest. A source that publishes every 100 milliseconds still shows one value per batch, so the History tab is a sample. To store the values that reach the Unified Namespace, save the data contract with a Historian bridge, as [Use the Historian](../historian/use-the-historian.md) describes. The Historian drops two cases it cannot write: a tag whose datatype flips between numeric and text, and a second, different value of a tag at the same millisecond. [Historian Rows Dropped](../historian/historian-rows-dropped.md) describes both. A value that a downsampler drops never reaches the Unified Namespace, so no Historian bridge stores it.
 - **Values on a quiet instance wait longer.** The Topic Browser decides whether a batch is due only when it reads a new message from the Unified Namespace. On an instance that publishes little, a value can wait until the next message of any topic arrives.
 
 No action is needed for these. The interval of the Topic Browser cannot be configured.
@@ -39,7 +39,7 @@ The Topic Browser holds at most 10,000 messages between two batches. When a new 
 - **A topic that publishes continuously** appears again in the next batch, so its History tab can miss some values.
 - **A quiet topic** can lose its last value if the discard caught it. The Topic Browser misses that value until the topic publishes again.
 
-If you need every reading, save the data contract with a Historian bridge, as [Save data to the Historian](../historian/save-to-historian.md) describes.
+If you need every reading, save the data contract with a Historian bridge, as [Use the Historian](../historian/use-the-historian.md) describes.
 
 ## Getting help
 

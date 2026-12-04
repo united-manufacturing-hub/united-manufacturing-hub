@@ -75,7 +75,7 @@ Everything after the data contract is defined by the data model. For `_raw` and 
 The name works for both kinds of data:
 
 - **Time-series data**: the name is one measurement. In `_pump_v1.motor.current`, `motor` is the virtual path and `current` is the name.
-- **Relational data**: the name is a whole record, such as `order`, or an action on it, such as `create`. In `_maintenance_v1.work_order.create`, `work_order` is the virtual path and `create` is the name.
+- **Relational data**: the name is a whole record, such as `order`, or an action on it, such as `create`. In `_raw.work_order.create`, `work_order` is the virtual path and `create` is the name.
 
 ## Characters
 

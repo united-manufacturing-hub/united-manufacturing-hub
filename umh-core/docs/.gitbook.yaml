@@ -33,3 +33,5 @@ redirects:
   usage/instances/config-file: usage/instances/edit-the-config-file.md
   usage/instances/container/cpu-health/cpu-contention-while-cores-are-free: usage/instances/container/cpu-contention-while-cores-are-free.md
   usage/instances/container/cpu-health/enable-cpu-pressure-stats: usage/instances/container/enable-cpu-pressure-stats.md
+  usage/historian/save-to-historian: usage/historian/use-the-historian.md
+  usage/historian/querying: usage/historian/database-schema.md

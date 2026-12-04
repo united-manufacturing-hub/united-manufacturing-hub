@@ -90,7 +90,7 @@ func (f *FailureReport) ErrorFree() (ok bool, reason string) {
 // errors.
 func (f *FailureReport) mostErrors() (counter errorCounter, errs *RecentErrors) {
 	for _, c := range errorCounters {
-		if e := *c.field(f); e != nil && (errs == nil || e.Count > errs.Count) {
+		if e := c.get(f); e != nil && (errs == nil || e.Count > errs.Count) {
 			counter, errs = c, e
 		}
 	}
@@ -103,7 +103,7 @@ func (f *FailureReport) mostErrors() (counter errorCounter, errs *RecentErrors) 
 // on a tie. down is nil when everything is connected.
 func (f *FailureReport) mostNotConnected() (check connectionCheck, down *NotConnected) {
 	for _, c := range connectionChecks {
-		if n := *c.field(f); n != nil && (down == nil || n.Count > down.Count) {
+		if n := c.get(f); n != nil && (down == nil || n.Count > down.Count) {
 			check, down = c, n
 		}
 	}

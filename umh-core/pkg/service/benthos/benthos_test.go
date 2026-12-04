@@ -477,7 +477,7 @@ var _ = Describe("Benthos Service", func() {
 						},
 					},
 				}
-				Expect(service.IsMetricsErrorFree(metrics)).To(BeTrue())
+				Expect(service.IsMetricsErrorFree(metrics, time.Now())).To(BeTrue())
 			})
 
 			It("should detect output errors", func() {
@@ -488,7 +488,7 @@ var _ = Describe("Benthos Service", func() {
 						},
 					},
 				}
-				isMetricsErrorFree, reason := service.IsMetricsErrorFree(metrics)
+				isMetricsErrorFree, reason := service.IsMetricsErrorFree(metrics, time.Now())
 				Expect(isMetricsErrorFree).To(BeFalse())
 				Expect(reason).To(Equal("benthos reported 1 output errors"))
 			})
@@ -504,7 +504,7 @@ var _ = Describe("Benthos Service", func() {
 						},
 					},
 				}
-				isMetricsErrorFree, _ := service.IsMetricsErrorFree(metrics)
+				isMetricsErrorFree, _ := service.IsMetricsErrorFree(metrics, time.Now())
 				Expect(isMetricsErrorFree).To(BeTrue())
 			})
 
@@ -520,7 +520,7 @@ var _ = Describe("Benthos Service", func() {
 						},
 					},
 				}
-				isMetricsErrorFree, reason := service.IsMetricsErrorFree(metrics)
+				isMetricsErrorFree, reason := service.IsMetricsErrorFree(metrics, time.Now())
 				Expect(isMetricsErrorFree).To(BeFalse())
 				Expect(reason).To(Equal("benthos reported 1 processor errors"))
 			})
@@ -537,7 +537,7 @@ var _ = Describe("Benthos Service", func() {
 						},
 					},
 				}
-				isMetricsErrorFree, _ := service.IsMetricsErrorFree(metrics)
+				isMetricsErrorFree, _ := service.IsMetricsErrorFree(metrics, time.Now())
 				Expect(isMetricsErrorFree).To(BeFalse())
 			})
 
@@ -556,7 +556,7 @@ var _ = Describe("Benthos Service", func() {
 						},
 					},
 				}
-				isMetricsErrorFree, reason := service.IsMetricsErrorFree(metrics)
+				isMetricsErrorFree, reason := service.IsMetricsErrorFree(metrics, time.Now())
 				Expect(isMetricsErrorFree).To(BeFalse())
 				Expect(reason).To(Equal("benthos reported 6484 processor errors"))
 			})
@@ -575,7 +575,7 @@ var _ = Describe("Benthos Service", func() {
 						},
 					},
 				}
-				isMetricsErrorFree, reason := service.IsMetricsErrorFree(metrics)
+				isMetricsErrorFree, reason := service.IsMetricsErrorFree(metrics, time.Now())
 				Expect(isMetricsErrorFree).To(BeFalse())
 				Expect(reason).To(Equal("benthos reported 2 output errors"))
 			})

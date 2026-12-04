@@ -78,9 +78,12 @@ VALE_VERSION = v3.28.1
 # Default values for build arguments
 S6_OVERLAY_VERSION = 3.2.0.2
 REDPANDA_VERSION = 24.3.18
+# The files download-docker-binaries requires in each extracted /opt/redpanda. The image's
+# bin/redpanda is a wrapper script that starts libexec/redpanda.
+REDPANDA_BINARIES = bin/redpanda libexec/redpanda
 ## Benthos version is a tag or a sha-<commit hash> (e.g. 0.9.4 or sha-a51a685) to be used in the docker image
 ## Each benthos-umh release opens a PR (author umh-cross-repo-automation) that bumps this value. Review that PR instead of bumping by hand, and add a changelog fragment to it.
-BENTHOS_UMH_VERSION = 0.18.0
+BENTHOS_UMH_VERSION = 0.19.0
 BUF_VERSION = 1.55.1
 PROTOC_GEN_GO_VERSION = 1.36.6
 
@@ -141,81 +144,99 @@ download-docker-binaries:
 	@mkdir -p .docker-cache/s6-overlay .docker-cache/benthos .docker-cache/redpanda
 	@echo "Downloading binaries with caching..."
 
-	@# Check and update s6-overlay version
-	@if [ ! -f .docker-cache/s6-overlay/version ] || [ "$$(cat .docker-cache/s6-overlay/version)" != "$(S6_OVERLAY_VERSION)" ]; then \
-		rm -f .docker-cache/s6-overlay/*.tar.xz; \
-		echo "$(S6_OVERLAY_VERSION)" > .docker-cache/s6-overlay/version; \
-		wget -O .docker-cache/s6-overlay/s6-overlay-noarch.tar.xz "https://github.com/just-containers/s6-overlay/releases/download/v$(S6_OVERLAY_VERSION)/s6-overlay-noarch.tar.xz"; \
-		wget -O .docker-cache/s6-overlay/s6-overlay-x86_64.tar.xz "https://github.com/just-containers/s6-overlay/releases/download/v$(S6_OVERLAY_VERSION)/s6-overlay-x86_64.tar.xz"; \
-		wget -O .docker-cache/s6-overlay/s6-overlay-aarch64.tar.xz "https://github.com/just-containers/s6-overlay/releases/download/v$(S6_OVERLAY_VERSION)/s6-overlay-aarch64.tar.xz"; \
+	@# Each block below downloads again if its version marker is stale or its files are missing or empty.
+	@# A failed download stops the target and removes what that block downloaded so far.
+	@# The version marker is written last, so the next run downloads again instead of using a broken cache.
+	@S6_DIR=.docker-cache/s6-overlay; \
+	if [ "$$(cat $$S6_DIR/version 2>/dev/null)" != "$(S6_OVERLAY_VERSION)" ] \
+		|| [ ! -s $$S6_DIR/s6-overlay-noarch.tar.xz ] \
+		|| [ ! -s $$S6_DIR/s6-overlay-x86_64.tar.xz ] \
+		|| [ ! -s $$S6_DIR/s6-overlay-aarch64.tar.xz ]; then \
+		rm -f $$S6_DIR/*.tar.xz $$S6_DIR/version; \
+		for f in s6-overlay-noarch.tar.xz s6-overlay-x86_64.tar.xz s6-overlay-aarch64.tar.xz; do \
+			if ! wget -nv -O $$S6_DIR/$$f "https://github.com/just-containers/s6-overlay/releases/download/v$(S6_OVERLAY_VERSION)/$$f" \
+				|| [ ! -s $$S6_DIR/$$f ]; then \
+				echo "Error: Failed to download $$f for s6-overlay $(S6_OVERLAY_VERSION), see the wget output above."; \
+				rm -f $$S6_DIR/*.tar.xz; \
+				exit 1; \
+			fi; \
+		done; \
+		echo "$(S6_OVERLAY_VERSION)" > $$S6_DIR/version; \
 	fi
 
-	@# Check and update Benthos version
-	@if [ ! -f .docker-cache/benthos/version ] || [ "$$(cat .docker-cache/benthos/version)" != "$(BENTHOS_UMH_VERSION)" ]; then \
-		rm -f .docker-cache/benthos/benthos-linux-*; \
-		echo "$(BENTHOS_UMH_VERSION)" > .docker-cache/benthos/version; \
-		echo "Extracting Benthos binary from Docker container for version $(BENTHOS_UMH_VERSION)..."; \
-		echo "Pulling ghcr.io/united-manufacturing-hub/benthos-umh:$(BENTHOS_UMH_VERSION) for amd64..."; \
-		docker pull --platform linux/amd64 ghcr.io/united-manufacturing-hub/benthos-umh:$(BENTHOS_UMH_VERSION); \
-		CONTAINER_AMD64=$$(docker create --platform linux/amd64 ghcr.io/united-manufacturing-hub/benthos-umh:$(BENTHOS_UMH_VERSION)); \
-		docker cp $$CONTAINER_AMD64:/benthos .docker-cache/benthos/benthos-linux-amd64; \
-		docker rm -v $$CONTAINER_AMD64; \
-		echo "Pulling ghcr.io/united-manufacturing-hub/benthos-umh:$(BENTHOS_UMH_VERSION) for arm64..."; \
-		docker pull --platform linux/arm64 ghcr.io/united-manufacturing-hub/benthos-umh:$(BENTHOS_UMH_VERSION); \
-		CONTAINER_ARM64=$$(docker create --platform linux/arm64 ghcr.io/united-manufacturing-hub/benthos-umh:$(BENTHOS_UMH_VERSION)); \
-		docker cp $$CONTAINER_ARM64:/benthos .docker-cache/benthos/benthos-linux-arm64; \
-		docker rm -v $$CONTAINER_ARM64; \
-		if [ ! -s .docker-cache/benthos/benthos-linux-amd64 ] || [ ! -s .docker-cache/benthos/benthos-linux-arm64 ]; then \
-			echo "Error: Extracted Benthos binaries are empty or missing"; \
-			rm -f .docker-cache/benthos/benthos-linux-amd64 .docker-cache/benthos/benthos-linux-arm64; \
-			rm -f .docker-cache/benthos/version; \
-			exit 1; \
-		fi; \
+	@BENTHOS_DIR=.docker-cache/benthos; \
+	IMAGE=ghcr.io/united-manufacturing-hub/benthos-umh:$(BENTHOS_UMH_VERSION); \
+	if [ "$$(cat $$BENTHOS_DIR/version 2>/dev/null)" != "$(BENTHOS_UMH_VERSION)" ] \
+		|| [ ! -s $$BENTHOS_DIR/benthos-linux-amd64 ] \
+		|| [ ! -s $$BENTHOS_DIR/benthos-linux-arm64 ]; then \
+		rm -f $$BENTHOS_DIR/benthos-linux-* $$BENTHOS_DIR/version; \
+		for arch in amd64 arm64; do \
+			echo "Extracting the Benthos binary from $$IMAGE for $$arch..."; \
+			CONTAINER=""; \
+			if docker pull --platform linux/$$arch $$IMAGE \
+				&& CONTAINER=$$(docker create --platform linux/$$arch $$IMAGE); then \
+				docker cp $$CONTAINER:/benthos $$BENTHOS_DIR/benthos-linux-$$arch \
+					|| rm -f $$BENTHOS_DIR/benthos-linux-$$arch; \
+			fi; \
+			[ -n "$$CONTAINER" ] && docker rm -v $$CONTAINER > /dev/null; \
+			if [ ! -s $$BENTHOS_DIR/benthos-linux-$$arch ]; then \
+				echo "Error: Failed to extract the Benthos binary from $$IMAGE for $$arch, see the docker output above."; \
+				rm -f $$BENTHOS_DIR/benthos-linux-*; \
+				exit 1; \
+			fi; \
+		done; \
+		echo "$(BENTHOS_UMH_VERSION)" > $$BENTHOS_DIR/version; \
 	fi
 
-	@# Check and update Redpanda version
-	@if [ ! -f .docker-cache/redpanda/version ] || [ "$$(cat .docker-cache/redpanda/version)" != "$(REDPANDA_VERSION)" ]; then \
-		rm -rf .docker-cache/redpanda/redpanda-*.tar.gz .docker-cache/redpanda/amd64 .docker-cache/redpanda/arm64; \
-		echo "$(REDPANDA_VERSION)" > .docker-cache/redpanda/version; \
-		mkdir -p .docker-cache/redpanda/amd64 .docker-cache/redpanda/arm64; \
-		echo "Pulling redpandadata/redpanda:$(REDPANDA_VERSION) for amd64..."; \
-		docker pull --platform linux/amd64 redpandadata/redpanda:v$(REDPANDA_VERSION); \
-		CONTAINER_AMD64=$$(docker create --platform linux/amd64 redpandadata/redpanda:v$(REDPANDA_VERSION)); \
-		docker cp $$CONTAINER_AMD64:/opt/redpanda .docker-cache/redpanda/amd64/; \
-		docker rm -v $$CONTAINER_AMD64; \
-		echo "Pulling redpandadata/redpanda:$(REDPANDA_VERSION) for arm64..."; \
-		docker pull --platform linux/arm64 redpandadata/redpanda:v$(REDPANDA_VERSION); \
-		CONTAINER_ARM64=$$(docker create --platform linux/arm64 redpandadata/redpanda:v$(REDPANDA_VERSION)); \
-		docker cp $$CONTAINER_ARM64:/opt/redpanda .docker-cache/redpanda/arm64/; \
-		docker rm -v $$CONTAINER_ARM64; \
+	@# Checks the binaries, not only the directory: a copy that stopped halfway can leave a
+	@# directory with missing or empty files. Older versions of this target wrote the version
+	@# marker before copying, so such a directory can sit next to a matching marker.
+	@REDPANDA_DIR=.docker-cache/redpanda; \
+	IMAGE=redpandadata/redpanda:v$(REDPANDA_VERSION); \
+	redpanda_extracted() { \
+		for f in $(REDPANDA_BINARIES); do [ -s $$REDPANDA_DIR/$$1/redpanda/$$f ] || return 1; done; \
+	}; \
+	if [ "$$(cat $$REDPANDA_DIR/version 2>/dev/null)" != "$(REDPANDA_VERSION)" ] \
+		|| ! redpanda_extracted amd64 \
+		|| ! redpanda_extracted arm64; then \
+		rm -rf $$REDPANDA_DIR/amd64 $$REDPANDA_DIR/arm64 $$REDPANDA_DIR/version; \
+		for arch in amd64 arm64; do \
+			echo "Extracting Redpanda from $$IMAGE for $$arch..."; \
+			mkdir -p $$REDPANDA_DIR/$$arch; \
+			CONTAINER=""; \
+			if docker pull --platform linux/$$arch $$IMAGE \
+				&& CONTAINER=$$(docker create --platform linux/$$arch $$IMAGE); then \
+				docker cp $$CONTAINER:/opt/redpanda $$REDPANDA_DIR/$$arch/ \
+					|| rm -rf $$REDPANDA_DIR/$$arch/redpanda; \
+			fi; \
+			[ -n "$$CONTAINER" ] && docker rm -v $$CONTAINER > /dev/null; \
+			if ! redpanda_extracted $$arch; then \
+				echo "Error: Failed to extract Redpanda from $$IMAGE for $$arch. Missing or empty: $(REDPANDA_BINARIES). See the docker output above."; \
+				rm -rf $$REDPANDA_DIR/amd64 $$REDPANDA_DIR/arm64; \
+				exit 1; \
+			fi; \
+		done; \
+		echo "$(REDPANDA_VERSION)" > $$REDPANDA_DIR/version; \
 	fi
 
-	@# Verify all required files exist
+	@# Backstop: the blocks above already check their own files, so these checks only fail on a bug in them.
 	@echo "Verifying downloaded files..."
 	@for f in \
 		.docker-cache/s6-overlay/s6-overlay-noarch.tar.xz \
 		.docker-cache/s6-overlay/s6-overlay-x86_64.tar.xz \
 		.docker-cache/s6-overlay/s6-overlay-aarch64.tar.xz \
 		.docker-cache/benthos/benthos-linux-amd64 \
-		.docker-cache/benthos/benthos-linux-arm64; \
+		.docker-cache/benthos/benthos-linux-arm64 \
+		$(foreach arch,amd64 arm64,$(foreach f,$(REDPANDA_BINARIES),.docker-cache/redpanda/$(arch)/redpanda/$(f))); \
 	do \
-		if [ ! -f $$f ]; then \
-			echo "Missing required file: $$f"; \
+		if [ ! -s $$f ]; then \
+			echo "Missing or empty required file: $$f"; \
 			rm -rf .docker-cache/redpanda; \
 			rm -rf .docker-cache/benthos; \
 			rm -rf .docker-cache/s6-overlay; \
 			exit 1; \
 		fi; \
 	done
-
-	@# Verify redpanda directories exist
-	@if [ ! -d .docker-cache/redpanda/amd64/redpanda ] || [ ! -d .docker-cache/redpanda/arm64/redpanda ]; then \
-		echo "Missing required Redpanda directories"; \
-		rm -rf .docker-cache/redpanda; \
-		rm -rf .docker-cache/benthos; \
-		rm -rf .docker-cache/s6-overlay; \
-		exit 1; \
-	fi
 
 	@# Ensure .docker-cache is in the .gitignore file
 	@if ! grep -q ".docker-cache" .gitignore; then \

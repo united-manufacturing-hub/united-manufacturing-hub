@@ -21,7 +21,6 @@ import (
 	"fmt"
 	"runtime"
 	"sync"
-	"time"
 
 	"go.uber.org/zap"
 
@@ -65,13 +64,11 @@ type Service interface {
 
 // ContainerMonitorService implements the Service interface.
 type ContainerMonitorService struct {
-	fs              filesystem.Service
-	logger          *zap.SugaredLogger
-	instanceName    string
-	lastCollectedAt time.Time
-	hwid            string
-	architecture    models.ContainerArchitecture //nolint:unused // will be used in the future
-	dataPath        string                       // Path to check for disk metrics and HWID file
+	fs           filesystem.Service
+	logger       *zap.SugaredLogger
+	instanceName string
+	hwid         string
+	dataPath     string // Path to check for disk metrics and HWID file
 
 	useFSMv2MemoryMonitor bool
 	memoryWorkerWarnOnce  sync.Once
@@ -97,16 +94,6 @@ func NewContainerMonitorServiceWithPath(fs filesystem.Service, dataPath string) 
 		useFSMv2MemoryMonitor: useFSMv2MemoryMonitor,
 		sentryLogger:          containerMonitorSentryLogger(),
 	}
-}
-
-// GetFilesystemService returns the filesystem service - used for testing only.
-func (c *ContainerMonitorService) GetFilesystemService() filesystem.Service {
-	return c.fs
-}
-
-// SetDataPath changes the data path - used for testing only.
-func (c *ContainerMonitorService) SetDataPath(path string) {
-	c.dataPath = path
 }
 
 // GetStatus collects and returns the current container metrics.
@@ -154,9 +141,6 @@ func (c *ContainerMonitorService) GetStatus(ctx context.Context) (*ServiceInfo, 
 
 	status.Hwid = hwid
 
-	// Update last collected timestamp
-	c.lastCollectedAt = time.Now()
-
 	// The status starts Active, so only a Degraded CPU health category needs copying.
 	if status.CPU.Health.Category == models.Degraded {
 		status.CPUHealth = models.Degraded
@@ -200,43 +184,6 @@ func (c *ContainerMonitorService) collectMemory(ctx context.Context) (*models.Me
 	}
 
 	return c.getMemoryMetrics(ctx)
-}
-
-// GetHealth returns the health status of the container based on current metrics.
-func (c *ContainerMonitorService) GetHealth(ctx context.Context) (*models.Health, error) {
-	status, err := c.GetStatus(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	// Create a Health object from the ContainerStatus
-	health := &models.Health{
-		Category:      status.OverallHealth,
-		ObservedState: status.OverallHealth.String(),
-		DesiredState:  models.Active.String(),
-	}
-
-	// Generate an appropriate message
-	if status.OverallHealth == models.Degraded {
-		var message string
-
-		switch {
-		case status.CPUHealth == models.Degraded:
-			message = "CPU metrics degraded"
-		case status.MemoryHealth == models.Degraded:
-			message = "Memory metrics degraded"
-		case status.DiskHealth == models.Degraded:
-			message = "Disk metrics degraded"
-		default:
-			message = "One or more metrics degraded"
-		}
-
-		health.Message = message
-	} else {
-		health.Message = "Container is operating normally"
-	}
-
-	return health, nil
 }
 
 // getMemoryMetrics collects memory metrics, preferring cgroup values when available.

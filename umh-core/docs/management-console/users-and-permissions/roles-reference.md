@@ -8,8 +8,8 @@ Three roles apply at the locations a user or instance is assigned to.
 
 | Role | What it allows |
 | --- | --- |
-| Account Owner | Everything Admin allows, and is able to create, update and delete instances.
-| Admin | Everything Editor allows, plus inviting users at the locations where they are an admin.  See [Managing users](managing-access.md#managing-users) |
+| Account Owner | Everything Admin allows, at every location. The Account Owner cannot be demoted, see [Emergency Access](fallback-access.md) |
+| Admin | Everything Editor allows, plus creating, updating and deleting instances, and inviting users at the locations where they are an admin. See [Managing users](managing-access.md#managing-users) |
 | Editor | Create and modify resources, such as bridges and data models. Cannot manage users or instances. |
 | Viewer | Read-only. See resources and their state, change nothing |
 

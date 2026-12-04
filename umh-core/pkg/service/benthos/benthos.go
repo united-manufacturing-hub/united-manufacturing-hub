@@ -22,6 +22,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/logger"
@@ -40,7 +41,9 @@ import (
 	benthos_monitor_fsm "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/benthos_monitor"
 	s6fsm "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/s6"
 
+	fsmv2simple "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/simple"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/env"
+	fsmv2adapter "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsmv2/adapter"
 	fsmv2benthosmetrics "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsmv2/benthosmetrics"
 	"gopkg.in/yaml.v3"
 
@@ -127,7 +130,10 @@ type IBenthosService interface {
 	//	ok     – true when metrics are error‑free, false otherwise.
 	//	reason – empty when ok is true; otherwise a short explanation (e.g.
 	//	         "benthos reported 3 processor errors").
-	IsMetricsErrorFree(metrics benthos_monitor.BenthosMetrics) (bool, string)
+	//
+	// currentTime is the tick's time, which the FSMv2 metric check judges
+	// the age of the stored failures by.
+	IsMetricsErrorFree(metrics benthos_monitor.BenthosMetrics, currentTime time.Time) (bool, string)
 	// HasProcessingActivity reports true when metrics (or other status signals)
 	// indicate the instance is actively processing data.
 	//
@@ -216,6 +222,16 @@ type BenthosService struct {
 	s6Service s6service.Service // S6 service for direct S6 operations
 	logger    *zap.SugaredLogger
 
+	// s6ServiceName is this instance's S6 service name, "benthos-<name>".
+	// With USE_FSMV2_BENTHOS_METRICS on, IsMetricsErrorFree looks up the
+	// instance's failures under this name, so the service stores it.
+	s6ServiceName string
+
+	// metricsStale is true while the last check found the Benthos metrics
+	// sample too old. It makes fsmv2MetricsErrorFree log that once, not on
+	// every check.
+	metricsStale atomic.Bool
+
 	s6Manager *s6fsm.S6Manager
 
 	benthosMonitorManager monitorManager
@@ -299,6 +315,7 @@ func NewDefaultBenthosService(benthosName string, opts ...BenthosServiceOption) 
 		s6Manager: s6fsm.NewS6Manager(managerName),
 		s6Service: s6service.NewDefaultService(),
 	}
+	service.s6ServiceName = service.GetS6ServiceName(benthosName)
 
 	for _, opt := range opts {
 		opt(service)
@@ -1064,7 +1081,15 @@ func (s *BenthosService) IsLogsFine(
 //	ok     – true when metrics are error‑free, false otherwise.
 //	reason – empty when ok is true; otherwise a short explanation (e.g.
 //	         "benthos reported 3 processor errors").
-func (s *BenthosService) IsMetricsErrorFree(metrics benthos_monitor.BenthosMetrics) (bool, string) {
+//
+// With USE_FSMV2_BENTHOS_METRICS on, the answer comes from the FSMv2
+// worker's stored failures instead (see fsmv2MetricsErrorFree), judged at
+// currentTime.
+func (s *BenthosService) IsMetricsErrorFree(metrics benthos_monitor.BenthosMetrics, currentTime time.Time) (bool, string) {
+	if s.usesFsmv2Metrics() {
+		return s.fsmv2MetricsErrorFree(currentTime)
+	}
+
 	// Check output errors. OutputErrorTotal sums across all output paths,
 	// so a switch/broker/fallback config reports the true total instead
 	// of only the last route's error count.
@@ -1079,6 +1104,56 @@ func (s *BenthosService) IsMetricsErrorFree(metrics benthos_monitor.BenthosMetri
 
 	return true, ""
 }
+
+// usesFsmv2Metrics reports whether this service reads Benthos metrics
+// through the FSMv2 worker. That is the case when USE_FSMV2_BENTHOS_METRICS
+// was on at startup, or a caller passed in the FSMv2 manager. Checking the
+// manager's type answers this without reading the environment on every call.
+func (s *BenthosService) usesFsmv2Metrics() bool {
+	_, isFsmv2 := s.benthosMonitorManager.(*fsmv2adapter.WorkerManager[
+		config.BenthosMonitorConfig, fsmv2simple.Status[fsmv2benthosmetrics.Scrape],
+	])
+
+	return isFsmv2
+}
+
+// fsmv2MetricsErrorFree answers IsMetricsErrorFree from the failures the
+// FSMv2 worker stored for this instance. Error totals only go up, so the
+// worker reports an error only if its total rose in the last ten minutes.
+// This function reads that result.
+//
+// Failures that are not fresh at currentTime by the worker's rule
+// (fsmv2benthosmetrics.IsFresh) report "no fresh Benthos metrics". The
+// same rule sets IsLive and IsReady, so the health check fails at about the
+// same age. Which reason the flow shows depends on its state: a starting flow
+// runs the health check first, a running or degraded one the metric check.
+func (s *BenthosService) fsmv2MetricsErrorFree(currentTime time.Time) (bool, string) {
+	ctx, cancel := context.WithTimeout(context.Background(), fsmv2FailuresTimeout)
+	defer cancel()
+
+	failures, found := fsmv2benthosmetrics.Failures(ctx, s.s6ServiceName)
+	if !found {
+		return false, "no Benthos metrics yet"
+	}
+
+	if !fsmv2benthosmetrics.IsFresh(failures.ObservedAt, currentTime) {
+		if !s.metricsStale.Swap(true) {
+			s.logger.Warnf("last Benthos metrics sample is %s old, reporting no fresh metrics",
+				currentTime.Sub(failures.ObservedAt))
+		}
+
+		return false, "no fresh Benthos metrics"
+	}
+
+	s.metricsStale.Store(false)
+
+	return failures.ErrorFree()
+}
+
+// fsmv2FailuresTimeout limits how long fsmv2MetricsErrorFree waits for the
+// store. The store runs in the same process and does not block, so the
+// limit only matters if the store hangs.
+const fsmv2FailuresTimeout = time.Second
 
 // HasProcessingActivity reports true when metrics (or other status signals)
 // indicate the instance is actively processing data.

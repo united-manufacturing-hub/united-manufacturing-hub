@@ -442,7 +442,7 @@ func (m *MockBenthosService) IsLogsFine(logs []s6service.LogEntry, currentTime t
 }
 
 // IsMetricsErrorFree mocks checking if metrics are error-free.
-func (m *MockBenthosService) IsMetricsErrorFree(metrics benthos_monitor.BenthosMetrics) (bool, string) {
+func (m *MockBenthosService) IsMetricsErrorFree(metrics benthos_monitor.BenthosMetrics, currentTime time.Time) (bool, string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
