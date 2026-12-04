@@ -1,6 +1,6 @@
 # Unified Namespace Across Several Sites
 
-You can run UMH across several sites by connecting UMH Core instances to each other. Each site runs its own UMH Core instance, for example at the edge, in each plant and at a central site in the cloud. An **instance bridge** copies the data of one instance into the next higher one, so the central site has the data of every plant in its [Unified Namespace](../../usage/unified-namespace/README.md). You do not need a separate Kafka cluster or MQTT broker between the sites.
+You can run UMH across several sites by connecting UMH Core instances to each other. Each site runs its own UMH Core instance, for example at the edge, in each plant and at a central site in the cloud. An **instance bridge** copies the data of one instance into the next higher one, so the central site has the data of every plant in its [Unified Namespace](../../usage/unified-namespace/README.md).
 
 ```mermaid
 flowchart LR
@@ -25,9 +25,9 @@ flowchart LR
 - While the connection is down, the data waits in the lower instance. When the connection returns, the higher instance receives everything it missed. A new instance keeps seven days of data, see [Disk](../sizing-guide.md#disk) in the Sizing Guide.
 - After a connection drops, a message can arrive twice. Systems that read the data at the higher site should handle duplicates.
 
-## Why not a separate broker between the sites
+## The broker in each instance
 
-Each UMH Core instance already has a broker that keeps the data while a connection is down. It checks the topic and the data contract of every message before storing it, which a broker outside UMH Core does not do. Data models, data contracts and write flows work on the data in their own instance's Unified Namespace. With the data of every plant in the central instance, you can model, validate and act on all of it there. [Why is Kafka (Redpanda) embedded](../../umh-core-vs-classic-faq.md#why-is-kafka-redpanda-embedded-instead-of-its-own-container) explains the design.
+Each UMH Core instance includes a Kafka-compatible broker, [Redpanda](../../usage/unified-namespace/redpanda.md). It stores the instance's Unified Namespace and keeps the data while a connection to another site is down.
 
 ## Limits
 
