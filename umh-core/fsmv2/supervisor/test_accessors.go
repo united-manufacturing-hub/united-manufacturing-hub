@@ -287,3 +287,17 @@ func (s *Supervisor[TObserved, TDesired]) TestSetDeletionMarkedAt(markedAt time.
 
 	s.deletionMarkedAt = markedAt
 }
+
+// TestShortenActionTimeout gives workerID's actionID a short timeout and checks for stuck actions every stuckCheckInterval. Call it before Start. DO NOT USE in production code.
+func (s *Supervisor[TObserved, TDesired]) TestShortenActionTimeout(workerID, actionID string, timeout, stuckCheckInterval time.Duration) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	workerCtx, exists := s.workers[workerID]
+	if !exists {
+		panic("TestShortenActionTimeout: unknown worker " + workerID)
+	}
+
+	workerCtx.executor.TestSetActionTimeout(actionID, timeout)
+	workerCtx.executor.TestSetMetricsInterval(stuckCheckInterval)
+}
