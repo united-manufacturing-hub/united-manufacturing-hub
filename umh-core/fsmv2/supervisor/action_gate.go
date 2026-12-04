@@ -1,0 +1,122 @@
+// Copyright 2025 UMH Systems GmbH
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package supervisor
+
+import (
+	"time"
+
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
+)
+
+// armActionGate runs before the enqueue, so a completion that arrives at once still finds the action pending.
+func (s *Supervisor[TObserved, TDesired]) armActionGate(workerCtx *WorkerContext[TObserved, TDesired], actionID string) {
+	workerCtx.mu.Lock()
+	defer workerCtx.mu.Unlock()
+
+	workerCtx.pendingActionID = actionID
+	workerCtx.actionFinishedAt = time.Time{}
+}
+
+func (s *Supervisor[TObserved, TDesired]) releaseActionGate(workerCtx *WorkerContext[TObserved, TDesired]) (blockedTicks int64) {
+	workerCtx.mu.Lock()
+	defer workerCtx.mu.Unlock()
+
+	blockedTicks = workerCtx.gatingBlockedCount
+
+	workerCtx.pendingActionID = ""
+	workerCtx.actionFinishedAt = time.Time{}
+	workerCtx.gatingExplainedOnce = false
+	workerCtx.gatingBlockedCount = 0
+
+	return blockedTicks
+}
+
+func (w *WorkerContext[TObserved, TDesired]) recordActionFinished(result deps.ActionResult) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	if w.pendingActionID == "" {
+		return
+	}
+
+	w.actionFinishedAt = result.Timestamp
+}
+
+// collectionStartedAt falls back to the end of the collection for an observed state that does not record its start, which only test types not built on fsmv2.NewObservation do.
+func collectionStartedAt(observed fsmv2.ObservedState) time.Time {
+	startRecorder, recordsStart := observed.(interface{ GetCollectionStartedAt() time.Time })
+	if !recordsStart {
+		return observed.GetTimestamp()
+	}
+
+	startedAt := startRecorder.GetCollectionStartedAt()
+	if startedAt.IsZero() {
+		return observed.GetTimestamp()
+	}
+
+	return startedAt
+}
+
+func (s *Supervisor[TObserved, TDesired]) actionGateBlocks(workerCtx *WorkerContext[TObserved, TDesired], collectionStartedAt time.Time) bool {
+	workerCtx.mu.RLock()
+	pendingActionID := workerCtx.pendingActionID
+	actionFinishedAt := workerCtx.actionFinishedAt
+	workerCtx.mu.RUnlock()
+
+	if pendingActionID == "" {
+		return false
+	}
+
+	actionFinished := !actionFinishedAt.IsZero()
+	if actionFinished && collectionStartedAt.After(actionFinishedAt) {
+		blockedTicks := s.releaseActionGate(workerCtx)
+
+		s.logger.Debug("action_gating_cleared",
+			deps.String("action_id", pendingActionID),
+			deps.Int64("waited_ticks", blockedTicks),
+			deps.String("action_finished_at", actionFinishedAt.Format(time.RFC3339Nano)),
+			deps.String("new_observation_collection_started_at", collectionStartedAt.Format(time.RFC3339Nano)))
+
+		return false
+	}
+
+	s.recordActionGateBlocked(workerCtx, pendingActionID, actionFinishedAt, collectionStartedAt)
+
+	return true
+}
+
+func (s *Supervisor[TObserved, TDesired]) recordActionGateBlocked(workerCtx *WorkerContext[TObserved, TDesired], pendingActionID string, actionFinishedAt, collectionStartedAt time.Time) {
+	workerCtx.mu.Lock()
+	explained := workerCtx.gatingExplainedOnce
+	workerCtx.gatingExplainedOnce = true
+	workerCtx.gatingBlockedCount++
+	blockedCount := workerCtx.gatingBlockedCount
+	workerCtx.mu.Unlock()
+
+	if !explained {
+		s.logger.Debug("fsm_progression_paused",
+			deps.Reason("waiting_for_fresh_observation"),
+			deps.String("explanation", "FSM waits for an observation collected after the last action finished. "+
+				"This log appears once per gating cycle."))
+	}
+
+	s.logTrace("action_gating_blocked",
+		deps.String("action_id", pendingActionID),
+		deps.Int64("blocked_count", blockedCount),
+		deps.Bool("action_finished", !actionFinishedAt.IsZero()),
+		deps.String("action_finished_at", actionFinishedAt.Format(time.RFC3339Nano)),
+		deps.String("current_observation_collection_started_at", collectionStartedAt.Format(time.RFC3339Nano)))
+}

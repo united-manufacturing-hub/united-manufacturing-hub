@@ -1,0 +1,191 @@
+// Copyright 2025 UMH Systems GmbH
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package supervisor_test
+
+import (
+	"context"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/config"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/persistence"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor"
+)
+
+const (
+	actionGateWorkerType          = "actiongate"
+	actionGateWorkerID            = "action-gate-worker"
+	actionGateObservationInterval = 20 * time.Millisecond
+	actionGateActionDuration      = 300 * time.Millisecond
+)
+
+type actionGateSupervisor = supervisor.Supervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState]
+
+type actionGateNextCall struct {
+	observedAt time.Time
+	stop       bool
+}
+
+type actionGateEnv struct {
+	mu               sync.Mutex
+	calls            []actionGateNextCall
+	actionFinishedAt time.Time
+
+	actionEmitted atomic.Bool
+}
+
+func (e *actionGateEnv) record(call actionGateNextCall) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	e.calls = append(e.calls, call)
+}
+
+func (e *actionGateEnv) recordedCalls() []actionGateNextCall {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	return append([]actionGateNextCall{}, e.calls...)
+}
+
+func (e *actionGateEnv) finishAction() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	e.actionFinishedAt = time.Now()
+}
+
+func (e *actionGateEnv) finishedAt() time.Time {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	return e.actionFinishedAt
+}
+
+type actionGateSlowAction struct {
+	env *actionGateEnv
+}
+
+func (actionGateSlowAction) Name() string { return "action-gate-slow" }
+
+func (a actionGateSlowAction) Execute(ctx context.Context, _ any) error {
+	select {
+	case <-time.After(actionGateActionDuration):
+	case <-ctx.Done():
+	}
+
+	a.env.finishAction()
+
+	return nil
+}
+
+type actionGateState struct {
+	env    *actionGateEnv
+	action fsmv2.Action[any]
+}
+
+func (actionGateState) String() string { return "actiongate" }
+
+func (actionGateState) LifecyclePhase() config.LifecyclePhase { return config.PhaseRunningHealthy }
+
+func (s actionGateState) Next(snapshotAny any) fsmv2.NextResult[any, any] {
+	snap := snapshotAny.(fsmv2.Snapshot)
+
+	s.env.record(actionGateNextCall{
+		observedAt: snap.Observed.GetTimestamp(),
+		stop:       snap.Desired.IsShutdownRequested(),
+	})
+
+	if s.env.actionEmitted.Swap(true) {
+		return fsmv2.NextResult[any, any]{State: s, Reason: "action done"}
+	}
+
+	return fsmv2.NextResult[any, any]{State: s, Action: s.action, Reason: "starting the action"}
+}
+
+func newActionGateSupervisor(env *actionGateEnv, action fsmv2.Action[any], collectedAt func() time.Time, logger deps.FSMLogger) *actionGateSupervisor {
+	return newActionGateSupervisorInState(actionGateState{env: env, action: action}, collectedAt, logger, 200*time.Millisecond)
+}
+
+func newActionGateSupervisorInState(initialState fsmv2.State[any, any], collectedAt func() time.Time, logger deps.FSMLogger, drainBudget time.Duration) *actionGateSupervisor {
+	fsmv2.RegisterObservationInterval(actionGateWorkerType, actionGateObservationInterval)
+
+	store := supervisor.CreateTestTriangularStoreForWorkerType(actionGateWorkerType)
+	sup := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
+		WorkerType:              actionGateWorkerType,
+		Store:                   store,
+		Logger:                  logger,
+		TickInterval:            10 * time.Millisecond,
+		GracefulShutdownTimeout: drainBudget,
+	})
+
+	worker := &supervisor.TestWorker{
+		InitialState: initialState,
+		CollectFunc: func(context.Context) (fsmv2.ObservedState, error) {
+			return &supervisor.TestObservedState{
+				ID:          actionGateWorkerID,
+				CollectedAt: collectedAt(),
+				Desired:     &supervisor.TestDesiredState{},
+			}, nil
+		},
+	}
+
+	identity := deps.Identity{ID: actionGateWorkerID, Name: "Action Gate Worker", WorkerType: actionGateWorkerType}
+	Expect(sup.AddWorker(identity, worker)).To(Succeed())
+
+	desired := persistence.Document{
+		supervisor.FieldID:  actionGateWorkerID,
+		"ShutdownRequested": false,
+		"state":             "running",
+	}
+	_, err := store.SaveDesired(context.Background(), actionGateWorkerType, actionGateWorkerID, desired)
+	Expect(err).NotTo(HaveOccurred())
+
+	return sup
+}
+
+var _ = Describe("Action gate", func() {
+	DescribeTable("Next runs only on an observation collected after the last action finished",
+		func(stopping bool) {
+			env := &actionGateEnv{}
+			sup := newActionGateSupervisor(env, actionGateSlowAction{env: env}, time.Now, deps.NewNopFSMLogger())
+
+			if stopping {
+				Expect(sup.TestRequestShutdown(context.Background(), actionGateWorkerID, "test")).To(Succeed())
+			}
+
+			sup.Start(context.Background())
+			defer sup.Shutdown()
+
+			Eventually(env.finishedAt, 2*time.Second, 10*time.Millisecond).ShouldNot(BeZero())
+			Eventually(func() int { return len(env.recordedCalls()) }, 2*time.Second, 10*time.Millisecond).Should(BeNumerically(">=", 2))
+
+			calls := env.recordedCalls()
+			Expect(calls[0].stop).To(Equal(stopping))
+
+			for _, call := range calls[1:] {
+				Expect(call.observedAt).To(BeTemporally(">", env.finishedAt()),
+					"Next ran on an observation collected before the action finished")
+			}
+		},
+		Entry("a running worker", false),
+	)
+})
