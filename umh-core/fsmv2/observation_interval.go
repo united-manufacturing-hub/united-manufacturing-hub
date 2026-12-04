@@ -19,16 +19,14 @@ import (
 	"time"
 )
 
-// The observation defaults are declared here rather than in supervisor, so that
-// MaxObservationAge, which callers outside supervisor use, can read them.
+// Declared here, not in supervisor, because MaxObservationAge needs them and fsmv2 cannot import supervisor.
 const (
 	// DefaultObservationInterval is the collection cadence of a worker type that
 	// registered none.
 	DefaultObservationInterval = 1 * time.Second
 
-	// MaxCgroupThrottlePeriod is the maximum CPU throttling period for Docker/Kubernetes cgroups.
-	// 200ms buffer (2x default cfs_period_us) accounts for consecutive throttles.
-	// Reference: https://docs.docker.com/config/containers/resource_constraints/
+	// MaxCgroupThrottlePeriod is two default cfs_period_us, so two throttles in a row fit.
+	// https://docs.docker.com/config/containers/resource_constraints/
 	MaxCgroupThrottlePeriod = 200 * time.Millisecond
 
 	// DefaultObservationTimeout is how long one collection may run before it is cancelled.
