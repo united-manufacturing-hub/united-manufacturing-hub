@@ -49,7 +49,7 @@ func (w *WorkerContext[TObserved, TDesired]) recordActionFinished(result deps.Ac
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
-	if w.pendingActionID == "" {
+	if result.ActionType != w.pendingActionID {
 		return
 	}
 
