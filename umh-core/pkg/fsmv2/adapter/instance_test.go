@@ -152,7 +152,7 @@ func (*flipReader) LoadDesiredTyped(_ context.Context, _, _ string, _ any) error
 }
 
 var _ = Describe("AdaptedInstance", func() {
-	// Unregistered worker type → maxObservationAge falls back to 1s.
+	// Unregistered worker type → maxObservationAge uses the default observation interval.
 	ref := dynamicchildren.Ref{WorkerType: "adapter-probe", Name: "probe-1"}
 
 	cfg := testConfig{Target: "192.0.2.1"}
@@ -255,7 +255,7 @@ var _ = Describe("AdaptedInstance", func() {
 
 	It("a Stale observation (older than maxObservationAge) returns the Degraded word", func() {
 		stale := &fsmv2.Observation[probeStatus]{
-			CollectedAt: time.Now().Add(-5 * time.Second), // > 1s fallback maxObservationAge
+			CollectedAt: time.Now().Add(-5 * time.Second), // > maxObservationAge of the default interval
 			Status:      probeStatus{PortState: "open"},
 		}
 		stageClient(stale, nil)
@@ -263,6 +263,18 @@ var _ = Describe("AdaptedInstance", func() {
 		inst := newInstance("running", false)
 
 		Expect(inst.GetCurrentFSMState()).To(Equal("degraded"))
+	})
+
+	It("an unregistered worker type's observation stays fresh through one missed poll and one check that runs to the timeout", func() {
+		worstGapOfAWorkingWorker := 2*fsmv2.DefaultObservationInterval + fsmv2.DefaultObservationTimeout
+		stageClient(&fsmv2.Observation[probeStatus]{
+			CollectedAt: time.Now().Add(-worstGapOfAWorkingWorker),
+			Status:      probeStatus{PortState: "open"},
+		}, nil)
+
+		inst := newInstance("running", false)
+
+		Expect(inst.GetCurrentFSMState()).To(Equal("open"))
 	})
 
 	Context("for a worker type with a registered observation interval", func() {
