@@ -7,23 +7,32 @@ flowchart LR
     E["Edge site<br/>UMH Core with its Unified Namespace<br/>bridges read from machines and PLCs"]
     P["Plant site<br/>UMH Core with its Unified Namespace<br/>bridges read from the MES and ERP"]
     C["Central site<br/>UMH Core with its Unified Namespace<br/>write flows and stream processors"]
-    E -- "instance bridge" --> P
-    P -- "instance bridge" --> C
+    E <-->|instance bridge| P
+    P <-->|instance bridge| C
 ```
 
 ## How it works
 
 - Every site runs one UMH Core instance with its own Unified Namespace. The bridges of a site read from its machines and business systems.
-- You create an instance bridge from two [stand-alone flow](../../usage/data-flows/stand-alone-flow.md) templates in the Management Console: `uns_instance_bridge_sender` on the instance that sends the data and `uns_instance_bridge_receiver` on the instance that receives it. Both are listed in [Supported Protocols and Systems](../../reference/supported-protocols-and-systems.md).
-- The sending site opens the connection over HTTPS, so it needs outbound access only. An nginx at each site forwards the requests. [Nginx](../deployment/docker-compose/additional-services/nginx.md) shows how to add it next to UMH Core. Allow only your own sites to reach the receiving path, for example with TLS client certificates.
+- An instance bridge is a pair of [stand-alone flows](../../usage/data-flows/stand-alone-flow.md), one on each instance. The table below lists them for each direction.
+- The plant site opens the connection over HTTPS in both directions, so it needs outbound access only. An nginx at each site forwards the requests. [Nginx](../deployment/docker-compose/additional-services/nginx.md) shows how to add it next to UMH Core. Allow only your own sites to reach the paths of the central site, for example with TLS client certificates.
 - Every message keeps its topic, so a machine has the same topic in every instance its data reaches. The data of an edge site reaches the central site through the plant site.
 - Create the same [data models and data contracts](../../usage/data-modeling/data-contracts.md) on every instance that the data reaches.
+
+## How data moves between sites
+
+| Direction | Stand-alone flow on the plant | Stand-alone flow on the central site | Connection |
+| --- | --- | --- | --- |
+| Plant to central site | Reads the Unified Namespace and sends the messages in batches with HTTP POST. Template: `uns_instance_bridge_sender`. | Receives the batches with an HTTP server and writes them to its Unified Namespace. Template: `uns_instance_bridge_receiver`. | HTTPS, opened by the plant |
+| Central site to plant | Polls the central site with HTTP GET and writes the data it receives to its Unified Namespace. | Answers the GET requests of each plant with an HTTP server, with the data meant for that plant. | HTTPS, opened by the plant |
+
+The templates for the first direction are in the Management Console and listed in [Supported Protocols and Systems](../../reference/supported-protocols-and-systems.md). The second direction has no template yet. Set it up together with the UMH team, see [Get help](../../get-help.md).
 
 ## When a site is offline
 
 - Each site keeps running on its own. When the plant site or the central site is unavailable, an edge site still reads its machines, stores the data and runs its write flows.
-- While the connection is down, the data waits in the sending instance. When the connection returns, the receiving instance gets everything it missed. A new instance keeps seven days of data, see [Disk](../sizing-guide.md#disk) in the Sizing Guide.
-- After a connection drops, a message can arrive twice. Systems that read the data at the receiving site should handle duplicates.
+- From a plant to the central site, the data waits in the plant's instance while the connection is down. When the connection returns, the central site gets everything it missed. A new instance keeps seven days of data, see [Disk](../sizing-guide.md#disk) in the Sizing Guide.
+- After a connection drops, a message can arrive twice. Systems that read the data at the central site should handle duplicates.
 
 ## The broker in each instance
 
