@@ -1,0 +1,3 @@
+kind: fixes
+body: 'EtherNet/IP input (ethernetip): a path with an odd number of bytes, such as 1,0,1, produced a malformed connection request and nothing in the output named the path as the problem. Such a path is now rejected at startup with an error that names the offending value. An empty path is accepted as a zero-length route path, so a device that needs no routing can be configured'
+time: 2026-12-03T18:15:01.100000000Z

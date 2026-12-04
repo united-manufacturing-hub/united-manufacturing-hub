@@ -1,0 +1,3 @@
+kind: improvements
+body: 'EtherNet/IP input (ethernetip): a new messagingMode field. Set it to unconnected to read tags without opening a CIP connection, for a controller that refuses every Forward Open. Absence still means connected, so existing configurations are unchanged. The unconnected path reads about 504 bytes per request: an item known to be larger is refused at startup by name, and an item whose size cannot be known, which includes every UDT and Add-On Instruction type, starts anyway and fails per read by name'
+time: 2026-12-03T18:15:00.100000000Z
