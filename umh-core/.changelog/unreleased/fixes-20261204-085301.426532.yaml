@@ -1,3 +1,0 @@
-kind: fixes
-body: FSMv2 monitors for CPU, memory, network scans, historians and flow metrics now count as stale after 3 seconds without a new reading, instead of 10 seconds, so the application reports a stalled monitor sooner.
-time: 2026-12-04T08:53:01.426532+01:00
