@@ -649,21 +649,6 @@ test-clean-install: stop-and-remove-umh-core-latest $(BUILD_TARGET)
 		--cpus $(CPUS) \
 		$(IMAGE_NAME):$(TAG)
 
-test-hello: stop-and-remove-umh-core-latest $(BUILD_TARGET)
-	@mkdir -p $(PWD)/data
-	@cp $(PWD)/examples/example-config.yaml $(PWD)/data/config.yaml
-	docker run \
-		--name $(IMAGE_NAME) \
-		-v $(PWD)/data:/data \
-		-p 8081:8080 \
-		-p 4195:4195 \
-		-p 6060:6060 \
-		-p 40000:40000 \
-		--memory $(MEMORY) \
-		--cpus $(CPUS) \
-		-e LOGGING_LEVEL=DEBUG \
-		$(IMAGE_NAME):$(TAG)
-
 test-comm: stop-and-remove-umh-core-latest $(BUILD_TARGET)
 	@mkdir -p $(PWD)/data
 	@cp $(PWD)/examples/example-config-comm.yaml $(PWD)/data/config.yaml
@@ -678,20 +663,6 @@ test-comm: stop-and-remove-umh-core-latest $(BUILD_TARGET)
 		--cpus $(CPUS) \
 		-e AUTH_TOKEN=$(AUTH_TOKEN) \
 		-e LOGGING_LEVEL=DEBUG \
-		$(IMAGE_NAME):$(TAG)
-
-test-broken: stop-and-remove-umh-core-latest $(BUILD_TARGET)
-	@mkdir -p $(PWD)/data
-	@cp $(PWD)/examples/example-config-broken.yaml $(PWD)/data/config.yaml
-	docker run \
-		--name $(IMAGE_NAME) \
-		-v $(PWD)/data:/data \
-		-p 8081:8080 \
-		-p 4195:4195 \
-		-p 6060:6060 \
-		-p 40000:40000 \
-		--memory $(MEMORY) \
-		--cpus $(CPUS) \
 		$(IMAGE_NAME):$(TAG)
 
 test-benthos: stop-and-remove-umh-core-latest $(BUILD_TARGET)
@@ -802,20 +773,6 @@ test-connection: stop-and-remove-umh-core-latest $(BUILD_TARGET)
 		--cpus $(CPUS) \
 		-e LOGGING_LEVEL=DEBUG \
 		$(IMAGE_NAME):$(TAG)
-
-test-benthos-monitor: stop-and-remove-umh-core-latest $(BUILD_TARGET)
-	@mkdir -p $(PWD)/data
-	@cp $(PWD)/examples/example-config-benthos-monitor.yaml $(PWD)/data/config.yaml
-	docker run \
-		--name umh-core-staging \
-		-v $(PWD)/data:/data \
-		-p 8081:8080 \
-		-p 4195:4195 \
-		-p 6060:6060 \
-		-p 40000:40000 \
-		--memory $(MEMORY) \
-		--cpus $(CPUS) \
-		ghcr.io/united-manufacturing-hub/united-manufacturing-hub/umh-core:staging
 
 # GraphQL API Demo: Complete GraphQL server with real-time simulator data
 #
