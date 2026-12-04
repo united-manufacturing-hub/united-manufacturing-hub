@@ -15,7 +15,7 @@ The bridge's overview page shows the read flow as its own card, next to the conn
 | `degraded` | Degraded | The read flow has hit errors, its Benthos process is not running, or its input has lost its connection to the external system while the bridge's connection stays up. The log shows why. See [Data Flow Shows Degraded](data-flow-shows-degraded.md). |
 | `starting` | Neutral | The read flow is starting. It stays in this state while its input cannot connect to the external system, even when the bridge's connection is up. The log shows why. |
 | `stopping` | Neutral | The read flow is stopping. |
-| `stopped` | Neutral | The read flow is stopped with `readDFCDesiredState: stopped`, the bridge is stopped, the bridge's connection is not up, or the bridge waits for Redpanda during start-up. |
+| `stopped` | Neutral | The read flow is stopped with `readDFCDesiredState: stopped`, the bridge is stopped, the bridge has not started it or has stopped it because of its connection (see [How the connection affects the bridge](connection-probe.md#how-the-connection-affects-the-bridge)), or the bridge waits for Redpanda during start-up. |
 
 ## How the read flow works
 
