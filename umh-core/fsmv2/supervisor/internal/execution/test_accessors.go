@@ -19,3 +19,10 @@ import "time"
 func (ae *ActionExecutor) TestSetMetricsInterval(d time.Duration) {
 	ae.metricsInterval = d
 }
+
+func (ae *ActionExecutor) TestSetActionTimeout(actionID string, timeout time.Duration) {
+	ae.mu.Lock()
+	defer ae.mu.Unlock()
+
+	ae.timeouts[actionID] = timeout
+}
