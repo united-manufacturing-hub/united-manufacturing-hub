@@ -22,7 +22,7 @@ The main view shows all bridges with their state and throughput:
 
 A bridge can be saved without a read flow or a write flow. Once its connection is up and Redpanda is healthy, it waits until you add a flow. Its status shows **Not Configured**, and **Technical Details** shows the state `starting_failed_dfc_missing`. The bridge starts once you add a flow.
 
-### Context Menu
+### Context menu
 
 Right-click any bridge for quick actions:
 

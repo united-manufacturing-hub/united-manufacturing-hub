@@ -1,6 +1,6 @@
 # Enable debug logging
 
-This guide turns on debug logging for one bridge, so its log shows more detail while you look for a connection or data problem. You change the bridge in `config.yaml`, as [Edit the config file](../instances/edit-the-config-file.md) describes.
+This guide turns on debug logging for one bridge, so its log shows more detail while you look for a connection or data problem. The bridge editor in the Management Console has no setting for it, so you change the bridge in `config.yaml`, as [Edit the config file](../instances/edit-the-config-file.md) describes.
 
 {% hint style="warning" %}
 Saving a change to `debug_level` restarts the bridge's read flow and write flow. The bridge stops reading from and writing to the external system until both flows run again.
@@ -17,12 +17,7 @@ protocolConverter:
     # ... the rest of the bridge, as in the full example on Bridges
 ```
 
-With debug logging on, the log also shows:
-
-- Detailed protocol communication
-- Connection state transitions
-- Data parsing details
-- For OPC UA, the protocol-level debug output: umh-core sets the `OPC_DEBUG` environment variable to `debug`
+With debug logging on, the bridge's read flow and write flow log at the DEBUG level instead of INFO. For OPC UA, umh-core also sets the `OPC_DEBUG` environment variable to `debug`, so the OPC UA client adds its own debug output.
 
 ## Step 2: Read the debug logs
 
