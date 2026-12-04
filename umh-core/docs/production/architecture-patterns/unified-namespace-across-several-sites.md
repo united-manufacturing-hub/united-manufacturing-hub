@@ -7,8 +7,8 @@ flowchart TB
     C["Central site<br/>UMH Core with its Unified Namespace<br/>write flows and stream processors"]
     P["Plant site<br/>UMH Core with its Unified Namespace<br/>bridges read from the MES and ERP"]
     E["Edge site<br/>UMH Core with its Unified Namespace<br/>bridges read from machines and PLCs"]
-    C <-->|"instance bridge<br/>central site upper, plant site lower"| P
-    P <-->|"instance bridge<br/>plant site upper, edge site lower"| E
+    C <-->|"instance bridge<br/>the plant site opens the connection"| P
+    P <-->|"instance bridge<br/>the edge site opens the connection"| E
 ```
 
 ## How it works
@@ -26,14 +26,14 @@ flowchart TB
 | Direction | Stand-alone flow on the lower instance | Stand-alone flow on the upper instance | Connection |
 | --- | --- | --- | --- |
 | Lower to upper instance | Reads the Unified Namespace and sends the messages in batches with HTTP POST. Template: `uns_instance_bridge_sender`. | Receives the batches with an HTTP server and writes them to its Unified Namespace. Template: `uns_instance_bridge_receiver`. | HTTPS, opened by the lower instance |
-| Upper to lower instance | Polls the upper instance with HTTP GET and writes the data it receives to its Unified Namespace. | Answers the GET requests of each lower instance with an HTTP server, with the data meant for that instance. | HTTPS, opened by the lower instance |
+| Upper to lower instance | Custom setup, no template: polls the upper instance with HTTP GET and writes the data it receives to its Unified Namespace. | Answers the GET requests of each lower instance with an HTTP server, with the data meant for that instance. | HTTPS, opened by the lower instance |
 
 The templates for the first direction are in the Management Console and listed in [Supported Protocols and Systems](../../reference/supported-protocols-and-systems.md). The second direction has no template yet. Set it up together with the UMH team, see [Get help](../../get-help.md).
 
 ## When an instance is offline
 
 - Each instance keeps running on its own. When the instance at the other end of an instance bridge is unavailable, the other instance still reads from its own machines and business systems, stores the data and runs its write flows.
-- From a lower to an upper instance, the data waits in the lower instance while the connection is down. When the connection returns, the upper instance gets everything it missed. A new instance keeps seven days of data, see [Disk](../sizing-guide.md#disk) in the Sizing Guide.
+- From a lower to an upper instance, the data waits in the lower instance while the connection is down. When the connection returns, the upper instance gets the data that the lower instance still keeps. A new instance keeps seven days of data, and a byte cap can shorten that under heavy load. An older `config.yaml` without `defaultTopicCleanupPolicy` uses `compact` instead and keeps only the latest message per key. See [Disk](../sizing-guide.md#disk) in the Sizing Guide.
 - After a connection drops, a message can arrive twice. Systems that read the data at the upper instance should handle duplicates.
 
 ## The broker in each instance
