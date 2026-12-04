@@ -761,7 +761,7 @@ var _ = Describe("UMH Container Integration", Ordered, Label("integration"), fun
 				monitorHealth()
 			}
 
-			By("Simulating random stop/start/update actions on dataflow components")
+			By("Simulating random stop/start/update/delete/re-add actions on dataflow components")
 			// Create a deterministic random number generator for reproducibility
 			r := rand.New(rand.NewSource(42))
 			for i := range 50 {
@@ -769,20 +769,7 @@ var _ = Describe("UMH Container Integration", Ordered, Label("integration"), fun
 				randomIndex := r.Intn(10)
 				randomComponentName := fmt.Sprintf("dataflow-%d", randomIndex)
 
-				// Randomly decide operation: start, stop, or update
-				opType := r.Intn(3)
-				switch opType {
-				case 0: // Start
-					GinkgoWriter.Printf("Starting dataflow component %s\n", randomComponentName)
-					builder.StartDataFlowComponent(randomComponentName)
-				case 1: // Stop
-					GinkgoWriter.Printf("Stopping dataflow component %s\n", randomComponentName)
-					builder.StopDataFlowComponent(randomComponentName)
-				case 2: // Update config
-					newInterval := fmt.Sprintf("%ds", 1+r.Intn(5))
-					GinkgoWriter.Printf("Updating dataflow component %s with new interval %s\n", randomComponentName, newInterval)
-					builder.UpdateGeneratorDataFlowComponent(randomComponentName, newInterval)
-				}
+				applyRandomDataFlowComponentAction(builder, r, randomComponentName)
 
 				// Apply the updated configuration
 				Expect(writeConfigFile(builder.BuildYAML(), getContainerName())).To(Succeed())
@@ -801,7 +788,7 @@ var _ = Describe("UMH Container Integration", Ordered, Label("integration"), fun
 						"Actions completed: %d\n"+
 						"Total dataflow components: %d\n"+
 						"Active dataflow components: %d\n",
-						i+1, 11, activeCount) // 11 includes golden component
+						i+1, builder.CountDataFlowComponents(), activeCount)
 				}
 			}
 
@@ -810,6 +797,32 @@ var _ = Describe("UMH Container Integration", Ordered, Label("integration"), fun
 	})
 
 })
+
+func applyRandomDataFlowComponentAction(builder *DataFlowComponentBuilder, randomSource *rand.Rand, componentName string) {
+	if !builder.HasDataFlowComponent(componentName) {
+		interval := fmt.Sprintf("%ds", 1+randomSource.Intn(5))
+		GinkgoWriter.Printf("Re-adding dataflow component %s with interval %s\n", componentName, interval)
+		builder.AddGeneratorDataFlowComponent(componentName, interval)
+
+		return
+	}
+
+	switch randomSource.Intn(4) {
+	case 0:
+		GinkgoWriter.Printf("Starting dataflow component %s\n", componentName)
+		builder.StartDataFlowComponent(componentName)
+	case 1:
+		GinkgoWriter.Printf("Stopping dataflow component %s\n", componentName)
+		builder.StopDataFlowComponent(componentName)
+	case 2:
+		newInterval := fmt.Sprintf("%ds", 1+randomSource.Intn(5))
+		GinkgoWriter.Printf("Updating dataflow component %s with new interval %s\n", componentName, newInterval)
+		builder.UpdateGeneratorDataFlowComponent(componentName, newInterval)
+	case 3:
+		GinkgoWriter.Printf("Deleting dataflow component %s\n", componentName)
+		builder.RemoveDataFlowComponent(componentName)
+	}
+}
 
 // Helper functions for the chaos test
 
