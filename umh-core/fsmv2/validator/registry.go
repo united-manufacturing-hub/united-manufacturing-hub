@@ -490,9 +490,9 @@ return config.DesiredState{
 	"MISSING_SET_STATE_METHOD": {
 		Name: "ObservedState Must Have SetState Method",
 		Why: `ObservedState types must implement SetState(string) method.
-WHY: The Supervisor injects a StateProvider callback into the Collector. When collecting
-observed state, the Collector calls StateProvider to get the current FSM state name, then
-calls SetState on the observed state to inject it. Without this method, the State field
+WHY: Before collecting observed state, the Collector reads the framework metrics, which
+carry the current FSM state name. After collecting, it calls SetState on the observed state
+to inject that name. Without this method, the State field
 in ObservedState remains empty - the "observed state is only in collector" boundary is
 preserved while still allowing FSM state to be observed.`,
 		CorrectCode: `type MyObservedState struct {
@@ -502,7 +502,7 @@ preserved while still allowing FSM state to be observed.`,
 }
 
 // SetState sets the FSM state name on this observed state.
-// Called by Collector when StateProvider callback is configured.
+// Called by the Collector with the state name from the framework metrics.
 func (o *MyObservedState) SetState(s string) {
     o.State = s
 }`,
