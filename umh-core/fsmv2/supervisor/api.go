@@ -149,11 +149,14 @@ func (s *Supervisor[TObserved, TDesired]) deriveInitialDesired(worker fsmv2.Work
 }
 
 // collectInitialObservation collects the observed state a worker is added
-// with and stamps a zero CollectedAt with now. AddWorker bypasses the
-// collector, so without a timestamp here checkDataFreshness would treat the
-// first observation as timed out.
+// with, stamps a zero CollectedAt with now and CollectionStartedAt with the
+// start of the collection. AddWorker bypasses the collector, so without a
+// timestamp here checkDataFreshness would treat the first observation as
+// timed out.
 // Caller must hold s.mu.
 func (s *Supervisor[TObserved, TDesired]) collectInitialObservation(ctx context.Context, worker fsmv2.Worker, identity deps.Identity, initialDesired fsmv2.DesiredState) (fsmv2.ObservedState, error) {
+	collectionStartTime := time.Now()
+
 	observed, err := worker.CollectObservedState(ctx, initialDesired)
 	if err != nil {
 		s.logger.SentryError(deps.FeatureFSMv2, identity.HierarchyPath, err, "worker_add_collect_observed_failed")
@@ -170,6 +173,12 @@ func (s *Supervisor[TObserved, TDesired]) collectInitialObservation(ctx context.
 			s.logger.SentryWarn(deps.FeatureFSMv2, identity.HierarchyPath,
 				"worker_add_zero_timestamp_not_settable",
 				deps.String("type", fmt.Sprintf("%T", observed)))
+		}
+
+		if setter, ok := observed.(interface {
+			SetCollectionStartedAt(time.Time) fsmv2.ObservedState
+		}); ok {
+			observed = setter.SetCollectionStartedAt(collectionStartTime)
 		}
 	}
 

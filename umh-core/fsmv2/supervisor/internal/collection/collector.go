@@ -530,7 +530,7 @@ func (c *Collector[TObserved]) collectAndSaveObservedState(ctx context.Context) 
 	// Post-COS framework wrapping for NewObservation-based workers.
 	// Gate: zero CollectedAt means the worker returned NewObservation.
 	if observed.GetTimestamp().IsZero() {
-		observed = c.wrapNewObservation(ctx, observed, frameworkMetrics, actionHistory)
+		observed = c.wrapNewObservation(ctx, observed, collectionStartTime, frameworkMetrics, actionHistory)
 	}
 
 	// Inject FSM state via callback to preserve "Collector-only writes ObservedState" boundary
@@ -640,14 +640,20 @@ type baseDepsAccessor interface {
 // Called only when the zero-time gate fires (CollectedAt is zero), meaning the
 // worker returned NewObservation.
 //
-// Steps: set CollectedAt, inject framework metrics + action history,
+// Steps: set CollectedAt and CollectionStartedAt, inject framework metrics + action history,
 // accumulate worker metrics (load previous from CSE, drain recorder, merge).
-func (c *Collector[TObserved]) wrapNewObservation(ctx context.Context, observed fsmv2.ObservedState, frameworkMetrics *deps.FrameworkMetrics, actionHistory []deps.ActionResult) fsmv2.ObservedState {
-	// Step 1: Set CollectedAt to now.
+func (c *Collector[TObserved]) wrapNewObservation(ctx context.Context, observed fsmv2.ObservedState, collectionStartTime time.Time, frameworkMetrics *deps.FrameworkMetrics, actionHistory []deps.ActionResult) fsmv2.ObservedState {
+	// Step 1: Set CollectedAt to now and CollectionStartedAt to the collection start.
 	if setter, ok := observed.(interface {
 		SetCollectedAt(time.Time) fsmv2.ObservedState
 	}); ok {
 		observed = setter.SetCollectedAt(time.Now())
+	}
+
+	if setter, ok := observed.(interface {
+		SetCollectionStartedAt(time.Time) fsmv2.ObservedState
+	}); ok {
+		observed = setter.SetCollectionStartedAt(collectionStartTime)
 	}
 
 	// Step 2: Inject framework metrics from the collector's local, ahead of the deps

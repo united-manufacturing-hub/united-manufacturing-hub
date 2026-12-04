@@ -38,16 +38,23 @@ import (
 // setters used by wrapNewObservation. Type name ends in "ObservedState" so
 // DeriveWorkerType produces "testwrapping"  -  matching the CSE collection name.
 type testWrappingObservedState struct {
-	CollectedAt   time.Time             `json:"collected_at"`
-	State         string                `json:"state"`
-	Metrics       deps.MetricsContainer `json:"metrics,omitempty"`
-	ActionResults []deps.ActionResult   `json:"last_action_results,omitempty"`
+	CollectedAt         time.Time             `json:"collected_at"`
+	CollectionStartedAt time.Time             `json:"collection_started_at"`
+	State               string                `json:"state"`
+	Metrics             deps.MetricsContainer `json:"metrics,omitempty"`
+	ActionResults       []deps.ActionResult   `json:"last_action_results,omitempty"`
 }
 
 func (o testWrappingObservedState) GetTimestamp() time.Time { return o.CollectedAt }
 
 func (o testWrappingObservedState) SetCollectedAt(t time.Time) fsmv2.ObservedState {
 	o.CollectedAt = t
+
+	return o
+}
+
+func (o testWrappingObservedState) SetCollectionStartedAt(t time.Time) fsmv2.ObservedState {
+	o.CollectionStartedAt = t
 
 	return o
 }
