@@ -61,6 +61,7 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 		outbound  chan *models.UMHMessage
 		msgs      []*models.UMHMessage
 		mu        sync.Mutex
+		sentryRec *recordingFSMLogger
 	)
 
 	// The desired side, the observed config and the last scan are staged
@@ -146,6 +147,7 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 			"probe@example.com", uuid.New(), uuid.New(), outbound, mockCfg, snapMgr)
 		a.SetTickInterval(tickInterval)
 		a.SetAwaitTimeout(6 * time.Second)
+		a.SetFSMLogger(sentryRec)
 
 		payload := map[string]interface{}{
 			"name": probeName,
@@ -182,6 +184,7 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 	BeforeEach(func() {
 		probeUUID = dataflowcomponentserviceconfig.GenerateUUIDFromName(probeName)
 		outbound = make(chan *models.UMHMessage, 200)
+		sentryRec = &recordingFSMLogger{}
 		mu.Lock()
 		msgs = nil
 		mu.Unlock()
@@ -237,6 +240,15 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 			"a scanned-but-closed port must not be reported as a successful rollout")
 	})
 
+	It("does not report a device the scan found unreachable to Sentry", func() {
+		// The FSM state does not blame the connection, so only the scan shows the cause.
+		stageSnapshot("dest.example.com", "dest.example.com", protocolconverter.OperationalStateStartingFailedDFCMissing, string(fsmv2nmap.PortStateClosed))
+
+		_, err := runAwaitRollout("dest.example.com")
+		Expect(err).To(MatchError(ContainSubstring("cannot reach dest.example.com:445")))
+		Expect(sentryRec.eventNames()).To(BeEmpty())
+	})
+
 	It("reports failure when the only open scan on record predates the edit", func() {
 		// Stages the window where the observed endpoint already echoes the new
 		// scan script and the scan says open, yet nothing has dialed it.
@@ -252,6 +264,16 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 		_, err := runAwaitRollout("dest.example.com")
 		Expect(err).To(HaveOccurred(),
 			"a scan taken before the edit is not evidence about the new endpoint")
+		Expect(sentryRec.eventNames()).To(ConsistOf("edit_protocol_converter_timeout_connection_not_scanned"))
+	})
+
+	It("reports a payload whose shape it cannot read to Sentry", func() {
+		a := actions.NewEditProtocolConverterAction("probe@example.com", uuid.New(), uuid.New(), outbound, mockCfg, snapMgr)
+		a.SetFSMLogger(sentryRec)
+
+		Expect(a.Parse(map[string]interface{}{"name": 5})).NotTo(Succeed())
+		Expect(a.Parse(map[string]interface{}{"name": probeName})).NotTo(Succeed(), "no UUID")
+		Expect(sentryRec.eventNames()).To(ConsistOf("edit_protocol_converter_parse_failed", "edit_protocol_converter_parse_failed"))
 	})
 
 	It("reports failure when the scanner is running but the port is not open", func() {

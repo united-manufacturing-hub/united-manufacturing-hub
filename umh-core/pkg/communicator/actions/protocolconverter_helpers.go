@@ -23,6 +23,7 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config/benthosserviceconfig"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config/connectionserviceconfig"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config/dataflowcomponentserviceconfig"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/protocolconverter"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/protocolconverter/runtime_config"
 )
@@ -290,4 +291,23 @@ func dfcTypeFromPresence(read, write bool) DFCType {
 	default:
 		return DFCTypeEmpty
 	}
+}
+
+// rolloutTimeoutSentryEvent names the Sentry event for a bridge rollout that timed
+// out, or returns "" when the user must fix the cause: a scan found the device
+// unreachable, or an invalid write flow config degrades the bridge while its read
+// flow runs or is off. Otherwise each missing scan or last FSM state gets its own event.
+func rolloutTimeoutSentryEvent(eventPrefix, lastState string, deviceUnreachable, notScanned, writeFlowConfigError bool) string {
+	switch {
+	case deviceUnreachable:
+		return ""
+	case notScanned:
+		return eventPrefix + "_timeout_connection_not_scanned"
+	case writeFlowConfigError && lastState == protocolconverter.OperationalStateDegradedDFC:
+		return ""
+	case lastState == "":
+		return eventPrefix + "_timeout_not_observed"
+	}
+
+	return eventPrefix + "_timeout_in_" + lastState
 }
