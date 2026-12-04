@@ -92,6 +92,35 @@ func (s *Supervisor[TObserved, TDesired]) storedLifecycleFlags(ctx context.Conte
 	return false, false, nil
 }
 
+// reconcileChildrenForWorker applies what the worker this tick used means for
+// its children: a deleted supervisor deletes them, a worker that stops for a
+// restart leaves them to the new worker, a worker that stops for any other
+// reason stops them without deleting them, and a running worker gets the
+// children it rendered.
+func (s *Supervisor[TObserved, TDesired]) reconcileChildrenForWorker(rendered []config.ChildSpec, workerPath string, workerRestarting, workerStopping bool) error {
+	if s.isMarkedDeleted() {
+		return s.reconcileChildren(nil, workerPath, true)
+	}
+
+	if workerRestarting {
+		return nil
+	}
+
+	if workerStopping {
+		return s.reconcileChildren(nil, workerPath, false)
+	}
+
+	return s.reconcileChildren(rendered, workerPath, true)
+}
+
+// restartPending reports whether workerID stops for a restart. During the supervisor's own shutdown a restart becomes a removal.
+func (s *Supervisor[TObserved, TDesired]) restartPending(workerID string) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	return s.started.Load() && s.pendingRestart[workerID]
+}
+
 // tickWorker performs one FSM tick for a specific worker.
 func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, workerID string) error {
 	s.logTrace("lifecycle",
@@ -184,6 +213,17 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 		return fmt.Errorf("failed to load typed desired state: %w", err)
 	}
 
+	// The config-error path saves no desired state, so the mark is also set on the loaded copy.
+	if s.isMarkedDeleted() {
+		if marked, ok := deletable(&desired); ok {
+			marked.SetDeleted(true)
+		}
+	}
+
+	workerCtx.mu.Lock()
+	workerCtx.lastTickSawShutdownRequested = desired.IsShutdownRequested()
+	workerCtx.mu.Unlock()
+
 	snapshot := &fsmv2.Snapshot{
 		Identity: deps.Identity{
 			ID:            workerID,
@@ -240,16 +280,21 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 			s.mu.RUnlock()
 
 			if restartCount >= s.collectorHealth.maxRestartAttempts {
-				// Max attempts reached - escalate to shutdown (Layer 3)
+				// Max attempts reached - escalate to a reset of the worker (Layer 3)
 				maxAttemptsErr := fmt.Errorf("collector unresponsive after %d restart attempts", s.collectorHealth.maxRestartAttempts)
 				s.logger.SentryError(deps.FeatureForWorker(s.workerType), s.GetHierarchyPathUnlocked(), maxAttemptsErr, "collector_unresponsive_max_attempts",
 					deps.Attempts(s.collectorHealth.maxRestartAttempts))
 
-				if shutdownErr := s.requestShutdown(ctx, workerID, maxAttemptsErr.Error()); shutdownErr != nil {
+				s.mu.Lock()
+				s.pendingRestart[workerID] = true
+				s.restartRequestedAt[workerID] = time.Now()
+				s.mu.Unlock()
+
+				if shutdownErr := s.requestShutdown(ctx, workerID, "collector_unresponsive"); shutdownErr != nil {
 					s.logger.SentryError(deps.FeatureForWorker(s.workerType), workerCtx.identity.HierarchyPath, shutdownErr, "shutdown_request_failed")
 				}
 
-				return errors.New("collector unresponsive, shutdown requested")
+				return errors.New("collector unresponsive, worker reset requested")
 			}
 
 			// I4: Safe to restart (restartCount < maxRestartAttempts)
@@ -846,6 +891,9 @@ func (s *Supervisor[TObserved, TDesired]) tick(ctx context.Context) (err error) 
 		desiredDoc = s.loadStoredLifecycleFlags(ctx, firstWorkerID)
 	}
 
+	// Read before the tick: the tick that ends a restart clears pendingRestart, while desiredDoc still holds its stop.
+	restarting := s.restartPending(firstWorkerID)
+
 	// Tick the worker first so its state machine progresses before child reconciliation.
 	if err := s.tickWorker(ctx, firstWorkerID); err != nil {
 		return fmt.Errorf("failed to tick worker: %w", err)
@@ -860,9 +908,12 @@ func (s *Supervisor[TObserved, TDesired]) tick(ctx context.Context) (err error) 
 	renderedCtx, renderedExists := s.workers[firstWorkerID]
 	s.mu.RUnlock()
 
+	workerSawShutdownRequested := false
+
 	if renderedExists {
 		renderedCtx.mu.RLock()
 		rendered := renderedCtx.lastRenderedChildren
+		workerSawShutdownRequested = renderedCtx.lastTickSawShutdownRequested
 		renderedCtx.mu.RUnlock()
 
 		if rendered != nil {
@@ -945,13 +996,10 @@ func (s *Supervisor[TObserved, TDesired]) tick(ctx context.Context) (err error) 
 		}
 	}
 
-	// During shutdown, pass nil so reconcileChildren removes children instead of
-	// re-creating them. This wins over whatever the state machine rendered.
-	if desiredDoc[FieldShutdownRequested] == true {
-		childrenSpecs = nil
-	}
+	// desiredDoc was read before the tick, so an exit requested during the tick shows only in what the worker saw
+	workerStopping := desiredDoc[FieldShutdownRequested] == true || workerSawShutdownRequested
 
-	if err := s.reconcileChildren(childrenSpecs, firstWorkerPath); err != nil {
+	if err := s.reconcileChildrenForWorker(childrenSpecs, firstWorkerPath, restarting, workerStopping); err != nil {
 		return fmt.Errorf("failed to reconcile children: %w", err)
 	}
 
@@ -1135,6 +1183,12 @@ func (s *Supervisor[TObserved, TDesired]) saveDerivedDesiredState(
 		desiredDoc[FieldShutdownRequested] = true
 	}
 
+	// The mark comes from the supervisor, not from the stored document, which AddWorker replaces on a reset.
+	if s.isMarkedDeleted() {
+		desiredDoc[FieldShutdownRequested] = true
+		desiredDoc[FieldDeleted] = true
+	}
+
 	if disabled {
 		desiredDoc[FieldDisabled] = true
 	}
@@ -1225,6 +1279,10 @@ func (s *Supervisor[TObserved, TDesired]) processSignal(ctx context.Context, wor
 			return s.handleWorkerRestart(ctx, workerID)
 		}
 
+		if s.removalWaitsForChildren(workerID) {
+			return nil
+		}
+
 		// Original removal flow continues below...
 		s.mu.Lock()
 
@@ -1300,6 +1358,7 @@ func (s *Supervisor[TObserved, TDesired]) processSignal(ctx context.Context, wor
 		s.mu.Lock()
 		delete(s.workers, workerID)
 		delete(s.removing, workerID)
+		delete(s.removalWaitSince, workerID)
 		// Once the lock is released, an AddWorker can register a worker and
 		// replace s.logger, so read it while the lock is held.
 		logger := s.logger
@@ -1341,6 +1400,36 @@ func (s *Supervisor[TObserved, TDesired]) processSignal(ctx context.Context, wor
 	}
 }
 
+// A child supervisor has no tick loop, so a Shutdown() inside this tick would end the children without running their stop states.
+func (s *Supervisor[TObserved, TDesired]) removalWaitsForChildren(workerID string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if len(s.children) == 0 {
+		return false
+	}
+
+	waitSince, waiting := s.removalWaitSince[workerID]
+	if !waiting {
+		s.removalWaitSince[workerID] = time.Now()
+		s.logger.Debug("worker_removal_waits_for_children",
+			deps.Int("child_count", len(s.children)))
+
+		return true
+	}
+
+	waited := time.Since(waitSince)
+	if waited < DefaultChildShutdownTimeout {
+		return true
+	}
+
+	s.logger.SentryWarn(deps.FeatureFSMv2, s.GetHierarchyPathUnlocked(), "worker_removal_children_timeout",
+		deps.Int("child_count", len(s.children)),
+		deps.Duration("waited", waited))
+
+	return false
+}
+
 // tombstoneTimeout bounds Tombstone, which runs under s.mu.
 const tombstoneTimeout = 5 * time.Second
 
@@ -1361,11 +1450,27 @@ func (s *Supervisor[TObserved, TDesired]) tombstoneWorker(ctx context.Context, w
 	}
 }
 
-// checkRestartTimeouts checks for workers that have been pending restart too long
-// and force-resets them. Called from tick() to handle stuck restart requests.
+// checkRestartTimeouts recreates workers whose graceful restart took longer than DefaultGracefulRestartTimeout.
 func (s *Supervisor[TObserved, TDesired]) checkRestartTimeouts(ctx context.Context) {
+	for _, workerID := range s.takeTimedOutRestarts() {
+		s.logger.Info("worker_restart_force_reset",
+			deps.HierarchyPath(s.GetHierarchyPathUnlocked()),
+			deps.String("target_worker_id", workerID))
+
+		if err := s.handleWorkerRestart(ctx, workerID); err != nil {
+			s.logger.SentryWarn(deps.FeatureFSMv2, s.GetHierarchyPathUnlocked(), "restart_force_reset_failed",
+				deps.Err(err),
+				deps.String("target_worker_id", workerID))
+		}
+	}
+}
+
+// takeTimedOutRestarts removes the timed-out pending restarts and returns the workers to recreate; during shutdown it returns none.
+func (s *Supervisor[TObserved, TDesired]) takeTimedOutRestarts() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
+	var timedOut []string
 
 	for workerID := range s.pendingRestart {
 		requestedAt, exists := s.restartRequestedAt[workerID]
@@ -1373,56 +1478,27 @@ func (s *Supervisor[TObserved, TDesired]) checkRestartTimeouts(ctx context.Conte
 			continue
 		}
 
-		if time.Since(requestedAt) > DefaultGracefulRestartTimeout {
-			s.logger.SentryWarn(deps.FeatureFSMv2, s.GetHierarchyPathUnlocked(), "restart_graceful_timeout",
-				deps.String("target_worker_id", workerID),
-				deps.Duration("timeout", DefaultGracefulRestartTimeout),
-				deps.Duration("waited", time.Since(requestedAt)))
-
-			workerCtx, workerExists := s.workers[workerID]
-			if !workerExists {
-				delete(s.pendingRestart, workerID)
-				delete(s.restartRequestedAt, workerID)
-
-				continue
-			}
-
-			// Force reset (skip waiting for SignalNeedsRemoval)
-			// Acquire workerCtx.mu to safely access/modify currentState.
-			// Lock order: Supervisor.mu (already held) -> WorkerContext.mu
-			workerCtx.mu.Lock()
-
-			fromState := "nil"
-			if workerCtx.currentState != nil {
-				fromState = workerCtx.currentState.String()
-			}
-
-			s.logger.Info("worker_restart_force_reset",
-				deps.HierarchyPath(workerCtx.identity.HierarchyPath),
-				deps.String("from_state", fromState))
-
-			workerCtx.currentState = workerCtx.worker.GetInitialState()
-
-			toState := "nil"
-			if workerCtx.currentState != nil {
-				toState = workerCtx.currentState.String()
-			}
-
-			workerCtx.mu.Unlock()
-
-			if workerCtx.collector != nil {
-				workerCtx.collector.TriggerNow()
-			}
-
-			// Clear pending restart
-			delete(s.pendingRestart, workerID)
-			delete(s.restartRequestedAt, workerID)
-
-			s.logger.Info("worker_restart_force_complete",
-				deps.HierarchyPath(workerCtx.identity.HierarchyPath),
-				deps.String("to_state", toState))
+		waited := time.Since(requestedAt)
+		if waited <= DefaultGracefulRestartTimeout {
+			continue
 		}
+
+		s.logger.SentryWarn(deps.FeatureFSMv2, s.GetHierarchyPathUnlocked(), "restart_graceful_timeout",
+			deps.String("target_worker_id", workerID),
+			deps.Duration("timeout", DefaultGracefulRestartTimeout),
+			deps.Duration("waited", waited))
+
+		delete(s.pendingRestart, workerID)
+		delete(s.restartRequestedAt, workerID)
+
+		if _, workerExists := s.workers[workerID]; !workerExists || !s.started.Load() {
+			continue
+		}
+
+		timedOut = append(timedOut, workerID)
 	}
+
+	return timedOut
 }
 
 // buildObservedStateName constructs the observed state name from a lifecycle phase and state string.
@@ -1642,8 +1718,10 @@ func (s *Supervisor[TObserved, TDesired]) getEscalationSteps(childName string) s
 }
 
 // workerPath is the hierarchy path of the worker whose children these are:
-// the worker whose lastRenderedChildren the caller's tick used.
-func (s *Supervisor[TObserved, TDesired]) reconcileChildren(specs []config.ChildSpec, workerPath string) error {
+// the worker whose lastRenderedChildren the caller's tick used. A child that
+// is not in specs is marked deleted when deleteMissing is true; otherwise it
+// is only requested to shut down.
+func (s *Supervisor[TObserved, TDesired]) reconcileChildren(specs []config.ChildSpec, workerPath string, deleteMissing bool) error {
 	startTime := time.Now()
 
 	s.mu.Lock()
@@ -1661,13 +1739,12 @@ func (s *Supervisor[TObserved, TDesired]) reconcileChildren(specs []config.Child
 				deps.String("child_name", spec.Name),
 				deps.String("parent_worker_type", s.workerType))
 
-			// Clear pendingRemoval if child was marked for removal but re-appeared in specs
-			// This handles the case where a child disappears temporarily (e.g., during restart)
-			// and then re-appears in the desired spec before shutdown completes
+			// A name listed again while its child is removed waits: the child is created again once the old one is reaped.
 			if s.pendingRemoval[spec.Name] {
-				s.logger.Debug("child_reappeared_clearing_pending_removal",
+				s.logTrace("child_relisted_waits_for_removal",
 					deps.String("child_name", spec.Name))
-				delete(s.pendingRemoval, spec.Name)
+
+				continue
 			}
 
 			// Merge parent User variables with child's (child overrides parent)
@@ -1845,32 +1922,35 @@ func (s *Supervisor[TObserved, TDesired]) reconcileChildren(specs []config.Child
 		s.applyDisableMapping(context.Background(), specs)
 	}
 
-	// Phase 1: Request shutdown for children not in specs (mark as pendingRemoval)
-	for name := range s.children {
-		if !specNames[name] && !s.pendingRemoval[name] {
-			s.logTrace("lifecycle",
-				deps.String("lifecycle_event", "child_shutdown_requested"),
-				deps.String("child_name", name),
-				deps.String("parent_worker_type", s.workerType))
+	// Phase 1: delete or stop the children not in specs. Each one stays until its workers signal removal.
+	for name, child := range s.children {
+		if specNames[name] || child == nil {
+			continue
+		}
 
-			s.logger.Debug("child_shutdown_requesting",
+		if deleteMissing {
+			child.MarkDeleted()
+		}
+
+		if s.pendingRemoval[name] {
+			continue
+		}
+
+		s.logTrace("lifecycle",
+			deps.String("lifecycle_event", "child_shutdown_requested"),
+			deps.String("child_name", name),
+			deps.String("parent_worker_type", s.workerType))
+
+		s.pendingRemoval[name] = true
+
+		if deleteMissing {
+			continue
+		}
+
+		if err := child.RequestShutdown(context.Background(), "parent_stopping"); err != nil {
+			s.logger.SentryWarn(deps.FeatureFSMv2, s.GetHierarchyPathUnlocked(), "child_shutdown_request_failed",
+				deps.Err(err),
 				deps.String("child_name", name))
-
-			// Mark child as pending removal
-			s.pendingRemoval[name] = true
-
-			child := s.children[name]
-			if child != nil {
-				// Request shutdown - sets ShutdownRequested=true on child's workers
-				// Child continues ticking and will emit SignalNeedsRemoval when ready
-				ctx := context.Background()
-				if err := child.RequestShutdown(ctx, "removed_from_specs"); err != nil {
-					s.logger.SentryWarn(deps.FeatureFSMv2, s.GetHierarchyPathUnlocked(), "child_shutdown_request_failed",
-						deps.Err(err),
-						deps.String("child_name", name))
-				}
-			}
-			// DON'T delete here - wait for child's workers to complete shutdown
 		}
 	}
 

@@ -27,7 +27,7 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor"
 )
 
-var _ = Describe("PendingRemoval Flag Clearing", func() {
+var _ = Describe("PendingRemoval of a child listed again", func() {
 	var (
 		ctx         context.Context
 		parentSuper *supervisor.Supervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState]
@@ -40,7 +40,7 @@ var _ = Describe("PendingRemoval Flag Clearing", func() {
 	})
 
 	Describe("when child with pendingRemoval flag re-appears in specs", func() {
-		It("should clear pendingRemoval flag when child re-appears", func() {
+		It("keeps the pending removal when the child appears in the specs again", func() {
 			// Create a worker that starts with one child
 			childSpecs := []config.ChildSpec{
 				{
@@ -114,19 +114,14 @@ var _ = Describe("PendingRemoval Flag Clearing", func() {
 			Expect(parentSuper.TestIsPendingRemoval("child1")).To(BeTrue(),
 				"pendingRemoval should be set after manual flag set")
 
-			// Child is still in specs, so the next tick should clear pendingRemoval
-			// (simulating: child was marked for removal, but then config was restored)
+			// The child is in the specs again; it keeps its pending removal until the old child is gone.
 			err = parentSuper.TestTick(ctx)
 			Expect(err).NotTo(HaveOccurred())
 
-			// Verify child still exists
 			children = parentSuper.GetChildren()
-			Expect(children).To(HaveKey("child1"), "child should still exist after re-appearing in specs")
-
-			// THE KEY ASSERTION: pendingRemoval flag should be cleared
-			// because the child is present in the desired specs
-			Expect(parentSuper.TestIsPendingRemoval("child1")).To(BeFalse(),
-				"pendingRemoval flag should be cleared when child re-appears in specs")
+			Expect(children).To(HaveKey("child1"), "the old child stays while its worker runs")
+			Expect(parentSuper.TestIsPendingRemoval("child1")).To(BeTrue(),
+				"a name listed again does not cancel the removal of the child that holds it")
 		})
 	})
 })

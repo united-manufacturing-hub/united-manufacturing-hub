@@ -54,6 +54,8 @@ type SupervisorInterface interface {
 	StartAsChild(ctx context.Context)
 	Shutdown()
 	RequestShutdown(ctx context.Context, reason string) error
+	MarkDeleted()
+	DeletionMarkedAt() (time.Time, bool)
 	SetDisabled(ctx context.Context, disabled bool) error
 	ListWorkers() []string
 	tick(ctx context.Context) error
@@ -173,6 +175,8 @@ type WorkerContext[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] s
 	tickInProgress      atomic.Bool
 	actionPending       bool
 	gatingExplainedOnce bool // True after first DEBUG log for action-observation gating
+
+	lastTickSawShutdownRequested bool
 }
 
 // CollectorHealthConfig configures observation collector health monitoring.

@@ -262,3 +262,11 @@ func (s *Supervisor[TObserved, TDesired]) TestSaveDesired(ctx context.Context, w
 func TestDrainTickInterval() time.Duration {
 	return drainTickInterval
 }
+
+// TestSetRemovalWaitSince moves the time the removal of workerID started waiting for its children. DO NOT USE in production code.
+func (s *Supervisor[TObserved, TDesired]) TestSetRemovalWaitSince(workerID string, since time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.removalWaitSince[workerID] = since
+}
