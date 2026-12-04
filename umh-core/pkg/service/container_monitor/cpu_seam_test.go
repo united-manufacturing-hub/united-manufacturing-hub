@@ -41,7 +41,6 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/filesystem"
 )
 
-// staleCPUObservationAge is one poll interval past the seam's maximum observation age.
 var staleCPUObservationAge = fsmv2.MaxObservationAge(fsmv2cpu.PollInterval) + fsmv2cpu.PollInterval
 
 // workerVerdictMessage is cpuhealth.ComposeMessage's output for a degraded
