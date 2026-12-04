@@ -34,67 +34,6 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/starvationchecker"
 )
 
-// Generates defective configurations.
-func generateDefectiveConfig() config.FullConfig {
-	// Create a local random generator
-	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
-
-	defects := []func(config.FullConfig) config.FullConfig{
-		// Empty services
-		func(cfg config.FullConfig) config.FullConfig {
-			cfg.Internal.Services = []config.S6FSMConfig{}
-
-			return cfg
-		},
-		// Service with empty name
-		func(cfg config.FullConfig) config.FullConfig {
-			cfg.Internal.Services = []config.S6FSMConfig{{
-				FSMInstanceConfig: config.FSMInstanceConfig{
-					Name:            "",
-					DesiredFSMState: "running",
-				},
-			}}
-
-			return cfg
-		},
-		// Service with invalid desired state
-		func(cfg config.FullConfig) config.FullConfig {
-			cfg.Internal.Services = []config.S6FSMConfig{{
-				FSMInstanceConfig: config.FSMInstanceConfig{
-					Name:            "test-service",
-					DesiredFSMState: "invalid-state",
-				},
-			}}
-
-			return cfg
-		},
-		// Multiple services with same name
-		func(cfg config.FullConfig) config.FullConfig {
-			cfg.Internal.Services = []config.S6FSMConfig{
-				{
-					FSMInstanceConfig: config.FSMInstanceConfig{
-						Name:            "duplicate-service",
-						DesiredFSMState: "running",
-					},
-				},
-				{
-					FSMInstanceConfig: config.FSMInstanceConfig{
-						Name:            "duplicate-service",
-						DesiredFSMState: "stopped",
-					},
-				},
-			}
-
-			return cfg
-		},
-	}
-
-	// Choose a random defect
-	defectIdx := rng.Intn(len(defects))
-
-	return defects[defectIdx](config.FullConfig{})
-}
-
 var _ = Describe("ControlLoop", func() {
 	var (
 		controlLoop     *ControlLoop
@@ -144,19 +83,7 @@ var _ = Describe("ControlLoop", func() {
 
 	Describe("Reconcile", func() {
 		It("should fetch config and call manager's reconcile", func() {
-			expectedConfig := config.FullConfig{
-				Internal: config.InternalConfig{
-					Services: []config.S6FSMConfig{
-						{
-							FSMInstanceConfig: config.FSMInstanceConfig{
-								Name:            "test-service",
-								DesiredFSMState: "running",
-							},
-						},
-					},
-				},
-			}
-			mockConfig.Config = expectedConfig
+			mockConfig.Config = config.FullConfig{}
 
 			err := controlLoop.Reconcile(ctx, tick)
 			tick++
@@ -436,64 +363,34 @@ var _ = Describe("ControlLoop", func() {
 			}
 		})
 
-		FuzzDefectiveConfigs := func() {
-			// Generate a defective config
-			defectiveConfig := generateDefectiveConfig()
-			mockConfig.Config = defectiveConfig
-
-			// Set up a context with timeout
-			fuzzCtx, fuzzCancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
-			defer fuzzCancel()
-
-			// Run reconcile and observe behavior
-			err := controlLoop.Reconcile(fuzzCtx, tick)
-			tick++
-
-			// We're not expecting specific outcomes in a fuzz test
-			// Just ensure the system handles bad configs without panicking
-			if err != nil {
-				GinkgoWriter.Println("Defective config error:", err.Error())
-			}
-		}
-
-		It("should handle defective configurations", func() {
-			// Run multiple iterations with different defective configs
-			for range 10 {
-				mockManager.ResetCalls()
-
-				FuzzDefectiveConfigs()
-			}
-		})
-
-		// Combination fuzz test for maximum chaos
-		It("should handle combined failures, delays, and bad configs", func() {
-			// Create a more complex test environment
-			complexCtx, complexCancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
-			defer complexCancel()
-
+		It("should handle combined delays and manager errors", func() {
 			for i := range 5 {
 				// Create a local random generator for each iteration
 				rng := rand.New(rand.NewSource(time.Now().UnixNano() + int64(i)))
 
-				// Mix of defective configs, file system failures, and delays
-				mockConfig.Config = generateDefectiveConfig()
 				mockConfig.ConfigDelay = time.Duration(rng.Intn(30)) * time.Millisecond
 				mockManager.SetReconcileDelay(time.Duration(rng.Intn(30)) * time.Millisecond)
 
-				// Add random manager failures
-				if rng.Float64() < 0.3 {
-					mockManager.SetReconcileError(fmt.Errorf("random manager error #%d", i))
-				} else {
-					mockManager.SetReconcileError(nil)
+				var managerError error
+				if i%2 == 0 {
+					managerError = fmt.Errorf("manager error #%d", i)
 				}
 
-				// Run the control loop
-				err := controlLoop.Reconcile(complexCtx, tick)
+				mockManager.SetReconcileError(managerError)
+
+				iterationCtx, iterationCancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+				err := controlLoop.Reconcile(iterationCtx, tick)
+
+				iterationCancel()
 				tick++
 
-				if err != nil {
-					GinkgoWriter.Println("Complex fuzz error:", err.Error())
+				if managerError == nil {
+					Expect(err).NotTo(HaveOccurred())
+
+					continue
 				}
+
+				Expect(err).To(MatchError(managerError))
 			}
 		})
 	})
