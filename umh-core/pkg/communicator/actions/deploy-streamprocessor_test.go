@@ -62,6 +62,8 @@ var _ = Describe("DeployStreamProcessor", func() {
 		actionUUID = uuid.New()
 		instanceUUID = uuid.New()
 		outboundChannel = make(chan *models.UMHMessage, 10) // Buffer to prevent blocking
+		messages = nil
+		consumerDone = actions.StartConsumingOutboundMessages(outboundChannel, &messages, &mu, true)
 		spName = "test-stream-processor"
 		spModel = models.StreamProcessorModelRef{
 			Name:    "test-model",
@@ -124,8 +126,6 @@ var _ = Describe("DeployStreamProcessor", func() {
 		stateMocker = actions.NewStateMocker(mockConfig)
 		stateMocker.Tick()
 		action = actions.NewDeployStreamProcessorAction(userEmail, actionUUID, instanceUUID, outboundChannel, mockConfig, nil)
-
-		consumerDone = actions.StartConsumingOutboundMessages(outboundChannel, &messages, &mu, true)
 	})
 
 	// Cleanup after each test

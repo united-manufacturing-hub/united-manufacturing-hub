@@ -55,6 +55,8 @@ var _ = Describe("DeleteDataflowComponent", func() {
 		actionUUID = uuid.New()
 		instanceUUID = uuid.New()
 		outboundChannel = make(chan *models.UMHMessage, 10) // Buffer to prevent blocking
+		messages = nil
+		consumerDone = actions.StartConsumingOutboundMessages(outboundChannel, &messages, &mu, true)
 		componentName = "test-component"
 		componentUUID = dataflowcomponentserviceconfig.GenerateUUIDFromName(componentName)
 
@@ -85,8 +87,6 @@ var _ = Describe("DeleteDataflowComponent", func() {
 		stateMocker.Tick()
 		mockStateManager := stateMocker.GetStateManager()
 		action = actions.NewDeleteDataflowComponentAction(userEmail, actionUUID, instanceUUID, outboundChannel, mockConfig, mockStateManager)
-
-		consumerDone = actions.StartConsumingOutboundMessages(outboundChannel, &messages, &mu, true)
 
 	})
 

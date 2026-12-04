@@ -56,6 +56,8 @@ var _ = Describe("EditDataflowComponent", func() {
 		actionUUID = uuid.New()
 		instanceUUID = uuid.New()
 		outboundChannel = make(chan *models.UMHMessage, 10) // Buffer to prevent blocking
+		messages = nil
+		consumerDone = actions.StartConsumingOutboundMessages(outboundChannel, &messages, &mu, true)
 		componentName = "test-component"
 		componentUUID = dataflowcomponentserviceconfig.GenerateUUIDFromName(componentName)
 
@@ -108,8 +110,6 @@ var _ = Describe("EditDataflowComponent", func() {
 		mockManagerSnapshot := stateMocker.GetStateManager()
 
 		action = actions.NewEditDataflowComponentAction(userEmail, actionUUID, instanceUUID, outboundChannel, mockConfig, mockManagerSnapshot)
-
-		consumerDone = actions.StartConsumingOutboundMessages(outboundChannel, &messages, &mu, true)
 
 	})
 
