@@ -185,9 +185,13 @@ COPY --from=build /go/bin/umh-core /usr/local/bin/umh-core
 RUN apk add --no-cache coreutils
 
 # Added manually for Aikido findings: the alpine base image ships openssl 3.5.9-r0 and
-# zlib 1.3.2-r1 (CVE-2026-4738). The floors fail the build rather than ship an older version.
+# zlib 1.3.2-r1 (CVE-2026-4738) and busybox 1.37.0-r31 (CVE-2026-140044; the fix is 1.37.0-r32
+# on the same Alpine branch). The floors fail the build rather than ship an older version.
+# Only the busybox packages the base already installs get a floor; busybox-extras and the
+# busybox OpenRC subpackages stay uninstalled.
 # Must stay after the COPY --from=downloader, which replaces this stage's root.
-RUN apk add --no-cache --upgrade 'libcrypto3>=3.5.9-r1' 'libssl3>=3.5.9-r1' 'zlib>=1.4-r0'
+RUN apk add --no-cache --upgrade 'libcrypto3>=3.5.9-r1' 'libssl3>=3.5.9-r1' 'zlib>=1.4-r0' \
+    'busybox>=1.37.0-r32' 'busybox-binsh>=1.37.0-r32' 'ssl_client>=1.37.0-r32'
 
 # Create non-root user and set ownership at build-time
 RUN adduser -D -u 1000 -s /bin/sh umhuser && \
