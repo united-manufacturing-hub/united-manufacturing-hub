@@ -118,7 +118,8 @@ type SupervisorInterface interface {
 // THREAD SAFETY: currentState is protected by mu. Always lock before accessing.
 // tickInProgress prevents concurrent ticks for the same worker.
 type WorkerContext[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] struct {
-	lastActionObsTime time.Time
+	actionFinishedAt        time.Time
+	actionGateExitWaitSince time.Time
 	// Supervisor-internal state tracking (copied into FrameworkMetrics before State.Next()).
 	// Workers read via FrameworkMetrics; MetricsRecorder handles worker-written metrics.
 	stateEnteredAt time.Time // When current state was entered
@@ -156,6 +157,7 @@ type WorkerContext[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] s
 	// Used by parent supervisors via GetObservedStateName() for health checks.
 	lastObservedStateName string
 	currentStateReason    string // Human-readable reason for current state (from NextResult.Reason)
+	pendingActionID       string
 
 	// lastRenderedChildren is written unconditionally each tick by tickWorker (mu held).
 	// nil → tick() falls back to GetChildrenSpecs().
@@ -175,7 +177,6 @@ type WorkerContext[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] s
 
 	// Smaller types at end
 	tickInProgress      atomic.Bool
-	actionPending       bool
 	gatingExplainedOnce bool // True after first DEBUG log for action-observation gating
 
 	lastTickSawShutdownRequested bool

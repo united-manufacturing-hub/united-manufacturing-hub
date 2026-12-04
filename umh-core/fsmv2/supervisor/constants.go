@@ -53,6 +53,8 @@ const (
 	// keeps the slack one tick interval wide as the granularity changes.
 	drainTickInterval = 100 * time.Millisecond
 
+	actionGateExitLimit = 2 * DefaultObservationTimeout
+
 	// DefaultMetricsReportInterval is the default interval for recording hierarchy metrics.
 	// Longer intervals reduce Prometheus cardinality at the cost of staler metrics.
 	DefaultMetricsReportInterval = 10 * time.Second
