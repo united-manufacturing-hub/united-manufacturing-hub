@@ -112,6 +112,12 @@ func (a actionGateHungAction) Execute(context.Context, any) error {
 	return nil
 }
 
+type actionGateInstantAction struct{}
+
+func (actionGateInstantAction) Name() string { return "action-gate-instant" }
+
+func (actionGateInstantAction) Execute(context.Context, any) error { return nil }
+
 type actionGateState struct {
 	env    *actionGateEnv
 	action fsmv2.Action[any]
@@ -129,7 +135,12 @@ func (s actionGateState) Next(snapshotAny any) fsmv2.NextResult[any, any] {
 		stop:       snap.Desired.IsShutdownRequested(),
 	})
 
-	if s.env.actionEmitted.Swap(true) {
+	actionDone := s.env.actionEmitted.Swap(true)
+	if actionDone && snap.Desired.IsShutdownRequested() {
+		return fsmv2.NextResult[any, any]{Signal: fsmv2.SignalNeedsRemoval, State: s, Reason: "stopped"}
+	}
+
+	if actionDone {
 		return fsmv2.NextResult[any, any]{State: s, Reason: "action done"}
 	}
 
@@ -202,7 +213,26 @@ var _ = Describe("Action gate", func() {
 			}
 		},
 		Entry("a running worker", false),
+		Entry("a stopping worker", true),
 	)
+
+	It("keeps blocking past the exit limit when a worker stops while umh-core runs", func() {
+		env := &actionGateEnv{}
+		recorder := newRecordingSentryLogger()
+		frozenAt := time.Now()
+
+		sup := newActionGateSupervisor(env, actionGateInstantAction{}, func() time.Time { return frozenAt }, recorder)
+
+		sup.Start(context.Background())
+		defer sup.Shutdown()
+
+		Eventually(func() int { return len(env.recordedCalls()) }, 2*time.Second, 10*time.Millisecond).Should(Equal(1))
+		Expect(sup.TestRequestShutdown(context.Background(), actionGateWorkerID, "test")).To(Succeed())
+
+		Consistently(func() int { return len(env.recordedCalls()) }, supervisor.TestActionGateExitLimit()+500*time.Millisecond, 50*time.Millisecond).Should(Equal(1),
+			"Next ran on an observation collected before the action finished")
+		Expect(staleEventCount(recorder, "action_gate_shutdown_escape")).To(BeZero())
+	})
 
 	It("counts an action dropped after three times its timeout as finished", func() {
 		env := &actionGateEnv{}

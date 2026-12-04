@@ -121,7 +121,8 @@ type SupervisorInterface interface {
 // THREAD SAFETY: currentState is protected by mu. Always lock before accessing.
 // tickInProgress prevents concurrent ticks for the same worker.
 type WorkerContext[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] struct {
-	actionFinishedAt time.Time
+	actionFinishedAt        time.Time
+	actionGateExitWaitSince time.Time
 	// Supervisor-internal state tracking (copied into FrameworkMetrics before State.Next()).
 	// Workers read via FrameworkMetrics; MetricsRecorder handles worker-written metrics.
 	stateEnteredAt time.Time // When current state was entered

@@ -322,3 +322,8 @@ func (s *Supervisor[TObserved, TDesired]) TestShortenActionTimeout(workerID, act
 	workerCtx.executor.TestSetActionTimeout(actionID, timeout)
 	workerCtx.executor.TestSetMetricsInterval(stuckCheckInterval)
 }
+
+// TestActionGateExitLimit returns how long the action gate blocks during umh-core's exit before Next runs on an older observation. DO NOT USE in production code.
+func TestActionGateExitLimit() time.Duration {
+	return actionGateExitLimit
+}
