@@ -29,8 +29,23 @@ const (
 	// https://docs.docker.com/config/containers/resource_constraints/
 	MaxCgroupThrottlePeriod = 200 * time.Millisecond
 
+	// observationTimeoutHeadroom is how much longer than one interval and one throttle period a collection may run.
+	observationTimeoutHeadroom = 1 * time.Second
+
 	// DefaultObservationTimeout is how long one collection may run before it is cancelled.
-	DefaultObservationTimeout = DefaultObservationInterval + MaxCgroupThrottlePeriod + 1*time.Second
+	DefaultObservationTimeout = DefaultObservationInterval + MaxCgroupThrottlePeriod + observationTimeoutHeadroom
+)
+
+// The parts of MaxObservationAge.
+const (
+	// toleratedMissedObservations is how many observations in a row may go missing before a reading counts as stale.
+	toleratedMissedObservations = 1
+
+	// slowestObservation is the longest one collection runs before it is cancelled.
+	slowestObservation = DefaultObservationTimeout
+
+	// schedulingSlack covers a CPU-throttled container running the collector late.
+	schedulingSlack = MaxCgroupThrottlePeriod
 )
 
 // observationIntervals maps a worker type to its collection cadence. It is in
@@ -65,9 +80,10 @@ func ObservationIntervalFor(workerType string) (time.Duration, bool) {
 }
 
 // MaxObservationAge returns the oldest an observation of a worker that observes
-// every interval may be and still count as fresh: one missed observation, the wait
-// for the next check, a check that runs to DefaultObservationTimeout, and one
-// MaxCgroupThrottlePeriod of scheduling delay. It assumes the default timeout.
+// every interval may be and still count as fresh. It assumes the default timeout.
 func MaxObservationAge(interval time.Duration) time.Duration {
-	return 2*interval + DefaultObservationTimeout + MaxCgroupThrottlePeriod
+	missedObservations := toleratedMissedObservations * interval
+	waitForNextObservation := interval
+
+	return missedObservations + waitForNextObservation + slowestObservation + schedulingSlack
 }
