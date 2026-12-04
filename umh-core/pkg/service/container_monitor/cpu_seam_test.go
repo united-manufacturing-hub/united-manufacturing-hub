@@ -643,6 +643,26 @@ var _ = Describe("the CPU seam", func() {
 	})
 
 	Context("[freshness]", func() {
+		It("should keep CPU health active for a reading as old as one missed poll plus one check that runs to the observation timeout", func() {
+			worstGapOfAWorkingWorker := 2*fsmv2cpu.PollInterval + fsmv2.DefaultObservationTimeout
+			publishWorkerClient(&fsmv2.Observation[simple.Status[fsmv2cpu.CPUStatus]]{
+				CollectedAt: time.Now().Add(-worstGapOfAWorkingWorker),
+				Status: simple.Status[fsmv2cpu.CPUStatus]{
+					Result: fsmv2cpu.CPUStatus{
+						Verdict: cpuhealth.Verdict{State: cpuhealth.StateHealthy},
+						Details: workerHealthyDetails,
+						Message: workerHealthyMessage,
+					},
+				},
+			})
+
+			service = container_monitor.NewContainerMonitorServiceWithPath(mockFS, testDataPath)
+
+			status, err := service.GetStatus(ctx)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(status.CPUHealth).To(Equal(models.Active))
+		})
+
 		It("should degrade CPU health when the worker's observation is stale, even though the verdict it carries is healthy", func() {
 			publishWorkerClient(&fsmv2.Observation[simple.Status[fsmv2cpu.CPUStatus]]{
 				// Older than the seam's maxAge: GetFresh maps this to
