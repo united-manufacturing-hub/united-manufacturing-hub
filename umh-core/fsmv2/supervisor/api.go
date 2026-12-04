@@ -521,6 +521,7 @@ func (s *Supervisor[TObserved, TDesired]) newWorkerContext(worker fsmv2.Worker, 
 
 	executor.SetOnActionComplete(func(result deps.ActionResult) {
 		actionHistoryBuffer.Record(result)
+		workerCtx.recordActionFinished(result)
 
 		if workerCtx.collector.IsRunning() {
 			workerCtx.collector.TriggerNow()
@@ -981,7 +982,7 @@ func (s *Supervisor[TObserved, TDesired]) GetDebugInfo() interface{} {
 			TotalTransitions:    workerCtx.totalTransitions,
 			CollectorRestarts:   workerCtx.collectorRestarts,
 			StartupCount:        workerCtx.startupCount,
-			ActionPending:       workerCtx.actionPending,
+			ActionPending:       workerCtx.pendingActionID != "",
 		}
 
 		if workerCtx.currentState != nil {
