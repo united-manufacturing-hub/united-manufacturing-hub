@@ -25,7 +25,7 @@ import (
 
 // The per-worker-type observation-interval registry lets a worker declare its
 // collection cadence once (via simple.MonitorSpec.Interval) so both the supervisor's
-// collector and the fsmv1 adapter (StaleAfter = 3×Interval) read one source of
+// collector and the fsmv1 adapter (StaleAfter = MaxObservationAge) read one source of
 // truth. The getter returns (value, ok); the caller applies its own default so
 // this core package need not import the supervisor's DefaultObservationInterval
 // (ENG-5305).
@@ -48,5 +48,23 @@ var _ = Describe("Observation interval registry", func() {
 
 		_, ok := fsmv2.ObservationIntervalFor("eng5305-zero-worker")
 		Expect(ok).To(BeFalse())
+	})
+})
+
+var _ = Describe("MaxObservationAge", func() {
+	const interval = 1 * time.Second
+
+	It("keeps a reading fresh through one missed reading and one check that runs to the observation timeout", func() {
+		missedReading := interval
+		waitForNextCheck := interval
+		ageWhenTheSlowCheckEnds := missedReading + waitForNextCheck + fsmv2.DefaultObservationTimeout
+
+		Expect(ageWhenTheSlowCheckEnds).To(BeNumerically("<=", fsmv2.MaxObservationAge(interval)))
+	})
+
+	It("counts a reading as stale once a second reading is missed as well", func() {
+		ageAfterTwoMissedReadingsAndASlowCheck := 3*interval + fsmv2.DefaultObservationTimeout
+
+		Expect(ageAfterTwoMissedReadingsAndASlowCheck).To(BeNumerically(">", fsmv2.MaxObservationAge(interval)))
 	})
 })
