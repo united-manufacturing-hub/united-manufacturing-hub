@@ -41,9 +41,10 @@
 //	verdict   Decide(engine, sample, env) calls Engine.Observe and returns a
 //	          Verdict and a Details. DeriveEnvironment(sample) builds the env.
 //	message   ComposeMessage(verdict, details) renders the customer-facing text;
-//	          BlockReason renders the line refusing a new bridge: a data
-//	          pipeline the customer adds to this instance, and one more
-//	          consumer of the CPU judged above.
+//	          BlockReason renders why a new bridge is refused, one
+//	          sentence per cause: a bridge is a data pipeline the customer
+//	          adds to this instance, and one more consumer of the CPU
+//	          judged above.
 //
 // # What it measures
 //

@@ -17,6 +17,7 @@ package memoryhealth
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -264,6 +265,48 @@ func causeDetails(cause Cause, causes []Cause, details Details) string {
 	}
 }
 
+// BlockReason returns the reason degraded memory gives for keeping a new
+// bridge from starting: every cause that speaks, in rank order, each with its
+// remedy. The caller adds the opening that says what waits. A full machine
+// leaves no room to raise the limit, so when both are full only the machine
+// speaks, as in the health paragraphs. A sentence two causes share is shown
+// once.
+func BlockReason(causes []Cause) string {
+	var sentences []string
+
+	for _, cause := range causes {
+		if !speaksForFullness(cause, causes) {
+			continue
+		}
+
+		sentence := blockSentence(cause)
+		if !slices.Contains(sentences, sentence) {
+			sentences = append(sentences, sentence)
+		}
+	}
+
+	if len(sentences) == 0 {
+		return blockGeneric
+	}
+
+	return strings.Join(sentences, blockJoin)
+}
+
+func blockSentence(cause Cause) string {
+	switch cause.Kind {
+	case CauseKindOomKill:
+		return fmt.Sprintf(blockOomKill, processCount(cause.Value))
+	case CauseKindMemoryPressure:
+		return blockPressure
+	case CauseKindContainerLimitFull:
+		return blockLimitFull
+	case CauseKindHostMemoryFull:
+		return blockHostFull
+	default:
+		return blockGeneric
+	}
+}
+
 func processCount(kills float64) string {
 	count := int(kills)
 	if count == 1 {
@@ -311,6 +354,13 @@ const (
 	detailHostFull  = "The machine's memory averaged %d%% of %s over the last minute. Add memory to the machine, or reduce what is running on it."
 	detailBothFull  = "The machine's memory is nearly full, so raising this instance's memory limit cannot help. Add memory to the machine, or reduce other software running on it. (This instance is also at %d%% of its %s memory limit.)"
 	detailGeneric   = "Memory is degraded."
+
+	blockJoin      = " Also, "
+	blockOomKill   = "the kernel stopped %s in this instance in the last hour because memory ran out. Give this instance more memory, or reduce the load on it."
+	blockPressure  = "tasks in this instance are waiting for memory. Reduce the load on this instance, or give it more memory."
+	blockLimitFull = "this instance is near its memory limit. Raise its memory limit, or reduce the load on it."
+	blockHostFull  = "the machine's memory is nearly full. Add memory to the machine, or reduce what is running on it."
+	blockGeneric   = "memory is degraded. Reduce the load on this instance, or give it more memory."
 
 	technicalDetailsLabel = "\nTechnical Details:\n"
 
