@@ -1,0 +1,3 @@
+kind: fixes
+body: 'Bridges: with BYPASS_WRITE_FLOW_VALIDATION set, saving a change to the read flow of a bridge whose write flow needs the bypass no longer times out and rolls back. Such a bridge stays degraded, so before, even a read flow change needed Save Anyway. Changes to the write flow of such a bridge still need Save Anyway.'
+time: 2026-12-03T10:50:17.028933+01:00

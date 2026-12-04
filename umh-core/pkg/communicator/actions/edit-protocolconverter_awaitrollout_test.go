@@ -685,4 +685,16 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 		Expect(elapsed).To(BeNumerically("<", 4*time.Second),
 			"against a 6s budget: this edit has nothing to wait for")
 	})
+
+	It("accepts a read-DFC edit while only the write flow keeps the bridge degraded", func() {
+		// ENG-8193: a write flow that runs through BYPASS_WRITE_FLOW_VALIDATION keeps
+		// the bridge in degraded_dfc for good. The staged read flow is active.
+		stageReadDFCSnapshot("dest.example.com", "dest.example.com", protocolconverter.OperationalStateDegradedDFC, string(fsmv2nmap.PortStateOpen))
+
+		elapsed, err, replies := runAwaitRolloutRead("")
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(replies).To(ContainElement(ContainSubstring("read DFC configuration verified")))
+		Expect(elapsed).To(BeNumerically("<", 4*time.Second))
+	})
 })
