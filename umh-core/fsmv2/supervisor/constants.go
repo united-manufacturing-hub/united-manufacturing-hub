@@ -14,7 +14,11 @@
 
 package supervisor
 
-import "time"
+import (
+	"time"
+
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
+)
 
 const (
 	// DefaultTickInterval is the default interval between FSM reconciliation ticks.
@@ -32,16 +36,14 @@ const (
 
 	// DefaultObservationInterval is the default interval between observation collection attempts.
 	// Invariant I11: ObservationInterval < StaleThreshold so multiple attempts occur before data is marked stale.
-	DefaultObservationInterval = 1 * time.Second
+	DefaultObservationInterval = fsmv2.DefaultObservationInterval
 
 	// MaxCgroupThrottlePeriod is the maximum CPU throttling period for Docker/Kubernetes cgroups.
-	// 200ms buffer (2x default cfs_period_us) accounts for consecutive throttles.
-	// Reference: https://docs.docker.com/config/containers/resource_constraints/
-	MaxCgroupThrottlePeriod = 200 * time.Millisecond
+	MaxCgroupThrottlePeriod = fsmv2.MaxCgroupThrottlePeriod
 
 	// DefaultObservationTimeout is the default timeout for observation operations.
 	// Invariant I7: ObservationTimeout < StaleThreshold < CollectorTimeout.
-	DefaultObservationTimeout = DefaultObservationInterval + MaxCgroupThrottlePeriod + 1*time.Second
+	DefaultObservationTimeout = fsmv2.DefaultObservationTimeout
 
 	// DefaultGracefulShutdownTimeout is the default time to wait for workers to complete graceful shutdown.
 	DefaultGracefulShutdownTimeout = 5 * time.Second

@@ -19,6 +19,22 @@ import (
 	"time"
 )
 
+// The observation defaults are declared here rather than in supervisor, so that
+// MaxObservationAge, which callers outside supervisor use, can read them.
+const (
+	// DefaultObservationInterval is the collection cadence of a worker type that
+	// registered none.
+	DefaultObservationInterval = 1 * time.Second
+
+	// MaxCgroupThrottlePeriod is the maximum CPU throttling period for Docker/Kubernetes cgroups.
+	// 200ms buffer (2x default cfs_period_us) accounts for consecutive throttles.
+	// Reference: https://docs.docker.com/config/containers/resource_constraints/
+	MaxCgroupThrottlePeriod = 200 * time.Millisecond
+
+	// DefaultObservationTimeout is how long one collection may run before it is cancelled.
+	DefaultObservationTimeout = DefaultObservationInterval + MaxCgroupThrottlePeriod + 1*time.Second
+)
+
 // observationIntervals maps a worker type to its collection cadence. It is in
 // this core package (not register, which imports supervisor, nor supervisor,
 // which would not be visible to the fsmv1 adapter) so both the supervisor's
@@ -40,8 +56,7 @@ func RegisterObservationInterval(workerType string, interval time.Duration) {
 
 // ObservationIntervalFor returns the registered collection cadence for a worker
 // type and whether one was registered. When ok is false the caller applies its
-// own default (the supervisor's DefaultObservationInterval); this package does
-// not import that constant to stay cycle-free.
+// own default, usually DefaultObservationInterval.
 func ObservationIntervalFor(workerType string) (time.Duration, bool) {
 	v, ok := observationIntervals.Load(workerType)
 	if !ok {
