@@ -707,7 +707,7 @@ func (s *Supervisor[TObserved, TDesired]) IsCircuitOpen() bool {
 }
 
 // IsObservationStale implements SupervisorInterface.
-// Returns true if the last observation is older than the stale threshold.
+// Returns true if the last observation is older than staleThresholdForParent.
 // Used by ChildInfo to report infrastructure status to parents.
 func (s *Supervisor[TObserved, TDesired]) IsObservationStale() bool {
 	s.mu.RLock()
@@ -728,10 +728,21 @@ func (s *Supervisor[TObserved, TDesired]) IsObservationStale() bool {
 
 		age := time.Since(lastCollectedAt)
 
-		return age > s.collectorHealth.staleThreshold
+		return age > s.staleThresholdForParent()
 	}
 
 	return true
+}
+
+// staleThresholdForParent never exceeds the stale threshold, so a parent sees a
+// child stale no later than the child pauses itself.
+func (s *Supervisor[TObserved, TDesired]) staleThresholdForParent() time.Duration {
+	interval, registered := fsmv2.ObservationIntervalFor(s.workerType)
+	if !registered {
+		return s.collectorHealth.staleThreshold
+	}
+
+	return min(fsmv2.MaxObservationAge(interval), s.collectorHealth.staleThreshold)
 }
 
 // updateUserSpec implements SupervisorInterface.

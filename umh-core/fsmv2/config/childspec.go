@@ -322,7 +322,7 @@ type ChildInfo struct {
 	IsOperational bool   // Whether the child is operational (PhaseRunningHealthy or PhaseRunningDegraded)
 	IsStopped     bool   // Whether the child is in a stopped phase
 	// Infrastructure status fields (framework-tracked)
-	IsStale       bool // True if observation age > stale threshold (~10s)
+	IsStale       bool // True if observation age > the child's stale threshold, or > fsmv2.MaxObservationAge of its registered interval when shorter
 	IsCircuitOpen bool // True if infrastructure failure detected (circuit breaker open)
 }
 
