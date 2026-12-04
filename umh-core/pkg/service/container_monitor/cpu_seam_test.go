@@ -956,7 +956,7 @@ var _ = Describe("the CPU seam's judgement, called without a client", func() {
 			Expect(cpuHealth).To(BeNil(), "no arm here judged a measurement")
 		},
 		Entry("stale", fsmv2client.Stale,
-			"CPU worker observation is stale (older than "+fsmv2cpu.MaxObservationAge.String()+"); cannot trust the verdict it carries"),
+			"CPU worker observation is stale (older than "+fsmv2.MaxObservationAge(fsmv2cpu.PollInterval).String()+"); cannot trust the verdict it carries"),
 		Entry("never observed", fsmv2client.NotFound,
 			"CPU worker has never observed; no measurement to judge"),
 		Entry("removed", fsmv2client.Deleted,
