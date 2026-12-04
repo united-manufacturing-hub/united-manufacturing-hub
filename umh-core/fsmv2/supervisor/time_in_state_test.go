@@ -103,6 +103,46 @@ func (w *timeInStateWorker) GetInitialState() fsmv2.State[any, any] {
 	return w.initial
 }
 
+// heldCollectionWorker holds one collection open until release is closed; every later collection blocks until its context ends.
+type heldCollectionWorker struct {
+	initial           fsmv2.State[any, any]
+	holdNext          *atomic.Bool
+	heldStarted       chan struct{}
+	release           chan struct{}
+	heldCollectionRan atomic.Bool
+}
+
+func (w *heldCollectionWorker) CollectObservedState(ctx context.Context, _ fsmv2.DesiredState) (fsmv2.ObservedState, error) {
+	if w.heldCollectionRan.Load() {
+		<-ctx.Done()
+
+		return nil, ctx.Err()
+	}
+
+	if !w.holdNext.Load() {
+		return fsmv2.NewObservation(timeInStateStatus{ID: "held-collection-worker"}), nil
+	}
+
+	w.heldCollectionRan.Store(true)
+	close(w.heldStarted)
+
+	select {
+	case <-w.release:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+
+	return fsmv2.NewObservation(timeInStateStatus{ID: "held-collection-worker"}), nil
+}
+
+func (w *heldCollectionWorker) DeriveDesiredState(_ interface{}) (fsmv2.DesiredState, error) {
+	return &config.DesiredState{BaseDesiredState: config.BaseDesiredState{}, State: "running"}, nil
+}
+
+func (w *heldCollectionWorker) GetInitialState() fsmv2.State[any, any] {
+	return w.initial
+}
+
 var _ = Describe("Time in state after a transition (ENG-7940)", func() {
 	It("does not count the time of the previous state in the first Next of the new state", func() {
 		const (
@@ -164,5 +204,72 @@ var _ = Describe("Time in state after a transition (ENG-7940)", func() {
 			"the ticks took as long as the first state's stored time in state, so the spec cannot tell the two values apart")
 		Expect(second.readTimeInStateMs.Load()).To(BeNumerically("<=", maximumTimeInSecondStateMs),
 			"the second state read a time in state longer than it has existed, so the value belongs to the first state")
+	})
+
+	It("stores the state name of the state whose time in state the observation holds, when a transition runs during a collection", func() {
+		const (
+			workerType          = "time-in-state-held-collection"
+			workerID            = "held-collection-worker"
+			firstStateMinimumMs = 300
+		)
+
+		fsmv2.RegisterObservationInterval(workerType, 20*time.Millisecond)
+
+		leaveFirst := &atomic.Bool{}
+		second := &timeInStateSecondState{}
+		first := &timeInStateFirstState{leave: leaveFirst, next: second}
+		worker := &heldCollectionWorker{
+			initial:     first,
+			holdNext:    &atomic.Bool{},
+			heldStarted: make(chan struct{}),
+			release:     make(chan struct{}),
+		}
+
+		store := supervisor.CreateTestTriangularStoreForWorkerType(workerType)
+		sup := supervisor.NewSupervisor[timeInStateObservation, *config.DesiredState](supervisor.Config{
+			WorkerType: workerType,
+			Store:      store,
+			Logger:     deps.NewNopFSMLogger(),
+		})
+
+		ctx := context.Background()
+		identity := deps.Identity{ID: workerID, Name: "Held Collection Worker", WorkerType: workerType}
+		Expect(sup.AddWorker(identity, worker)).To(Succeed())
+
+		sup.TestMarkAsStarted()
+		DeferCleanup(func() {
+			_ = sup.RemoveWorkerForRestart(context.Background(), workerID)
+		})
+
+		loadStored := func() timeInStateObservation {
+			var loaded timeInStateObservation
+
+			_ = store.LoadObservedTyped(ctx, workerType, workerID, &loaded)
+
+			return loaded
+		}
+
+		Eventually(func() int64 { return loadStored().Metrics.Framework.TimeInCurrentStateMs }, 3*time.Second, 10*time.Millisecond).
+			Should(BeNumerically(">=", firstStateMinimumMs), "the first state must have run long enough to tell its time in state apart")
+
+		worker.holdNext.Store(true)
+		Eventually(worker.heldStarted, 2*time.Second).Should(BeClosed(), "a collection must be held open")
+
+		leaveFirst.Store(true)
+		Expect(sup.TestTick(ctx)).To(Succeed())
+		Expect(sup.TestTick(ctx)).To(Succeed())
+		Expect(second.called.Load()).To(BeTrue(), "the transition to the second state must run while the collection is held")
+
+		releasedAt := time.Now()
+
+		close(worker.release)
+		Eventually(func() time.Time { return loadStored().CollectedAt }, 2*time.Second, 10*time.Millisecond).Should(BeTemporally(">", releasedAt),
+			"the held collection must be stored")
+
+		stored := loadStored()
+		Expect(stored.Metrics.Framework.TimeInCurrentStateMs).To(BeNumerically(">=", firstStateMinimumMs),
+			"the held collection must hold the first state's time in state, or the spec does not test the mixed pair")
+		Expect(stored.State).To(Equal(first.String()),
+			"the stored observation names a state other than the one its time in state was measured for")
 	})
 })
