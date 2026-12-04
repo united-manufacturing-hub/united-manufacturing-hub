@@ -54,11 +54,13 @@ func (s *timeInStateFirstState) LifecyclePhase() config.LifecyclePhase {
 	return config.PhaseRunningHealthy
 }
 
-// timeInStateSecondState records the time in state its first Next call reads, and when that call ran.
+// timeInStateSecondState records the time in state and the state names its first Next call reads, and when that call ran.
 type timeInStateSecondState struct {
-	readTimeInStateMs atomic.Int64
-	calledAtUnixNano  atomic.Int64
-	called            atomic.Bool
+	readTimeInStateMs      atomic.Int64
+	readObservedStateName  atomic.Value
+	readFrameworkStateName atomic.Value
+	calledAtUnixNano       atomic.Int64
+	called                 atomic.Bool
 }
 
 func (s *timeInStateSecondState) Next(snapshotAny any) fsmv2.NextResult[any, any] {
@@ -67,6 +69,8 @@ func (s *timeInStateSecondState) Next(snapshotAny any) fsmv2.NextResult[any, any
 
 	if s.called.CompareAndSwap(false, true) {
 		s.readTimeInStateMs.Store(observation.Metrics.Framework.TimeInCurrentStateMs)
+		s.readObservedStateName.Store(observation.State)
+		s.readFrameworkStateName.Store(observation.Metrics.Framework.StateName)
 		s.calledAtUnixNano.Store(time.Now().UnixNano())
 	}
 
@@ -271,5 +275,60 @@ var _ = Describe("Time in state after a transition (ENG-7940)", func() {
 			"the held collection must hold the first state's time in state, or the spec does not test the mixed pair")
 		Expect(stored.State).To(Equal(first.String()),
 			"the stored observation names a state other than the one its time in state was measured for")
+	})
+
+	It("names the new state in both the observation's state and its framework metrics in the first Next after a transition", func() {
+		const (
+			workerType = "time-in-state-state-name"
+			workerID   = "state-name-worker"
+		)
+
+		fsmv2.RegisterObservationInterval(workerType, 20*time.Millisecond)
+
+		leaveFirst := &atomic.Bool{}
+		freezeCollection := &atomic.Bool{}
+		second := &timeInStateSecondState{}
+		first := &timeInStateFirstState{leave: leaveFirst, next: second}
+
+		store := supervisor.CreateTestTriangularStoreForWorkerType(workerType)
+		sup := supervisor.NewSupervisor[timeInStateObservation, *config.DesiredState](supervisor.Config{
+			WorkerType: workerType,
+			Store:      store,
+			Logger:     deps.NewNopFSMLogger(),
+		})
+
+		ctx := context.Background()
+		identity := deps.Identity{ID: workerID, Name: "State Name Worker", WorkerType: workerType}
+		Expect(sup.AddWorker(identity, &timeInStateWorker{initial: first, freezeCollection: freezeCollection})).To(Succeed())
+
+		sup.TestMarkAsStarted()
+		DeferCleanup(func() {
+			_ = sup.RemoveWorkerForRestart(context.Background(), workerID)
+		})
+
+		storedStateName := func() string {
+			var loaded timeInStateObservation
+
+			_ = store.LoadObservedTyped(ctx, workerType, workerID, &loaded)
+
+			return loaded.State
+		}
+
+		Eventually(storedStateName, 3*time.Second, 10*time.Millisecond).Should(Equal(first.String()),
+			"the collector must have stored an observation of the first state")
+
+		freezeCollection.Store(true)
+		leaveFirst.Store(true)
+
+		Expect(sup.TestTick(ctx)).To(Succeed())
+		Expect(sup.TestTick(ctx)).To(Succeed())
+
+		Expect(storedStateName()).To(Equal(first.String()),
+			"the stored observation must still name the first state, or the spec does not test the stale path")
+		Expect(second.called.Load()).To(BeTrue(), "the second state's Next must have run")
+		Expect(second.readFrameworkStateName.Load()).To(Equal(second.String()),
+			"the framework metrics in the second state's first Next must name the second state")
+		Expect(second.readObservedStateName.Load()).To(Equal(second.String()),
+			"the observation's state in the second state's first Next names a state other than its framework metrics")
 	})
 })
