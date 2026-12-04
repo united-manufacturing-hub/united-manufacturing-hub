@@ -227,6 +227,10 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 		}
 	}
 
+	workerCtx.mu.Lock()
+	workerCtx.lastTickSawShutdownRequested = desired.IsShutdownRequested()
+	workerCtx.mu.Unlock()
+
 	snapshot := &fsmv2.Snapshot{
 		Identity: deps.Identity{
 			ID:            workerID,
@@ -911,9 +915,12 @@ func (s *Supervisor[TObserved, TDesired]) tick(ctx context.Context) (err error) 
 	renderedCtx, renderedExists := s.workers[firstWorkerID]
 	s.mu.RUnlock()
 
+	workerSawShutdownRequested := false
+
 	if renderedExists {
 		renderedCtx.mu.RLock()
 		rendered := renderedCtx.lastRenderedChildren
+		workerSawShutdownRequested = renderedCtx.lastTickSawShutdownRequested
 		renderedCtx.mu.RUnlock()
 
 		if rendered != nil {
@@ -996,7 +1003,10 @@ func (s *Supervisor[TObserved, TDesired]) tick(ctx context.Context) (err error) 
 		}
 	}
 
-	if err := s.reconcileChildrenForWorker(childrenSpecs, firstWorkerPath, restarting, desiredDoc[FieldShutdownRequested] == true); err != nil {
+	// desiredDoc was read before the tick, so an exit requested during the tick shows only in what the worker saw
+	workerStopping := desiredDoc[FieldShutdownRequested] == true || workerSawShutdownRequested
+
+	if err := s.reconcileChildrenForWorker(childrenSpecs, firstWorkerPath, restarting, workerStopping); err != nil {
 		return fmt.Errorf("failed to reconcile children: %w", err)
 	}
 

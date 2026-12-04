@@ -26,6 +26,7 @@ import (
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/config"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/cse/storage"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/factory"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor"
@@ -242,7 +243,7 @@ func caseChildSpec(configText string) config.ChildSpec {
 	}
 }
 
-func newCaseParent(store *mockTriangularStore) *caseSupervisor {
+func newCaseParent(store storage.TriangularStoreInterface) *caseSupervisor {
 	s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
 		WorkerType:              caseParentType,
 		Logger:                  deps.NewNopFSMLogger(),
@@ -259,6 +260,21 @@ func newCaseParent(store *mockTriangularStore) *caseSupervisor {
 	Expect(s.AddWorker(identity, newCaseWorker(caseParentType, "parent"))).To(Succeed())
 
 	return s
+}
+
+type exitDuringParentTickStore struct {
+	*mockTriangularStore
+	beforeParentSnapshot atomic.Pointer[func()]
+}
+
+func (s *exitDuringParentTickStore) LoadSnapshot(ctx context.Context, workerType string, id string) (*storage.Snapshot, error) {
+	if workerType == caseParentType {
+		if requestExitNow := s.beforeParentSnapshot.Swap(nil); requestExitNow != nil {
+			(*requestExitNow)()
+		}
+	}
+
+	return s.mockTriangularStore.LoadSnapshot(ctx, workerType, id)
 }
 
 func newStartedCaseParent(ctx context.Context) *caseSupervisor {
@@ -542,6 +558,24 @@ var _ = Describe("Deletion cases", func() {
 
 		stops := cfg.recorder.stops("child1")
 		Expect(len(stops)).To(BeNumerically(">=", cfg.childCleanupTicks), "the child ran its stop before its parent was removed")
+		Expect(stops).To(HaveEach(stopSeen{instance: 1, deleted: false}))
+	})
+
+	It("(i3) an exit requested while the parent's tick runs stops its children without deleting them", func() {
+		cfg.setSpecs([]config.ChildSpec{caseChildSpec("v1")})
+		cfg.childCleanupTicks = 3
+		exitStore := &exitDuringParentTickStore{mockTriangularStore: store}
+		parent := newCaseParent(exitStore)
+
+		tickTimes(ctx, parent, 2)
+		Expect(childOf(parent, "child1")).NotTo(BeNil())
+
+		requestExitNow := func() { requestExit(ctx, parent, caseParentID) }
+		exitStore.beforeParentSnapshot.Store(&requestExitNow)
+		tickTimes(ctx, parent, 6)
+
+		stops := cfg.recorder.stops("child1")
+		Expect(stops).NotTo(BeEmpty(), "the child ran its stop")
 		Expect(stops).To(HaveEach(stopSeen{instance: 1, deleted: false}))
 	})
 
