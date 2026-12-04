@@ -81,7 +81,7 @@ type Field struct {
 }
 
 type InternalConfig struct {
-	Services        []S6FSMConfig           `yaml:"services,omitempty"`        // Services to manage, can be updated while running
+	Services        []S6FSMConfig           `yaml:"services,omitempty"`        // filled in memory by services that run their own s6 manager; ignored when set in config.yaml
 	Benthos         []BenthosConfig         `yaml:"benthos,omitempty"`         // Benthos services to manage, can be updated while running
 	Nmap            []NmapConfig            `yaml:"nmap,omitempty"`            // Nmap services to manage, can be updated while running
 	BenthosMonitor  []BenthosMonitorConfig  `yaml:"benthosMonitor,omitempty"`  // BenthosMonitor config, can be updated while running
