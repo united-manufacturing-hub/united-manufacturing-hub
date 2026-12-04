@@ -97,6 +97,21 @@ func (a actionGateSlowAction) Execute(ctx context.Context, _ any) error {
 	return nil
 }
 
+type actionGateHungAction struct {
+	release <-chan struct{}
+	running *atomic.Bool
+}
+
+func (actionGateHungAction) Name() string { return "action-gate-hung" }
+
+func (a actionGateHungAction) Execute(context.Context, any) error {
+	a.running.Store(true)
+	<-a.release
+	a.running.Store(false)
+
+	return nil
+}
+
 type actionGateState struct {
 	env    *actionGateEnv
 	action fsmv2.Action[any]
@@ -188,4 +203,23 @@ var _ = Describe("Action gate", func() {
 		},
 		Entry("a running worker", false),
 	)
+
+	It("counts an action dropped after three times its timeout as finished", func() {
+		env := &actionGateEnv{}
+		release := make(chan struct{})
+		running := &atomic.Bool{}
+		action := actionGateHungAction{release: release, running: running}
+
+		sup := newActionGateSupervisor(env, action, time.Now, deps.NewNopFSMLogger())
+		sup.TestShortenActionTimeout(actionGateWorkerID, action.Name(), 50*time.Millisecond, 50*time.Millisecond)
+
+		sup.Start(context.Background())
+		defer sup.Shutdown()
+		defer close(release)
+
+		Eventually(running.Load, 2*time.Second, 10*time.Millisecond).Should(BeTrue())
+		Eventually(func() int { return len(env.recordedCalls()) }, 2*time.Second, 10*time.Millisecond).Should(BeNumerically(">=", 2),
+			"Next did not run again after the action was dropped")
+		Expect(running.Load()).To(BeTrue(), "the dropped action still runs")
+	})
 })
