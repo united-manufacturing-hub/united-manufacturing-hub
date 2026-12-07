@@ -46,7 +46,7 @@ Relevant standards: NIST SP 800-53 AU-2 and AU-12, IEC 62443-4-2 CR 2.8, OWASP A
 | Standard | Requirement | How it is met |
 | -- | -- | -- |
 | IEC 62443-4-2 CR 2.8 | Auditable events for access control and account management | The console records sign-in, sign-up, session invalidation, invitations created, deleted and redeemed, users removed, instances registered, updated and deleted, and permission grant changes |
-| NIST SP 800-53 AU-12 | Audit record generation, readable by authorized users | Company owners and Admins read the log under User Management and export it as CSV. Records are kept; nothing deletes them |
+| NIST SP 800-53 AU-12 | Audit record generation, readable by authorized users | With [roles per location](<../users-and-permissions/roles-reference.md#roles-per-location>), the Account Owner and Admins read the log under User Management and export it as CSV. With [one role for the whole company](<../users-and-permissions/roles-reference.md#one-role-for-the-whole-company>), only the Account Owner reads and exports it. Records are kept; nothing deletes them |
 
 ## Decisions and roadmap
 
