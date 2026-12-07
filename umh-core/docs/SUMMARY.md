@@ -70,6 +70,7 @@
   * [Users and Permissions](management-console/users-and-permissions/README.md)
     * [Location-Based Permissions](management-console/users-and-permissions/location-based-permissions.md)
     * [Managing Access](management-console/users-and-permissions/managing-access.md)
+    * [Invite a Colleague](management-console/users-and-permissions/invite-a-colleague.md)
     * [Roles Reference](management-console/users-and-permissions/roles-reference.md)
     * [Emergency Access](management-console/users-and-permissions/fallback-access.md)
   * [Security](management-console/security/README.md)

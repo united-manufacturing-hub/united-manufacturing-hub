@@ -14,6 +14,8 @@ Any Admin and Account Owner is able to manage users. However, an admin can grant
 
 A one-time passphrase works once.
 
+[Invite a Colleague](invite-a-colleague.md) shows these steps with screenshots and lists fixes for common problems.
+
 {% hint style="info" %}
 The one-time passphrase that is displayed to you in the Management Console is generated in your web browser and only accessible to you. We do not generate or store one-time passphrases on our servers. This is by design, so that we can never gain access to your instances or Management Console account.
 {% /endhint %}
