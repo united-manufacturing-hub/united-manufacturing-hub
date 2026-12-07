@@ -1,3 +1,0 @@
-kind: fixes
-body: 'Maintenance: Updated an internal dependency used by UMH Core integration tests. No runtime behavior changes are intended.'
-time: 2026-12-07T00:07:01.583089492Z
