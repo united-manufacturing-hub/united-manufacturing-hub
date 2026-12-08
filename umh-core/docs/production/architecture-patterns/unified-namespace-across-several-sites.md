@@ -17,13 +17,15 @@ The arrows show which instance opens the connection, not which way data moves. D
 
 ## How it works
 
-- Every instance has its own Unified Namespace. The bridges of an instance read from its machines and business systems.
+- Every instance has its own Unified Namespace. Its bridges read from external systems, such as PLCs, the MES or the ERP.
 - An instance bridge connects two instances. One instance accepts the connection. The other opens it and needs outbound access only. Data can move in both directions, but the same instance always opens the connection.
-- This is the reverse of how a plant floor usually connects. With OPC UA, Modbus TCP or EtherNet/IP, the supervising side opens the connection down to the PLC. UMH Core works the same way: as an OPC UA, Modbus TCP or EtherNet/IP client, it opens the connection to the PLC. Across sites, the instance closer to the machines usually opens the connection to the instance above it, so the firewall in front of it needs no inbound rule. [OPC UA Reverse Connect](https://reference.opcfoundation.org/specs/OPC-10000-6/7.1.3) works the same way: the server opens the connection, so it needs no open inbound port.
-- Which instance opens the connection depends on the instance bridge, not on the instance. An instance can open the connection on one instance bridge and accept it on another. In the diagram, Plant opens the connection to Central and accepts the connection from Edge.
+- Which instance opens the connection depends on your network. Many sites require that a lower network zone makes only outgoing connections and accepts no incoming ones, following zone models such as the Purdue model and IEC 62443. In that case, the instance closer to the machines opens the connection to the instance above it.
+- On the plant floor it is the other way round: UMH Core is the OPC UA, Modbus TCP or EtherNet/IP client and opens the connection down to the PLC. [OPC UA Reverse Connect](https://reference.opcfoundation.org/specs/OPC-10000-6/7.1.3) solves the same problem as an instance bridge: the OPC UA server opens the connection, so it needs no open inbound port.
+- Which instance opens the connection is set per instance bridge, not per instance. An instance can open the connection on one instance bridge and accept it on another. In the diagram, Plant opens the connection to Central and accepts the connection from Edge.
 - An instance bridge is a pair of [stand-alone flows](../../usage/data-flows/stand-alone-flow.md), one on each instance. The table below lists them for each direction.
-- At each instance that accepts connections, an nginx forwards the incoming requests to the instance bridge. Terminate TLS and check who connects at the nginx, because the HTTP inputs in UMH Core have no built-in authentication. See [Network Security](../security/umh-core/deployment-security.md#network-security) in the umh-core security page. You configure TLS, the certificates and the access rules, and you keep any credentials or tokens that your instance bridges use safe. [Nginx](../deployment/docker-compose/additional-services/nginx.md) shows how to add it next to UMH Core. Allow only your own instances that open connections to reach the paths of the accepting instance, for example with TLS client certificates.
-- Every message keeps its topic, so a machine has the same topic in every instance its data reaches. In the diagram, the data of Edge reaches Central through Plant.
+- The `http_server` input on the accepting instance has no built-in authentication. We recommend a reverse proxy, such as nginx or HAProxy, in front of each accepting instance, see [Network Security](../security/umh-core/deployment-security.md#network-security). The reverse proxy is not part of UMH Core. You run it and configure TLS, the certificates and the access rules, and you keep any credentials or tokens that your instance bridges use safe. Allow only your own instances that open connections to reach the accepting instance, for example with TLS client certificates. [Nginx](../deployment/docker-compose/additional-services/nginx.md) shows how to add nginx next to UMH Core.
+- The templates don't change the topic, so a machine has the same topic in every instance its data reaches. In the diagram, the data of Edge reaches Central through Plant.
+- Sometimes a different topic structure on the accepting instance makes sense, for example when the topics of the opening instance have no clear structure. Set that up together with the UMH team.
 - Create the same [data models and data contracts](../../usage/data-modeling/data-contracts.md) on every instance that the data reaches.
 
 ## How data moves between instances
@@ -39,16 +41,12 @@ The templates for the first direction are in the Management Console and listed i
 
 ## When an instance is offline
 
-- Each instance keeps running on its own. When the instance at the other end of an instance bridge is unavailable, the other instance still reads from its own machines and business systems, stores the data and runs its write flows.
-- From the opening instance to the accepting instance, the data waits in the opening instance while the connection is down. When the connection returns, the accepting instance gets the data that the opening instance still keeps. A new instance keeps seven days of data, and a byte cap can shorten that under heavy load. An older `config.yaml` without `defaultTopicCleanupPolicy` uses `compact` instead and keeps only the latest message per key. See [Disk](../sizing-guide.md#disk) in the Sizing Guide.
-- After a connection drops, a message can arrive twice. Systems that read the data at the accepting instance should handle duplicates.
-
-## The broker in each instance
-
-Each UMH Core instance includes a Kafka-compatible broker, [Redpanda](../../usage/unified-namespace/redpanda.md). It stores the instance's Unified Namespace and keeps the data while a connection to another instance is down.
+- Each instance keeps running on its own. When the instance at the other end of an instance bridge is unavailable, the other instance still reads from its external systems, stores the data and runs its write flows.
+- While the connection is down, the data waits in the Unified Namespace of the opening instance. A new instance keeps it for seven days, see [Disk](../sizing-guide.md#disk) in the Sizing Guide. When the connection returns, the templates deliver every message still kept there at least once, so a message can arrive twice. Systems that read the data at the accepting instance should handle duplicates.
 
 ## Related
 
+- [Unified Namespace](../../usage/unified-namespace/README.md) -- how each instance stores its data
 - [Redundant Data Collection](redundant-data-collection.md) -- two instances that read from redundant PLCs
 - [Sizing Guide](../sizing-guide.md) -- CPU, memory and disk per instance
 - [High Availability](../high-availability.md) -- recovery from container and node failures
