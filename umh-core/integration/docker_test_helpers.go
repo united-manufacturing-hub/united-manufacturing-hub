@@ -507,20 +507,7 @@ func printContainerLogs() {
 		fmt.Printf("%s\n", out)
 	}
 
-	// 3. Golden Service logs
-	fmt.Printf("\n=== GOLDEN SERVICE INTERNAL LOGS ===\n")
-
-	out, err = runDockerCommand("exec", containerName, "cat", "/data/logs/golden-service/current")
-	switch {
-	case err != nil:
-		fmt.Printf("Failed to get Golden Service internal logs: %v\n", err)
-	case out == "":
-		fmt.Printf("Golden Service internal logs are empty or not found\n")
-	default:
-		fmt.Printf("%s\n", out)
-	}
-
-	// 4. Golden Benthos logs
+	// 3. Golden Benthos logs
 	fmt.Printf("\n=== GOLDEN BENTHOS INTERNAL LOGS ===\n")
 
 	out, err = runDockerCommand("exec", containerName, "cat", "/data/logs/golden-benthos/current")
@@ -533,7 +520,7 @@ func printContainerLogs() {
 		fmt.Printf("%s\n", out)
 	}
 
-	// 5. List all available log files for reference
+	// 4. List all available log files for reference
 	fmt.Printf("\n=== AVAILABLE LOG FILES ===\n")
 
 	out, err = runDockerCommand("exec", containerName, "find", "/data/logs", "-type", "f")
@@ -546,7 +533,7 @@ func printContainerLogs() {
 		fmt.Printf("%s\n", out)
 	}
 
-	// 6. Copy out ALL logs to a tmp dir (cia docker cp)
+	// 5. Copy out ALL logs to a tmp dir (cia docker cp)
 	// The path is not randomized, so we can easily find in the GitHub Actions workflow
 	tmpDir := filepath.Join(getTmpDir(), "logs")
 
