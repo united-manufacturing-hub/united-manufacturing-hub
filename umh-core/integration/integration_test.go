@@ -341,10 +341,23 @@ var _ = Describe("UMH Container Integration", Ordered, Label("integration"), fun
 				randomIndex := r.Intn(10)
 				randomComponentName := fmt.Sprintf("dataflow-%d", randomIndex)
 
-				applyRandomDataFlowComponentAction(builder, r, randomComponentName)
+				action := applyRandomDataFlowComponentAction(builder, r, randomComponentName)
 
 				// Apply the updated configuration
 				Expect(writeConfigFile(builder.BuildYAML(), getContainerName())).To(Succeed())
+
+				// A delete or re-add can fail without raising an error metric, so check
+				// the s6 service of the flow directly.
+				switch action {
+				case dataFlowComponentDeleted:
+					Eventually(func() bool { return dataFlowComponentS6ServiceExists(randomComponentName) },
+						60*time.Second, 1*time.Second).Should(BeFalse(),
+						"s6 service of deleted dataflow component %s should be removed", randomComponentName)
+				case dataFlowComponentReAdded:
+					Eventually(func() bool { return dataFlowComponentS6ServiceUp(randomComponentName) },
+						60*time.Second, 1*time.Second).Should(BeTrue(),
+						"s6 service of re-added dataflow component %s should be up", randomComponentName)
+				}
 
 				// Random delay between operations
 				delay := time.Duration(1000+r.Intn(2000)) * time.Millisecond
@@ -370,28 +383,76 @@ var _ = Describe("UMH Container Integration", Ordered, Label("integration"), fun
 
 })
 
-func applyRandomDataFlowComponentAction(builder *DataFlowComponentBuilder, randomSource *rand.Rand, componentName string) {
+// applyRandomDataFlowComponentAction re-adds componentName if the builder no
+// longer has it, and otherwise starts, stops, updates or deletes it at random.
+// It returns the action it applied.
+func applyRandomDataFlowComponentAction(builder *DataFlowComponentBuilder, randomSource *rand.Rand, componentName string) dataFlowComponentAction {
 	if !builder.HasDataFlowComponent(componentName) {
 		interval := fmt.Sprintf("%ds", 1+randomSource.Intn(5))
 		GinkgoWriter.Printf("Re-adding dataflow component %s with interval %s\n", componentName, interval)
 		builder.AddGeneratorDataFlowComponent(componentName, interval)
 
-		return
+		return dataFlowComponentReAdded
 	}
 
 	switch randomSource.Intn(4) {
 	case 0:
 		GinkgoWriter.Printf("Starting dataflow component %s\n", componentName)
 		builder.StartDataFlowComponent(componentName)
+
+		return dataFlowComponentStarted
 	case 1:
 		GinkgoWriter.Printf("Stopping dataflow component %s\n", componentName)
 		builder.StopDataFlowComponent(componentName)
+
+		return dataFlowComponentStopped
 	case 2:
 		newInterval := fmt.Sprintf("%ds", 1+randomSource.Intn(5))
 		GinkgoWriter.Printf("Updating dataflow component %s with new interval %s\n", componentName, newInterval)
 		builder.UpdateGeneratorDataFlowComponent(componentName, newInterval)
-	case 3:
+
+		return dataFlowComponentUpdated
+	default:
 		GinkgoWriter.Printf("Deleting dataflow component %s\n", componentName)
 		builder.RemoveDataFlowComponent(componentName)
+
+		return dataFlowComponentDeleted
 	}
+}
+
+// dataFlowComponentAction names the action applyRandomDataFlowComponentAction applied.
+type dataFlowComponentAction int
+
+const (
+	dataFlowComponentStarted dataFlowComponentAction = iota
+	dataFlowComponentStopped
+	dataFlowComponentUpdated
+	dataFlowComponentDeleted
+	dataFlowComponentReAdded
+)
+
+// dataFlowComponentS6ServiceDir returns the s6 service directory of a dataflow
+// component inside the container. A component "x" runs as benthos instance
+// "dataflow-x", whose s6 service is "benthos-dataflow-x".
+func dataFlowComponentS6ServiceDir(componentName string) string {
+	return "/run/service/benthos-dataflow-" + componentName
+}
+
+// dataFlowComponentS6ServiceExists reports whether the s6 service directory of
+// the dataflow component exists inside the container.
+func dataFlowComponentS6ServiceExists(componentName string) bool {
+	_, err := runDockerCommand("exec", getContainerName(), "test", "-e", dataFlowComponentS6ServiceDir(componentName))
+
+	return err == nil
+}
+
+// dataFlowComponentS6ServiceUp reports whether s6 reports the service of the
+// dataflow component as up.
+func dataFlowComponentS6ServiceUp(componentName string) bool {
+	out, err := runDockerCommand("exec", getContainerName(), "/command/s6-svstat", "-o", "up", dataFlowComponentS6ServiceDir(componentName))
+	if err != nil {
+		return false
+	}
+
+	return strings.TrimSpace(out) == "true"
 }
