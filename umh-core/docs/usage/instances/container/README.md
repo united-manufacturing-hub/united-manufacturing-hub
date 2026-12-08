@@ -105,7 +105,7 @@ With the [memory monitor](memory-health.md) on, the badge reason names why the m
 
 When several readings degrade the memory, the status names the most urgent one: **Memory ran out** first, then **Memory contention**, then the other two. Below the status, one paragraph per reading gives its value. When the container and the machine are both close to full, one paragraph covers both.
 
-Any other text after `Memory degraded:` means umh-core has had no memory reading for about 4 seconds. New bridges wait until it has one.
+Any other text after `Memory degraded:` means umh-core has had no memory reading for 4.4 seconds. New bridges wait until it has one.
 
 ### Memory Technical Details
 
