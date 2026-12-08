@@ -40,7 +40,8 @@
 //	table     Table(cores, quota) declares the signals; NewEngine builds the
 //	          engine from that same table.
 //	verdict   Decide(engine, sample, env) calls Engine.Observe and returns a
-//	          resourcehealth.Verdict and a Details. DeriveEnvironment(sample) builds the env.
+//	          resourcehealth.Verdict and a Details. DeriveEnvironment(sample)
+//	          builds the env.
 //	message   ComposeMessage(verdict, details) renders the customer-facing text;
 //	          BlockReason renders why a new bridge is refused, one
 //	          sentence per cause: a bridge is a data pipeline the customer

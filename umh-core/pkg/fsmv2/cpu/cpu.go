@@ -270,8 +270,8 @@ func limitsFromSample(sample cpuhealth.Sample) (cores, quota float64) {
 //
 // The worker is degraded until the CPU usage is measured. The verdict stays as
 // Decide returned it, because resourcehealth.BuildVerdict degrades only on a
-// fired signal, and an unmeasured usage is not one. The Management Console rejects a
-// degraded verdict that names no cause (ManagementConsole
+// fired signal, and an unmeasured usage is not one. The Management Console
+// rejects a degraded verdict that names no cause (ManagementConsole
 // frontend/src/lib/utils/cpu/cpuHealthAdapter.ts, rejection
 // "degraded-without-causes"). judgeWorkerCPU in the container monitor sends no
 // verdict while the worker is degraded and the verdict is not.

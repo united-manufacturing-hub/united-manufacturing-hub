@@ -234,7 +234,8 @@ type CPU struct {
 
 // CPUHealth is the wire shape of one CPU health observation: the verdict beside
 // every Details member inline at the same level, with no "details" object
-// wrapping them. The json tags are a wire contract; see Verdict in pkg/resourcehealth.
+// wrapping them. The json tags are a wire contract; see Verdict in
+// pkg/resourcehealth.
 type CPUHealth struct {
 	Verdict resourcehealth.Verdict `json:"verdict"`
 	cpuhealth.Details

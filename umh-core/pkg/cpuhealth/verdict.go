@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// The CPU cause kinds and the units and reserves its mark pairs are written in.
-// The verdict format they appear in is pkg/resourcehealth.
+// The CPU cause kinds, and the units and reserves the CPU mark pairs are written
+// in. The verdict format the cause kinds appear in is pkg/resourcehealth.
 
 package cpuhealth
 

@@ -14,9 +14,9 @@
 
 // Decide, the judgement entry point. Observe runs first and
 // resourcehealth.BuildVerdict ranks the set it returned, so no verdict field is
-// asserted without the evidence for it. buildDetails reads this tick's numbers back out of the same engine. The
-// attribution is read off the fired signal that ranked first, where the table
-// declared it.
+// asserted without the evidence for it. buildDetails reads this tick's numbers
+// back out of the same engine. The attribution is read off the fired signal
+// that ranked first, where the table declared it.
 
 package cpuhealth
 

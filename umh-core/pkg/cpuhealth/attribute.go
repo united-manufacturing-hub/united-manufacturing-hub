@@ -24,11 +24,11 @@ import (
 
 // causeKind names the cause kind of one fired signal. Each signal names its own
 // kind.
-func causeKind(f diagnosis.Fired) resourcehealth.CauseKind {
+func causeKind(firedSignal diagnosis.Fired) resourcehealth.CauseKind {
 	// One arm per signal and no default arm: a signal named nowhere below
 	// names no kind, rather than borrowing the kind of whichever arm happens to
 	// sit last.
-	switch f.Identity.Signal {
+	switch firedSignal.Identity.Signal {
 	case signalThrottling:
 		return CauseKindThrottling
 	case signalPressure:
@@ -48,10 +48,10 @@ func causeKind(f diagnosis.Fired) resourcehealth.CauseKind {
 // refinement narrows the signal it hangs under, so a fired refinement answers
 // in its parent's place. Refinements arrive most urgent first, which makes
 // index 0 the narrowing that applies.
-func declaredBlame(f diagnosis.Fired) int {
-	if len(f.Refinements) > 0 {
-		return f.Refinements[0].Attribution
+func declaredBlame(firedSignal diagnosis.Fired) int {
+	if len(firedSignal.Refinements) > 0 {
+		return firedSignal.Refinements[0].Attribution
 	}
 
-	return f.Identity.Attribution
+	return firedSignal.Identity.Attribution
 }

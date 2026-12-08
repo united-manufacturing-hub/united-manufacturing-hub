@@ -21,12 +21,12 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/diagnosis"
 )
 
-// Details carries the per-tick values and flags ComposeMessage and
-// BlockReason read to render a sentence a ranked cause list alone cannot
-// carry. buildDetails is its sole producer; resourcehealth.BuildVerdict
-// returns only the Verdict. Flat, like Sample, because one signal already spans more than one
-// of the groups below — throttle is ThrottleRatio and ThrottleSignalReady — so
-// splitting by signal or by group would splinter the other.
+// Details carries the per-tick values and flags ComposeMessage and BlockReason
+// read to render a sentence a ranked cause list alone cannot carry.
+// buildDetails is its sole producer; resourcehealth.BuildVerdict returns only
+// the Verdict. Flat, like Sample, because one signal already spans more than
+// one of the groups below — throttle is ThrottleRatio and ThrottleSignalReady —
+// so splitting by signal or by group would splinter the other.
 type Details struct {
 	// The metrics. ThrottleRatio, PressureAvg60 and StealP95 are filled every
 	// tick, independent of their latch's fired state, so the number stays

@@ -14,9 +14,10 @@
 
 // The host-cpu-full signal answers one question through two instruments, its
 // two arms, and a verdict has to say which arm answered. diagnosis.Identity
-// names only the signal, so resourcehealth.BuildVerdict recovers the arm from Fired.Instrument and
-// reads the cause's value back from that arm's own reduction. The two specs
-// below drive each arm through Decide and check what the verdict then says.
+// names only the signal, so resourcehealth.BuildVerdict recovers the arm from
+// Fired.Instrument and reads the cause's value back from that arm's own
+// reduction. The two specs below drive each arm through Decide and check what
+// the verdict then says.
 
 package cpuhealth
 
