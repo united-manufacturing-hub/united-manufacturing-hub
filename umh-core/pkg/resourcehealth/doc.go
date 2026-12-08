@@ -13,8 +13,8 @@
 // limitations under the License.
 
 // Package resourcehealth declares the verdict a container resource health
-// check reports, and builds it from the signals the diagnosis engine fired.
-// pkg/cpuhealth and pkg/memoryhealth use it.
+// check, such as the CPU or memory check, reports, and builds it from the
+// signals the diagnosis engine fired.
 //
 // A resource package uses it in this order:
 //

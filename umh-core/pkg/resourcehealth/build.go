@@ -18,16 +18,13 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/diagnosis"
 )
 
-// BuildVerdict ranks the fired set and builds the Verdict. Nothing runs before
-// the ranking: every fired signal reaches it, and diagnosis.Rank is the only
-// thing that orders Verdict.Causes.
-//
-// Exactly one rule decides State: degraded when at least one signal fired this
-// tick, healthy when none did, with no severity floor and no second condition.
-// The verdict's attribution is the one on the cause Rank put first.
+// BuildVerdict builds the Verdict from fired, the slice Engine.Observe
+// returned, and sorts fired in place with diagnosis.Rank. The verdict is
+// degraded when at least one signal fired and healthy otherwise, and its
+// attribution is the first cause's.
 //
 // causeKind names the kind of one fired signal. blame returns the blame value
-// the table declared for it, or for the refinement narrowing it.
+// the table declared for it.
 func BuildVerdict[S any](
 	engine *diagnosis.Engine[S],
 	fired []diagnosis.Fired,
@@ -47,23 +44,8 @@ func BuildVerdict[S any](
 	return Verdict{State: StateDegraded, Attribution: causes[0].Attribution, Causes: causes}
 }
 
-// describeCause maps one fired signal to a Cause. The value is the CURRENT
-// reduction of the instrument that produced the latch, read back through
-// Engine.Reduction — not Fired.Value, which is stamped at the firing tick and
-// stays constant while the latch holds; the cause values are the current
-// windowed number, which moves while the latch is held (the throttling ratio
-// decays, the settled headroom deepens). The unit comes from the mark pair that
-// judged the instrument, and the instrument's own name rides along so the
-// message layer can tell two ways of measuring one signal apart without asking
-// the engine again.
-//
-// Which instrument to read is Fired.Instrument and nothing else, for every
-// signal. A signal answered two ways therefore reports the arm its episode
-// fired on, even after the other arm's window has matured and selection has
-// moved to it. CPU steal is where that is visible: the mean fires within
-// seconds of a start, the percentile takes twenty samples, and both arms share
-// one mark pair, so nothing re-stamps the latch and the episode reports the mean
-// until it releases.
+// describeCause reads the current reduction of the instrument the episode fired
+// on, not Fired.Value, which keeps its firing value while the latch holds.
 func describeCause[S any](engine *diagnosis.Engine[S], firedSignal diagnosis.Fired, kind CauseKind, blame int) Cause {
 	// Rank does not flatten refinements, so every Fired reaching here is a
 	// top-level signal, whose window path is its own name.
