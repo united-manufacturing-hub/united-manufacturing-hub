@@ -29,8 +29,8 @@ import (
 	fsmv2sentry "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/sentry"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/simple"
 	fsmv2memory "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsmv2/memory"
-	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/memoryhealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 const (
@@ -77,14 +77,14 @@ func judgeWorkerMemory(status simple.Status[fsmv2memory.MemoryStatus], freshness
 		return degradedMemory(unfreshMemoryMessage(freshness))
 	}
 
-	if status.Degraded && status.Result.Verdict.State != memoryhealth.StateDegraded {
+	if status.Degraded && status.Result.Verdict.State != resourcehealth.StateDegraded {
 		return degradedMemory(status.Reason)
 	}
 
 	switch status.Result.Verdict.State {
-	case memoryhealth.StateHealthy:
+	case resourcehealth.StateHealthy:
 		return measuredMemory(status.Result, models.Active)
-	case memoryhealth.StateDegraded:
+	case resourcehealth.StateDegraded:
 		return measuredMemory(status.Result, models.Degraded)
 	default:
 		return degradedMemory(memoryNoVerdictMessage)

@@ -17,6 +17,7 @@ package memoryhealth
 import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/diagnosis"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/constants"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 const (
@@ -39,11 +40,11 @@ var fullMarks = diagnosis.Marks{
 }
 
 func containerLimitFullSignal() diagnosis.Signal[Sample] {
-	return fullSignal(signalContainerLimitFull, instrumentContainerUsedFraction, blameContainer, containerUsedFraction)
+	return fullSignal(signalContainerLimitFull, instrumentContainerUsedFraction, resourcehealth.BlameContainer, containerUsedFraction)
 }
 
 func hostMemoryFullSignal() diagnosis.Signal[Sample] {
-	return fullSignal(signalHostMemoryFull, instrumentHostUsedFraction, blameHost, hostUsedFraction)
+	return fullSignal(signalHostMemoryFull, instrumentHostUsedFraction, resourcehealth.BlameHost, hostUsedFraction)
 }
 
 func fullSignal(name, instrument string, blame int, extract func(Sample) diagnosis.Reading) diagnosis.Signal[Sample] {

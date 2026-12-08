@@ -16,9 +16,10 @@ package memoryhealth
 
 import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/diagnosis"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
-var causeKinds = map[string]CauseKind{
+var causeKinds = map[string]resourcehealth.CauseKind{
 	signalContainerLimitFull: CauseKindContainerLimitFull,
 	signalHostMemoryFull:     CauseKindHostMemoryFull,
 	signalMemoryPressure:     CauseKindMemoryPressure,
@@ -62,36 +63,14 @@ func (d Details) Measured() bool {
 
 // Decide feeds one sample to the engine and returns the verdict and the numbers
 // behind it.
-func Decide(engine *diagnosis.Engine[Sample], sample Sample) (Verdict, Details) {
+func Decide(engine *diagnosis.Engine[Sample], sample Sample) (resourcehealth.Verdict, Details) {
 	fired, _ := engine.Observe(sample, diagnosis.NewEnvironment(), sample.Timestamp)
 
-	return buildVerdict(engine, fired), buildDetails(engine, sample)
+	return resourcehealth.BuildVerdict(engine, fired, causeKind), buildDetails(engine, sample)
 }
 
-func buildVerdict(engine *diagnosis.Engine[Sample], fired []diagnosis.Fired) Verdict {
-	ranked := diagnosis.Rank(fired)
-	if len(ranked) == 0 {
-		return Verdict{State: StateHealthy}
-	}
-
-	causes := make([]Cause, len(ranked))
-	for index, firedSignal := range ranked {
-		causes[index] = describeCause(engine, firedSignal)
-	}
-
-	return Verdict{State: StateDegraded, Attribution: causes[0].Attribution, Causes: causes}
-}
-
-func describeCause(engine *diagnosis.Engine[Sample], firedSignal diagnosis.Fired) Cause {
-	value, _ := engine.Reduction(firedSignal.Signal, firedSignal.Instrument).Get()
-
-	return Cause{
-		Kind:        causeKinds[firedSignal.Signal],
-		Instrument:  firedSignal.Instrument,
-		Unit:        Unit(firedSignal.Marks.Unit),
-		Attribution: nameAttribution(firedSignal.Attribution),
-		Value:       value,
-	}
+func causeKind(firedSignal diagnosis.Fired) resourcehealth.CauseKind {
+	return causeKinds[firedSignal.Signal]
 }
 
 func buildDetails(engine *diagnosis.Engine[Sample], sample Sample) Details {
