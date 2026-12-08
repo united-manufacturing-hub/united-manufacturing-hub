@@ -42,8 +42,9 @@ import (
 //
 // The hang must end well before 20 seconds. At 10 seconds the supervisor logs
 // data_stale, which every run allows; at 20 seconds it logs the timeout and
-// restart warnings this scenario does not expect. The stale wait ends at about
-// three seconds and the release step follows it at once.
+// restart warnings this scenario does not expect. The stale wait ends at
+// fsmv2.MaxObservationAge of the CPU interval, about 4.4 seconds, and the
+// release step follows it at once.
 var CPUStallScenario = scenariorunner.Scenario{
 	Name:        "cpu-stall",
 	Description: "Hangs the cpu.stat read mid-poll, and watches the reading go stale and then recover",
