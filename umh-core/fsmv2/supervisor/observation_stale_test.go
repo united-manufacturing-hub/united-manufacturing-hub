@@ -85,14 +85,18 @@ var _ = Describe("IsObservationStale", func() {
 	})
 
 	Context("for a worker type without a registered observation interval", func() {
-		It("reports an observation younger than the default stale threshold as fresh", func() {
-			supervisor := supervisorWithObservationAge(staleProbeUnregisteredWorkerType, DefaultStaleThreshold-time.Second)
+		It("reports an observation one default interval inside the maximum observation age as fresh", func() {
+			observationAge := fsmv2.MaxObservationAge(fsmv2.DefaultObservationInterval) - fsmv2.DefaultObservationInterval
+			supervisor := supervisorWithObservationAge(staleProbeUnregisteredWorkerType, observationAge)
 
 			Expect(supervisor.IsObservationStale()).To(BeFalse())
 		})
 
-		It("reports an observation older than the default stale threshold as stale", func() {
-			supervisor := supervisorWithObservationAge(staleProbeUnregisteredWorkerType, DefaultStaleThreshold+time.Second)
+		It("reports an observation older than the default interval's maximum observation age as stale, although it is younger than the default stale threshold", func() {
+			observationAge := fsmv2.MaxObservationAge(fsmv2.DefaultObservationInterval) + fsmv2.DefaultObservationInterval/2
+			Expect(observationAge).To(BeNumerically("<", DefaultStaleThreshold))
+
+			supervisor := supervisorWithObservationAge(staleProbeUnregisteredWorkerType, observationAge)
 
 			Expect(supervisor.IsObservationStale()).To(BeTrue())
 		})

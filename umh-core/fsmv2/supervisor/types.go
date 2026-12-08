@@ -91,8 +91,8 @@ type SupervisorInterface interface {
 	// GetWorkerType returns the type of workers this supervisor manages.
 	// Example: "examplechild", "exampleparent", "application"
 	GetWorkerType() string
-	// IsObservationStale returns true if the last observation is older than the stale
-	// threshold, or than fsmv2.MaxObservationAge of the registered interval when shorter.
+	// IsObservationStale returns true if the last observation is older than
+	// fsmv2.MaxObservationAgeFor of the worker type, or than the stale threshold when shorter.
 	// Used by ChildInfo to report infrastructure status to parents.
 	IsObservationStale() bool
 	// IsCircuitOpen returns true if the circuit breaker is open for this supervisor.

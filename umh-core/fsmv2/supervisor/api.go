@@ -737,12 +737,7 @@ func (s *Supervisor[TObserved, TDesired]) IsObservationStale() bool {
 // staleThresholdForParent never exceeds the stale threshold, so a parent sees a
 // child stale no later than the child pauses itself.
 func (s *Supervisor[TObserved, TDesired]) staleThresholdForParent() time.Duration {
-	interval, registered := fsmv2.ObservationIntervalFor(s.workerType)
-	if !registered {
-		return s.collectorHealth.staleThreshold
-	}
-
-	return min(fsmv2.MaxObservationAge(interval), s.collectorHealth.staleThreshold)
+	return min(fsmv2.MaxObservationAgeFor(s.workerType), s.collectorHealth.staleThreshold)
 }
 
 // updateUserSpec implements SupervisorInterface.

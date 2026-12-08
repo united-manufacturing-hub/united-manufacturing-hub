@@ -58,3 +58,15 @@ var _ = Describe("MaxObservationAge", func() {
 		}
 	})
 })
+
+var _ = Describe("MaxObservationAgeFor", func() {
+	It("uses a registered worker type's interval", func() {
+		fsmv2.RegisterObservationInterval("max-age-for-registered-worker", 5*time.Second)
+
+		Expect(fsmv2.MaxObservationAgeFor("max-age-for-registered-worker")).To(Equal(fsmv2.MaxObservationAge(5 * time.Second)))
+	})
+
+	It("uses the default interval for an unregistered worker type", func() {
+		Expect(fsmv2.MaxObservationAgeFor("max-age-for-unregistered-worker")).To(Equal(fsmv2.MaxObservationAge(fsmv2.DefaultObservationInterval)))
+	})
+})
