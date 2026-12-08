@@ -132,7 +132,11 @@ func criticalStatus() memoryWorkerStatus {
 }
 
 func freshObservation(status memoryWorkerStatus) *fsmv2.Observation[memoryWorkerStatus] {
-	return &fsmv2.Observation[memoryWorkerStatus]{CollectedAt: time.Now(), Status: status}
+	return observationAged(status, 0)
+}
+
+func observationAged(status memoryWorkerStatus, age time.Duration) *fsmv2.Observation[memoryWorkerStatus] {
+	return &fsmv2.Observation[memoryWorkerStatus]{CollectedAt: time.Now().Add(-age), Status: status}
 }
 
 func publishMemoryClient(stub *memoryStubStateReader) {
@@ -243,6 +247,27 @@ var _ = Describe("the memory seam's worker read", func() {
 		Expect(err).ToNot(HaveOccurred())
 		Expect(memory.Health.Category).To(Equal(models.Degraded))
 		Expect(memory.Health.Message).To(ContainSubstring("store offline"))
+	})
+
+	It("keeps memory health active for a reading one poll interval inside the maximum observation age", func() {
+		oneIntervalInsideTheLimit := fsmv2.MaxObservationAge(fsmv2memory.PollInterval) - fsmv2memory.PollInterval
+		publishMemoryClient(&memoryStubStateReader{observation: observationAged(healthyStatus(), oneIntervalInsideTheLimit)})
+
+		memory, err := newFlaggedService("true").CollectMemoryFromWorker(context.Background())
+
+		Expect(err).ToNot(HaveOccurred())
+		Expect(memory.Health.Category).To(Equal(models.Active))
+	})
+
+	It("reports a reading one poll interval past the maximum observation age as stale", func() {
+		oneIntervalPastTheLimit := fsmv2.MaxObservationAge(fsmv2memory.PollInterval) + fsmv2memory.PollInterval
+		publishMemoryClient(&memoryStubStateReader{observation: observationAged(healthyStatus(), oneIntervalPastTheLimit)})
+
+		memory, err := newFlaggedService("true").CollectMemoryFromWorker(context.Background())
+
+		Expect(err).ToNot(HaveOccurred())
+		Expect(memory.Health.Category).To(Equal(models.Degraded))
+		Expect(memory.Health.Message).To(ContainSubstring("older than " + fsmv2.MaxObservationAge(fsmv2memory.PollInterval).String()))
 	})
 
 	It("returns the context error on a cancelled tick", func() {
