@@ -1,3 +1,3 @@
 kind: fixes
-body: The Historian status now shows degraded when its database check has not reported for about 4 seconds instead of 10 seconds, the same limit the CPU and memory status use.
+body: When umh-core stopped checking the Historian's database connection, the Historian card on the Plugins tab kept showing the last result for 10 seconds. It now shows degraded with "historian monitor observation is stale (older than 4.4s)", as the CPU card does
 time: 2026-12-04T09:26:39.489894+01:00
