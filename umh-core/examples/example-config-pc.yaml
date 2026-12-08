@@ -21,7 +21,6 @@ internal:
     desiredState: stopped
   topicbrowser:
     desiredState: stopped
-  services: []
 
 templates:
     protocolConverter:
