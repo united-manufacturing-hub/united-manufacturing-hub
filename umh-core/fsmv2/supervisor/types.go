@@ -184,6 +184,7 @@ type CollectorHealthConfig struct {
 	// If an observation takes longer than this, it is cancelled and considered failed.
 	// Must be less than StaleThreshold to ensure observation failures don't trigger stale detection.
 	// Default: 2.2 seconds (see DefaultObservationTimeout in constants.go)
+	// fsmv2.MaxObservationAge assumes the default; a longer timeout makes a working monitor read stale after a slow check.
 	ObservationTimeout time.Duration
 
 	// StaleThreshold is how old observation data can be before FSM pauses.
