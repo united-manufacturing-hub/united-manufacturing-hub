@@ -49,11 +49,10 @@ import (
 // Type param ORDER is [TConfig, TStatus] (matches the brief's
 // WorkerManagerSpec[TConfig, TStatus]), NOT the old skeleton's [TStatus, TConfig].
 //
-// maxObservationAge is NOT a constructor parameter. Per the brief it is framework-owned:
-//   maxObservationAge = 3 × fsmv2.ObservationIntervalFor(ref.WorkerType); fallback 1s
-//   when the worker type is unregistered.
-// These specs use an UNREGISTERED worker type ("adapter-probe") so maxObservationAge is
-// the 1s fallback, which the Fresh/Stale CollectedAt offsets below straddle.
+// maxObservationAge is framework-owned: fsmv2.MaxObservationAge of the worker
+// type's registered interval, or the unregistered fallback. Most specs use the
+// unregistered type "adapter-probe"; the "registered observation interval"
+// Context covers a registered one.
 //
 // mapFresh / mapObserved take (cfg, status) ONLY — the verdict is NOT a mapper
 // input. The framework reads the degraded verdict off the stored status via the
