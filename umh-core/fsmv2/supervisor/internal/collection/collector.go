@@ -365,7 +365,10 @@ func (c *Collector[TObserved]) observationLoop() {
 
 	defer func() {
 		c.mu.Lock()
-		// a loop that outlived Restart must not mark the loop Restart started as stopped
+		// Restart may start loop B while loop A is still stuck in a check.
+		// When A eventually exits, it must not mark B as stopped:
+		// Stop would then skip cancelling B when the component is deleted.
+		// Only the current loop may update the collector's running state.
 		superseded := doneChan != c.goroutineDone
 		if !superseded {
 			c.state = collectorStateStopped
