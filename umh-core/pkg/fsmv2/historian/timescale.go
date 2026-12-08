@@ -60,6 +60,8 @@ const (
 	InstanceName = "timescale"
 
 	// PollInterval is the cadence at which the framework calls Poll.
+	// simple.Register also publishes it as this worker's observation interval.
+	// A reading counts as fresh for fsmv2.MaxObservationAge(PollInterval).
 	PollInterval = 1 * time.Second
 )
 
