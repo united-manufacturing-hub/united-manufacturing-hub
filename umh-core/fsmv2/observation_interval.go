@@ -36,18 +36,6 @@ const (
 	DefaultObservationTimeout = DefaultObservationInterval + MaxCgroupThrottlePeriod + observationTimeoutHeadroom
 )
 
-// The parts of MaxObservationAge.
-const (
-	// toleratedMissedObservations is how many observations in a row may go missing before a reading counts as stale.
-	toleratedMissedObservations = 1
-
-	// slowestObservation is the longest one collection runs before it is cancelled.
-	slowestObservation = DefaultObservationTimeout
-
-	// schedulingSlack covers a CPU-throttled container running the collector late.
-	schedulingSlack = MaxCgroupThrottlePeriod
-)
-
 // observationIntervals maps a worker type to its collection cadence. It is in
 // this core package (not register, which imports supervisor, nor supervisor,
 // which would not be visible to the fsmv1 adapter) so both the supervisor's
@@ -82,8 +70,8 @@ func ObservationIntervalFor(workerType string) (time.Duration, bool) {
 // MaxObservationAge returns the oldest an observation of a worker that observes
 // every interval may be and still count as fresh. It assumes the default timeout.
 func MaxObservationAge(interval time.Duration) time.Duration {
-	missedObservations := toleratedMissedObservations * interval
-	waitForNextObservation := interval
-
-	return missedObservations + waitForNextObservation + slowestObservation + schedulingSlack
+	return interval + // one missed observation
+		interval + // the wait for the next one
+		DefaultObservationTimeout + // which runs until it is cancelled
+		MaxCgroupThrottlePeriod // a throttled container runs it late
 }
