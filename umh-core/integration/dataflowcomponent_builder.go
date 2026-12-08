@@ -228,6 +228,7 @@ func (b *DataFlowComponentBuilder) StopDataFlowComponent(name string) *DataFlowC
 	return b
 }
 
+// RemoveDataFlowComponent removes a DataFlowComponent from the configuration.
 func (b *DataFlowComponentBuilder) RemoveDataFlowComponent(name string) *DataFlowComponentBuilder {
 	b.full.DataFlow = slices.DeleteFunc(b.full.DataFlow, func(component config.DataFlowComponentConfig) bool {
 		return component.Name == name
@@ -237,12 +238,14 @@ func (b *DataFlowComponentBuilder) RemoveDataFlowComponent(name string) *DataFlo
 	return b
 }
 
+// HasDataFlowComponent reports whether the configuration contains a DataFlowComponent with the given name.
 func (b *DataFlowComponentBuilder) HasDataFlowComponent(name string) bool {
 	return slices.ContainsFunc(b.full.DataFlow, func(component config.DataFlowComponentConfig) bool {
 		return component.Name == name
 	})
 }
 
+// CountDataFlowComponents returns the number of DataFlowComponents in the configuration, active or not.
 func (b *DataFlowComponentBuilder) CountDataFlowComponents() int {
 	return len(b.full.DataFlow)
 }
