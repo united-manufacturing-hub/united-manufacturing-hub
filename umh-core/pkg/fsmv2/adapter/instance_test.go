@@ -49,10 +49,10 @@ import (
 // Type param ORDER is [TConfig, TStatus] (matches the brief's
 // WorkerManagerSpec[TConfig, TStatus]), NOT the old skeleton's [TStatus, TConfig].
 //
-// staleAfter is NOT a constructor parameter. Per the brief it is framework-owned:
-//   staleAfter = 3 × fsmv2.ObservationIntervalFor(ref.WorkerType); fallback 1s
+// maxObservationAge is NOT a constructor parameter. Per the brief it is framework-owned:
+//   maxObservationAge = 3 × fsmv2.ObservationIntervalFor(ref.WorkerType); fallback 1s
 //   when the worker type is unregistered.
-// These specs use an UNREGISTERED worker type ("adapter-probe") so staleAfter is
+// These specs use an UNREGISTERED worker type ("adapter-probe") so maxObservationAge is
 // the 1s fallback, which the Fresh/Stale CollectedAt offsets below straddle.
 //
 // mapFresh / mapObserved take (cfg, status) ONLY — the verdict is NOT a mapper
@@ -153,7 +153,7 @@ func (*flipReader) LoadDesiredTyped(_ context.Context, _, _ string, _ any) error
 }
 
 var _ = Describe("AdaptedInstance", func() {
-	// Unregistered worker type → staleAfter falls back to 1s.
+	// Unregistered worker type → maxObservationAge falls back to 1s.
 	ref := dynamicchildren.Ref{WorkerType: "adapter-probe", Name: "probe-1"}
 
 	cfg := testConfig{Target: "192.0.2.1"}
@@ -254,9 +254,9 @@ var _ = Describe("AdaptedInstance", func() {
 		Expect(inst.GetCurrentFSMState()).To(Equal("starting"))
 	})
 
-	It("a Stale observation (older than staleAfter) returns the Degraded word", func() {
+	It("a Stale observation (older than maxObservationAge) returns the Degraded word", func() {
 		stale := &fsmv2.Observation[probeStatus]{
-			CollectedAt: time.Now().Add(-5 * time.Second), // > 1s fallback staleAfter
+			CollectedAt: time.Now().Add(-5 * time.Second), // > 1s fallback maxObservationAge
 			Status:      probeStatus{PortState: "open"},
 		}
 		stageClient(stale, nil)
