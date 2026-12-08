@@ -1,0 +1,3 @@
+kind: fixes
+body: Sparkplug B output (sparkplug_b) with qos 0 no longer stops sending when the connection to the MQTT broker drops while it publishes. Before, a publish could wait forever, and the output stopped sending any data
+time: 2026-12-06T08:26:48.262690883Z

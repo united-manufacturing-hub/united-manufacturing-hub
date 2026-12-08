@@ -1,0 +1,3 @@
+kind: fixes
+body: InfluxDB metrics exporter (metrics.influxdb) now applies its timeout field to writes as well as pings. Before, a write to an unresponsive InfluxDB server could hang without end
+time: 2026-12-06T08:09:37.474460268Z

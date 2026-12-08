@@ -1,0 +1,3 @@
+kind: fixes
+body: 'S7 input (s7comm): when an address is listed more than once, the error now names it as you wrote it, so you can see which entry to remove.'
+time: 2026-12-07T09:12:45.117623+01:00

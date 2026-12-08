@@ -1,0 +1,3 @@
+kind: improvements
+body: 'SFTP input (`sftp`): a path without wildcards is now used exactly as written in `paths`. Before, it was normalized, so `./in/a.csv` became `in/a.csv` and `/in//a.csv` became `/in/a.csv`. Such a path now appears as written in the `sftp_path` metadata, and with `watcher` enabled it is a new cache key, so a file already consumed is consumed once more. To keep the existing cache entries, write the path in its normalized form, e.g. `in/a.csv`. Paths that are already normalized and paths with wildcards do not change.'
+time: 2026-12-07T17:39:31.984456947Z

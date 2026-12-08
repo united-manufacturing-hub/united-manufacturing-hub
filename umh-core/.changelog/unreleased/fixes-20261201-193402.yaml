@@ -1,0 +1,3 @@
+kind: fixes
+body: 'EtherNet/IP input (ethernetip) waits one `pollRate` before it reconnects if it lost the connection before it delivered the values of a poll. Before, a PLC that closed the connection on every read got a new session many times per second, whatever the `pollRate`. If the input has delivered at least one poll on the connection, it reconnects without that wait, as before.'
+time: 2026-12-01T19:34:02.941597501Z
