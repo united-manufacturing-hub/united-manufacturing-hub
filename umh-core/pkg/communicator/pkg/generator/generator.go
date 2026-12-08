@@ -299,7 +299,7 @@ func (s *StatusCollectorType) GenerateStatusMessage(ctx context.Context, isBoots
 					"action-get-config-file",
 					"action-set-config-file",
 					"action-get-data-flow-component-metrics",
-					"log-logs-suppression", // Prevents logging of GetLogs action results to avoid log flooding when UI auto-refreshes logs (see HandleActionMessage GetLogs suppression for details)
+					"log-logs-suppression", // Prevents logging of GetLogs action results to avoid log flooding when UI auto-refreshes logs (HandleActionMessage logs no action reply)
 					"core-health",
 					"pause-dfc",
 					"action-get-metrics",

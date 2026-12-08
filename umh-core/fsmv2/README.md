@@ -461,13 +461,29 @@ The supervisor reconciles from this slice. Omitting a child despawns it; includi
 
 > **Note:** children are disabled by default. `Enabled` is a plain bool whose zero value is `false`, so a spec that never sets it produces a child that spawns but stays in Stopped — with no validation error. Set `Enabled` explicitly in every spec, or build specs via `config.NewChildSpec`, which requires it as a parameter.
 
-See `config/childspec.go` for `ChildSpec` fields (Enabled, ChildStartStates, UserSpec, Variables). For the despawn variant see `workers/example/exampleparent/children.go`. For the resident-disable variant see `workers/transport/snapshot/children.go`.
+`ChildSpec` in `config/childspec.go` has the fields `Name`, `WorkerType`, `UserSpec` (which holds the child's `Config` and `Variables`), `Enabled` and `Dependencies`. For the despawn variant see [`exampleparent/children.go`](../pkg/fsmv2/workers/example/exampleparent/children.go). No worker in this repository uses the resident-disable variant. The transport worker in the Management Console repository uses it, in `cryptolib/runtimes/umhcore/transport/snapshot/children.go`.
 
-**Accessing children's state from the parent**:
-- `ChildrenView.Children` - all children with state info
-- `ChildrenView.AllHealthy()` - pre-computed aggregate predicate (true when all children are PhaseRunningHealthy)
-- `ChildrenView.HealthyCount` / `ChildrenView.UnhealthyCount` - pre-computed aggregate counts (stopped children excluded from unhealthy)
-- `StateReader.LoadObservedTyped()` - query a child's observed state
+**Accessing children's state from the parent**: `snap.ChildrenView` holds one `config.ChildInfo` per child on every tick. Each entry has the child's `Name`, `StateName` and `StateReason`, and the flags `IsHealthy`, `IsOperational`, `IsStopped`, `IsStale` and `IsCircuitOpen`. A state reads it in `Next()`:
+
+```go
+func (s *RunningState) Next(snapAny any) fsmv2.NextResult[any, any] {
+    snap := fsmv2.ConvertWorkerSnapshot[MyParentConfig, MyParentStatus](snapAny)
+    // ... shutdown check, then render the children as in RenderChildren above
+
+    for _, child := range snap.ChildrenView.Children {
+        if !child.IsHealthy && !child.IsStopped {
+            reason := fmt.Sprintf("child %s is %s: %s", child.Name, child.StateName, child.StateReason)
+            return fsmv2.Transition(&DegradedState{}, fsmv2.SignalNone, nil, reason, children)
+        }
+    }
+
+    return fsmv2.Transition(s, fsmv2.SignalNone, nil, "all children healthy", children)
+}
+```
+
+`ChildrenView` also has aggregate fields, computed when the supervisor builds it: `HealthyCount` and `UnhealthyCount` (stopped children count as neither), and `AllHealthy`, `AllOperational` and `AllStopped`. The counts `snap.ChildrenHealthy` and `snap.ChildrenUnhealthy` are the legacy interface; new workers read `ChildrenView`.
+
+A child's full observed state is not in `ChildrenView`. To read it, call `LoadObservedTyped()` on the `deps.StateReader` that `GetStateReader()` returns. Do this in `CollectObservedState()`, because `Next()` does no I/O.
 
 ### FrameworkMetrics (auto-injected)
 

@@ -26,6 +26,7 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor/internal/collection"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor/internal/execution"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor/lockmanager"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor/metrics"
 )
 
 // CollectorHealth tracks the health and restart state of the observation collector.
@@ -136,6 +137,7 @@ type WorkerContext[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] s
 	collector     *collection.Collector[TObserved]
 	executor      *execution.ActionExecutor
 	actionHistory *deps.InMemoryActionHistoryRecorder // Supervisor-owned buffer for action results
+	workerMetrics *metrics.WorkerMetricsHandle
 
 	// Maps (8 bytes each - pointers internally)
 	stateTransitions map[string]int64         // state_name → total times entered

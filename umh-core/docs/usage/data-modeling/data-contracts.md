@@ -127,13 +127,13 @@ dataContracts:
 
 Time-series data holds one value per message, such as a temperature. Relational data holds one record with several fields per message, such as a production order. [Payload Formats](../unified-namespace/payload-formats.md) explains both formats.
 
-Data contracts are supported for time-series data. Data contracts for relational data are not fully supported yet, and the Management Console creates only time-series data models. Use the built-in `_raw` contract for relational data. It holds relational data but does not validate it.
+Data contracts are supported for time-series data. Relational data models are deprecated, and the Management Console creates only time-series data models. Use the built-in `_raw` contract for relational data. It holds relational data but does not validate it.
 
 A data contract belongs to one of three categories:
 
 | Category | Contracts | Validated | Payloads |
 |---|---|---|---|
-| User-defined, a product feature | A contract of a data model, such as `_pump_v1` | Yes | Time-series |
+| User-defined, a product feature | A contract of a data model, such as `_pump_v1` | Yes | Time-series. Existing relational data models, which are deprecated, also validate their records. |
 | Built-in, a supported path | `_raw` and `_historian` | No | Any, time-series or relational. The [Historian](../historian/README.md) stores only time-series data and drops the rest. |
 | Not declared, a provisional path | A contract that is not declared under `dataContracts:` in `config.yaml`, such as `_mes_order` | No | Any |
 
