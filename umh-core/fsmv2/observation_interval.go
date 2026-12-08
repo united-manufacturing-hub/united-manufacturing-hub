@@ -23,6 +23,7 @@ import (
 const (
 	// DefaultObservationInterval is the collection cadence of a worker type that
 	// registered none.
+	// Invariant I11: ObservationInterval < StaleThreshold so multiple attempts occur before data is marked stale.
 	DefaultObservationInterval = 1 * time.Second
 
 	// MaxCgroupThrottlePeriod is two default cfs_period_us, so two throttles in a row fit.
@@ -33,6 +34,7 @@ const (
 	observationTimeoutHeadroom = 1 * time.Second
 
 	// DefaultObservationTimeout is how long one collection may run before it is cancelled.
+	// Invariant I7: ObservationTimeout < StaleThreshold < CollectorTimeout.
 	DefaultObservationTimeout = DefaultObservationInterval + MaxCgroupThrottlePeriod + observationTimeoutHeadroom
 )
 

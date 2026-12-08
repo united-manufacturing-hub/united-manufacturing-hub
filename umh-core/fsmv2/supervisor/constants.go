@@ -16,8 +16,6 @@ package supervisor
 
 import (
 	"time"
-
-	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
 )
 
 const (
@@ -33,17 +31,6 @@ const (
 
 	// DefaultMaxRestartAttempts is the default maximum number of collector restart attempts before escalation to graceful shutdown.
 	DefaultMaxRestartAttempts = 3
-
-	// DefaultObservationInterval is the default interval between observation collection attempts.
-	// Invariant I11: ObservationInterval < StaleThreshold so multiple attempts occur before data is marked stale.
-	DefaultObservationInterval = fsmv2.DefaultObservationInterval
-
-	// MaxCgroupThrottlePeriod is the maximum CPU throttling period for Docker/Kubernetes cgroups.
-	MaxCgroupThrottlePeriod = fsmv2.MaxCgroupThrottlePeriod
-
-	// DefaultObservationTimeout is the default timeout for observation operations.
-	// Invariant I7: ObservationTimeout < StaleThreshold < CollectorTimeout.
-	DefaultObservationTimeout = fsmv2.DefaultObservationTimeout
 
 	// DefaultGracefulShutdownTimeout is the default time to wait for workers to complete graceful shutdown.
 	DefaultGracefulShutdownTimeout = 5 * time.Second
