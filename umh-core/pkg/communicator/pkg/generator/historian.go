@@ -16,6 +16,7 @@ package generator
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/fsmv2client"
@@ -24,6 +25,8 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
 	"go.uber.org/zap"
 )
+
+var historianMaxObservationAge = fsmv2.MaxObservationAge(fsmv2historian.PollInterval)
 
 // HistorianFromFSMv2 reads the historian monitor child's observed state from the
 // fsmv2 store and maps it to models.Historian. It returns nil (omitting the
@@ -35,7 +38,7 @@ func HistorianFromFSMv2(ctx context.Context, log *zap.SugaredLogger) *models.His
 		return nil
 	}
 
-	obs, freshness, err := fsmv2client.GetFresh[simple.Status[fsmv2historian.TimescaleStatus]](ctx, client, fsmv2historian.Ref, fsmv2.MaxObservationAge(fsmv2historian.PollInterval))
+	obs, freshness, err := fsmv2client.GetFresh[simple.Status[fsmv2historian.TimescaleStatus]](ctx, client, fsmv2historian.Ref, historianMaxObservationAge)
 	if err != nil {
 		log.Warnw("historian status: failed to read observed state", "error", err)
 
@@ -63,7 +66,7 @@ func HistorianFromFSMv2(ctx context.Context, log *zap.SugaredLogger) *models.His
 		observedState = "degraded"
 
 		if freshness == fsmv2client.Stale {
-			message = "historian monitor observation is stale"
+			message = fmt.Sprintf("historian monitor observation is stale (older than %s)", historianMaxObservationAge)
 		}
 	}
 
