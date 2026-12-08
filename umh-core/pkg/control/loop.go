@@ -12,8 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package control
-
 // Package control implements the central control system for UMH.
 //
 // This package is responsible for:
@@ -33,6 +31,7 @@ package control
 // - ConfigManager: Provides the desired system state from configuration
 // - StarvationChecker: Monitors system health and detects control loop problems
 // - SnapshotManager: Maintains thread-safe snapshots of the system state
+package control
 
 import (
 	"context"
@@ -98,7 +97,7 @@ type ControlLoop struct {
 // - Starvation checker for detecting loop health issues
 // - Snapshot manager for sharing system state with external components
 //
-// The control loop runs at a fixed interval (defaultTickerTime) and orchestrates
+// The control loop runs at a fixed interval (constants.DefaultTickerTime) and orchestrates
 // all components according to the configuration.
 func NewControlLoop(configManager config.ConfigManager) *ControlLoop {
 	// Get a component-specific logger
