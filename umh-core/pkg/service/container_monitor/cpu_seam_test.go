@@ -642,10 +642,10 @@ var _ = Describe("the CPU seam", func() {
 	})
 
 	Context("[freshness]", func() {
-		It("should keep CPU health active for a reading as old as one missed poll plus one check that runs to the observation timeout", func() {
-			worstGapOfAWorkingWorker := 2*fsmv2cpu.PollInterval + fsmv2.DefaultObservationTimeout
+		It("should keep CPU health active for a reading one poll interval inside the maximum observation age", func() {
+			oneIntervalInsideTheLimit := fsmv2.MaxObservationAge(fsmv2cpu.PollInterval) - fsmv2cpu.PollInterval
 			publishWorkerClient(&fsmv2.Observation[simple.Status[fsmv2cpu.CPUStatus]]{
-				CollectedAt: time.Now().Add(-worstGapOfAWorkingWorker),
+				CollectedAt: time.Now().Add(-oneIntervalInsideTheLimit),
 				Status: simple.Status[fsmv2cpu.CPUStatus]{
 					Result: fsmv2cpu.CPUStatus{
 						Verdict: cpuhealth.Verdict{State: cpuhealth.StateHealthy},

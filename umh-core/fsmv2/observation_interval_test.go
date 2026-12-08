@@ -49,3 +49,13 @@ var _ = Describe("Observation interval registry", func() {
 		Expect(ok).To(BeFalse())
 	})
 })
+
+var _ = Describe("MaxObservationAge", func() {
+	It("keeps a reading fresh through one missed observation and one check that runs to the observation timeout", func() {
+		for _, interval := range []time.Duration{100 * time.Millisecond, time.Second, 5 * time.Second} {
+			worstGapOfAWorkingWorker := 2*interval + fsmv2.DefaultObservationTimeout
+			Expect(fsmv2.MaxObservationAge(interval)).To(BeNumerically(">=", worstGapOfAWorkingWorker),
+				"interval %s", interval)
+		}
+	})
+})

@@ -265,10 +265,10 @@ var _ = Describe("AdaptedInstance", func() {
 		Expect(inst.GetCurrentFSMState()).To(Equal("degraded"))
 	})
 
-	It("an unregistered worker type's observation stays fresh through one missed poll and one check that runs to the timeout", func() {
-		worstGapOfAWorkingWorker := 2*fsmv2.DefaultObservationInterval + fsmv2.DefaultObservationTimeout
+	It("an unregistered worker type's observation one interval inside the maximum observation age stays fresh", func() {
+		oneIntervalInsideTheLimit := fsmv2.MaxObservationAge(fsmv2.DefaultObservationInterval) - fsmv2.DefaultObservationInterval
 		stageClient(&fsmv2.Observation[probeStatus]{
-			CollectedAt: time.Now().Add(-worstGapOfAWorkingWorker),
+			CollectedAt: time.Now().Add(-oneIntervalInsideTheLimit),
 			Status:      probeStatus{PortState: "open"},
 		}, nil)
 
