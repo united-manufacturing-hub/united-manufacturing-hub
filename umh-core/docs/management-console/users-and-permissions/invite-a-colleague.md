@@ -8,7 +8,7 @@ This page shows how an Account Owner invites a colleague to the Management Conso
 
 1. Open User Management and select **Invite user**. Fill out the form and click **Add user**.
 2. The dialog shows the one-time passphrase. It is displayed only **once**, so copy it before you close the dialog.
-3. Share the one-time passphrase with your colleague. For additional security, use a channel other than email, such as your company chat or a text message. Your colleague receives the invitation email automatically and follows the [steps below](#for-the-invited-colleague-signing-up).
+3. Share the one-time passphrase with your colleague. Your colleague receives the invitation email automatically and follows the [steps below](#for-the-invited-colleague-signing-up).
 
 ## For the invited colleague: signing up
 
