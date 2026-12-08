@@ -17,7 +17,7 @@ Create your account through the invitation link in the email. Signing up directl
 ![Invited colleague: sign up in six steps](../images/invite-colleague-invitee-steps.png)
 
 1. Open the email titled "You've been invited to join \<your company>'s UMH Management Console account" and select **Accept Invitation**.
-2. On the account creation page, set your **Password**.
+2. On the account creation page, set your **Password**. If your company signs in with single sign-on, sign in with your company account instead.
 3. Enter the one-time passphrase from your Account Owner in **One-Time Passphrase**, and create your own passphrase in **Create Passphrase** and **Confirm Passphrase**. Your own passphrase replaces the one-time passphrase.
    * **Passphrase or password?** The passphrase unlocks your data, and the password signs you in. They are two separate secrets. See [Passwords and Passphrases](../authentication/passwords-and-passphrases.md).
 4. If the Management Console asks you to choose an account, select your company. This choice can appear at every sign-in.
