@@ -1,3 +1,3 @@
 kind: fixes
-body: CPU, memory, connection and flow monitoring no longer briefly report degraded after a single slow check. A reading now counts as outdated after about 4 seconds instead of 3.
+body: The CPU card no longer briefly shows "CPU worker observation is stale" instead of the CPU figures after a single slow check. CPU readings and bridge connection probe results now count as outdated after 4.4 seconds instead of 3
 time: 2026-12-04T11:14:49.672314+01:00
