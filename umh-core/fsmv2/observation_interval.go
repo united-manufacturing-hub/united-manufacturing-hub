@@ -53,8 +53,9 @@ func ObservationIntervalFor(workerType string) (time.Duration, bool) {
 
 // MaxObservationAge returns the oldest an observation of a worker that observes
 // every interval may be and still count as fresh: three intervals, so one missed
-// observation leaves it fresh. A check that runs close to the observation timeout
-// can still leave it stale for a moment.
+// observation leaves it fresh. When the interval is less than half of the
+// observation timeout, a slow check can leave the last reading stale until it
+// returns (ENG-8577).
 func MaxObservationAge(interval time.Duration) time.Duration {
 	return 3 * interval
 }
