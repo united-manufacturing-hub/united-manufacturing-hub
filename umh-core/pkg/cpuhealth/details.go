@@ -23,8 +23,8 @@ import (
 
 // Details carries the per-tick values and flags ComposeMessage and
 // BlockReason read to render a sentence a ranked cause list alone cannot
-// carry. buildDetails is its sole producer; buildVerdict returns only the
-// Verdict. Flat, like Sample, because one signal already spans more than one
+// carry. buildDetails is its sole producer; resourcehealth.BuildVerdict
+// returns only the Verdict. Flat, like Sample, because one signal already spans more than one
 // of the groups below — throttle is ThrottleRatio and ThrottleSignalReady — so
 // splitting by signal or by group would splinter the other.
 type Details struct {

@@ -31,6 +31,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/diagnosis"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 var _ = Describe("the fallback metric set", func() {
@@ -103,11 +104,11 @@ var _ = Describe("the fallback metric set", func() {
 			}
 			verdict, _ := Decide(engine2, smp, env2)
 			if i == 129 {
-				Expect(verdict.State).To(Equal(StateDegraded), "the fallback must judge, not merely answer")
+				Expect(verdict.State).To(Equal(resourcehealth.StateDegraded), "the fallback must judge, not merely answer")
 				Expect(verdict.Causes).To(HaveLen(1))
 				Expect(verdict.Causes[0].Kind).To(Equal(CauseKindHostCpuFull))
 				Expect(verdict.Causes[0].Value).To(BeNumerically("~", 0.75, 1e-9))
-				Expect(verdict.Causes[0].Unit).To(Equal(Unit("fraction")))
+				Expect(verdict.Causes[0].Unit).To(Equal(resourcehealth.Unit("fraction")))
 			}
 		}
 	})
@@ -135,7 +136,7 @@ var _ = Describe("the fallback metric set", func() {
 				HostBusy:     diagnosis.Known(0.5),
 			}
 			verdict, details := Decide(engine, smp, env)
-			Expect(verdict.State).To(Equal(StateHealthy))
+			Expect(verdict.State).To(Equal(resourcehealth.StateHealthy))
 			if i == 4 {
 				Expect(details.LimitedVisibility).To(BeTrue(), "no quota and no PSI is limited visibility")
 			}
@@ -203,8 +204,8 @@ var _ = Describe("the gate on the usage estimate", func() {
 	// The environment comes from DeriveEnvironment rather than a literal, so
 	// these specs run the chain that decides the gate rather than restating its
 	// answer.
-	driveGate := func(engine *diagnosis.Engine[Sample], quota diagnosis.Reading, psi bool) (diagnosis.Environment, Verdict, Details) {
-		var verdict Verdict
+	driveGate := func(engine *diagnosis.Engine[Sample], quota diagnosis.Reading, psi bool) (diagnosis.Environment, resourcehealth.Verdict, Details) {
+		var verdict resourcehealth.Verdict
 		var details Details
 		base := time.Now()
 		env := DeriveEnvironment(gatedSample(base, quota, psi))
@@ -221,14 +222,14 @@ var _ = Describe("the gate on the usage estimate", func() {
 	// nothing to read, nothing fired, and the estimate itself still reduced to
 	// a value past its fire mark — so the quiet tick is the gate withholding a
 	// number, not a box that measured fine.
-	estimateWithheld := func(engine *diagnosis.Engine[Sample], sat diagnosis.Signal[Sample], env diagnosis.Environment, verdict Verdict, details Details) {
+	estimateWithheld := func(engine *diagnosis.Engine[Sample], sat diagnosis.Signal[Sample], env diagnosis.Environment, verdict resourcehealth.Verdict, details Details) {
 		Expect(instrumentNames(sat.CapableInstruments(env))).To(Equal([]string{instrumentHostHeadroom}),
 			"the gate takes the estimate out of the capable set and leaves the /proc/stat arm alone")
 		_, _, _, avail := engine.Select(sat, env)
 		Expect(avail).To(Equal(diagnosis.AllAbsent),
 			"the one capable arm read nothing, which the engine reports as an empty window rather than as a measurement inside its marks")
 		Expect(kindsOf(verdict.Causes)).NotTo(ContainElement(CauseKindHostCpuFull))
-		Expect(verdict.State).To(Equal(StateHealthy))
+		Expect(verdict.State).To(Equal(resourcehealth.StateHealthy))
 
 		fraction, state := engine.Reduction(signalHostCpuFull, instrumentUsageFraction).Get()
 		Expect(state).To(Equal(diagnosis.StateValue))
@@ -274,7 +275,7 @@ var _ = Describe("the gate on the usage estimate", func() {
 			"both arms are capable here, and only the second has anything to read")
 		_, _, _, avail := engine.Select(sat, env)
 		Expect(avail).To(Equal(diagnosis.Ready))
-		Expect(verdict.State).To(Equal(StateDegraded))
+		Expect(verdict.State).To(Equal(resourcehealth.StateDegraded))
 		Expect(verdict.Causes).To(HaveLen(1))
 		Expect(verdict.Causes[0].Kind).To(Equal(CauseKindHostCpuFull))
 		Expect(verdict.Causes[0].Instrument).To(Equal(instrumentUsageFraction))

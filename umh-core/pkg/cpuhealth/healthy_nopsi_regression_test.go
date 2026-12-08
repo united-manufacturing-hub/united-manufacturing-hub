@@ -30,6 +30,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/diagnosis"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 var _ = Describe("byte-identical output on a healthy no-PSI box", func() {
@@ -43,7 +44,7 @@ var _ = Describe("byte-identical output on a healthy no-PSI box", func() {
 		Expect(err).NotTo(HaveOccurred())
 
 		base := time.Now()
-		var verdict Verdict
+		var verdict resourcehealth.Verdict
 		var details Details
 		for i := 0; i < 3; i++ {
 			s := Sample{
@@ -68,7 +69,7 @@ var _ = Describe("byte-identical output on a healthy no-PSI box", func() {
 		msg := ComposeMessage(verdict, details)
 
 		// The full invariant, asserted together on the genuinely no-PSI chain.
-		Expect(verdict.State).To(Equal(StateHealthy), "a benign limited-visibility box stays healthy")
+		Expect(verdict.State).To(Equal(resourcehealth.StateHealthy), "a benign limited-visibility box stays healthy")
 		Expect(verdict.Causes).To(BeEmpty(), "no cause may fire on a healthy box")
 		Expect(details.PressureApplies).To(BeFalse(), "a no-PSI host must not claim PSI applies")
 		Expect(details.LimitedVisibility).To(BeTrue(), "no limit AND no PSI must set LimitedVisibility")
@@ -98,7 +99,7 @@ var _ = Describe("the capability gate withholds pressure even when a reading is 
 		Expect(err).NotTo(HaveOccurred())
 
 		base := time.Now()
-		var verdict Verdict
+		var verdict resourcehealth.Verdict
 		for i := 0; i < 3; i++ {
 			s := Sample{
 				Timestamp:  base.Add(time.Duration(i) * time.Second),

@@ -37,6 +37,7 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/memoryhealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/metrics"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/connection"
 	dfc "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/dataflowcomponent"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/filesystem"
@@ -1274,7 +1275,7 @@ func cpuRefusal(cpu *models.CPU) (string, bool) {
 		return "", false
 	}
 
-	if cpu.CPUHealth.Verdict.State != cpuhealth.StateDegraded {
+	if cpu.CPUHealth.Verdict.State != resourcehealth.StateDegraded {
 		return "", false
 	}
 

@@ -29,6 +29,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/diagnosis"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/filesystem"
 )
 
@@ -59,13 +60,13 @@ var _ = Describe("attribution consults its evidence", func() {
 			}
 			verdict, _ := Decide(engine, smp, env)
 			if i == 100 {
-				Expect(verdict.State).To(Equal(StateDegraded))
+				Expect(verdict.State).To(Equal(resourcehealth.StateDegraded))
 				Expect(kindsOf(verdict.Causes)).To(ConsistOf(CauseKindHostCpuFull, CauseKindContainerLimitFull),
 					"the machine-full and own-budget signals are two causes, not one")
 				machine := causeOfKind(verdict.Causes, CauseKindHostCpuFull)
 				Expect(machine.Instrument).To(Equal(instrumentHostHeadroom), "the machine-full arm must fire")
 				Expect(machine.Value).To(BeNumerically("~", -0.8, 1e-9), "the machine's own headroom, 4 - 3.8 - 1.0")
-				Expect(machine.Unit).To(Equal(Unit("cores")))
+				Expect(machine.Unit).To(Equal(resourcehealth.Unit("cores")))
 			}
 		}
 	})
@@ -103,7 +104,7 @@ var _ = Describe("attribution consults its evidence", func() {
 				Expect(hbm).To(BeNumerically("~", 3.8, 1e-9))
 				Expect(oum).To(BeNumerically("~", 1.95, 1e-9))
 				Expect(oum/hbm).To(BeNumerically(">", 0.51), "1.95 / 3.80 = 0.5132, past container-share's fire mark")
-				Expect(verdict.Attribution).To(Equal(AttributionContainer), "a machine full on our own load is the container's, not the host's")
+				Expect(verdict.Attribution).To(Equal(resourcehealth.AttributionContainer), "a machine full on our own load is the container's, not the host's")
 			}
 		}
 
@@ -138,7 +139,7 @@ var _ = Describe("attribution consults its evidence", func() {
 				Expect(hbm).To(BeNumerically("~", 3.2, 1e-9))
 				Expect(oum).To(BeNumerically("~", 1.6, 1e-9))
 				Expect(oum/hbm).To(BeNumerically("~", 0.5, 1e-9), "1.6 / 3.2 is 0.5000 exactly")
-				Expect(verdict.Attribution).To(Equal(AttributionUnknown), "a share inside the band fires neither refinement, so nothing narrows the blame")
+				Expect(verdict.Attribution).To(Equal(resourcehealth.AttributionUnknown), "a share inside the band fires neither refinement, so nothing narrows the blame")
 			}
 		}
 	})
@@ -172,7 +173,7 @@ var _ = Describe("attribution consults its evidence", func() {
 				Expect(hbm).To(BeNumerically(">", 2*oum), "the split itself says host")
 				Expect(verdict.Causes).To(HaveLen(1))
 				Expect(verdict.Causes[0].Kind).To(Equal(CauseKindThrottling))
-				Expect(verdict.Attribution).To(Equal(AttributionContainer), "an internal cause is the container's whatever the split says")
+				Expect(verdict.Attribution).To(Equal(resourcehealth.AttributionContainer), "an internal cause is the container's whatever the split says")
 			}
 		}
 	})
@@ -208,8 +209,8 @@ var _ = Describe("attribution consults its evidence", func() {
 				Expect(verdict.Causes).To(HaveLen(1))
 				Expect(verdict.Causes[0].Kind).To(Equal(CauseKindHostCpuFull))
 				Expect(verdict.Causes[0].Instrument).To(Equal(instrumentUsageFraction))
-				Expect(verdict.Causes[0].Unit).To(Equal(Unit("fraction")))
-				Expect(verdict.Attribution).To(Equal(AttributionUnknown), "a split that cannot run attributes unknown")
+				Expect(verdict.Causes[0].Unit).To(Equal(resourcehealth.Unit("fraction")))
+				Expect(verdict.Attribution).To(Equal(resourcehealth.AttributionUnknown), "a split that cannot run attributes unknown")
 			}
 		}
 	})
@@ -261,8 +262,8 @@ func newShareRun(cores float64, scope Scope) *shareRun {
 // returns the last tick's verdict with the refinements fired on that tick. Sixty
 // ticks flush a 60-second window, so a phase longer than that ends on the new
 // share and not on a mean still carrying the old one.
-func (r *shareRun) advance(n int, hostBusy, usage float64) (Verdict, []string, bool) {
-	var verdict Verdict
+func (r *shareRun) advance(n int, hostBusy, usage float64) (resourcehealth.Verdict, []string, bool) {
+	var verdict resourcehealth.Verdict
 	var last tickShares
 
 	for i := 0; i < n; i++ {
@@ -317,14 +318,14 @@ var _ = Describe("the share that narrows a full machine to a side", func() {
 		Expect(verdict.Causes).To(HaveLen(1), "usage-fraction 3.0 / 4 = 0.75 fires host-cpu-full")
 		Expect(verdict.Causes[0].Kind).To(Equal(CauseKindHostCpuFull))
 		Expect(refinements).To(BeEmpty(), "the share is not a number on a pinned container")
-		Expect(verdict.Attribution).To(Equal(AttributionUnknown), "with nothing narrowing it, the host-cpu-full signal's own blame answers")
+		Expect(verdict.Attribution).To(Equal(resourcehealth.AttributionUnknown), "with nothing narrowing it, the host-cpu-full signal's own blame answers")
 
 		// The control: the same two numbers on a host-scoped sample, where the
 		// share means what it says.
 		whole := newShareRun(4, ScopeHost)
 		verdict, refinements, _ = whole.advance(6, 10.0, 3.0)
 		Expect(refinements).To(Equal([]string{refinementHostShare}))
-		Expect(verdict.Attribution).To(Equal(AttributionHost))
+		Expect(verdict.Attribution).To(Equal(resourcehealth.AttributionHost))
 	})
 
 	It("should tell a signal that never fired from one that fired with nothing narrowing it", func() {
@@ -357,19 +358,19 @@ var _ = Describe("the share that narrows a full machine to a side", func() {
 
 		verdict, refinements, _ := run.advance(90, 3.5, 1.40) // share 0.40
 		Expect(refinements).To(Equal([]string{refinementHostShare}), "0.40 is past host-share's 0.49 fire mark")
-		Expect(verdict.Attribution).To(Equal(AttributionHost))
+		Expect(verdict.Attribution).To(Equal(resourcehealth.AttributionHost))
 
 		verdict, refinements, _ = run.advance(90, 3.5, 1.75) // share 0.50
 		Expect(refinements).To(Equal([]string{refinementHostShare}), "0.50 is short of host-share's 0.505 clear mark, so it holds")
-		Expect(verdict.Attribution).To(Equal(AttributionHost))
+		Expect(verdict.Attribution).To(Equal(resourcehealth.AttributionHost))
 
 		verdict, refinements, _ = run.advance(90, 3.5, 2.10) // share 0.60
 		Expect(refinements).To(Equal([]string{refinementContainerShare}), "0.60 clears host-share and fires container-share")
-		Expect(verdict.Attribution).To(Equal(AttributionContainer))
+		Expect(verdict.Attribution).To(Equal(resourcehealth.AttributionContainer))
 
 		verdict, refinements, _ = run.advance(90, 3.5, 1.75) // share 0.50 again
 		Expect(refinements).To(Equal([]string{refinementContainerShare}), "the same 0.50 now holds the container, which is the whole point of the band")
-		Expect(verdict.Attribution).To(Equal(AttributionContainer))
+		Expect(verdict.Attribution).To(Equal(resourcehealth.AttributionContainer))
 	})
 
 	It("should never fire both shares on one tick, over a run that crosses the band in both directions", func() {

@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/diagnosis"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 // This pair is a ratio on a 0..1 scale with capacity 1.0, marking the pressure
@@ -42,7 +43,7 @@ func pressureSignal() diagnosis.Signal[Sample] {
 		// Stalled time names no side: our tasks can wait because the machine is
 		// busy, or because we asked for more CPU than we may use, and the
 		// pressure number alone does not separate those.
-		Attribution:     blameUnknown,
+		Attribution:     resourcehealth.BlameUnknown,
 		Tier:            tierStarvation,
 		DemoteSpan:      60 * time.Second,
 		ReleaseOnAbsent: true,

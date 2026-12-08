@@ -32,6 +32,7 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/simple"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/constants"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/cpuhealth"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/filesystem"
 )
 
@@ -90,7 +91,7 @@ type CPUStatus struct {
 	// Verdict is everything Decide produced this tick: the state, the
 	// attribution of the dominant cause, and the ranked causes. It is empty
 	// when the tick could not measure.
-	Verdict cpuhealth.Verdict `json:"verdict"`
+	Verdict resourcehealth.Verdict `json:"verdict"`
 
 	// Message is what cpuhealth.ComposeMessage rendered: a headline, then a
 	// Technical Details table with one headroom line per ceiling the instance is
@@ -268,14 +269,14 @@ func limitsFromSample(sample cpuhealth.Sample) (cores, quota float64) {
 // simple calls it after every good poll, and never after a failed one.
 //
 // The worker is degraded until the CPU usage is measured. The verdict stays as
-// Decide returned it, because buildVerdict degrades only on a fired signal,
-// and an unmeasured usage is not one. The Management Console rejects a
+// Decide returned it, because resourcehealth.BuildVerdict degrades only on a
+// fired signal, and an unmeasured usage is not one. The Management Console rejects a
 // degraded verdict that names no cause (ManagementConsole
 // frontend/src/lib/utils/cpu/cpuHealthAdapter.ts, rejection
 // "degraded-without-causes"). judgeWorkerCPU in the container monitor sends no
 // verdict while the worker is degraded and the verdict is not.
 func healthFromStatus(_ CPUConfig, status CPUStatus) simple.Health {
-	if status.Verdict.State == cpuhealth.StateDegraded || !cpuhealth.UsageMeasured(status.Details) {
+	if status.Verdict.State == resourcehealth.StateDegraded || !cpuhealth.UsageMeasured(status.Details) {
 		return simple.Degraded(status.Message)
 	}
 
