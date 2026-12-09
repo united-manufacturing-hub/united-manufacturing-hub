@@ -94,9 +94,7 @@ func addCheckResult(timescale *models.Timescale, result fsmv2historian.Timescale
 	timescale.Reachable = &result.Reachable
 	timescale.Auth = &result.Auth
 
-	// Poll measures the latency only when the query succeeds; LatencyMs is 0 otherwise.
-	latencyMeasured := result.Auth == models.TimescaleAuthValid
-	if latencyMeasured {
+	if result.LatencyMeasured() {
 		timescale.Latency = &result.LatencyMs
 	}
 }

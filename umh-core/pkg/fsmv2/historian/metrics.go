@@ -50,11 +50,9 @@ func recordStatus(recorder *deps.MetricsRecorder, status TimescaleStatus) {
 	recorder.SetGaugeFlag(gaugeHistorianAuthInvalid, status.Auth == models.TimescaleAuthInvalid)
 	recorder.SetGaugeFlag(gaugeHistorianAuthUnknown, status.Auth == models.TimescaleAuthUnknown)
 
-	// Poll measures the latency only when the check succeeds; LatencyMs is 0 otherwise.
-	latencyMeasured := status.Auth == models.TimescaleAuthValid
-	recorder.SetGaugeFlag(gaugeHistorianQueryLatencyReady, latencyMeasured)
+	recorder.SetGaugeFlag(gaugeHistorianQueryLatencyReady, status.LatencyMeasured())
 
-	if latencyMeasured {
+	if status.LatencyMeasured() {
 		recorder.SetGauge(gaugeHistorianQueryLatencySeconds, status.LatencyMs/1000)
 	}
 
