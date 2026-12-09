@@ -89,8 +89,7 @@ func HistorianFromFSMv2(ctx context.Context, log *zap.SugaredLogger) *models.His
 	return &models.Historian{Timescale: timescale}
 }
 
-// addCheckResult copies the last connection check's result. A stale reading
-// leaves it absent, so the console never shows a check nobody ran.
+// addCheckResult copies the result of a connection check that is still fresh.
 func addCheckResult(timescale *models.Timescale, result fsmv2historian.TimescaleStatus) {
 	timescale.Reachable = &result.Reachable
 	timescale.Auth = &result.Auth

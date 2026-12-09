@@ -65,8 +65,7 @@ const (
 type Timescale struct {
 	Health *Health `json:"health"`
 	Host   string  `json:"host"`
-	// Auth, Latency and Reachable are the last check's result. They are absent
-	// when the reading is stale, because then nobody checked the database.
+	// Auth, Latency and Reachable are absent when the reading is stale.
 	Auth      *TimescaleAuthState `json:"auth,omitempty"`
 	Latency   *float64            `json:"latency,omitempty"`
 	Port      uint16              `json:"port"`
