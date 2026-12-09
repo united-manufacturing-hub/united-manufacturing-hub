@@ -49,11 +49,10 @@ services:
     ports:
       - 3000:3000
     environment:
-      # TODO: Set your desired username and password here
-      # You'll need these credentials to
-      # access your local Grafana instance
+      # Replace CHANGE_ME before you start the stack. Grafana is reachable
+      # on port 3000 from anywhere this host is reachable.
       - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_SECURITY_ADMIN_PASSWORD=CHANGE_ME
     volumes:
       - grafana-data:/var/lib/grafana
     healthcheck:
@@ -70,7 +69,7 @@ services:
       # TODO: Set your postgresDB
       # Password and Username here
       - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_PASSWORD=CHANGE_ME
     volumes:
       - timescaledb-data:/var/lib/postgresql/data
     healthcheck:
@@ -91,7 +90,7 @@ services:
       - DB_USER=postgres
       # This has to be the same value as
       # timescaledb.environment.POSTGRES_PASSWORD
-      - DB_PASSWORD=postgres
+      - DB_PASSWORD=CHANGE_ME
       - DB_HOST=timescaledb
       - AUTH_TYPE=scram-sha-256
     ports:

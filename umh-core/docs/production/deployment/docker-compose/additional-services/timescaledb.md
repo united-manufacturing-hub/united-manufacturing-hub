@@ -42,9 +42,10 @@ services:
     restart: unless-stopped
     environment:
       - POSTGRES_DB=umh
-      # TODO: Set your postgresDB Password and Username here
+      # Replace CHANGE_ME before you start the stack, and use the same value
+      # in the Historian plugin form.
       - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_PASSWORD=CHANGE_ME
     volumes:
       - timescaledb-data:/var/lib/postgresql/data
     healthcheck:
@@ -65,7 +66,7 @@ services:
       - DB_USER=postgres
       # This has to be the same value as
       # timescaledb.environment.POSTGRES_PASSWORD
-      - DB_PASSWORD=postgres
+      - DB_PASSWORD=CHANGE_ME
       - DB_HOST=timescaledb
       - AUTH_TYPE=scram-sha-256
     ports:
@@ -106,9 +107,10 @@ Add the following to the `docker-compose.yaml` you already have. Your existing `
     restart: unless-stopped
     environment:
       - POSTGRES_DB=umh
-      # TODO: Set your postgresDB Password and Username here
+      # Replace CHANGE_ME before you start the stack, and use the same value
+      # in the Historian plugin form.
       - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_PASSWORD=CHANGE_ME
     volumes:
       - timescaledb-data:/var/lib/postgresql/data
     healthcheck:
@@ -129,7 +131,7 @@ Add the following to the `docker-compose.yaml` you already have. Your existing `
       - DB_USER=postgres
       # This has to be the same value as
       # timescaledb.environment.POSTGRES_PASSWORD
-      - DB_PASSWORD=postgres
+      - DB_PASSWORD=CHANGE_ME
       - DB_HOST=timescaledb
       - AUTH_TYPE=scram-sha-256
     ports:

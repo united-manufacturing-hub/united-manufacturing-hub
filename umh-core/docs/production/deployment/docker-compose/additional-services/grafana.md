@@ -41,11 +41,10 @@ services:
     ports:
       - 3000:3000
     environment:
-      # TODO: Set your desired username and password here
-      # You'll need these credentials to
-      # access your local Grafana instance
-      - GF_SECURITY_ADMIN_USER=admin     
-      - GF_SECURITY_ADMIN_PASSWORD=admin
+      # Replace CHANGE_ME before you start the stack. Grafana is reachable
+      # on port 3000 from anywhere this host is reachable.
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=CHANGE_ME
     volumes:
       - grafana-data:/var/lib/grafana
     healthcheck:
@@ -74,11 +73,10 @@ Add the following to the `docker-compose.yaml` you already have. Your existing `
     ports:
       - 3000:3000
     environment:
-      # TODO: Set your desired username and password here
-      # You'll need these credentials to
-      # access your local Grafana instance
-      - GF_SECURITY_ADMIN_USER=admin     
-      - GF_SECURITY_ADMIN_PASSWORD=admin
+      # Replace CHANGE_ME before you start the stack. Grafana is reachable
+      # on port 3000 from anywhere this host is reachable.
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=CHANGE_ME
     volumes:
       - grafana-data:/var/lib/grafana
     healthcheck:

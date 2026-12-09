@@ -38,7 +38,7 @@ historian:
     port: 5432
     database: umh
     username: postgres
-    password: postgres
+    password: CHANGE_ME
     sslmode: disable
 ```
 
