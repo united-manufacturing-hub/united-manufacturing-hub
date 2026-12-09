@@ -1,3 +1,0 @@
-kind: fixes
-body: AWS DynamoDB output (aws_dynamodb) now writes the rest of a batch when some of its messages cannot be turned into an item, for example because a string_columns interpolation or a json_map_columns path fails. Before, one such message stopped the whole batch from being written
-time: 2026-12-06T08:09:34.153391644Z

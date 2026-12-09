@@ -1,3 +1,0 @@
-kind: fixes
-body: 'S7 input (s7comm) no longer leaves its previous PLC connection open when it reconnects after a lost connection, or when the addresses do not fit the PDU size the PLC negotiated. On a PLC that allows only one connection, the leftover connection could block the reconnect until the connection timeout ran out, or for as long as the bridge ran with timeout: 0.'
-time: 2026-12-07T08:58:47.638176+01:00

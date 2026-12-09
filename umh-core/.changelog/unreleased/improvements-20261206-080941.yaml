@@ -1,3 +1,0 @@
-kind: improvements
-body: Redpanda output (redpanda) now writes up to max_in_flight batches at the same time. Before, it wrote one batch at a time, whatever max_in_flight was set to
-time: 2026-12-06T08:09:41.90184246Z

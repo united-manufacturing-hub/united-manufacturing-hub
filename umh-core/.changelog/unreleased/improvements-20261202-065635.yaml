@@ -1,3 +1,0 @@
-kind: improvements
-body: 'EtherNet/IP input (ethernetip) reads and logs the device information (vendor, device type, product code, serial and name) once, on its first successful connection, not on every reconnect. If the PLC drops the connection while the input reads the device information, that connection attempt fails, and the next attempt connects without reading it. A failed connection attempt logs one error line instead of two.'
-time: 2026-12-02T06:56:35.101173369Z
