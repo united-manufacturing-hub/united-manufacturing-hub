@@ -73,12 +73,13 @@ const (
 
 // Timescale holds the health verdict and last dialed target for the timescale endpoint.
 type Timescale struct {
-	Health    Health             `json:"health"`
-	Host      string             `json:"host"`
-	Auth      TimescaleAuthState `json:"auth"`
-	Latency   float64            `json:"latency"`
-	Port      uint16             `json:"port"`
-	Reachable bool               `json:"reachable"`
+	Health Health `json:"health"`
+	Host   string `json:"host"`
+	// Auth, Latency and Reachable are absent when the reading is stale.
+	Auth      *TimescaleAuthState `json:"auth,omitempty"`
+	Latency   *float64            `json:"latency,omitempty"`
+	Port      uint16              `json:"port"`
+	Reachable *bool               `json:"reachable,omitempty"`
 }
 
 type Agent struct {
