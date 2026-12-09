@@ -23,15 +23,17 @@
 # The Management Console source must never be committed to this public
 # repository.
 #
-# The jobs hold tokens, so they run only trusted code. pull_request_target
-# runs this file and .github/scripts from the default branch, and a
-# workflow_dispatch runs only on the default branch. No step runs a file from
-# the pull request, such as its Makefile or scripts: the pull request checkout
-# is data, which go reads once vendor-sync-check-manifests.sh has refused any
-# change to the manifests but require, go and toolchain lines, such as a new
-# replace or use. Keep it that way, and keep caches and persisted credentials
-# off: a cache written here is saved for the default branch, and every branch
-# can restore it.
+# The jobs hold tokens, so they run only trusted code. A pull request from
+# this repository runs its own copy of this file, but changing it needs the
+# `workflows` permission. That permission does not protect .github/scripts, so
+# the jobs check the scripts out from the default branch, never from the pull
+# request. A workflow_dispatch runs only on the default branch. No step runs a
+# file from the pull request, such as its Makefile or scripts: the pull request
+# checkout is data, which go reads once vendor-sync-check-manifests.sh has
+# refused any change to the manifests but require, go and toolchain lines, such
+# as a new replace or use. Keep it that way, and keep caches and persisted
+# credentials off: a cache that a workflow_dispatch writes is saved for the
+# default branch, and every branch can restore it.
 #
 # To test this on a pull request from this repository, add the
 # `vendor-sync-test` label.
@@ -39,11 +41,9 @@
 name: Renovate Vendor Sync
 
 on:
-  # Not pull_request: that runs the pull request's own copy of this file and
-  # of .github/scripts.
-  pull_request_target:
-    # Only the default branch: the scripts come from the base branch. Filters
-    # take no expressions, so this names it.
+  pull_request:
+    # Only the default branch: the scripts come from it. Filters take no
+    # expressions, so this names it.
     branches: [staging]
     types: [opened, synchronize, reopened, labeled]
     # Only pull requests that change a manifest need a new vendor tree.
@@ -63,15 +63,16 @@ jobs:
   # again, and the pull request's head branch and commit.
   regenerate:
     name: Regenerate vendor tree
-    # Fork pull requests and dispatches from other branches never start: both
-    # would run with secrets. vendor-sync-resolve-pr.sh checks the fork again,
+    # Dispatches from other branches never start: they would run their own
+    # scripts with secrets. Fork pull requests get no secrets, so they skip
+    # instead of failing. vendor-sync-resolve-pr.sh checks the fork again,
     # before any token exists.
     # Renovate adds its labels right after opening a pull request. Only the
     # test label runs the job, so Renovate's labels don't run it a second time.
     if: >-
       (github.event_name == 'workflow_dispatch' &&
        github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) ||
-      (github.event_name == 'pull_request_target' &&
+      (github.event_name == 'pull_request' &&
        github.event.pull_request.head.repo.full_name == github.repository &&
        ((github.event.action != 'labeled' &&
          github.event.pull_request.user.login == 'renovate[bot]') ||
@@ -92,19 +93,24 @@ jobs:
       ref: ${{ steps.target.outputs.ref }}
       sha: ${{ steps.target.outputs.sha }}
       changed: ${{ steps.diff.outputs.changed }}
+      scripts-sha: ${{ steps.scripts.outputs.sha }}
     env:
       SCRIPTS: ${{ github.workspace }}/.ci-tooling/.github/scripts
     steps:
-      # github.workflow_sha is the default branch's head on pull_request_target,
-      # and the dispatched commit of the default branch on workflow_dispatch.
+      # From the default branch, never from the pull request: a pull request
+      # can change .github/scripts without the workflows permission.
       - name: Checkout the vendor-sync scripts
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
-          ref: ${{ github.workflow_sha }}
+          ref: ${{ github.event.repository.default_branch }}
           path: .ci-tooling
           filter: blob:none
           sparse-checkout: .github/scripts
           persist-credentials: false
+
+      - name: Record the scripts commit
+        id: scripts
+        run: echo "sha=$(git -C .ci-tooling rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Resolve the pull request's head
         id: target
@@ -199,7 +205,8 @@ jobs:
     if: >-
       needs.regenerate.outputs.changed == 'true' &&
       needs.regenerate.outputs.ref != '' &&
-      needs.regenerate.outputs.sha != ''
+      needs.regenerate.outputs.sha != '' &&
+      needs.regenerate.outputs.scripts-sha != ''
     runs-on: depot-ubuntu-24.04
     timeout-minutes: 10
     permissions: {}
@@ -219,10 +226,11 @@ jobs:
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           permission-contents: write
 
+      # The commit `regenerate` ran, even if the default branch has moved since.
       - name: Checkout the vendor-sync scripts
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
-          ref: ${{ github.workflow_sha }}
+          ref: ${{ needs.regenerate.outputs.scripts-sha }}
           path: .ci-tooling
           token: ${{ steps.push-token.outputs.token }}
           filter: blob:none
