@@ -1,3 +1,0 @@
-kind: fixes
-body: 'EtherNet/IP input (ethernetip): an empty path (`path: ''''`) was refused at startup, so a device that needs no routing, such as a Micro820, could not be configured. A path written with spaces, such as `1, 0`, was refused too. Both are now accepted, and when an element of the path is not a number from 0 to 255, the startup error names it.'
-time: 2026-12-03T10:13:03.000000+00:00

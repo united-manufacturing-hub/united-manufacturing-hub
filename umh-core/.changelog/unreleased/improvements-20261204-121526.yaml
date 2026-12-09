@@ -1,3 +1,0 @@
-kind: improvements
-body: 'EtherNet/IP input (ethernetip): a path with an odd number of bytes, such as `1,0,1`, is now refused by `benthos lint` and at startup, so an input with such a path no longer starts after the upgrade. Check the path for a missing slot number first: the usual path is a port followed by a slot, such as `1,0`. If the odd path worked with your device, set `allowOddLengthPath: true`; the input then sends it as before and warns at startup. `benthos lint` also refuses a path with an element that is not a number from 0 to 255, which the input refuses at startup as well.'
-time: 2026-12-04T12:15:26.000000+00:00

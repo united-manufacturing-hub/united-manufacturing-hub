@@ -1,3 +1,0 @@
-kind: fixes
-body: 'S7 input (s7comm): a string address such as DB1.S0.10 now returns the whole text, up to 10 characters. Before, it returned at most 8, two fewer than the declared length, so a longer text lost its last characters. If you added 2 to the length in an address to work around this, remove it: the PLC refuses such a string at the end of a data block, and the input stops.'
-time: 2026-12-07T08:59:28.505058+01:00

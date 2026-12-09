@@ -1,3 +1,0 @@
-kind: improvements
-body: "Kafka inputs (kafka, kafka_franz) and Redpanda input (redpanda) now log a warning, at most every 10 seconds, when the output rejects their records, and count the rejected records per topic and partition in the kafka_nacks or redpanda_nacks metric. Before, a partition that kept replaying a rejected batch, or rejected records that `auto_replay_nacks: false` dropped, left no sign in the logs"
-time: 2026-12-06T08:09:33.046895678Z

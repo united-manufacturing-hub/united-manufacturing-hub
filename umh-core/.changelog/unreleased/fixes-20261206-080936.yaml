@@ -1,3 +1,0 @@
-kind: fixes
-body: Credentials in connection strings, URLs and configuration are now hidden in the error messages and logs of the bundled connectors. Before, some connectors wrote them there in plain text
-time: 2026-12-06T08:09:36.367394404Z

@@ -1,3 +1,0 @@
-kind: improvements
-body: Updated the bundled Redpanda Connect components from v4.118.0 to v4.120.0. See the [Redpanda Connect v4.119.0](https://github.com/redpanda-data/connect/releases/tag/v4.119.0) and [v4.120.0](https://github.com/redpanda-data/connect/releases/tag/v4.120.0) release notes for the full list
-time: 2026-12-06T08:09:29.726159248Z
