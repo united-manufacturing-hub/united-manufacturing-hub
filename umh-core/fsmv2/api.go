@@ -388,6 +388,16 @@ type Worker interface {
 	// workers can access configuration (target IP, port, etc.) without workarounds.
 	// The supervisor guarantees desired is always non-nil; collection is skipped
 	// until a desired state exists in the store.
+	//
+	// A failure of the outside world, such as a closed port or a read that does
+	// not return, is a fact: report it in the observed state and return a nil
+	// error. Return an error only when the collection itself cannot complete,
+	// for example when ctx is cancelled. The supervisor treats an error as a
+	// broken collector: it keeps the previous observation, pauses the worker
+	// once that observation is 10s old and restarts the collector at 20s, which
+	// does not help against an outside failure. Give an outside call that can
+	// hang its own time limit, shorter than the collection timeout, and report
+	// the hang as a fact too.
 	CollectObservedState(ctx context.Context, desired DesiredState) (ObservedState, error)
 
 	// DeriveDesiredState derives the target state from user configuration (spec).

@@ -69,6 +69,8 @@ See `helpers/base_states.go` for the source. Example: helloworld's `RunningState
 
 Your states handle process deviations: is the port open? Is the sync working? Is the token expired? The supervisor handles instrumentation failures: stale observations, collector crashes, action panics, timeouts. You don't write states for those. In control loop terms, your controller handles the process. The supervisor is the watchdog that monitors the instruments.
 
+`CollectObservedState` therefore reports a failure of the outside world, such as a closed port or a disk read that does not return, as a fact in the observation and returns no error. An error tells the supervisor that the collector itself is broken: it pauses the worker and restarts the collector, which does not help against an outside failure. Give an outside call that can hang its own time limit, shorter than the collection timeout, and report the hang as a fact too. Example: the nmap worker reports a refused dial in `DialFailure` and returns a nil error (`../pkg/fsmv2/nmap/nmap.go`).
+
 ---
 
 ## How it works
@@ -122,6 +124,7 @@ FSMv2 implements the same [observe → compare → actuate](#the-control-loop) p
 type Worker interface {
     // Query actual system state (runs in background goroutine, ~1s interval)
     // Must include timestamp for staleness detection
+    // Outside failures are facts in the result; an error means the collection itself failed
     CollectObservedState(ctx context.Context, desired DesiredState) (ObservedState, error)
 
     // Transform user config to desired state (called on config change)
@@ -574,7 +577,7 @@ It("should transition to Running when process is observed", func() {
 | Running but not working | Observation timestamps | Verify `CollectObservedState()` queries actual system |
 | Won't shut down | `snap.ShouldStop()` check | Ensure all states check shutdown first |
 | Action runs multiple times | Action idempotency | Add "already done" check before work |
-| Data considered stale | Circuit breaker metrics | Check observation collection errors |
+| Data considered stale | Circuit breaker metrics, `collector_observation_failed` errors | If `CollectObservedState()` returns an error for an outside failure, report the failure in the observed state instead |
 
 **Performance baseline**: ~4µs per worker per tick, linear O(n) scaling (see benchmark tests).
 
