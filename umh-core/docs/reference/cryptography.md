@@ -58,7 +58,8 @@ Where neither side offers any hybrid, UMH uses classical ECDH or ECDSA with P-38
 | --- | --- |
 | BSI TR-02102-1, Cryptographic Mechanisms: Recommendations and Key Lengths | version 2026-01, 23 January 2026 |
 | BSI TR-02102-2, Part 2: Use of Transport Layer Security (TLS) | version 2026-01, 27 January 2026 |
-| NIST FIPS 203 (ML-KEM) and FIPS 204 (ML-DSA) | 2024 |
+| NIST FIPS 203, Module-Lattice-Based Key-Encapsulation Mechanism Standard | 13 August 2024 |
+| NIST FIPS 204, Module-Lattice-Based Digital Signature Standard | 13 August 2024 |
 | NSA, Commercial National Security Algorithm Suite 2.0 | PP-22-1338, September 2022 |
 | NSA, CNSA 2.0 FAQ | PP-26-3194, version 2.2, October 2026 |
 | NSA, Immediate Actions to Push Toward Post-Quantum | PP-26-4956, December 2026 |
