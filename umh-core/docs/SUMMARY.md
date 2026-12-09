@@ -82,6 +82,7 @@
 * [Production](production/README.md)
   * [Architecture Patterns](production/architecture-patterns/README.md)
     * [Redundant Data Collection](production/architecture-patterns/redundant-data-collection.md)
+    * [Unified Namespace Across Several Sites](production/architecture-patterns/unified-namespace-across-several-sites.md)
   * [Deployment](production/deployment/README.md)
     * [Docker](production/deployment/docker/README.md)
       * [Setup](production/deployment/docker/setup.md)
