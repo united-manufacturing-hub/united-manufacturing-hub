@@ -159,6 +159,16 @@ var _ = Describe("HistorianFromFSMv2", func() {
 		Expect(result.Timescale.Port).To(Equal(uint16(5432)))
 	})
 
+	It("omits the latency of a fresh check that did not measure one", func() {
+		useStore(&historianStore{obs: observationAt(time.Now(), true)})
+
+		result := generator.HistorianFromFSMv2(context.Background(), log)
+
+		Expect(result).NotTo(BeNil())
+		Expect(result.Timescale.Latency).To(BeNil(),
+			"the check measures latency only when the query succeeds, so 0 would be a number nobody read")
+	})
+
 	It("reports an observation just inside the maximum observation age as active", func() {
 		observationAge := fsmv2.MaxObservationAge(fsmv2historian.PollInterval) - fsmv2historian.PollInterval/2
 		useStore(&historianStore{obs: observationAt(time.Now().Add(-observationAge), false)})

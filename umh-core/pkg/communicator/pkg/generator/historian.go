@@ -93,7 +93,12 @@ func HistorianFromFSMv2(ctx context.Context, log *zap.SugaredLogger) *models.His
 func addCheckResult(timescale *models.Timescale, result fsmv2historian.TimescaleStatus) {
 	timescale.Reachable = &result.Reachable
 	timescale.Auth = &result.Auth
-	timescale.Latency = &result.LatencyMs
+
+	// Poll measures the latency only when the query succeeds; LatencyMs is 0 otherwise.
+	latencyMeasured := result.Auth == models.TimescaleAuthValid
+	if latencyMeasured {
+		timescale.Latency = &result.LatencyMs
+	}
 }
 
 // addDatabaseFigures copies the figures the monitor read and leaves the others
