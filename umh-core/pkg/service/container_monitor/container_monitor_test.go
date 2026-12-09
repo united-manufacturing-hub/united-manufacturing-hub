@@ -100,12 +100,21 @@ var _ = Describe("Container Monitor Service", func() {
 				Expect(status.Memory.CGroupTotalBytes).To(BeNumerically(">", 0))
 			})
 
-			It("should contain disk metrics", func() {
-				Skip("Skipping disk metrics test as this cannot be mocked, gopsutil cannot be used with a mock")
+			It("should contain the disk usage of the data path and judge it", func() {
+				nearlyFullDisk := filesystem.DiskUsage{UsedBytes: 95 << 30, TotalBytes: 100 << 30}
+				mockFS.WithDiskUsageFunc(func(_ context.Context, path string) (filesystem.DiskUsage, error) {
+					if path != testDataPath {
+						return filesystem.DiskUsage{}, errors.New("disk usage read for a path other than the data path")
+					}
+
+					return nearlyFullDisk, nil
+				})
+
 				status, err := service.GetStatus(ctx)
 				Expect(err).ToNot(HaveOccurred())
-				Expect(status.Disk).ToNot(BeNil())
-				Expect(status.Disk.DataPartitionTotalBytes).To(BeNumerically(">", 0))
+				Expect(status.Disk.DataPartitionUsedBytes).To(Equal(int64(nearlyFullDisk.UsedBytes)))
+				Expect(status.Disk.DataPartitionTotalBytes).To(Equal(int64(nearlyFullDisk.TotalBytes)))
+				Expect(status.DiskHealth).To(Equal(models.Degraded))
 			})
 
 			It("should set architecture from runtime", func() {
