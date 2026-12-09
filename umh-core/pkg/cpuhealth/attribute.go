@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Naming the cause kind of a fired signal and reading the blame declared for
-// it. pkg/resourcehealth builds the cause from both.
+// Naming the cause kind of a fired signal. pkg/resourcehealth builds the cause
+// from it.
 
 package cpuhealth
 
@@ -42,16 +42,4 @@ func causeKind(firedSignal diagnosis.Fired) resourcehealth.CauseKind {
 	}
 
 	return ""
-}
-
-// declaredBlame reads the blame the table declared for one fired signal. A
-// refinement narrows the signal it hangs under, so a fired refinement answers
-// in its parent's place. Refinements arrive most urgent first, which makes
-// index 0 the narrowing that applies.
-func declaredBlame(firedSignal diagnosis.Fired) int {
-	if len(firedSignal.Refinements) > 0 {
-		return firedSignal.Refinements[0].Attribution
-	}
-
-	return firedSignal.Identity.Attribution
 }

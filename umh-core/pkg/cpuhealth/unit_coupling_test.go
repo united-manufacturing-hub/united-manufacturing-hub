@@ -58,7 +58,7 @@ func coupling(instrument, outcome string) string {
 			"This spec drove the %s arm of host-cpu-full. diagnosis.Identity names only the\n"+
 			"signal, so resourcehealth.BuildVerdict reads the arm that fired out of Fired.Instrument and takes the\n"+
 			"cause's value from that arm's reduction. The blame comes from whichever share\n"+
-			"refinement fired, never from the arm. Read describeCause in pkg/resourcehealth, declaredBlame in attribute.go and\n"+
+			"refinement fired, never from the arm. Read describeCause and declaredBlame in pkg/resourcehealth and\n"+
 			"shareRefinements in signal_saturation.go before changing what this expects.",
 		outcome, instrument)
 }
