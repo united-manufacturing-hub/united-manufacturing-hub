@@ -1,3 +1,0 @@
-kind: fixes
-body: 'Updated dependencies with known vulnerabilities: github.com/pkg/sftp, now v1.13.13 — not reachable through benthos-umh: the SFTP input and output (`sftp`) use it only as an SFTP client, and the flaw is in its SFTP server ([GHSA-2cq8-f6vp-3rjq](https://github.com/pkg/sftp/security/advisories/GHSA-2cq8-f6vp-3rjq)). Update to reduce your attack surface.'
-time: 2026-12-07T14:21:58.479604005Z

@@ -1,11 +1,11 @@
 kind: fixes
 body: |-
   Updated dependencies with known vulnerabilities:
-    - franz-go, now v1.22.4 — reachable only through the UNS input and output (uns) and the Kafka components kafka_franz, redpanda (input, output, cache and tracer), redpanda_migrator and ockam_kafka (GHSA-35vj-w9rx-j33h)
-    - franz-go kmsg, now v1.15.3 — reachable only through the same components (GHSA-35vj-w9rx-j33h)
-    - github.com/go-sql-driver/mysql, now v1.10.2 — reachable only through MySQL connections (`driver: mysql`) in the SQL inputs, outputs and processors (sql_select, sql_insert, sql_raw, and the deprecated sql), the SQL cache (sql), and the Apache Doris output (doris_stream_load) with `query_port` set ([GHSA-4v5x-9mc8-gr98](https://github.com/go-sql-driver/mysql/security/advisories/GHSA-4v5x-9mc8-gr98), [GHSA-9qjq-77h9-895w](https://github.com/go-sql-driver/mysql/security/advisories/GHSA-9qjq-77h9-895w))
+    - Kafka client franz-go, now v1.22.4, and its kmsg package, now v1.15.3 — reachable only through the UNS input and output (uns), the Kafka components kafka_franz and ockam_kafka, the Redpanda input, output, cache and tracer (redpanda), and redpanda_migrator (GHSA-35vj-w9rx-j33h)
+    - MySQL driver go-sql-driver/mysql, now v1.10.2 — reachable only through MySQL connections (`driver: mysql`) in the SQL inputs, outputs and processors (sql_select, sql_insert, sql_raw, and the deprecated sql), the SQL cache (sql), and the Apache Doris output (doris_stream_load) with `query_port` set (GHSA-4v5x-9mc8-gr98, GHSA-9qjq-77h9-895w)
     - OpenTelemetry OTLP trace and metrics exporters (gRPC and HTTP), now v1.48.0 — reachable only through the OpenTelemetry Collector tracer and metrics exporter (open_telemetry_collector) (GHSA-fjhj-hvgg-j937, GHSA-49pp-h3pg-v763, GHSA-g3pw-h497-xqr9)
-    - sha1cd, now v0.8.0 — reachable only through the Git input (`git`), which could miss some SHA-1 collisions in the Git objects it reads ([GHSA-6qfv-cf29-c7pg](https://github.com/pjbgf/sha1cd/security/advisories/GHSA-6qfv-cf29-c7pg))
+    - SHA-1 library sha1cd, now v0.8.0 — reachable only through the Git input (git) (GHSA-6qfv-cf29-c7pg)
+    - SFTP library pkg/sftp, now v1.13.13. The flaw (GHSA-2cq8-f6vp-3rjq) is in its SFTP server. The SFTP input and output (sftp) use only its client, so it was not reachable.
 
     Update to reduce your attack surface.
 time: 2026-12-06T00:01:45.000000Z
