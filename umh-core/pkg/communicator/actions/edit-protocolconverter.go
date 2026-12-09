@@ -858,7 +858,7 @@ func (a *EditProtocolConverterAction) awaitRollout(
 							protocolconverter.OperationalStateIdle,
 						},
 						instance.CurrentState,
-					)
+					) || readEditOnBridgeDegradedByWriteFlow(a.dfcType, instance.CurrentState, pcSnapshot)
 				case protocolconverter.OperationalStateStopped:
 					hasReachedDesiredState = instance.CurrentState == protocolconverter.OperationalStateStopped
 				}
@@ -963,6 +963,16 @@ func editedFlowLogs(dfcType DFCType, snapshot *protocolconverter.ProtocolConvert
 	}
 
 	return readLogs, writeLogs
+}
+
+// readEditOnBridgeDegradedByWriteFlow reports whether a read-flow edit has rolled out
+// on a bridge that only its write flow keeps degraded, for example a write flow that
+// runs through BYPASS_WRITE_FLOW_VALIDATION. An edit that changes the write flow still
+// needs the whole bridge healthy, so on such a bridge it needs Save Anyway.
+func readEditOnBridgeDegradedByWriteFlow(dfcType DFCType, pcState string, snapshot *protocolconverter.ProtocolConverterObservedStateSnapshot) bool {
+	return dfcType == DFCTypeRead &&
+		pcState == protocolconverter.OperationalStateDegradedDFC &&
+		isDFCHealthy(snapshot.ServiceInfo.DataflowComponentReadFSMState)
 }
 
 // rollbackEdit restores the pre-edit configuration via the same
