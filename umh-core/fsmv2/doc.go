@@ -90,13 +90,25 @@
 // ## Observation errors
 //
 // CollectObservedState reports a failure of the outside world, such as a closed
-// port or a disk read that does not return, as a fact in the observed state and
-// returns a nil error. A state reads the fact in Next() and decides, for example
-// by moving to a degraded state. An error means the collection itself cannot
-// complete. The supervisor treats it as a broken collector: it pauses the worker
-// and restarts the collector, which does not help against an outside failure.
-// An outside call that can hang needs its own time limit, shorter than the
-// collection timeout, so that the hang becomes a fact as well.
+// port or a disk read that does not return, as a field of the observed state and
+// returns a nil error. A state reads the field in Next() and decides, for example
+// by moving to a degraded state.
+//
+// An error means the collection itself cannot complete, for example because the
+// worker shuts down (context.Canceled). The supervisor reports every failed
+// collection to Sentry and saves no observation. Once the last saved observation
+// is older than StaleThreshold (default 10s), the supervisor pauses the worker.
+// Once it is older than CollectorTimeout (default 20s), the supervisor restarts
+// the collector, and after DefaultMaxRestartAttempts (3) restarts it requests the
+// worker's shutdown. None of this helps against an outside failure.
+//
+// Each collection runs under ObservationTimeout (default 2.2s). An outside call
+// that can hang needs its own time limit, shorter than ObservationTimeout so that
+// the observation can still be saved, and reports the hang as a field too. A
+// deadline is a hang, not a shutdown: do not return context.DeadlineExceeded.
+//
+// The simple framework applies the first rule for its workers: an error from
+// Poll becomes a degraded observation with a nil error.
 //
 // ## DesiredState constraints
 //
