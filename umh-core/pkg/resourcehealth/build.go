@@ -23,13 +23,13 @@ import (
 // degraded when at least one signal fired and healthy otherwise, and its
 // attribution is the first cause's.
 //
-// causeKind names the kind of one fired signal. blame returns the blame value
-// the table declared for it.
+// causeKind names the kind of one fired signal. A cause takes its blame from
+// the most urgent fired refinement of its signal, or from the signal when none
+// fired.
 func BuildVerdict[S any](
 	engine *diagnosis.Engine[S],
 	fired []diagnosis.Fired,
 	causeKind func(diagnosis.Fired) CauseKind,
-	blame func(diagnosis.Fired) int,
 ) Verdict {
 	ranked := diagnosis.Rank(fired)
 	if len(ranked) == 0 {
@@ -38,7 +38,7 @@ func BuildVerdict[S any](
 
 	causes := make([]Cause, len(ranked))
 	for index, firedSignal := range ranked {
-		causes[index] = describeCause(engine, firedSignal, causeKind(firedSignal), blame(firedSignal))
+		causes[index] = describeCause(engine, firedSignal, causeKind(firedSignal))
 	}
 
 	return Verdict{State: StateDegraded, Attribution: causes[0].Attribution, Causes: causes}
@@ -46,7 +46,7 @@ func BuildVerdict[S any](
 
 // describeCause reads the current reduction of the instrument the episode fired
 // on, not Fired.Value, which keeps its firing value while the latch holds.
-func describeCause[S any](engine *diagnosis.Engine[S], firedSignal diagnosis.Fired, kind CauseKind, blame int) Cause {
+func describeCause[S any](engine *diagnosis.Engine[S], firedSignal diagnosis.Fired, kind CauseKind) Cause {
 	// Rank does not flatten refinements, so every Fired reaching here is a
 	// top-level signal, whose window path is its own name.
 	value, _ := engine.Reduction(firedSignal.Signal, firedSignal.Instrument).Get()
@@ -55,9 +55,21 @@ func describeCause[S any](engine *diagnosis.Engine[S], firedSignal diagnosis.Fir
 		Kind:        kind,
 		Instrument:  firedSignal.Instrument,
 		Unit:        Unit(firedSignal.Marks.Unit),
-		Attribution: nameAttribution(blame),
+		Attribution: nameAttribution(declaredBlame(firedSignal)),
 		Value:       value,
 	}
+}
+
+// declaredBlame reads the blame the table declared for one fired signal. A
+// refinement narrows the signal it hangs under, so a fired refinement answers
+// in its parent's place. Refinements arrive most urgent first, which makes
+// index 0 the narrowing that applies.
+func declaredBlame(firedSignal diagnosis.Fired) int {
+	if len(firedSignal.Refinements) > 0 {
+		return firedSignal.Refinements[0].Attribution
+	}
+
+	return firedSignal.Attribution
 }
 
 // nameAttribution names a blame value. A number no row declared is unknown: the

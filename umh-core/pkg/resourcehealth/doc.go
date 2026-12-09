@@ -19,11 +19,11 @@
 // A resource package uses it in this order:
 //
 //  1. Its diagnosis table declares each signal's blame as BlameUnknown,
-//     BlameHost or BlameContainer.
+//     BlameHost or BlameContainer. A refinement that fired replaces the blame
+//     of the signal it hangs under.
 //  2. It declares its own cause kinds as CauseKind constants.
 //  3. Each tick it passes the fired set from Engine.Observe to BuildVerdict,
-//     with a function that names the cause kind of one fired signal and a
-//     function that reads the blame declared for it.
+//     with a function that names the cause kind of one fired signal.
 //
 // The Verdict's json tags are the wire format the Management Console parses.
 package resourcehealth

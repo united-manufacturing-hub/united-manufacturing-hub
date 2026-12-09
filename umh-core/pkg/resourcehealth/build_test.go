@@ -28,9 +28,13 @@ const (
 	signalHostFull       = "host-full"
 	signalContainerFull  = "container-full"
 	signalUndeclared     = "undeclared"
+	signalByContainer    = "host-full-by-container"
+	signalByOther        = "host-full-by-other"
 	instrumentHostUsed   = "host-used"
 	instrumentLimitUsed  = "limit-used"
 	instrumentUndeclared = "undeclared-used"
+	instrumentContainer  = "container-share"
+	instrumentOther      = "other-share"
 	unitFraction         = "fraction"
 	unitRatio            = "ratio"
 
@@ -53,10 +57,12 @@ var testCauseKinds = map[string]resourcehealth.CauseKind{
 
 // usage holds one tick's reading for each test signal; zero means idle.
 type usage struct {
-	timestamp     time.Time
-	hostUsed      float64
-	limitUsed     float64
-	undeclaredUse float64
+	timestamp      time.Time
+	hostUsed       float64
+	limitUsed      float64
+	undeclaredUse  float64
+	containerShare float64
+	otherShare     float64
 }
 
 var halfFullMarks = diagnosis.Marks{
@@ -91,12 +97,24 @@ func usageSignal(name, instrument, unit string, tier, blame int, extract func(us
 	}
 }
 
+func hostFullSignal() diagnosis.Signal[usage] {
+	signal := usageSignal(signalHostFull, instrumentHostUsed, unitFraction, 1, resourcehealth.BlameHost,
+		func(sample usage) float64 { return sample.hostUsed })
+	signal.Refinements = []diagnosis.Signal[usage]{
+		usageSignal(signalByContainer, instrumentContainer, unitFraction, 0, resourcehealth.BlameContainer,
+			func(sample usage) float64 { return sample.containerShare }),
+		usageSignal(signalByOther, instrumentOther, unitFraction, 1, resourcehealth.BlameUnknown,
+			func(sample usage) float64 { return sample.otherShare }),
+	}
+
+	return signal
+}
+
 func newUsageEngine() *diagnosis.Engine[usage] {
 	engine, err := diagnosis.NewEngine(diagnosis.Table[usage]{
 		Interval: sampleInterval,
 		Signals: []diagnosis.Signal[usage]{
-			usageSignal(signalHostFull, instrumentHostUsed, unitFraction, 1, resourcehealth.BlameHost,
-				func(sample usage) float64 { return sample.hostUsed }),
+			hostFullSignal(),
 			usageSignal(signalContainerFull, instrumentLimitUsed, unitRatio, 0, resourcehealth.BlameContainer,
 				func(sample usage) float64 { return sample.limitUsed }),
 			usageSignal(signalUndeclared, instrumentUndeclared, unitFraction, 2, resourcehealth.BlameUnknown,
@@ -112,18 +130,13 @@ func causeKindOf(firedSignal diagnosis.Fired) resourcehealth.CauseKind {
 	return testCauseKinds[firedSignal.Signal]
 }
 
-func declaredBlame(firedSignal diagnosis.Fired) int {
-	return firedSignal.Attribution
-}
-
 type usageJudge struct {
 	engine     *diagnosis.Engine[usage]
-	blame      func(diagnosis.Fired) int
 	sampleTime time.Time
 }
 
 func newUsageJudge() *usageJudge {
-	return &usageJudge{engine: newUsageEngine(), blame: declaredBlame, sampleTime: firstSampleTime}
+	return &usageJudge{engine: newUsageEngine(), sampleTime: firstSampleTime}
 }
 
 // decideRepeatedly feeds the same reading for the given number of ticks and
@@ -134,7 +147,7 @@ func (j *usageJudge) decideRepeatedly(sample usage, ticks int) resourcehealth.Ve
 		sample.timestamp = j.sampleTime
 		j.sampleTime = j.sampleTime.Add(sampleInterval)
 		fired, _ := j.engine.Observe(sample, diagnosis.NewEnvironment(), sample.timestamp)
-		verdict = resourcehealth.BuildVerdict(j.engine, fired, causeKindOf, j.blame)
+		verdict = resourcehealth.BuildVerdict(j.engine, fired, causeKindOf)
 	}
 
 	return verdict
@@ -178,12 +191,12 @@ var _ = Describe("BuildVerdict", func() {
 		Expect(verdict.Causes[0].Attribution).To(Equal(resourcehealth.AttributionUnknown))
 	})
 
-	It("takes each cause's blame from the blame function, not from the declared row", func() {
-		judge := newUsageJudge()
-		judge.blame = func(diagnosis.Fired) int { return resourcehealth.BlameHost }
+	It("takes a cause's blame from the most urgent refinement that fired, in place of its signal's", func() {
+		verdict := newUsageJudge().decideRepeatedly(usage{hostUsed: 0.8, containerShare: 0.9, otherShare: 0.9}, windowSamples)
 
-		verdict := judge.decideRepeatedly(usage{undeclaredUse: 0.9}, windowSamples)
-
-		Expect(verdict.Attribution).To(Equal(resourcehealth.AttributionHost))
+		Expect(verdict.Attribution).To(Equal(resourcehealth.AttributionContainer))
+		Expect(verdict.Causes).To(Equal([]resourcehealth.Cause{
+			{Kind: kindHostFull, Instrument: instrumentHostUsed, Unit: unitFraction, Attribution: resourcehealth.AttributionContainer, Value: 0.8},
+		}))
 	})
 })
