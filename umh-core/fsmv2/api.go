@@ -388,6 +388,11 @@ type Worker interface {
 	// workers can access configuration (target IP, port, etc.) without workarounds.
 	// The supervisor guarantees desired is always non-nil; collection is skipped
 	// until a desired state exists in the store.
+	//
+	// Report a failure of the outside world, such as a closed port or a read
+	// that does not return, as a field of the observed state and return a nil
+	// error. Return an error only when the collection itself cannot complete.
+	// See "Observation errors" in the package documentation.
 	CollectObservedState(ctx context.Context, desired DesiredState) (ObservedState, error)
 
 	// DeriveDesiredState derives the target state from user configuration (spec).

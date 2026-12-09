@@ -376,7 +376,10 @@ func (r *RedpandaInstance) UpdateObservedStateOfInstance() {
 // FSMv2 pattern:
 func (w *RedpandaWorker) CollectObservedState(ctx context.Context) (fsmv2.ObservedState, error) {
     info, err := w.service.GetServiceStatus(ctx)  // Direct call, no DI needed
-    return RedpandaObservedState{ServiceInfo: info}, err
+    if err != nil {
+        return RedpandaObservedState{StatusError: err.Error()}, nil  // an outside failure is a field
+    }
+    return RedpandaObservedState{ServiceInfo: info}, nil
 }
 ```
 
