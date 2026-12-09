@@ -92,12 +92,7 @@ var _ = Describe("HistorianFromFSMv2", func() {
 		DeferCleanup(func() { fsmv2client.SetClient(previous) })
 	}
 
-	observationAt := func(collectedAt time.Time, degraded bool) *historianObservation {
-		result := healthyCheckResult
-		if degraded {
-			result = unreachableCheckResult
-		}
-
+	observationOf := func(collectedAt time.Time, result fsmv2historian.TimescaleStatus, degraded bool) *historianObservation {
 		return &historianObservation{
 			CollectedAt: collectedAt,
 			Status: simple.Status[fsmv2historian.TimescaleStatus]{
@@ -106,6 +101,14 @@ var _ = Describe("HistorianFromFSMv2", func() {
 				Degraded: degraded,
 			},
 		}
+	}
+
+	observationAt := func(collectedAt time.Time, degraded bool) *historianObservation {
+		if degraded {
+			return observationOf(collectedAt, unreachableCheckResult, true)
+		}
+
+		return observationOf(collectedAt, healthyCheckResult, false)
 	}
 
 	It("reports an active historian for a fresh healthy observation", func() {
@@ -167,6 +170,18 @@ var _ = Describe("HistorianFromFSMv2", func() {
 		Expect(result).NotTo(BeNil())
 		Expect(result.Timescale.Latency).To(BeNil(),
 			"the check measures latency only when the query succeeds, so 0 would be a number nobody read")
+	})
+
+	It("omits the latency of a rejected login but keeps that the server answered", func() {
+		useStore(&historianStore{obs: observationOf(time.Now(), rejectedLoginCheckResult, true)})
+
+		result := generator.HistorianFromFSMv2(context.Background(), log)
+
+		Expect(result).NotTo(BeNil())
+		Expect(result.Timescale.Reachable).To(HaveValue(BeTrue()))
+		Expect(result.Timescale.Auth).To(HaveValue(Equal(models.TimescaleAuthInvalid)))
+		Expect(result.Timescale.Latency).To(BeNil(),
+			"the server answered, but the query did not run, so no latency was measured")
 	})
 
 	It("reports an observation just inside the maximum observation age as active", func() {
@@ -276,5 +291,12 @@ var (
 		Host: "timescale",
 		Port: 5432,
 		Auth: models.TimescaleAuthUnknown,
+	}
+	// the server answered and refused the credentials, so the query never ran
+	rejectedLoginCheckResult = fsmv2historian.TimescaleStatus{
+		Host:      "timescale",
+		Port:      5432,
+		Reachable: true,
+		Auth:      models.TimescaleAuthInvalid,
 	}
 )
