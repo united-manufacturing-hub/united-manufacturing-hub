@@ -21,7 +21,7 @@ cannot protect against.
 | 6 Someone in the customer network | No control here. The host an instance runs on is outside what the Management Console can prevent |
 
 The instance's own security controls are listed separately, see
-[umh-core Security Controls](../../production/security/umh-core/deployment-security.md).
+[umh-core Security Controls](../../production/security/umh-core/security-controls.md).
 
 ## Authentication
 
