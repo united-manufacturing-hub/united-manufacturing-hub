@@ -107,6 +107,7 @@
   * [Container Layout](reference/container-layout.md)
   * [State Machines](reference/state-machines.md)
   * [Environment Variables](reference/environment-variables.md)
+  * [Cryptography](reference/cryptography.md)
   * [TLS and Certificates](reference/tls-and-certificates.md)
   * [Variables](reference/variables.md)
   * [HTTP API Reference](reference/http-api/README.md)

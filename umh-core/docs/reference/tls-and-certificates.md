@@ -9,7 +9,7 @@ This page covers the TLS connections to the Management Console: which hosts your
 | `management.umh.app` | Your browser for the console, umh-core for its API, and Docker for image pulls | Issued by a publicly trusted certificate authority and renewed automatically |
 | `auth.management.umh.app` | Your browser during sign-in | Issued by a publicly trusted certificate authority and renewed automatically |
 
-Both certificates chain to public roots that ship with every current browser and operating system. There is nothing to install and nothing to pin on your side. The leaf certificate changes at every renewal and the intermediate certificate can change with it, so allowlist the two hostnames in your firewall, not certificate fingerprints.
+Both certificates chain to roots carried by the major browser and operating-system trust stores. There is nothing to install and nothing to pin on your side. The leaf certificate changes at every renewal and the intermediate certificate can change with it, so allowlist the two hostnames in your firewall, not certificate fingerprints.
 
 ## Supported TLS versions
 
@@ -19,9 +19,13 @@ Both certificates chain to public roots that ship with every current browser and
 | TLS 1.2 | Accepted | Accepted |
 | TLS 1.1 and older | Refused | Refused |
 
+This table is what the two hosts accept today. What UMH requires, and from when, is in [Cryptography](cryptography.md).
+
 Both hosts send HTTP Strict Transport Security headers, so a browser that has visited them once refuses plain HTTP afterwards. Both hosts also offer HTTP/2 and HTTP/3 to browsers.
 
-umh-core connects with TLS 1.2 or higher and validates the certificate against the trust store of its container. See [Cryptography and TLS](../production/security/umh-core/deployment-security.md#cryptography-and-tls).
+umh-core validates the certificate against the trust store of its container. It sets no minimum version of its own, so it runs on the Go standard library's floor of TLS 1.2 and negotiates TLS 1.3 where the far side offers it. See [Cryptography](cryptography.md) for what UMH requires.
+
+The browser-facing endpoints above are public endpoints, where UMH does not choose the software at both ends. The connection from umh-core to the Management Console is UMH-controlled at both ends, unless an inspecting firewall terminates it in between. [Cryptography](cryptography.md) sets a different requirement for each case.
 
 ## Certificate authorities
 

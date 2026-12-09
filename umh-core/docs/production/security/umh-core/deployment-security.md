@@ -87,11 +87,11 @@ Deploy umh-core in a DMZ with firewalls on both OT and IT boundaries. See IEC 62
 
 ## Cryptography and TLS
 
-**Applicable Standards**: NIST SP 800-52 (TLS 1.2+ configuration with modern cipher suites), NIST SP 800-53 SC-8 (transmission confidentiality and integrity), IEC 62443-4-2 CR 4.3 (use of cryptography conforming to applicable standards and regulations)
+**Applicable Standards**: NIST SP 800-53 SC-8 (transmission confidentiality and integrity), IEC 62443-4-2 CR 4.3 (use of cryptography conforming to applicable standards and regulations)
 
-**Implementation**: All connections to management.umh.app use TLS 1.2 or higher with modern cipher suites including AES-GCM and ChaCha20-Poly1305. Certificate validation is always on, using Go's standard library crypto packages, and all cryptographic operations follow current industry standards for secure communications.
+**Implementation**: All connections to `management.umh.app` use TLS, and certificate validation is always on. The algorithms UMH approves, and the standard behind each one, are in [Cryptography](../../../reference/cryptography.md). What the connection does in practice, and how to configure trust for it, are in [TLS and Certificates](../../../reference/tls-and-certificates.md).
 
-**Deployment Considerations**: Certificate validation is always enforced; there is no configuration option to disable it, and the minimum TLS version cannot be lowered. Corporate environments with TLS inspection should add their corporate CA certificate to the container's trusted certificates instead. See [Instance Stays Offline Behind a Corporate Firewall](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#add-your-corporate-ca-to-the-container) for the steps.
+**Deployment Considerations**: Corporate environments with TLS inspection need their corporate CA in the container's trust store. [TLS and Certificates](../../../reference/tls-and-certificates.md) has the steps and the version history of `ALLOW_INSECURE_TLS`.
 
 ---
 
