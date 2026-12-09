@@ -21,6 +21,7 @@ import (
 	gosentry "github.com/getsentry/sentry-go"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/united-manufacturing-hub/benthos-umh/pkg/umh/errclass/errfield"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config/benthosserviceconfig"
@@ -186,7 +187,7 @@ var _ = Describe("Benthos plugin error reporting", func() {
 		func(line, wantKind string) {
 			found, _ := pluginErrorsToReport("ads", "", instanceID, entries(line), time.Time{}, now, window)
 			Expect(errorKinds(found)).To(Equal([]string{wantKind}))
-			Expect(found[0].errorOwner).To(Equal("user"))
+			Expect(found[0].errorOwner).To(Equal(errfield.OwnerUser))
 		},
 		Entry("discovery timeout",
 			`time="2026-10-27T09:20:23Z" level=error msg="Failed to connect to ads: [error_kind=ads::target_unreachable error_owner=user] connecting to PLC (10.0.0.1:48898): creating the ADS session failed: discovery failed: identify: read udp 0.0.0.0:48899: i/o timeout" @service=benthos label="" path=root.input`, "ads::target_unreachable"),

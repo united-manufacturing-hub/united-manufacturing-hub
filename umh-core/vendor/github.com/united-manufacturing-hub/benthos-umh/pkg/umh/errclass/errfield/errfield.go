@@ -14,7 +14,7 @@
 
 // Package errfield is the log format of the error_kind and error_owner fields
 // that package errclass writes and umh-core reads. It imports only the
-// standard library.
+// standard library, so umh-core can import it without Benthos.
 //
 // A warning or error line carries both as logfmt fields:
 //
@@ -24,6 +24,8 @@
 // fields, so errclass puts Prefix in front of the error's text:
 //
 //	level=error msg="Failed to connect to ads: [error_kind=ads::route_fault error_owner=user] ..."
+//
+// Field reads any other field of such a line, such as path.
 //
 // umh-core also runs with older benthos-umh versions, so Parse must keep
 // reading every form a released benthos-umh writes.
@@ -43,11 +45,18 @@ const (
 	OwnerKey = "error_owner"
 )
 
-// The values of error_owner: who has to act on the cause.
+// Owner is the value of error_owner: who has to act on the cause.
+type Owner string
+
 const (
-	OwnerUser    = "user"    // configuration, device or network; or it recovers by itself
-	OwnerUMH     = "umh"     // a bug or gap in UMH's code
-	OwnerUnknown = "unknown" // no rule matched, so the kind is Unclassified
+	// OwnerUser: the cause is outside UMH's code, such as the configuration,
+	// the device or the network, or it recovers by itself, such as a dropped
+	// connection.
+	OwnerUser Owner = "user"
+	// OwnerUMH: only UMH can fix the cause, also when a ticket for it exists.
+	OwnerUMH Owner = "umh"
+	// OwnerUnknown: no rule matched, so the kind is Unclassified.
+	OwnerUnknown Owner = "unknown"
 )
 
 // NamePattern matches a component name, such as "ads", and a kind's name
@@ -64,7 +73,7 @@ func Unclassified(component string) string { return KindName(component, "unclass
 
 // Prefix returns the text errclass puts in front of an error returned to
 // Benthos, e.g. "[error_kind=ads::route_fault error_owner=user] ".
-func Prefix(kind string, owner string) string {
+func Prefix(kind string, owner Owner) string {
 	return fmt.Sprintf("[%s=%s %s=%s] ", KindKey, kind, OwnerKey, owner)
 }
 
@@ -73,18 +82,18 @@ const msgKey = "msg"
 
 var (
 	kindPattern  = NamePattern + `(?:::` + NamePattern + `)+`
-	ownerPattern = OwnerUser + `|` + OwnerUMH + `|` + OwnerUnknown
+	ownerPattern = string(OwnerUser + `|` + OwnerUMH + `|` + OwnerUnknown)
 
 	kindRe   = regexp.MustCompile(`^` + kindPattern + `$`)
 	prefixRe = regexp.MustCompile(regexp.QuoteMeta("["+KindKey+"=") + `(` + kindPattern + `) ` +
 		regexp.QuoteMeta(OwnerKey+"=") + `(` + ownerPattern + `)\] `)
 )
 
-// Parse returns the error_kind and error_owner of a logfmt line. It reads the
-// line's own fields, and only if it has no valid error_kind field, a Prefix in
-// its msg. An invalid or missing error_owner is OwnerUnknown. Without either,
-// Parse returns two empty strings.
-func Parse(line string) (string, string) {
+// Parse returns the error_kind and error_owner of a logfmt line, from the
+// line's own fields or, if it has no valid error_kind field, from a Prefix in
+// its msg field. A missing or invalid error_owner field reads as OwnerUnknown.
+// Parse returns two empty strings if neither form is valid.
+func Parse(line string) (string, Owner) {
 	// Most lines carry neither form; skip the scan for them.
 	if !strings.Contains(line, KindKey+"=") {
 		return "", ""
@@ -101,14 +110,14 @@ func Parse(line string) (string, string) {
 		}
 	}
 	if kindRe.MatchString(kind) {
-		switch owner {
+		switch o := Owner(owner); o {
 		case OwnerUser, OwnerUMH, OwnerUnknown:
-			return kind, owner
+			return kind, o
 		}
 		return kind, OwnerUnknown
 	}
 	if m := prefixRe.FindStringSubmatch(msg); m != nil {
-		return m[1], m[2]
+		return m[1], Owner(m[2])
 	}
 	return "", ""
 }
@@ -129,6 +138,10 @@ const whitespace = " \t\r\n"
 
 // fields yields the key and unquoted value of each key=value field of a
 // logfmt line. It skips words without "=", such as in "Config lint error: ...".
+//
+// shortcut: logrus writes keys unescaped, so a key with a space or "=", e.g.
+// from the log processor's fields_mapping, can forge a field; check keys if
+// such lines reach Sentry.
 func fields(line string) iter.Seq2[string, string] {
 	return func(yield func(string, string) bool) {
 		rest := strings.TrimLeft(line, whitespace)

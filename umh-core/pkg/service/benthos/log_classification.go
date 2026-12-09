@@ -33,7 +33,7 @@ var critWarnSubstrings = [...]string{"failed to", "connection lost", "unable to"
 // the line is untagged). A line degrades on a startup failure, at level
 // error, or as a warning without error_kind whose msg contains one of
 // critWarnSubstrings.
-func ClassifyLogLine(content string) (degrades bool, errorKind, errorOwner string) {
+func ClassifyLogLine(content string) (degrades bool, errorKind string, errorOwner errfield.Owner) {
 	switch {
 	case strings.HasPrefix(content, "configuration file read error:"),
 		strings.HasPrefix(content, "failed to create logger:"),

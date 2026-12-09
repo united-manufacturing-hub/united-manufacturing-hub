@@ -47,7 +47,7 @@ type pluginErrorEvent struct {
 	feature        string
 	instanceID     string
 	errorKind      string
-	errorOwner     string
+	errorOwner     errfield.Owner
 	triggerMessage string
 	recentLogs     []s6service.LogEntry
 	logger         *zap.SugaredLogger
@@ -80,7 +80,7 @@ func processPluginErrors() {
 				// Fingerprint key: one Sentry issue per error_kind.
 				"trigger":      ev.errorKind,
 				"error.kind":   ev.errorKind,
-				"error.owner":  ev.errorOwner,
+				"error.owner":  string(ev.errorOwner),
 				"feature":      ev.feature,
 				"operation":    ev.pluginName + "_plugin_runtime_error",
 				"service_type": "benthos",
