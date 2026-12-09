@@ -1,0 +1,3 @@
+kind: improvements
+body: 'EtherNet/IP input (ethernetip) can read tags without opening a CIP connection: set messagingMode: unconnected for controllers that refuse every Forward Open. It reads about 500 bytes of data per tag, and a tag of a fixed-size type that needs more is refused at startup.'
+time: 2026-12-03T15:12:40.415564131Z

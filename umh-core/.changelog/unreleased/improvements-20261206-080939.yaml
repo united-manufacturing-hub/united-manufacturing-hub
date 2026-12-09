@@ -1,0 +1,3 @@
+kind: improvements
+body: Azure Queue Storage input (azure_queue_storage) no longer deletes a message that the pipeline rejects. The queue now delivers it again right away, or after dequeue_visibility_timeout if the new reset_visibility field is false. Before, a rejected message was deleted from the queue and lost
+time: 2026-12-06T08:09:39.688279612Z
