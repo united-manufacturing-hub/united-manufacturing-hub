@@ -28,11 +28,13 @@ const (
 	signalHostFull       = "host-full"
 	signalContainerFull  = "container-full"
 	signalUndeclared     = "undeclared"
+	signalUnnamed        = "unnamed"
 	signalByContainer    = "host-full-by-container"
 	signalByOther        = "host-full-by-other"
 	instrumentHostUsed   = "host-used"
 	instrumentLimitUsed  = "limit-used"
 	instrumentUndeclared = "undeclared-used"
+	instrumentUnnamed    = "unnamed-used"
 	instrumentContainer  = "container-share"
 	instrumentOther      = "other-share"
 	unitFraction         = "fraction"
@@ -61,6 +63,7 @@ type usage struct {
 	hostUsed       float64
 	limitUsed      float64
 	undeclaredUse  float64
+	unnamedUse     float64
 	containerShare float64
 	otherShare     float64
 }
@@ -119,6 +122,8 @@ func newUsageEngine() *diagnosis.Engine[usage] {
 				func(sample usage) float64 { return sample.limitUsed }),
 			usageSignal(signalUndeclared, instrumentUndeclared, unitFraction, 2, resourcehealth.BlameUnknown,
 				func(sample usage) float64 { return sample.undeclaredUse }),
+			usageSignal(signalUnnamed, instrumentUnnamed, unitFraction, 3, resourcehealth.BlameUnknown,
+				func(sample usage) float64 { return sample.unnamedUse }),
 		},
 	})
 	Expect(err).ToNot(HaveOccurred())
@@ -198,5 +203,13 @@ var _ = Describe("BuildVerdict", func() {
 		Expect(verdict.Causes).To(Equal([]resourcehealth.Cause{
 			{Kind: kindHostFull, Instrument: instrumentHostUsed, Unit: unitFraction, Attribution: resourcehealth.AttributionContainer, Value: 0.8},
 		}))
+	})
+
+	It("gives a fired signal that the causeKind function does not name a cause with an empty kind", func() {
+		verdict := newUsageJudge().decideRepeatedly(usage{unnamedUse: 0.9}, windowSamples)
+
+		Expect(verdict.State).To(Equal(resourcehealth.StateDegraded))
+		Expect(verdict.Causes).To(HaveLen(1))
+		Expect(verdict.Causes[0].Kind).To(BeEmpty())
 	})
 })
