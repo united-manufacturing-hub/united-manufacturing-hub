@@ -60,7 +60,7 @@ Then re-run the `docker run` command.
 For advanced users needing bind mounts (custom data locations), see the [Container Layout reference](../reference/container-layout.md#advanced-custom-data-location).
 
 **Corporate firewall/proxy issues**
-If your corporate network intercepts TLS traffic, see [Network Configuration](../production/security/umh-core/network-configuration.md#tls-inspection-mitm) to add your CA certificate.
+If your corporate network intercepts TLS traffic, see [Network Configuration](../production/security/umh-core/network-configuration.md#corporate-tls-inspection) to add your CA certificate.
 
 For proxy configuration, see [Network Configuration](../production/security/umh-core/network-configuration.md#proxy-configuration) or add these arguments to your docker run:
 
