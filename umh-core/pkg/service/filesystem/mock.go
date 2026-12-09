@@ -510,9 +510,6 @@ func (m *MockFileSystem) Symlink(ctx context.Context, target, linkPath string) e
 	return nil
 }
 
-// MockDiskUsage is what DiskUsage returns without a DiskUsageFunc: 1 GiB of 10 GiB used.
-var MockDiskUsage = DiskUsage{UsedBytes: 1 << 30, TotalBytes: 10 << 30}
-
 // DiskUsage returns the used and total bytes of the filesystem that holds path.
 func (m *MockFileSystem) DiskUsage(ctx context.Context, path string) (DiskUsage, error) {
 	if m.DiskUsageFunc != nil {
@@ -534,7 +531,7 @@ func (m *MockFileSystem) DiskUsage(ctx context.Context, path string) (DiskUsage,
 		return DiskUsage{}, errors.New("simulated failure in DiskUsage")
 	}
 
-	return MockDiskUsage, nil
+	return DiskUsage{UsedBytes: 1 << 30, TotalBytes: 10 << 30}, nil
 }
 
 // WithEnsureDirectoryFunc sets a custom implementation for EnsureDirectory.
