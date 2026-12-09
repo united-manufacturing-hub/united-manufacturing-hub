@@ -93,16 +93,15 @@ var _ = Describe("HistorianFromFSMv2", func() {
 	}
 
 	observationAt := func(collectedAt time.Time, degraded bool) *historianObservation {
+		result := healthyCheckResult
+		if degraded {
+			result = unreachableCheckResult
+		}
+
 		return &historianObservation{
 			CollectedAt: collectedAt,
 			Status: simple.Status[fsmv2historian.TimescaleStatus]{
-				Result: fsmv2historian.TimescaleStatus{
-					Host:      "timescale",
-					Port:      5432,
-					Reachable: !degraded,
-					Auth:      models.TimescaleAuthValid,
-					LatencyMs: observedLatencyMilliseconds,
-				},
+				Result:   result,
 				Reason:   "last poll",
 				Degraded: degraded,
 			},
@@ -131,6 +130,9 @@ var _ = Describe("HistorianFromFSMv2", func() {
 		Expect(result).NotTo(BeNil())
 		Expect(result.Timescale.Health.Category).To(Equal(models.Degraded))
 		Expect(result.Timescale.Health.Message).To(Equal("last poll"))
+		Expect(result.Timescale.Reachable).To(HaveValue(BeFalse()),
+			"a fresh check that found the database down is a result, not an unknown")
+		Expect(result.Timescale.Auth).To(HaveValue(Equal(models.TimescaleAuthUnknown)))
 	})
 
 	It("reports a stale observation as degraded, whatever its last verdict", func() {
@@ -250,3 +252,19 @@ var _ = Describe("HistorianFromFSMv2", func() {
 var readDatabaseBytes int64 = 900_000_000
 
 const observedLatencyMilliseconds = 12.5
+
+var (
+	healthyCheckResult = fsmv2historian.TimescaleStatus{
+		Host:      "timescale",
+		Port:      5432,
+		Reachable: true,
+		Auth:      models.TimescaleAuthValid,
+		LatencyMs: observedLatencyMilliseconds,
+	}
+	// a network fault: nothing answered, so auth is unverified and no latency was measured
+	unreachableCheckResult = fsmv2historian.TimescaleStatus{
+		Host: "timescale",
+		Port: 5432,
+		Auth: models.TimescaleAuthUnknown,
+	}
+)
