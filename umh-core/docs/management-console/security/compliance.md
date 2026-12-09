@@ -4,6 +4,29 @@ How the Management Console's access controls map to the standards a security rev
 
 UMH is a product supplier, so the Management Console is assessed as a component under IEC 62443-4-2 (software application). IEC 62443-3-3 applies to the system you build with it, and is yours or your integrator's to assess. Component Requirements (CR) in 4-2 mirror the System Requirements (SR) in 3-3 by number, so CR 1.1 corresponds to SR 1.1.
 
+## Threat coverage
+
+Every control below answers a threat named in the [Threat Model](threat-model.md). This
+table says which. A control that answers no threat should not be here, and a threat with
+no control is one of the two limits at the bottom of the threat model.
+
+| Threat | Where its controls are |
+| -- | -- |
+| `T1` Outside attacker | [Authentication](#authentication) |
+| `T2` A user whose account is taken over | [Authorization](#authorization), [Sessions](#sessions) |
+| `T3` A user acting in bad faith from inside | [Authorization](#authorization) |
+| `T4` The Account Owner | [Authorization](#authorization); accepted on purpose, see [By design](#by-design) |
+| `A1` Guessing or replaying credentials | [Authentication](#authentication) |
+| `A2` Stealing a session | [Sessions](#sessions) |
+| `A3` Reaching another company's data | [Authorization](#authorization) |
+| `A4` Granting yourself more permissions | [Authorization](#authorization) |
+| `A5` Phishing an invitation | [Authentication](#authentication) |
+| `X1` Compromised devices and instances | No control here. Outside what the Management Console can prevent |
+| `X2` Identity provider infrastructure | No control here. Outside what the Management Console can prevent |
+
+The instance has its own threat model with its own identifiers, see
+[umh-core Threat Model](../../production/security/umh-core/threat-model.md).
+
 ## Authentication
 
 Relevant standards: NIST SP 800-63B, IEC 62443-4-2 CR 1.1, OWASP Authentication Cheat Sheet.
@@ -59,7 +82,7 @@ Some requirements in the tables above are met differently from the letter of the
 | NIST SP 800-63B AAL2 | Two factors at every sign-in | Community accounts sign in with a one-time email code, and our identity provider adds risk-based challenges when a sign-in looks unusual. Enforced multi-factor is part of the Enterprise plan, where it follows your own identity provider's policy or is switched on by UMH for you |
 | NIST SP 800-63B AAL2, OWASP Session | Reauthentication within 24 hours, idle timeout of 1 hour or less | A session lasts 14 days from its last renewal and 30 days at most. In return, each account holds exactly one session: signing in elsewhere ends the previous one. Sign out when you leave your workstation. See [Sessions](<../authentication/sessions.md>) |
 | NIST SP 800-53 AC-2(3) | Disable inactive accounts automatically | Last sign-in is recorded and visible to you. Whether an account is dormant is your call, not a timer's: removing people who leave is your side of the [Shared Responsibility](<shared-responsibility.md>) split |
-| NIST SP 800-53 AC-3 | Authorization changes take effect at once | The browser checks for role changes every 10 seconds. A change applies at the next check, or at the next sign-in if the user is signed out. Instances follow within one minute. A removed user is signed out at their next CRUD action. This approach ensures the secret that defines the user's access never leaves their device. |
+| NIST SP 800-53 AC-3 | Authorization changes take effect at once | The browser checks for role changes every 10 seconds. A change applies at the next check, or at the next sign-in if the user is signed out. Instances follow within one minute. A removed user loses access at their next request to the console, because every request is checked against the account. This approach ensures the secret that defines the user's access never leaves their device. |
 | IEC 62443-4-2 CR 1.1 RE 2 (SL3) | Multi-factor on all interfaces | Available to Enterprise companies, see [Authentication](<#authentication>). Our target is SL2, see [Target security level](<#target-security-level>) |
 
 ### On the roadmap

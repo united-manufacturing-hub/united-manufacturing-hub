@@ -14,7 +14,7 @@ Securing the account layer is split between UMH and you. The instance has its ow
 | UMH staff accounts | Identity, authentication and offboarding of the `@umh.app` accounts you invite. UMH staff reach your company only through an invitation you issue |
 
 {% hint style="info" %}
-Audit logging is recorded but not yet available for self-service. Logs with retention settings you control, and forwarding into a SIEM, are planned and not built. If you need an audit trail, see [Get Help](../../get-help.md).
+What the audit log records, and who can read or export it, is on [Compliance](compliance.md#audit). Retention settings you control, and forwarding into a SIEM, are planned and not built. If you need either, see [Get Help](../../get-help.md).
 {% endhint %}
 
 ## Yours
