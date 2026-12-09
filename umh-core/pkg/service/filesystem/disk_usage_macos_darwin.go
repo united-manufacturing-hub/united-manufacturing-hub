@@ -15,9 +15,9 @@
 //go:build darwin
 // +build darwin
 
-package container_monitor
+package filesystem
 
-// getMacOSAdjustedDiskMetrics is not implemented for Darwin / MacOS.
-func (c *ContainerMonitorService) getMacOSAdjustedDiskMetrics() (usedBytes, totalBytes uint64, err error) {
-	return 0, 0, nil
+// macOSAdjustedDiskUsage is not implemented for Darwin / MacOS.
+func macOSAdjustedDiskUsage(_ string) (DiskUsage, error) {
+	return DiskUsage{}, nil
 }

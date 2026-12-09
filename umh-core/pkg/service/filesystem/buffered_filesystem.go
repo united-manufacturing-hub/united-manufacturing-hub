@@ -1483,6 +1483,11 @@ func (bs *BufferedService) ExecuteCommand(ctx context.Context, name string, args
 	return bs.base.ExecuteCommand(ctx, name, args...)
 }
 
+// DiskUsage passes through to the base service.
+func (bs *BufferedService) DiskUsage(ctx context.Context, path string) (DiskUsage, error) {
+	return bs.base.DiskUsage(ctx, path)
+}
+
 // GetFiles returns a copy of the in-memory files map.
 func (bs *BufferedService) GetFiles() map[string]fileState {
 	bs.mu.Lock()

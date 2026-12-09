@@ -15,7 +15,7 @@
 //go:build !darwin
 // +build !darwin
 
-package container_monitor
+package filesystem
 
 import (
 	"fmt"
@@ -23,18 +23,18 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// getMacOSAdjustedDiskMetrics retrieves adjusted disk metrics using unix.Statfs.
+// macOSAdjustedDiskUsage retrieves adjusted disk metrics using unix.Statfs.
 // It uses stat.Frsize when available, since on Docker Desktop for macOS the reported
 // Bsize is often 1024× larger than the actual block size.
 // We use unix.Statfs directly instead of relying on gopsutil's disk.Usage because:
 // 1. It gives us direct access to the Frsize field which is crucial for proper block size calculation
 // 2. gopsutil doesn't handle the Docker Desktop for macOS edge case correctly.
-func (c *ContainerMonitorService) getMacOSAdjustedDiskMetrics() (usedBytes, totalBytes uint64, err error) {
+func macOSAdjustedDiskUsage(path string) (DiskUsage, error) {
 	var stat unix.Statfs_t
 
-	err = unix.Statfs(c.dataPath, &stat)
+	err := unix.Statfs(path, &stat)
 	if err != nil {
-		return 0, 0, fmt.Errorf("failed to stat filesystem at %s: %w", c.dataPath, err)
+		return DiskUsage{}, fmt.Errorf("failed to stat filesystem at %s: %w", path, err)
 	}
 
 	// Use Frsize if available; it represents the fundamental block size for macOS.
@@ -43,9 +43,8 @@ func (c *ContainerMonitorService) getMacOSAdjustedDiskMetrics() (usedBytes, tota
 		bSize = uint64(stat.Frsize)
 	}
 
-	// Compute total and used bytes based on the corrected block size.
-	totalBytes = stat.Blocks * bSize
-	usedBytes = (stat.Blocks - stat.Bfree) * bSize
-
-	return usedBytes, totalBytes, nil
+	return DiskUsage{
+		UsedBytes:  (stat.Blocks - stat.Bfree) * bSize,
+		TotalBytes: stat.Blocks * bSize,
+	}, nil
 }

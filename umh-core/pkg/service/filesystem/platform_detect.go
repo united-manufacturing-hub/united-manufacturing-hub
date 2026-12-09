@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package container_monitor
+package filesystem
 
 import (
 	"os"
@@ -27,11 +27,11 @@ var (
 	isDockerDesktopMacVal  bool
 )
 
-// IsDockerDesktopMac determines whether the current environment is likely
+// isDockerDesktopMac determines whether the current environment is likely
 // Docker Desktop running on macOS by inspecting /proc/version for the signature "linuxkit".
 // Docker Desktop on macOS runs containers inside a Linux VM built with LinuxKit.
 // The result is cached after the first call to avoid repeated reads of /proc/version.
-func IsDockerDesktopMac() bool {
+func isDockerDesktopMac() bool {
 	isDockerDesktopMacOnce.Do(func() {
 		// Read the contents of /proc/version.
 		data, err := os.ReadFile("/proc/version")
