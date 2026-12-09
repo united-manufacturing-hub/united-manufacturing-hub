@@ -179,10 +179,15 @@ var _ = Describe("the verdict on the stored document", func() {
 			"a loader reads the whole verdict back, not only its state")
 	})
 
-	It("fails the document's load when the verdict key holds anything but an object", func() {
+	It("fails the document's load when the verdict key holds anything but an object or null", func() {
 		document := func(verdictKey string) []byte {
 			return []byte(`{"verdict":` + verdictKey + `,"message":"CPU healthy.","details":{},"reason":"CPU healthy.","degraded":false}`)
 		}
+
+		var backNull simple.Status[CPUStatus]
+		Expect(json.Unmarshal(document(`null`), &backNull)).To(Succeed(),
+			"encoding/json leaves a struct unchanged on null and returns no error")
+		Expect(backNull.Result.Verdict).To(Equal(cpuhealth.Verdict{}))
 
 		for _, bad := range []struct {
 			name  string
