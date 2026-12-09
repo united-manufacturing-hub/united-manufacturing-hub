@@ -96,7 +96,13 @@ var _ = Describe("HistorianFromFSMv2", func() {
 		return &historianObservation{
 			CollectedAt: collectedAt,
 			Status: simple.Status[fsmv2historian.TimescaleStatus]{
-				Result:   fsmv2historian.TimescaleStatus{Host: "timescale", Port: 5432, Reachable: !degraded},
+				Result: fsmv2historian.TimescaleStatus{
+					Host:      "timescale",
+					Port:      5432,
+					Reachable: !degraded,
+					Auth:      models.TimescaleAuthValid,
+					LatencyMs: observedLatencyMilliseconds,
+				},
 				Reason:   "last poll",
 				Degraded: degraded,
 			},
@@ -112,7 +118,9 @@ var _ = Describe("HistorianFromFSMv2", func() {
 		Expect(result.Timescale.Health.Category).To(Equal(models.Active))
 		Expect(result.Timescale.Health.Message).To(Equal("last poll"))
 		Expect(result.Timescale.Host).To(Equal("timescale"))
-		Expect(result.Timescale.Reachable).To(BeTrue())
+		Expect(result.Timescale.Reachable).To(HaveValue(BeTrue()))
+		Expect(result.Timescale.Auth).To(HaveValue(Equal(models.TimescaleAuthValid)))
+		Expect(result.Timescale.Latency).To(HaveValue(Equal(observedLatencyMilliseconds)))
 	})
 
 	It("reports a degraded historian for a fresh degraded observation", func() {
@@ -133,6 +141,20 @@ var _ = Describe("HistorianFromFSMv2", func() {
 		Expect(result).NotTo(BeNil())
 		Expect(result.Timescale.Health.Category).To(Equal(models.Degraded))
 		Expect(result.Timescale.Health.Message).To(ContainSubstring(fsmv2.MaxObservationAge(fsmv2historian.PollInterval).String()))
+	})
+
+	It("omits the check result of a stale observation and keeps its target", func() {
+		useStore(&historianStore{obs: observationAt(time.Now().Add(-time.Minute), false)})
+
+		result := generator.HistorianFromFSMv2(context.Background(), log)
+
+		Expect(result).NotTo(BeNil())
+		Expect(result.Timescale.Reachable).To(BeNil(),
+			"the monitor stopped reporting, so nobody checked whether the database answers")
+		Expect(result.Timescale.Auth).To(BeNil())
+		Expect(result.Timescale.Latency).To(BeNil())
+		Expect(result.Timescale.Host).To(Equal("timescale"))
+		Expect(result.Timescale.Port).To(Equal(uint16(5432)))
 	})
 
 	It("reports an observation just inside the maximum observation age as active", func() {
@@ -226,3 +248,5 @@ var _ = Describe("HistorianFromFSMv2", func() {
 })
 
 var readDatabaseBytes int64 = 900_000_000
+
+const observedLatencyMilliseconds = 12.5

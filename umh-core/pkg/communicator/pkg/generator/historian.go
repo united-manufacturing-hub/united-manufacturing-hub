@@ -77,18 +77,24 @@ func HistorianFromFSMv2(ctx context.Context, log *zap.SugaredLogger) *models.His
 			DesiredState:  "active",
 			Category:      healthCat,
 		},
-		Host:      result.Host,
-		Auth:      result.Auth,
-		Latency:   result.LatencyMs,
-		Port:      result.Port,
-		Reachable: result.Reachable,
+		Host: result.Host,
+		Port: result.Port,
 	}
 
 	if freshness == fsmv2client.Fresh {
+		addCheckResult(&timescale, result)
 		addDatabaseFigures(&timescale, result)
 	}
 
 	return &models.Historian{Timescale: timescale}
+}
+
+// addCheckResult copies the last connection check's result. A stale reading
+// leaves it absent, so the console never shows a check nobody ran.
+func addCheckResult(timescale *models.Timescale, result fsmv2historian.TimescaleStatus) {
+	timescale.Reachable = &result.Reachable
+	timescale.Auth = &result.Auth
+	timescale.Latency = &result.LatencyMs
 }
 
 // addDatabaseFigures copies the figures the monitor read and leaves the others
