@@ -1287,7 +1287,7 @@ func memoryRefusal(memory *models.Memory) (string, bool) {
 		return "", false
 	}
 
-	if memory.MemoryHealth.Verdict.State != memoryhealth.StateDegraded {
+	if memory.MemoryHealth.Verdict.State != resourcehealth.StateDegraded {
 		return "", false
 	}
 

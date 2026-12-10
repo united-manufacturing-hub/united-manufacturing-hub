@@ -31,6 +31,7 @@ import (
 	fsmv2memory "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsmv2/memory"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/memoryhealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/container_monitor"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/filesystem"
 )
@@ -86,7 +87,7 @@ var (
 		Source:       memoryhealth.SourceCgroupLimit,
 		AvgUsedBytes: 500,
 		TotalBytes:   1000,
-		Verdict:      memoryhealth.Verdict{State: memoryhealth.StateHealthy},
+		Verdict:      resourcehealth.Verdict{State: resourcehealth.StateHealthy},
 		Details:      memoryhealth.Details{AvgUsedFraction: 0.5, UsedRingActive: true, ContainerUsageReadable: true},
 		Message:      "worker says normal",
 	}
@@ -94,9 +95,9 @@ var (
 		Source:       memoryhealth.SourceCgroupLimit,
 		AvgUsedBytes: 900,
 		TotalBytes:   1000,
-		Verdict: memoryhealth.Verdict{
-			State:  memoryhealth.StateDegraded,
-			Causes: []memoryhealth.Cause{{Kind: memoryhealth.CauseKindContainerLimitFull, Value: 0.9}},
+		Verdict: resourcehealth.Verdict{
+			State:  resourcehealth.StateDegraded,
+			Causes: []resourcehealth.Cause{{Kind: memoryhealth.CauseKindContainerLimitFull, Value: 0.9}},
 		},
 		Details: memoryhealth.Details{AvgUsedFraction: 0.9, UsedRingActive: true, ContainerUsageReadable: true},
 		Message: "worker says critical",
@@ -104,7 +105,7 @@ var (
 	unreadableCgroupWorkerMemory = fsmv2memory.MemoryStatus{
 		Source:     memoryhealth.SourceHostFallbackCgroupUnreadable,
 		TotalBytes: 2000,
-		Verdict:    memoryhealth.Verdict{State: memoryhealth.StateHealthy},
+		Verdict:    resourcehealth.Verdict{State: resourcehealth.StateHealthy},
 		Details: memoryhealth.Details{
 			ContainerUsageReadable: false,
 			AvgHostUsedFraction:    0.25,
@@ -117,7 +118,7 @@ var (
 		Source:       memoryhealth.SourceCgroupLimit,
 		AvgUsedBytes: 500,
 		TotalBytes:   1000,
-		Verdict:      memoryhealth.Verdict{State: memoryhealth.StateHealthy},
+		Verdict:      resourcehealth.Verdict{State: resourcehealth.StateHealthy},
 		Details:      memoryhealth.Details{},
 		Message:      "worker says not measured",
 	}
