@@ -270,11 +270,11 @@ var _ = Describe("auditability: debug-logs when a configured side resolves to an
 	// The generator debug-logs two divergences that otherwise leave an operator
 	// asking "why does my configured bridge render as not-configured?" once
 	// ENG-5249 gates on bridge.inputType/outputType: a non-empty read input whose
-	// BenthosPluginID resolves to "" (compound/malformed), and a configured write
+	// BenthosPluginName resolves to "" (compound/malformed), and a configured write
 	// side with no Destination.Protocol (Code-without-Protocol). These logs are
 	// the only signal for either case.
 
-	It("logs when read input is non-empty but BenthosPluginID returns empty (compound input)", func() {
+	It("logs when read input is non-empty but BenthosPluginName returns empty (compound input)", func() {
 		core, logs := observer.New(zapcore.DebugLevel)
 		log := zap.New(core).Sugar()
 
@@ -294,7 +294,7 @@ var _ = Describe("auditability: debug-logs when a configured side resolves to an
 		}
 		_, err := buildProtocolConverterAsDfc(toInstance("pc-compound", compound), log)
 		Expect(err).NotTo(HaveOccurred())
-		Expect(logs.FilterMessageSnippet("BenthosPluginID").All()).
+		Expect(logs.FilterMessageSnippet("BenthosPluginName").All()).
 			To(HaveLen(1), "must debug-log the empty-result-for-non-empty-read-input case")
 	})
 
