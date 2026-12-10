@@ -51,4 +51,22 @@ var _ = Describe("The removal of a parent worker waits for its children", func()
 		Expect(cfg.stopsOf("parent")).NotTo(BeEmpty(), "the parent's worker ran its stop")
 		Expect(parent.ListWorkers()).To(BeEmpty(), "the parent's worker is removed during Shutdown")
 	})
+
+	It("waits no longer than the configured ChildShutdownTimeout", func() {
+		cfg.childCleanupTicks = 1_000_000
+
+		parentConfig := treeRunningParentConfig()
+		parentConfig.ChildShutdownTimeout = 300 * time.Millisecond
+
+		parent := newTreeRoot(treeParentType, "parent", parentConfig)
+		parent.Start(ctx)
+		DeferCleanup(parent.Shutdown)
+
+		Eventually(func() *treeSupervisor { return treeChildOf(parent, treeChildName) }, 2*time.Second, 10*time.Millisecond).ShouldNot(BeNil())
+
+		Expect(parent.TestRequestShutdown(ctx, treeRootID, "supervisor_shutdown")).To(Succeed())
+
+		Eventually(parent.ListWorkers, 3*time.Second, 10*time.Millisecond).Should(BeEmpty(),
+			"the parent's worker is removed within 3s although its child never finishes its stop")
+	})
 })

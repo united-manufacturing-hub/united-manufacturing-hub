@@ -203,7 +203,7 @@
 //   - Checks if worker should restart instead (pendingRestart flag)
 //   - If restart: recreates the worker with a fresh desired state and a new collector
 //   - If removal while children remain: waits, while the child reconciliation stops or deletes them;
-//     after DefaultChildShutdownTimeout it shuts them down. During Shutdown() it does not wait,
+//     after ChildShutdownTimeout it shuts them down. During Shutdown() it does not wait,
 //     because Shutdown() has already shut the children down
 //   - If removal: collects final observation, stops collector, removes the worker
 //
