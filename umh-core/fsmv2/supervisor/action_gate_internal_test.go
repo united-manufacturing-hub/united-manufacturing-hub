@@ -31,10 +31,15 @@ const (
 )
 
 func newInternalGateWorker() (*Supervisor[*TestObservedState, *TestDesiredState], *WorkerContext[*TestObservedState, *TestDesiredState]) {
+	return newInternalGateWorkerWithShutdownTimeout(0)
+}
+
+func newInternalGateWorkerWithShutdownTimeout(gracefulShutdownTimeout time.Duration) (*Supervisor[*TestObservedState, *TestDesiredState], *WorkerContext[*TestObservedState, *TestDesiredState]) {
 	s := NewSupervisor[*TestObservedState, *TestDesiredState](Config{
-		WorkerType: internalGateWorkerType,
-		Store:      CreateTestTriangularStoreForWorkerType(internalGateWorkerType),
-		Logger:     deps.NewNopFSMLogger(),
+		WorkerType:              internalGateWorkerType,
+		Store:                   CreateTestTriangularStoreForWorkerType(internalGateWorkerType),
+		Logger:                  deps.NewNopFSMLogger(),
+		GracefulShutdownTimeout: gracefulShutdownTimeout,
 	})
 	worker := &TestWorker{
 		CollectFunc: func(_ context.Context) (fsmv2.ObservedState, error) {
@@ -57,12 +62,12 @@ var _ = Describe("The action gate's record of a finished action", func() {
 		s.armActionGate(workerCtx, "second-action")
 		workerCtx.recordActionFinished(deps.ActionResult{ActionType: "first-action", Timestamp: time.Now(), Success: true})
 
-		Expect(s.actionGateBlocks(workerCtx, time.Now().Add(time.Second))).To(BeTrue(),
+		Expect(s.actionGateBlocks(workerCtx, time.Now().Add(time.Second), false)).To(BeTrue(),
 			"the result of another action opened the gate")
 
 		workerCtx.recordActionFinished(deps.ActionResult{ActionType: "second-action", Timestamp: time.Now(), Success: true})
 
-		Expect(s.actionGateBlocks(workerCtx, time.Now().Add(time.Second))).To(BeFalse())
+		Expect(s.actionGateBlocks(workerCtx, time.Now().Add(time.Second), false)).To(BeFalse())
 	})
 })
 
@@ -86,7 +91,22 @@ var _ = Describe("The action gate and the action history", func() {
 		})
 
 		Expect(historyReadByCollection).To(BeEmpty())
-		Expect(s.actionGateBlocks(workerCtx, collectionStartedAt)).To(BeTrue(),
+		Expect(s.actionGateBlocks(workerCtx, collectionStartedAt, false)).To(BeTrue(),
 			"the gate opened on an observation whose action history lacks the finished action")
+	})
+})
+
+var _ = Describe("The action gate during umh-core's exit", func() {
+	It("keeps the gate closed for a worker that is not asked to stop", func() {
+		s, workerCtx := newInternalGateWorkerWithShutdownTimeout(20 * time.Millisecond)
+		s.exitDraining.Store(true)
+
+		s.armActionGate(workerCtx, "running-action")
+		Expect(s.actionGateBlocks(workerCtx, time.Now(), false)).To(BeTrue())
+
+		time.Sleep(2 * s.actionGateExitLimit())
+
+		Expect(s.actionGateBlocks(workerCtx, time.Now(), false)).To(BeTrue(),
+			"the exit escape released the gate for a worker that was not asked to stop")
 	})
 })
