@@ -4,11 +4,11 @@ In this example you'll learn how to add Grafana to a umh-core Docker Compose sta
 
 [Grafana](https://grafana.com/) is an open-source visualization platform. It draws charts and dashboards from a data source, such as the TimescaleDB database that the Historian writes umh-core data to.
 
-Grafana's admin account defaults to `admin` / `admin`. Port 3000 is published to the host, so set both values before you start the stack. The variable names follow Grafana's `GF_<SECTION>_<KEY>` convention, documented in the [Grafana configuration reference](https://grafana.com/docs/grafana/latest/setup-grafana/configure-grafana/).
+Grafana's admin account defaults to `admin` / `admin`, and port 3000 is published to the host. The recipe takes the admin password from the required `GRAFANA_ADMIN_PASSWORD` variable, so Compose refuses to start the stack until you set it. Set it in your shell or in a `.env` file next to `docker-compose.yaml`, and keep that file out of version control. The variable names follow Grafana's `GF_<SECTION>_<KEY>` convention, documented in the [Grafana configuration reference](https://grafana.com/docs/grafana/latest/setup-grafana/configure-grafana/).
 
 ## Complete docker-compose.yaml
 
-umh-core with Grafana. Copy this into `docker-compose.yaml` and fill in the fields marked `TODO`.
+umh-core with Grafana. Copy this into `docker-compose.yaml`, fill in the fields marked `TODO`, and set `GRAFANA_ADMIN_PASSWORD` before you start the stack.
 
 ```yaml
 services:
@@ -41,10 +41,10 @@ services:
     ports:
       - 3000:3000
     environment:
-      # Replace CHANGE_ME before you start the stack. Grafana is reachable
-      # on port 3000 from anywhere this host is reachable.
+      # Compose refuses to start the stack until you set GRAFANA_ADMIN_PASSWORD.
+      # Grafana is reachable on port 3000 from anywhere this host is reachable.
       - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=CHANGE_ME
+      - "GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD before you start the stack}"
     volumes:
       - grafana-data:/var/lib/grafana
     healthcheck:
@@ -73,10 +73,10 @@ Add the following to the `docker-compose.yaml` you already have. Your existing `
     ports:
       - 3000:3000
     environment:
-      # Replace CHANGE_ME before you start the stack. Grafana is reachable
-      # on port 3000 from anywhere this host is reachable.
+      # Compose refuses to start the stack until you set GRAFANA_ADMIN_PASSWORD.
+      # Grafana is reachable on port 3000 from anywhere this host is reachable.
       - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=CHANGE_ME
+      - "GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD before you start the stack}"
     volumes:
       - grafana-data:/var/lib/grafana
     healthcheck:
@@ -103,7 +103,7 @@ See [Starting the Stack](../setup.md#starting-the-stack) for the other compose c
 ## Connecting to Grafana
 Once the stack is running, Grafana is reachable at `http://localhost:3000`.
 
-To log into Grafana, use the credentials that you defined in `docker-compose.yaml`.
+To log into Grafana, use the username from `docker-compose.yaml` and the password you set `GRAFANA_ADMIN_PASSWORD` to. Grafana reads that password only when it first starts with an empty data volume; to change it later, change it in Grafana's UI.
 
 ## Add the Historian database as a data source
 
