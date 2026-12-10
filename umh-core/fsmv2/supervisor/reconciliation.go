@@ -356,8 +356,10 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 
 	// I3: Check data freshness BEFORE calling state.Next()
 	// This is the trust boundary: states assume data is always fresh.
-	// The exit drain skips it: Shutdown() stops the collectors, so the drain runs on the last observation.
-	freshnessChecked := !s.exitDraining.Load()
+	// No reset can happen during the exit drain, so a worker asked to stop then skips it; a running worker stays paused.
+	stopsDuringExitDrain := s.exitDraining.Load() && isShutdownRequested
+
+	freshnessChecked := !stopsDuringExitDrain
 	if freshnessChecked && !s.checkDataFreshness(observationTimestamp, workerCtx.identity.HierarchyPath) {
 		if s.freshnessChecker.IsTimeout(observationTimestamp) {
 			// I4: Check if we've exhausted restart attempts

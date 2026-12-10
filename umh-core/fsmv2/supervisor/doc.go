@@ -148,8 +148,9 @@
 //   - Timeout threshold: Data old enough to indicate collector failure
 //
 // The check also runs while a worker stops or is deleted, because cleanup
-// acts on what the observation reports. Only the exit drain skips it, because
-// Shutdown() stops the collectors first. The exit drain starts when the root
+// acts on what the observation reports. Only a worker asked to stop during the
+// exit drain skips it, because no reset can happen then; a running worker keeps
+// the check during the exit drain as well. The exit drain starts when the root
 // supervisor shuts down; a child that its parent shuts down while umh-core
 // runs keeps the check.
 //
@@ -162,7 +163,7 @@
 //   - Requests the reset once: while it is pending, the worker stays paused
 //     until its observation is fresh again or the restart timeout recreates it
 //
-// States assume data is fresh except during the exit drain.
+// States assume data is fresh, except a stopping worker's states during the exit drain.
 //
 // 3. Action-observation gating
 //
