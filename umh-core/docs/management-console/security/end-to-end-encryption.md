@@ -18,7 +18,7 @@ German OT security guidance does not tell a plant to have no internet connection
 
 The same document names the risk that comes with such a channel. Outbound connections, it says, are often permitted wholesale, and it is precisely through them that compromised systems can be remotely controlled.
 
-That is the risk this page is about. An outbound connection to a broker is only as safe as the broker's inability to use it. Your instances act on a command only when its signature verifies against your company's trust anchor, so holding the far end of the connection is not enough to drive them, not for an attacker who takes our servers and not for us.
+That is the risk this page is about, and the signature check above is the answer to it. An outbound connection to a broker is only as safe as the broker's inability to use it, and holding the far end of ours does not let anyone drive your instances.
 
 Two things this does not claim. Guidance on remote maintenance also asks that sessions be opened on demand, authorised internally and confirmed by the operator, with logs kept on the operator's side; UMH's connection is continuous and does not work that way. And the guidance is addressed to plant operators, not to vendors: meeting your obligations is your assessment to make, not ours to assert.
 
