@@ -22,6 +22,8 @@ The invite key that is displayed to you in the Management Console is generated i
 
 Both halves are needed on purpose. The link proves the person controls the email address. The key, sent another way, proves the admin meant to invite this particular person, so a forwarded invitation email is not enough to join your company.
 
+An invitation is valid for 7 days. If the person has not accepted it by then, the invite link no longer works, and you need to invite them again to give them access.
+
 ## Removing access
 
 | What you do | What happens |
