@@ -65,3 +65,28 @@ var _ = Describe("The action gate's record of a finished action", func() {
 		Expect(s.actionGateBlocks(workerCtx, time.Now().Add(time.Second))).To(BeFalse())
 	})
 })
+
+var _ = Describe("The action gate and the action history", func() {
+	It("keeps the gate closed for an observation whose collection read the action history before the finished action was recorded", func() {
+		s, workerCtx := newInternalGateWorker()
+
+		s.armActionGate(workerCtx, "history-action")
+
+		executorResultTimestamp := time.Now()
+
+		time.Sleep(time.Millisecond)
+
+		collectionStartedAt := time.Now()
+		historyReadByCollection := workerCtx.actionHistory.Drain()
+
+		workerCtx.executor.TestRunCompletionCallback(deps.ActionResult{
+			Timestamp:  executorResultTimestamp,
+			ActionType: "history-action",
+			Success:    true,
+		})
+
+		Expect(historyReadByCollection).To(BeEmpty())
+		Expect(s.actionGateBlocks(workerCtx, collectionStartedAt)).To(BeTrue(),
+			"the gate opened on an observation whose action history lacks the finished action")
+	})
+})
