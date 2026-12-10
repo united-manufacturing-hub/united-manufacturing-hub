@@ -27,7 +27,7 @@ Both halves are needed on purpose. The link proves the person controls the email
 | What you do | What happens |
 | --- | --- |
 | Remove a user | They can no longer sign in. A browser they already have open loses access at its next request to the console, because every request is checked against the account |
-| Change a user's permissions | Applied while they are signed in. A user who is offline keeps their previous permissions until they sign in again. For how soon a change takes effect, see [Compliance](../security/compliance.md#authorization) |
+| Change a user's permissions | Applied at the browser's next check while they are signed in. A user who is signed out gets the change at their next sign-in. |
 | Remove an instance | The instance can no longer communicate with the console |
 
 To take access away straight away, remove the user rather than lowering their role, then invite them again with the permissions you want. What they built stays: their bridges, data models and the users they invited belong to the company, not to them.
