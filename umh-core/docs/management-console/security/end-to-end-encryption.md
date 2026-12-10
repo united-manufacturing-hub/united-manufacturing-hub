@@ -14,11 +14,13 @@ Your instances do not wait on the Console to do their work. It queues configurat
 
 ## What OT security guidance asks for
 
-German OT security guidance does not tell a plant to have no internet connection. It tells a plant that its control components must not be reachable from the internet, and that the connections which remain must be segmented and controlled. BSI's IT-Grundschutz goes further and states a preference for the direction UMH uses: external remote maintenance should be established from the inside outwards (IND.3.2.A8). BSI-CS 154 gives, as an example of a connection worth permitting, a device whose only outbound connection goes to "einen Cloud-Endpunkt bzw. einen Rendezvous-Server, über den der Fernwartungszugriff vermittelt wird": a cloud endpoint or rendezvous server that brokers remote access.
+OT security guidance does not tell a plant to have no internet connection. It tells a plant that its control components must not be reachable from the internet, and that the connections which remain must be segmented and controlled. BSI's IT-Grundschutz goes further and states a preference for the direction UMH uses: external remote maintenance should be established from the inside outwards (IND.3.2.A8). BSI-CS 154 gives, as an example of a connection worth permitting, a device whose only outbound connection goes to "einen Cloud-Endpunkt bzw. einen Rendezvous-Server, über den der Fernwartungszugriff vermittelt wird": a cloud endpoint or rendezvous server that brokers remote access.
 
 The same document names the risk that comes with such a channel. Outbound connections, it says, are often permitted wholesale, and it is precisely through them that compromised systems can be remotely controlled.
 
 That is the risk this page is about, and the signature check above is the answer to it. An outbound connection to a broker is only as safe as the broker's inability to use it, and holding the far end of ours does not let anyone drive your instances.
+
+Outside Germany the property has a name. NIST's control catalogue carries AC-17(10), "Authenticate Remote Commands", which SP 800-82 adds to the moderate and high baselines for operational technology. It asks for mechanisms that let a system "execute only authorized commands, and reject unauthorized commands", and names cryptographic mechanisms as one way to meet it. That is the property a signature check provides.
 
 Two things this does not claim. Guidance on remote maintenance also asks that sessions be opened on demand, authorised internally and confirmed by the operator, with logs kept on the operator's side; UMH's connection is continuous and does not work that way. And the guidance is addressed to plant operators, not to vendors: meeting your obligations is your assessment to make, not ours to assert.
 
