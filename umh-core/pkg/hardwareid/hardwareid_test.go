@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package hwid_test
+package hardwareid_test
 
 import (
 	"context"
@@ -23,7 +23,7 @@ import (
 	. "github.com/onsi/gomega"
 	"go.uber.org/zap"
 
-	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/hwid"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/hardwareid"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/filesystem"
 )
 
@@ -63,7 +63,7 @@ var _ = Describe("Read", func() {
 			return nil, errSimulated
 		})
 
-		id, err := hwid.Read(ctx, mockFS, dataPath, logger)
+		id, err := hardwareid.Read(ctx, mockFS, dataPath, logger)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(id).To(Equal("stored-hwid"))
 	})
@@ -83,7 +83,7 @@ var _ = Describe("Read", func() {
 			return nil
 		})
 
-		id, err := hwid.Read(ctx, mockFS, dataPath, logger)
+		id, err := hardwareid.Read(ctx, mockFS, dataPath, logger)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(id).To(HaveLen(64))
 		Expect(string(written)).To(Equal(id))
@@ -93,7 +93,7 @@ var _ = Describe("Read", func() {
 		mockFS.WithFileExistsFunc(fileExistsReturns(false))
 		mockFS.WithEnsureDirectoryFunc(func(_ context.Context, _ string) error { return errSimulated })
 
-		id, err := hwid.Read(ctx, mockFS, dataPath, logger)
+		id, err := hardwareid.Read(ctx, mockFS, dataPath, logger)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(id).To(Equal("hwid-12345"))
 	})
@@ -102,7 +102,7 @@ var _ = Describe("Read", func() {
 		mockFS.WithFileExistsFunc(fileExistsReturns(true))
 		mockFS.WithReadFileFunc(func(_ context.Context, _ string) ([]byte, error) { return nil, errSimulated })
 
-		_, err := hwid.Read(ctx, mockFS, dataPath, logger)
-		Expect(err).To(MatchError(hwid.ErrCollection))
+		_, err := hardwareid.Read(ctx, mockFS, dataPath, logger)
+		Expect(err).To(MatchError(hardwareid.ErrCollection))
 	})
 })

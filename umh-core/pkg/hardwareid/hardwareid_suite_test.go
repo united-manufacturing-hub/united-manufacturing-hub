@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package hwid_test
+package hardwareid_test
 
 import (
 	"testing"
@@ -21,7 +21,7 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-func TestHWID(t *testing.T) {
+func TestHardwareID(t *testing.T) {
 	RegisterFailHandler(Fail)
-	RunSpecs(t, "HWID Suite")
+	RunSpecs(t, "Hardware ID Suite")
 }

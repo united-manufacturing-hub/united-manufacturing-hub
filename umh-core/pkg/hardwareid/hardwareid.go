@@ -14,7 +14,7 @@
 
 // Package hwid reads the ID of this umh-core installation from the data
 // volume and creates it on the first start.
-package hwid
+package hardwareid
 
 import (
 	"context"

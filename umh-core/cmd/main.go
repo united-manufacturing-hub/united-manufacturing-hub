@@ -45,7 +45,7 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/redpanda"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/streamprocessor"
 	topicbrowserfsm "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/topicbrowser"
-	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/hwid"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/hardwareid"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/metrics"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/sentry"
@@ -200,7 +200,7 @@ func main() {
 	controlLoop := control.NewControlLoop(configManager)
 	systemSnapshotManager := controlLoop.GetSnapshotManager()
 
-	hardwareID, err := hwid.Read(ctx, filesystem.NewDefaultService(), constants.DataMountPath, log)
+	hardwareID, err := hardwareid.Read(ctx, filesystem.NewDefaultService(), constants.DataMountPath, log)
 	if err != nil {
 		log.Error("Failed to get hardware ID", zap.Error(err))
 	}
