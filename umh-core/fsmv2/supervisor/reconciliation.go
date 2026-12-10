@@ -2297,11 +2297,20 @@ func childReAddWaited(child SupervisorInterface) (time.Duration, bool) {
 	return time.Since(waitStart), true
 }
 
-// childAwaitsReAddLocked reports whether a child still waits for its re-add. The caller holds s.mu.
+// childAwaitsReAddLocked reports whether a child still waits for its re-add,
+// or its wait is over and this tick's reconciliation reaps it. The caller holds s.mu.
 func (s *Supervisor[TObserved, TDesired]) childAwaitsReAddLocked() bool {
-	for _, child := range s.children {
+	for name, child := range s.children {
 		waited, waiting := childReAddWaited(child)
-		if waiting && waited < DefaultPendingReAddRemovalWait {
+		if !waiting {
+			continue
+		}
+
+		if waited < DefaultPendingReAddRemovalWait {
+			return true
+		}
+
+		if s.pendingRemoval[name] && len(child.ListWorkers()) == 0 {
 			return true
 		}
 	}
