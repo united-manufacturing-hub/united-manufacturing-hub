@@ -1,6 +1,6 @@
 # Threat Model
 
-This page names who could attack the Management Console, what each of them could do, and whether we protect against it. Some measures are ours to run and some are yours: the last column of the table, What you do, names which side a measure is on. [Shared Responsibility](shared-responsibility.md) has the full split. [Compliance](compliance.md) maps the measures to the standards they follow.
+This page names who could attack the Management Console, what each of them could do, and whether we protect against it. We follow [RFC 3552](https://www.rfc-editor.org/rfc/rfc3552) for this: name every attack, then say whether we protect against it and why. Every UMH threat model uses the same six actors, so one can be read against another. Some measures are ours to run and some are yours: the last column of the table, What you do, names which side a measure is on. [Shared Responsibility](shared-responsibility.md) has the full split. [Compliance](compliance.md) maps the measures to the standards they follow.
 
 ## Actors
 
