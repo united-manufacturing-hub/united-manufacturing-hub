@@ -23,12 +23,9 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// macOSAdjustedDiskUsage retrieves adjusted disk metrics using unix.Statfs.
-// It uses stat.Frsize when available, since on Docker Desktop for macOS the reported
-// Bsize is often 1024× larger than the actual block size.
-// We use unix.Statfs directly instead of relying on gopsutil's disk.Usage because:
-// 1. It gives us direct access to the Frsize field which is crucial for proper block size calculation
-// 2. gopsutil doesn't handle the Docker Desktop for macOS edge case correctly.
+// macOSAdjustedDiskUsage reads the filesystem at path with unix.Statfs and
+// computes the usage from stat.Frsize, because on Docker Desktop on macOS
+// the reported Bsize is often 1024× larger than the actual block size.
 func macOSAdjustedDiskUsage(path string) (DiskUsage, error) {
 	var stat unix.Statfs_t
 

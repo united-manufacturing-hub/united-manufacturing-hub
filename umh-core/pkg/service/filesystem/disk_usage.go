@@ -21,7 +21,7 @@ import (
 	"github.com/shirou/gopsutil/v4/disk"
 )
 
-// oneTB represents one terabyte in bytes.
+// oneTB is one tebibyte (1024^4 bytes).
 const oneTB uint64 = 1024 * 1024 * 1024 * 1024
 
 // DiskUsage is the used and total size of a filesystem.
@@ -32,7 +32,7 @@ type DiskUsage struct {
 
 // DiskUsage reads the filesystem that holds path with gopsutil. Docker Desktop
 // on macOS runs containers in a LinuxKit VM that may report an unrealistic size
-// (more than 10 TB) because of block size translation; there the size is read
+// (more than 10 TiB) because of block size translation; there the size is read
 // again with statfs.
 func (s *DefaultService) DiskUsage(ctx context.Context, path string) (DiskUsage, error) {
 	usageStat, err := disk.UsageWithContext(ctx, path)

@@ -28,7 +28,7 @@ var (
 )
 
 // isDockerDesktopMac determines whether the current environment is likely
-// Docker Desktop running on macOS by inspecting /proc/version for the signature "linuxkit".
+// Docker Desktop on macOS by inspecting /proc/version for the signature "linuxkit".
 // Docker Desktop on macOS runs containers inside a Linux VM built with LinuxKit.
 // The result is cached after the first call to avoid repeated reads of /proc/version.
 func isDockerDesktopMac() bool {
@@ -44,7 +44,7 @@ func isDockerDesktopMac() bool {
 		// Check for "linuxkit" which is indicative of Docker Desktop on macOS.
 		isDockerDesktopMacVal = strings.Contains(string(data), "linuxkit")
 
-		logger := logger.For("platform_detect")
+		logger := logger.For(logger.ComponentFilesystemService)
 		if isDockerDesktopMacVal {
 			logger.Infof("Detected Docker Desktop on macOS! Using macOS-adjusted disk metrics.")
 		}

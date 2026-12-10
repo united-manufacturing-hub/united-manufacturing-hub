@@ -511,6 +511,9 @@ func (m *MockFileSystem) Symlink(ctx context.Context, target, linkPath string) e
 }
 
 // DiskUsage returns the used and total bytes of the filesystem that holds path.
+// Without DiskUsageFunc it reports 1 GiB used of 10 GiB total, a disk the
+// container monitor judges Active. Inject DiskUsageFunc to serve a fixed
+// reading or a failure.
 func (m *MockFileSystem) DiskUsage(ctx context.Context, path string) (DiskUsage, error) {
 	if m.DiskUsageFunc != nil {
 		return m.DiskUsageFunc(ctx, path)
@@ -639,13 +642,6 @@ func (m *MockFileSystem) WithGlobFunc(fn func(ctx context.Context, pattern strin
 	return m
 }
 
-// WithDiskUsageFunc sets a custom implementation for DiskUsage.
-func (m *MockFileSystem) WithDiskUsageFunc(fn func(ctx context.Context, path string) (DiskUsage, error)) *MockFileSystem {
-	m.DiskUsageFunc = fn
-
-	return m
-}
-
 // WithRenameFunc sets a custom implementation for Rename.
 func (m *MockFileSystem) WithRenameFunc(fn func(ctx context.Context, oldPath, newPath string) error) *MockFileSystem {
 	m.RenameFunc = fn
@@ -656,6 +652,13 @@ func (m *MockFileSystem) WithRenameFunc(fn func(ctx context.Context, oldPath, ne
 // WithSymlinkFunc sets a custom implementation for Symlink.
 func (m *MockFileSystem) WithSymlinkFunc(fn func(ctx context.Context, target, linkPath string) error) *MockFileSystem {
 	m.SymlinkFunc = fn
+
+	return m
+}
+
+// WithDiskUsageFunc sets a custom implementation for DiskUsage.
+func (m *MockFileSystem) WithDiskUsageFunc(fn func(ctx context.Context, path string) (DiskUsage, error)) *MockFileSystem {
+	m.DiskUsageFunc = fn
 
 	return m
 }

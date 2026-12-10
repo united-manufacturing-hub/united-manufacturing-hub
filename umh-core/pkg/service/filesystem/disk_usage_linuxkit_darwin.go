@@ -17,7 +17,8 @@
 
 package filesystem
 
-// macOSAdjustedDiskUsage is not implemented for Darwin / MacOS.
+// macOSAdjustedDiskUsage is never called on darwin: isDockerDesktopMac reads
+// /proc/version, which does not exist there. The stub exists to satisfy the compiler.
 func macOSAdjustedDiskUsage(_ string) (DiskUsage, error) {
 	return DiskUsage{}, nil
 }
