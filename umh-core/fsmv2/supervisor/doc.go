@@ -164,6 +164,8 @@
 //     signalled it or the collector caused it, no second one is requested, and
 //     the worker stays paused until its observation is fresh again or the
 //     restart timeout recreates it. The collector restarts above still run.
+//   - Requests no reset during Shutdown(), because no restart runs then: a child
+//     that its parent shuts down stays paused until its drain budget ends
 //
 // States assume data is fresh, except a stopping worker's states during the exit drain.
 //

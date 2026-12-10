@@ -293,4 +293,32 @@ var _ = Describe("The freshness check while a worker stops", func() {
 			fmt.Sprintf("stop-state Next calls=%d, collector restarts=%d, pending restart=%t",
 				stopCalls, restartCount, root.TestIsPendingRestart("root-worker")))
 	})
+
+	It("reports no reset to Sentry that it cannot do while its parent shuts the child down", func() {
+		env := &staleEnv{}
+		env.finishFromInstance.Store(1)
+		registerStaleWorkerTypes(env)
+		env.setSpecs([]config.ChildSpec{staleChildSpec(true)})
+
+		parent := startStaleParent(ctx, env, recorder)
+		defer parent.Shutdown()
+
+		Eventually(func() bool { return env.sawCall(runningCall) }, 2*time.Second, 10*time.Millisecond).Should(BeTrue())
+
+		child := staleChildOf(parent)
+		Expect(child).NotTo(BeNil())
+
+		env.hangInstance.Store(1)
+		time.Sleep(staleThreshold + 30*time.Millisecond)
+
+		child.Shutdown()
+		time.Sleep(300 * time.Millisecond)
+
+		resetsReported := staleEventCount(recorder, "collector_unresponsive_max_attempts")
+		resetsDone := env.instances.Load() - 1
+
+		Expect(resetsDone).To(BeNumerically(">=", resetsReported),
+			fmt.Sprintf("collector_unresponsive_max_attempts logged %d times, workers recreated %d times, child still pending reset=%t",
+				resetsReported, resetsDone, child.TestIsPendingRestart(staleChildWorkerID)))
+	})
 })

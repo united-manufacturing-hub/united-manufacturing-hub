@@ -91,6 +91,9 @@ var _ = Describe("Supervisor Lifecycle", func() {
 					},
 				}
 
+				s.TestMarkAsStarted()
+				defer s.Shutdown()
+
 				s.TestSetRestartCount(1)
 
 				store.SaveDesiredErr = errors.New("save error")
