@@ -163,13 +163,18 @@ func collectorResetWait(resetsInRun int) time.Duration {
 }
 
 // takeCollectorReset records a reset of workerID when the wait after the
-// previous reset of the run is over. It returns the resets of the run before
-// this one, and false while the wait lasts.
+// previous reset of the run is over and no restart is pending. It returns the
+// resets of the run before this one, and false when it records none.
 func (s *Supervisor[TObserved, TDesired]) takeCollectorReset(workerID string) (int, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	resetsBefore := s.collectorHealth.resetsInRun
+
+	// A second request would move restartRequestedAt, and the restart timeout would never expire.
+	if s.pendingRestart[workerID] {
+		return resetsBefore, false
+	}
 	if resetsBefore > 0 && time.Since(s.collectorHealth.lastResetAt) < collectorResetWait(resetsBefore) {
 		return resetsBefore, false
 	}
@@ -367,13 +372,7 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 			// Note: maxRestartAttempts is immutable (set in constructor), no lock needed
 			s.mu.RLock()
 			restartCount := s.collectorHealth.restartCount
-			resetPending := s.pendingRestart[workerID]
 			s.mu.RUnlock()
-
-			// A second request would move restartRequestedAt, and the restart timeout would never expire.
-			if resetPending {
-				return nil
-			}
 
 			if restartCount >= s.collectorHealth.maxRestartAttempts {
 				// Max attempts reached - escalate to a reset of the worker (Layer 3), once the backoff allows it

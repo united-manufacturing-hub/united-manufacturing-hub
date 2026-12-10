@@ -160,8 +160,10 @@
 //   - Escalates to a reset of the worker if max attempts exhausted. The first reset of a
 //     run goes to Sentry at once; each further reset waits CollectorResetBackoffInitial,
 //     doubled per reset up to CollectorResetBackoffMax. A fresh observation ends the run.
-//   - Requests the reset once: while it is pending, the worker stays paused
-//     until its observation is fresh again or the restart timeout recreates it
+//   - Requests the reset once: while a restart is pending, whether the worker
+//     signalled it or the collector caused it, no second one is requested, and
+//     the worker stays paused until its observation is fresh again or the
+//     restart timeout recreates it. The collector restarts above still run.
 //
 // States assume data is fresh, except a stopping worker's states during the exit drain.
 //
