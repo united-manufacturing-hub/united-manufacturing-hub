@@ -79,6 +79,8 @@ var _ = Describe("Resets of a worker whose collector does not recover", func() {
 		Eventually(func() int { return cfg.instanceCount(staleName) }, 10*time.Second, 10*time.Millisecond).Should(Equal(3),
 			"the next reset happens once its wait is over")
 		Expect(unresponsiveErrors()).To(Equal(1), "the second reset of the run is not sent to Sentry")
+		Expect(logger.sentryErrorEvents()).To(ConsistOf("collector_unresponsive_max_attempts"),
+			"a run of resets sends one Sentry error, and the tick that requests a reset reports none")
 	})
 
 	It("starts a new run once the worker gets a fresh observation", func() {
