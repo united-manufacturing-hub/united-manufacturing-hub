@@ -92,25 +92,38 @@ func (s *Supervisor[TObserved, TDesired]) storedLifecycleFlags(ctx context.Conte
 	return false, false, nil
 }
 
+// workerChildren is what the worker of this tick means for its children.
+type workerChildren struct {
+	specs []config.ChildSpec
+	// renderedByWorker is false when specs come from GetChildrenSpecs or no worker exists.
+	renderedByWorker bool
+	restarting       bool
+	stopping         bool
+}
+
 // reconcileChildrenForWorker applies what the worker this tick used means for
 // its children: a deleted supervisor deletes them, a worker that stops for a
-// restart leaves them to the new worker, a worker that stops for any other
-// reason stops them without deleting them, and a running worker gets the
-// children it rendered.
-func (s *Supervisor[TObserved, TDesired]) reconcileChildrenForWorker(rendered []config.ChildSpec, workerPath string, workerRestarting, workerStopping bool) error {
+// restart stops the children it no longer renders and leaves the others to
+// the new worker, a worker that stops for any other reason stops them without
+// deleting them, and a running worker gets the children it rendered.
+func (s *Supervisor[TObserved, TDesired]) reconcileChildrenForWorker(children workerChildren, workerPath string) error {
 	if s.isMarkedDeleted() {
 		return s.reconcileChildren(nil, workerPath, true)
 	}
 
-	if workerRestarting {
-		return nil
+	if children.restarting {
+		if !children.renderedByWorker {
+			return nil
+		}
+
+		return s.reconcileChildren(children.specs, workerPath, false)
 	}
 
-	if workerStopping {
+	if children.stopping {
 		return s.reconcileChildren(nil, workerPath, false)
 	}
 
-	return s.reconcileChildren(rendered, workerPath, true)
+	return s.reconcileChildren(children.specs, workerPath, true)
 }
 
 // restartPending reports whether workerID stops for a restart. During the supervisor's own shutdown a restart becomes a removal.
@@ -916,6 +929,7 @@ func (s *Supervisor[TObserved, TDesired]) tick(ctx context.Context) (err error) 
 	s.mu.RUnlock()
 
 	workerSawShutdownRequested := false
+	renderedByWorker := false
 
 	if renderedExists {
 		renderedCtx.mu.RLock()
@@ -925,6 +939,7 @@ func (s *Supervisor[TObserved, TDesired]) tick(ctx context.Context) (err error) 
 
 		if rendered != nil {
 			childrenSpecs = rendered
+			renderedByWorker = true
 		} else if provider, ok := desired.(config.ChildSpecProvider); ok {
 			childrenSpecs = provider.GetChildrenSpecs()
 		}
@@ -1006,7 +1021,14 @@ func (s *Supervisor[TObserved, TDesired]) tick(ctx context.Context) (err error) 
 	// desiredDoc was read before the tick, so an exit requested during the tick shows only in what the worker saw
 	workerStopping := desiredDoc[FieldShutdownRequested] == true || workerSawShutdownRequested
 
-	if err := s.reconcileChildrenForWorker(childrenSpecs, firstWorkerPath, restarting, workerStopping); err != nil {
+	children := workerChildren{
+		specs:            childrenSpecs,
+		renderedByWorker: renderedByWorker,
+		restarting:       restarting,
+		stopping:         workerStopping,
+	}
+
+	if err := s.reconcileChildrenForWorker(children, firstWorkerPath); err != nil {
 		return fmt.Errorf("failed to reconcile children: %w", err)
 	}
 

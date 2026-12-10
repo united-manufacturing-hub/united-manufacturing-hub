@@ -222,8 +222,9 @@
 // desired state of the child's current worker (Deleted, together with
 // ShutdownRequested), so a worker created by a reset or a retried re-add sees
 // it too. A deleted supervisor deletes its children. A worker that stops for a
-// restart leaves its children to the new worker; one that stops for any other
-// reason stops them without deleting them. A name the parent lists again while
+// restart stops the children it no longer renders and leaves the others to the
+// new worker; a worker that renders no list leaves all of them. One that stops
+// for any other reason stops them without deleting them. A name the parent lists again while
 // its child is removed waits until the old child is reaped, and is then
 // created again with the config listed at that time.
 //
