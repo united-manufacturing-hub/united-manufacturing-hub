@@ -854,3 +854,66 @@ var _ = Describe("(f) A pending re-add that failed on a config error", func() {
 		Eventually(func() bool { return retryable(s) }, 5*time.Second, 10*time.Millisecond).Should(BeFalse())
 	})
 })
+
+var _ = Describe("A removed parent and a deleted child whose re-add is pending", func() {
+	const childWorkerType = "readdnofactory"
+
+	var (
+		ctx           context.Context
+		parent        *caseSupervisor
+		child         *supervisor.Supervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState]
+		childIdentity deps.Identity
+	)
+
+	BeforeEach(func() {
+		ctx = context.Background()
+		store := newMockTriangularStore()
+		cfg := &caseConfig{recorder: newCaseRecorder(), childCleanupTicks: 1, parentStopTicks: 1}
+		registerCaseWorkerType(cfg, caseParentType, false, true)
+		cfg.setSpecs([]config.ChildSpec{})
+
+		parent = newCaseParent(store)
+		parent.TestMarkAsStarted()
+		DeferCleanup(parent.Shutdown)
+
+		childIdentity = deps.Identity{ID: "child1-001", Name: "child1", WorkerType: childWorkerType}
+		child = supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
+			WorkerType: childWorkerType,
+			Store:      store,
+			Logger:     deps.NewNopFSMLogger(),
+		})
+		child.TestSetPendingReAdd(childIdentity.ID, childIdentity, time.Now(), false)
+		child.TestMarkAsStarted()
+		DeferCleanup(child.Shutdown)
+		parent.TestLinkChild("child1", child)
+
+		parent.MarkDeleted()
+		tickTimes(ctx, parent, 2)
+		Expect(parent.ListWorkers()).To(HaveLen(1), "the removed parent waits for its child")
+		Expect(parent.GetChildren()).To(HaveKey("child1"), "the child waits for its pending re-add")
+	})
+
+	It("keeps the child while its re-add wait is open, although the parent's wait for children is over", func() {
+		parentWaitStart := time.Now().Add(-supervisor.DefaultChildShutdownTimeout - time.Second)
+		parent.TestSetRemovalWaitSince(caseParentID, parentWaitStart)
+		child.TestSetDeletionMarkedAt(parentWaitStart)
+		child.TestSetPendingReAdd(childIdentity.ID, childIdentity, time.Now().Add(-supervisor.DefaultPendingReAddRemovalWait+time.Second), false)
+
+		Expect(parent.TestTick(ctx)).To(Succeed())
+
+		Expect(parent.GetChildren()).To(HaveKey("child1"), "the child's re-add wait has 1 s left")
+		Expect(parent.ListWorkers()).To(HaveLen(1), "the parent's worker waits for the child")
+	})
+
+	It("removes the child and then the parent's worker once the child's re-add wait is over", func() {
+		parentWaitStart := time.Now().Add(-supervisor.DefaultChildShutdownTimeout - time.Second)
+		parent.TestSetRemovalWaitSince(caseParentID, parentWaitStart)
+		child.TestSetDeletionMarkedAt(parentWaitStart)
+		child.TestSetPendingReAdd(childIdentity.ID, childIdentity, time.Now().Add(-supervisor.DefaultPendingReAddRemovalWait-time.Second), false)
+
+		tickTimes(ctx, parent, 3)
+
+		Expect(parent.GetChildren()).NotTo(HaveKey("child1"))
+		Expect(parent.ListWorkers()).To(BeEmpty())
+	})
+})

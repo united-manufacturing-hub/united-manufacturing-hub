@@ -1544,6 +1544,11 @@ func (s *Supervisor[TObserved, TDesired]) removalWaitsForChildren(workerID strin
 		return true
 	}
 
+	// A deleted child's re-add wait can start after this wait, so the reconciliation that reaps the child ends it.
+	if s.childAwaitsReAddLocked() {
+		return true
+	}
+
 	s.logger.SentryWarn(deps.FeatureFSMv2, s.GetHierarchyPathUnlocked(), "worker_removal_children_timeout",
 		deps.Int("child_count", len(s.children)),
 		deps.Duration("waited", waited))
@@ -2269,16 +2274,19 @@ func (s *Supervisor[TObserved, TDesired]) classifyDisableMappingError(err error)
 	return "other"
 }
 
-// childReAddStillAwaited reports whether a deleted child without workers still gets time to re-add the worker that cleans up after it.
-func (s *Supervisor[TObserved, TDesired]) childReAddStillAwaited(name string, child SupervisorInterface) bool {
+// childReAddWaited returns how long a deleted child has waited for its
+// retryable re-add, counted from the deletion mark or from when the re-add
+// became pending, whichever is later. It returns false when the child does
+// not wait for a re-add.
+func childReAddWaited(child SupervisorInterface) (time.Duration, bool) {
 	markedAt, marked := child.DeletionMarkedAt()
 	if !marked {
-		return false
+		return 0, false
 	}
 
 	reAddSince, retryable := child.RetryableReAddSince()
 	if !retryable {
-		return false
+		return 0, false
 	}
 
 	waitStart := markedAt
@@ -2286,7 +2294,28 @@ func (s *Supervisor[TObserved, TDesired]) childReAddStillAwaited(name string, ch
 		waitStart = reAddSince
 	}
 
-	waited := time.Since(waitStart)
+	return time.Since(waitStart), true
+}
+
+// childAwaitsReAddLocked reports whether a child still waits for its re-add. The caller holds s.mu.
+func (s *Supervisor[TObserved, TDesired]) childAwaitsReAddLocked() bool {
+	for _, child := range s.children {
+		waited, waiting := childReAddWaited(child)
+		if waiting && waited < DefaultPendingReAddRemovalWait {
+			return true
+		}
+	}
+
+	return false
+}
+
+// childReAddStillAwaited reports whether a deleted child without workers still gets time to re-add the worker that cleans up after it.
+func (s *Supervisor[TObserved, TDesired]) childReAddStillAwaited(name string, child SupervisorInterface) bool {
+	waited, waiting := childReAddWaited(child)
+	if !waiting {
+		return false
+	}
+
 	if waited < DefaultPendingReAddRemovalWait {
 		return true
 	}
