@@ -36,6 +36,11 @@ func (s *Supervisor[TObserved, TDesired]) releaseActionGate(workerCtx *WorkerCon
 
 	blockedTicks = workerCtx.gatingBlockedCount
 
+	if !workerCtx.actionGateExitBlockedSince.IsZero() {
+		workerCtx.actionGateExitBlockedEarlier += time.Since(workerCtx.actionGateExitBlockedSince)
+		workerCtx.actionGateExitBlockedSince = time.Time{}
+	}
+
 	workerCtx.pendingActionID = ""
 	workerCtx.actionFinishedAt = time.Time{}
 	workerCtx.gatingExplainedOnce = false
@@ -125,16 +130,16 @@ func (s *Supervisor[TObserved, TDesired]) actionGateExitLimit() time.Duration {
 	return min(2*s.collectorHealth.observationTimeout, s.gracefulShutdownTimeout/2)
 }
 
-// actionGateExitWait starts once per worker and is never reset, so each action a stopping worker starts during the exit does not wait for the limit again.
+// actionGateExitWait adds the gate's current block to its earlier blocks of the worker, so an action a stopping worker starts during the exit does not wait for the limit again.
 func (s *Supervisor[TObserved, TDesired]) actionGateExitWait(workerCtx *WorkerContext[TObserved, TDesired]) time.Duration {
 	workerCtx.mu.Lock()
 	defer workerCtx.mu.Unlock()
 
-	if workerCtx.actionGateExitWaitSince.IsZero() {
-		workerCtx.actionGateExitWaitSince = time.Now()
+	if workerCtx.actionGateExitBlockedSince.IsZero() {
+		workerCtx.actionGateExitBlockedSince = time.Now()
 	}
 
-	return time.Since(workerCtx.actionGateExitWaitSince)
+	return workerCtx.actionGateExitBlockedEarlier + time.Since(workerCtx.actionGateExitBlockedSince)
 }
 
 func (s *Supervisor[TObserved, TDesired]) recordActionGateBlocked(workerCtx *WorkerContext[TObserved, TDesired], pendingActionID string, actionFinishedAt, collectionStartedAt time.Time) {
