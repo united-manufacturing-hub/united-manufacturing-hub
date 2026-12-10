@@ -305,3 +305,13 @@ func treeTickedParentConfig(store storage.TriangularStoreInterface) supervisor.C
 		GracefulShutdownTimeout: 100 * time.Millisecond,
 	}
 }
+
+func treeRunningParentConfig() supervisor.Config {
+	return supervisor.Config{
+		WorkerType:              treeParentType,
+		Logger:                  deps.NewNopFSMLogger(),
+		Store:                   createStoreForWorkerTypes(treeParentType, treeChildType),
+		TickInterval:            10 * time.Millisecond,
+		GracefulShutdownTimeout: 200 * time.Millisecond,
+	}
+}
