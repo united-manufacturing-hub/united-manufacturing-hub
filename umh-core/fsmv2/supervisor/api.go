@@ -331,7 +331,7 @@ func (s *Supervisor[TObserved, TDesired]) saveInitialState(ctx context.Context, 
 func (s *Supervisor[TObserved, TDesired]) newCollector(worker fsmv2.Worker, identity deps.Identity, workerLogger deps.FSMLogger, workerCtx *WorkerContext[TObserved, TDesired]) *collection.Collector[TObserved] {
 	// A worker type may register a custom collection cadence (simple.MonitorSpec.Interval);
 	// fall back to the default when it did not.
-	observationInterval := DefaultObservationInterval
+	observationInterval := fsmv2.DefaultObservationInterval
 	if iv, ok := fsmv2.ObservationIntervalFor(s.workerType); ok {
 		observationInterval = iv
 	}

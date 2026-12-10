@@ -42,6 +42,8 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/filesystem"
 )
 
+var staleCPUObservationAge = fsmv2.MaxObservationAge(fsmv2cpu.PollInterval) + fsmv2cpu.PollInterval
+
 // workerVerdictMessage is cpuhealth.ComposeMessage's output for a degraded
 // throttling verdict — the value the CPU worker stages into CPUStatus.Message
 // on a degraded tick. It is sourced from ComposeMessage, never invented: a real
@@ -186,7 +188,7 @@ var _ = Describe("the CPU seam", func() {
 		It("should degrade CPU health, carrying the worker's reason as the message, from a Fresh observation whose framework Degraded flag is set (a Poll error arrives with a nil error and a zero result verdict)", func() {
 			const pollErrReason = "poll error: cgroup cpu.stat read failed"
 			publishWorkerClient(&fsmv2.Observation[simple.Status[fsmv2cpu.CPUStatus]]{
-				CollectedAt: time.Now().Add(-500 * time.Millisecond), // Fresh: well inside the seam's 3s maxAge
+				CollectedAt: time.Now().Add(-500 * time.Millisecond), // Fresh: well inside the seam's maxAge
 				Status: simple.Status[fsmv2cpu.CPUStatus]{
 					Result:   fsmv2cpu.CPUStatus{}, // zero result verdict: the failed Poll preserved no verdict
 					Degraded: true,
@@ -215,7 +217,7 @@ var _ = Describe("the CPU seam", func() {
 
 		It("should fill status.CPUHealth and status.CPU.Health from the worker's Fresh degraded verdict", func() {
 			publishWorkerClient(&fsmv2.Observation[simple.Status[fsmv2cpu.CPUStatus]]{
-				CollectedAt: time.Now().Add(-500 * time.Millisecond), // Fresh: well inside the seam's 3s maxAge
+				CollectedAt: time.Now().Add(-500 * time.Millisecond), // Fresh: well inside the seam's maxAge
 				Status: simple.Status[fsmv2cpu.CPUStatus]{
 					Result: fsmv2cpu.CPUStatus{
 						Verdict: resourcehealth.Verdict{State: resourcehealth.StateDegraded},
@@ -258,7 +260,7 @@ var _ = Describe("the CPU seam", func() {
 			// that verdict into Status.Degraded), with the same composed
 			// message in Reason and Result.
 			publishWorkerClient(&fsmv2.Observation[simple.Status[fsmv2cpu.CPUStatus]]{
-				CollectedAt: time.Now().Add(-500 * time.Millisecond), // Fresh: inside the seam's 3s maxAge
+				CollectedAt: time.Now().Add(-500 * time.Millisecond), // Fresh: inside the seam's maxAge
 				Status: simple.Status[fsmv2cpu.CPUStatus]{
 					Result: fsmv2cpu.CPUStatus{
 						Verdict: resourcehealth.Verdict{
@@ -366,7 +368,7 @@ var _ = Describe("the CPU seam", func() {
 			// it could not measure. This is the poll-error / unreadable-cgroup
 			// shape, which arrives Fresh with a nil error.
 			publishWorkerClient(&fsmv2.Observation[simple.Status[fsmv2cpu.CPUStatus]]{
-				CollectedAt: time.Now().Add(-500 * time.Millisecond), // Fresh: inside the seam's 3s maxAge
+				CollectedAt: time.Now().Add(-500 * time.Millisecond), // Fresh: inside the seam's maxAge
 				Status: simple.Status[fsmv2cpu.CPUStatus]{
 					Result:   fsmv2cpu.CPUStatus{},
 					Degraded: true,
@@ -439,7 +441,7 @@ var _ = Describe("the CPU seam", func() {
 			}
 
 			publishWorkerClient(&fsmv2.Observation[simple.Status[fsmv2cpu.CPUStatus]]{
-				CollectedAt: time.Now().Add(-500 * time.Millisecond), // Fresh: inside the seam's 3s maxAge
+				CollectedAt: time.Now().Add(-500 * time.Millisecond), // Fresh: inside the seam's maxAge
 				Status: simple.Status[fsmv2cpu.CPUStatus]{
 					Result: fsmv2cpu.CPUStatus{
 						Verdict: stagedVerdict,
@@ -482,7 +484,7 @@ var _ = Describe("the CPU seam", func() {
 			// Absence of cpuHealth never means health: it means nothing was
 			// measured, and Health keeps carrying the judgement either way.
 			publishWorkerClient(&fsmv2.Observation[simple.Status[fsmv2cpu.CPUStatus]]{
-				CollectedAt: time.Now().Add(-500 * time.Millisecond), // Fresh: inside the seam's 3s maxAge
+				CollectedAt: time.Now().Add(-500 * time.Millisecond), // Fresh: inside the seam's maxAge
 				Status: simple.Status[fsmv2cpu.CPUStatus]{
 					Result:   fsmv2cpu.CPUStatus{}, // zero result: the failed Poll preserved no verdict and no details
 					Degraded: true,
@@ -551,7 +553,7 @@ var _ = Describe("the CPU seam", func() {
 			// simple.Degraded with the composed message as the reason.
 			message := cpuhealth.ComposeMessage(verdict, details)
 			publishWorkerClient(&fsmv2.Observation[simple.Status[fsmv2cpu.CPUStatus]]{
-				CollectedAt: time.Now().Add(-500 * time.Millisecond), // Fresh: inside the seam's 3s maxAge
+				CollectedAt: time.Now().Add(-500 * time.Millisecond), // Fresh: inside the seam's maxAge
 				Status: simple.Status[fsmv2cpu.CPUStatus]{
 					Result: fsmv2cpu.CPUStatus{
 						Verdict: verdict,
@@ -641,11 +643,31 @@ var _ = Describe("the CPU seam", func() {
 	})
 
 	Context("[freshness]", func() {
+		It("should keep CPU health active for a reading one poll interval inside the maximum observation age", func() {
+			oneIntervalInsideTheLimit := fsmv2.MaxObservationAge(fsmv2cpu.PollInterval) - fsmv2cpu.PollInterval
+			publishWorkerClient(&fsmv2.Observation[simple.Status[fsmv2cpu.CPUStatus]]{
+				CollectedAt: time.Now().Add(-oneIntervalInsideTheLimit),
+				Status: simple.Status[fsmv2cpu.CPUStatus]{
+					Result: fsmv2cpu.CPUStatus{
+						Verdict: resourcehealth.Verdict{State: resourcehealth.StateHealthy},
+						Details: workerHealthyDetails,
+						Message: workerHealthyMessage,
+					},
+				},
+			})
+
+			service = container_monitor.NewContainerMonitorServiceWithPath(mockFS, testDataPath)
+
+			status, err := service.GetStatus(ctx)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(status.CPUHealth).To(Equal(models.Active))
+		})
+
 		It("should degrade CPU health when the worker's observation is stale, even though the verdict it carries is healthy", func() {
 			publishWorkerClient(&fsmv2.Observation[simple.Status[fsmv2cpu.CPUStatus]]{
-				// Older than the seam's 3s maxAge: GetFresh maps this to
+				// Older than the seam's maxAge: GetFresh maps this to
 				// Stale even though the verdict it wraps is a healthy one.
-				CollectedAt: time.Now().Add(-4 * time.Second),
+				CollectedAt: time.Now().Add(-staleCPUObservationAge),
 				Status: simple.Status[fsmv2cpu.CPUStatus]{
 					Result: fsmv2cpu.CPUStatus{
 						Verdict: resourcehealth.Verdict{State: resourcehealth.StateHealthy},
@@ -800,8 +822,9 @@ var _ = Describe("the CPU seam", func() {
 			return count
 		}
 
-		It("should not flicker CPUHealth across a single missed poll (a one-interval-old observation stays Fresh inside the seam's 3s maxAge)", func() {
-			// The worker polls every 1s and the seam's maxAge is 3x that. A
+		It("should not flicker CPUHealth across a single missed poll (a one-interval-old observation stays Fresh inside the seam's maxAge)", func() {
+			// The worker polls every 1s and the seam's maxAge is
+			// fsmv2.MaxObservationAge of that. A
 			// single missed poll leaves the observation one interval (1s) old —
 			// still inside maxAge, so GetFresh maps it Fresh and the worker keeps
 			// judging. Alternating on-time and one-poll-behind
@@ -823,14 +846,14 @@ var _ = Describe("the CPU seam", func() {
 		})
 
 		It("should flip CPUHealth exactly once for an observation gap longer than maxAge, and hold the degraded state while the gap persists", func() {
-			// A 4s-old observation is older than the seam's 3s maxAge: GetFresh
+			// An observation one poll past the seam's maxAge: GetFresh
 			// maps it Stale, the fail-closed verdict degrades CPUHealth, and a
 			// second stale tick holds the gap degraded — one transition in, none
 			// on the repeat.
 			categories := flickerRun(
-				-500*time.Millisecond, // Fresh: Active
-				-4*time.Second,        // gap > maxAge: Degraded — the one transition
-				-4*time.Second,        // gap persists: stays Degraded — no second transition
+				-500*time.Millisecond,   // Fresh: Active
+				-staleCPUObservationAge, // gap > maxAge: Degraded — the one transition
+				-staleCPUObservationAge, // gap persists: stays Degraded — no second transition
 			)
 
 			Expect(transitions(categories)).To(Equal(1))
@@ -840,18 +863,18 @@ var _ = Describe("the CPU seam", func() {
 		})
 
 		It("positive control: the same Fresh/behind alternation flips CPUHealth on every tick once the behind observations cross the freshness boundary", func() {
-			// The seam reads maxAge as its package constant (3s), so this spec
-			// pushes the behind observations past it (age 4s > 3s maxAge): the
+			// This spec pushes the behind observations one poll past the seam's
+			// maxAge: the
 			// alternation straddles the classification boundary and must flip
 			// CPUHealth on every tick. A gate that reported zero here AND zero in
 			// the missed-poll spec would be measuring nothing.
 			categories := flickerRun(
-				-500*time.Millisecond, // Fresh: Active
-				-4*time.Second,        // beyond maxAge: Degraded
-				-500*time.Millisecond, // Fresh again: Active
-				-4*time.Second,        // Degraded again
+				-500*time.Millisecond,   // Fresh: Active
+				-staleCPUObservationAge, // beyond maxAge: Degraded
+				-500*time.Millisecond,   // Fresh again: Active
+				-staleCPUObservationAge, // Degraded again
 				-500*time.Millisecond,
-				-4*time.Second,
+				-staleCPUObservationAge,
 			)
 
 			Expect(transitions(categories)).To(Equal(5))

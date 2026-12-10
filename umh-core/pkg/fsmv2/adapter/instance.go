@@ -33,11 +33,6 @@ const (
 	// storeReadTimeout bounds how long getFreshStatus blocks on a CSE store read.
 	// The StateReader non-blocking contract requires a deadline-bounded context.
 	storeReadTimeout = 100 * time.Millisecond
-
-	// unregisteredStaleFallback is the maximum observation age applied when the worker
-	// type has no registered observation interval. Hardcoded (rather than reading
-	// the supervisor's DefaultObservationInterval) to keep the adapter cycle-free.
-	unregisteredStaleFallback = 1 * time.Second
 )
 
 // HealthReporter is the verdict-reading seam the adapter owns. The stored status
@@ -143,15 +138,14 @@ func newAdaptedInstance[TConfig, TStatus any](
 	}
 }
 
-// maxObservationAgeFor returns fsmv2.MaxObservationAge of the worker type's registered
-// observation interval, falling back to unregisteredStaleFallback when the type
-// has no registered interval.
+// maxObservationAgeFor returns fsmv2.MaxObservationAge of the interval the collector uses
+// for the worker type: its registered one, else fsmv2.DefaultObservationInterval.
 func maxObservationAgeFor(workerType string) time.Duration {
 	if interval, ok := fsmv2.ObservationIntervalFor(workerType); ok {
 		return fsmv2.MaxObservationAge(interval)
 	}
 
-	return unregisteredStaleFallback
+	return fsmv2.MaxObservationAge(fsmv2.DefaultObservationInterval)
 }
 
 // getFreshStatus reads the child status for ref, bounded by storeReadTimeout.

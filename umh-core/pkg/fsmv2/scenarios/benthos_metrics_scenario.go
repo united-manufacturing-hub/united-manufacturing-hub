@@ -310,7 +310,7 @@ var BenthosMetricsScenario = scenariorunner.Scenario{
 
 		// A failed scrape degrades the monitor on the first missed scrape; the
 		// store read stays fresh while the collector runs, because the
-		// three-missed-scrapes staleness rule lives in the FSMv1 adapter,
+		// fsmv2.MaxObservationAge staleness rule lives in the FSMv1 adapter,
 		// which the kernel-only supervisor does not run.
 		if err := env.WaitFor(ctx, "the second monitor reads degraded on the stopped metrics, holds its last good sample, and its observation stays fresh",
 			func(ctx context.Context) (bool, string, error) {
