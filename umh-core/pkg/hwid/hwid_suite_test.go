@@ -12,20 +12,16 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package container_monitor
+package hwid_test
 
 import (
-	"errors"
-	"fmt"
+	"testing"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
 )
 
-// Container monitor specific errors.
-var (
-	// ErrHWIDCollection indicates a failure in retrieving the hardware ID.
-	ErrHWIDCollection = errors.New("failed to retrieve hardware ID")
-)
-
-// WrapMetricsError wraps an error with additional context.
-func WrapMetricsError(baseErr error, message string) error {
-	return fmt.Errorf("%s: %w", message, baseErr)
+func TestHWID(t *testing.T) {
+	RegisterFailHandler(Fail)
+	RunSpecs(t, "HWID Suite")
 }
