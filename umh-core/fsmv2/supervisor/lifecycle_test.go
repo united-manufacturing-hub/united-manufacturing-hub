@@ -66,7 +66,7 @@ var _ = Describe("Supervisor Lifecycle", func() {
 
 	Describe("Tick with shutdown request error", func() {
 		Context("when RequestShutdown fails during timeout handling", func() {
-			It("should still return error about unresponsive collector", func() {
+			It("should still request the reset", func() {
 				store := newMockTriangularStore()
 
 				s := newSupervisorWithWorker(&mockWorker{
@@ -95,9 +95,8 @@ var _ = Describe("Supervisor Lifecycle", func() {
 
 				store.SaveDesiredErr = errors.New("save error")
 
-				err := s.TestTick(context.Background())
-				Expect(err).To(HaveOccurred())
-				Expect(err.Error()).To(ContainSubstring("unresponsive"))
+				Expect(s.TestTick(context.Background())).To(Succeed(), "a reset is not a tick error, so it does not reach Sentry")
+				Expect(s.TestIsPendingRestart(identity.ID)).To(BeTrue())
 			})
 		})
 	})

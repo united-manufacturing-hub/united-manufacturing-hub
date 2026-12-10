@@ -446,7 +446,7 @@ var _ = Describe("Deletion cases", func() {
 		defer root.Shutdown()
 
 		root.TestSetRestartCount(1)
-		Expect(root.TestTick(ctx)).To(MatchError(ContainSubstring("collector unresponsive")))
+		Expect(root.TestTick(ctx)).To(Succeed())
 		Expect(root.TestIsPendingRestart("root-worker")).To(BeTrue())
 
 		Expect(root.TestTick(ctx)).To(Succeed())

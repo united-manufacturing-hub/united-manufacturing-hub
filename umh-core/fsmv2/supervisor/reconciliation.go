@@ -178,7 +178,7 @@ func (s *Supervisor[TObserved, TDesired]) takeCollectorReset(workerID string) (i
 
 // requestCollectorReset stops workerID for the reset that takeCollectorReset
 // recorded. Only the first reset of a run goes to Sentry.
-func (s *Supervisor[TObserved, TDesired]) requestCollectorReset(ctx context.Context, workerID string, hierarchyPath string, resetsBefore int) error {
+func (s *Supervisor[TObserved, TDesired]) requestCollectorReset(ctx context.Context, workerID string, hierarchyPath string, resetsBefore int) {
 	maxAttempts := s.collectorHealth.maxRestartAttempts
 
 	if resetsBefore == 0 {
@@ -195,8 +195,6 @@ func (s *Supervisor[TObserved, TDesired]) requestCollectorReset(ctx context.Cont
 	if shutdownErr := s.requestShutdown(ctx, workerID, "collector_unresponsive"); shutdownErr != nil {
 		s.logger.SentryError(deps.FeatureForWorker(s.workerType), hierarchyPath, shutdownErr, "shutdown_request_failed")
 	}
-
-	return errors.New("collector unresponsive, worker reset requested")
 }
 
 // tickWorker performs one FSM tick for a specific worker.
@@ -368,8 +366,11 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 			if restartCount >= s.collectorHealth.maxRestartAttempts {
 				// Max attempts reached - escalate to a reset of the worker (Layer 3), once the backoff allows it
 				resetsBefore, resetDue := s.takeCollectorReset(workerID)
+				// The reset is not returned as an error: the caller would send every reset of the run to Sentry.
 				if resetDue {
-					return s.requestCollectorReset(ctx, workerID, workerCtx.identity.HierarchyPath, resetsBefore)
+					s.requestCollectorReset(ctx, workerID, workerCtx.identity.HierarchyPath, resetsBefore)
+
+					return nil
 				}
 			} else if err := s.restartCollector(ctx, workerID); err != nil {
 				// I4: Safe to restart (restartCount < maxRestartAttempts)

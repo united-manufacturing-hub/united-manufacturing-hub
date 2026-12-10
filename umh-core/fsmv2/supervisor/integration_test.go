@@ -150,8 +150,7 @@ var _ = Describe("DataFreshness Full Cycle Integration", func() {
 
 		// Phase 4: Max restarts exceeded (trigger shutdown)
 		err = s.TestTick(ctx)
-		Expect(err).To(HaveOccurred())
-		Expect(err.Error()).To(ContainSubstring("collector unresponsive"))
+		Expect(err).NotTo(HaveOccurred(), "a reset is not a tick error, so it does not reach Sentry")
 		Expect(shutdownRequested).To(BeTrue(), "shutdown should be requested after max restart attempts")
 		Expect(s.TestIsPendingRestart("test-worker")).To(BeTrue(), "an unresponsive collector resets the worker instead of removing it")
 
