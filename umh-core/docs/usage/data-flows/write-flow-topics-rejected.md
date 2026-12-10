@@ -68,7 +68,7 @@ The instance location is the first part of every bridge location, so changing it
 
 ## Emergency setting: Bypass write flow validation
 
-`BYPASS_WRITE_FLOW_VALIDATION` lets a write flow run before its topic patterns follow the rules, for example a Historian bridge that stores data from another location. Set it only when the topic patterns cannot be fixed yet. Subscribing to topics outside the bridge location needs umh-core 0.45.2 or later.
+`BYPASS_WRITE_FLOW_VALIDATION` lets a write flow run before its topic patterns follow the rules, for example a Historian bridge that stores data from another location. Set it only when the topic patterns cannot be fixed yet. The setting is an [escape hatch](../../product-features-and-supported-paths.md#escape-hatches). Subscribing to topics outside the bridge location needs umh-core 0.45.2 or later.
 
 {% hint style="warning" %}
 **The setting applies to every bridge on the instance.** With it on, any bridge can subscribe to topics at any location, and to data contracts that do not exist on the instance or have no version.
