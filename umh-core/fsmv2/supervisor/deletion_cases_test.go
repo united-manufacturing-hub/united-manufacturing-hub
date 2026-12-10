@@ -245,9 +245,13 @@ func caseChildSpec(configText string) config.ChildSpec {
 }
 
 func newCaseParent(store storage.TriangularStoreInterface) *caseSupervisor {
+	return newCaseParentWithLogger(store, deps.NewNopFSMLogger())
+}
+
+func newCaseParentWithLogger(store storage.TriangularStoreInterface, logger deps.FSMLogger) *caseSupervisor {
 	s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
 		WorkerType:              caseParentType,
-		Logger:                  deps.NewNopFSMLogger(),
+		Logger:                  logger,
 		Store:                   store,
 		GracefulShutdownTimeout: 100 * time.Millisecond,
 	})
@@ -861,6 +865,7 @@ var _ = Describe("A removed parent and a deleted child whose re-add is pending",
 	var (
 		ctx           context.Context
 		parent        *caseSupervisor
+		parentLogger  *recordingSentryLogger
 		child         *supervisor.Supervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState]
 		childIdentity deps.Identity
 	)
@@ -872,7 +877,8 @@ var _ = Describe("A removed parent and a deleted child whose re-add is pending",
 		registerCaseWorkerType(cfg, caseParentType, false, true)
 		cfg.setSpecs([]config.ChildSpec{})
 
-		parent = newCaseParent(store)
+		parentLogger = newRecordingSentryLogger()
+		parent = newCaseParentWithLogger(store, parentLogger)
 		parent.TestMarkAsStarted()
 		DeferCleanup(parent.Shutdown)
 
@@ -915,5 +921,7 @@ var _ = Describe("A removed parent and a deleted child whose re-add is pending",
 
 		Expect(parent.GetChildren()).NotTo(HaveKey("child1"))
 		Expect(parent.ListWorkers()).To(BeEmpty())
+		Expect(parentLogger.sentryWarnEvents()).To(ConsistOf("child_removed_with_pending_re_add"),
+			"the reconciliation that reaps the child ends its re-add wait, not the parent's removal timeout")
 	})
 })
