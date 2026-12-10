@@ -567,6 +567,9 @@ var _ = Describe("Deletion cases", func() {
 		exitStore := &exitDuringParentTickStore{mockTriangularStore: store}
 		parent := newCaseParent(exitStore)
 
+		parent.TestMarkAsStarted()
+		defer parent.Shutdown()
+
 		tickTimes(ctx, parent, 2)
 		Expect(childOf(parent, "child1")).NotTo(BeNil())
 

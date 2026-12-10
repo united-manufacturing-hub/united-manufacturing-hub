@@ -1439,6 +1439,11 @@ func (s *Supervisor[TObserved, TDesired]) removalWaitsForChildren(workerID strin
 		return false
 	}
 
+	// During Shutdown() the children were already shut down before the drain, and a child whose drain timed out still lists its workers.
+	if !s.started.Load() {
+		return false
+	}
+
 	waitSince, waiting := s.removalWaitSince[workerID]
 	if !waiting {
 		s.removalWaitSince[workerID] = time.Now()
