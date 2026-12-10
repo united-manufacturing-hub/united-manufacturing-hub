@@ -28,6 +28,7 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 var _ = Describe("verdict JSON", func() {
@@ -38,15 +39,15 @@ var _ = Describe("verdict JSON", func() {
 		// attributions and units spread across them, so every vocabulary
 		// constant crosses the wire. Each row carries its signal's real
 		// instrument, blame and unit.
-		verdict := Verdict{
-			State:       StateDegraded,
-			Attribution: AttributionHost,
-			Causes: []Cause{
-				{Kind: CauseKindSteal, Instrument: instrumentStealP95, Attribution: AttributionHost, Unit: unitRatio, Value: 0.18},
-				{Kind: CauseKindPressure, Instrument: instrumentPressureAvg60, Attribution: AttributionUnknown, Unit: unitRatio, Value: 0.40},
-				{Kind: CauseKindThrottling, Instrument: instrumentThrottleRatio, Attribution: AttributionContainer, Unit: unitRatio, Value: 0.08},
-				{Kind: CauseKindHostCpuFull, Instrument: refinementHostShare, Attribution: AttributionHost, Unit: unitFraction, Value: 0.55},
-				{Kind: CauseKindContainerLimitFull, Instrument: instrumentLimitHeadroom, Attribution: AttributionContainer, Unit: unitCores, Value: -0.2},
+		verdict := resourcehealth.Verdict{
+			State:       resourcehealth.StateDegraded,
+			Attribution: resourcehealth.AttributionHost,
+			Causes: []resourcehealth.Cause{
+				{Kind: CauseKindSteal, Instrument: instrumentStealP95, Attribution: resourcehealth.AttributionHost, Unit: unitRatio, Value: 0.18},
+				{Kind: CauseKindPressure, Instrument: instrumentPressureAvg60, Attribution: resourcehealth.AttributionUnknown, Unit: unitRatio, Value: 0.40},
+				{Kind: CauseKindThrottling, Instrument: instrumentThrottleRatio, Attribution: resourcehealth.AttributionContainer, Unit: unitRatio, Value: 0.08},
+				{Kind: CauseKindHostCpuFull, Instrument: refinementHostShare, Attribution: resourcehealth.AttributionHost, Unit: unitFraction, Value: 0.55},
+				{Kind: CauseKindContainerLimitFull, Instrument: instrumentLimitHeadroom, Attribution: resourcehealth.AttributionContainer, Unit: unitCores, Value: -0.2},
 			},
 		}
 

@@ -23,6 +23,7 @@ import (
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/diagnosis"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/cpuhealth"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 // These specs read monitorSpec.Health rather than healthFromStatus, because the
@@ -47,7 +48,7 @@ var _ = Describe("the worker's own health", func() {
 
 		status, err := Poll(context.Background(), d, CPUConfig{})
 		Expect(err).NotTo(HaveOccurred())
-		Expect(status.Verdict.State).To(Equal(cpuhealth.StateDegraded),
+		Expect(status.Verdict.State).To(Equal(resourcehealth.StateDegraded),
 			"this spec needs a degraded verdict to have anything to map")
 
 		health := monitorSpec.Health(CPUConfig{}, status)
@@ -67,7 +68,7 @@ var _ = Describe("the worker's own health", func() {
 
 		status, err := Poll(context.Background(), d, CPUConfig{})
 		Expect(err).NotTo(HaveOccurred())
-		Expect(status.Verdict.State).To(Equal(cpuhealth.StateHealthy),
+		Expect(status.Verdict.State).To(Equal(resourcehealth.StateHealthy),
 			"this spec needs a healthy verdict to have anything to map")
 		Expect(status.Details.UsageRingActive).To(BeTrue(),
 			"this spec needs the usage measured, or the worker is still starting up")
@@ -89,7 +90,7 @@ var _ = Describe("the worker's own health", func() {
 		health := monitorSpec.Health(CPUConfig{}, starting)
 		Expect(health.Degraded).To(BeTrue())
 		Expect(health.Reason).To(HavePrefix("CPU: starting up."))
-		Expect(starting.Verdict.State).NotTo(Equal(cpuhealth.StateDegraded),
+		Expect(starting.Verdict.State).NotTo(Equal(resourcehealth.StateDegraded),
 			"a degraded verdict needs a cause, and nothing has fired")
 
 		measured, err := Poll(context.Background(), d, CPUConfig{})

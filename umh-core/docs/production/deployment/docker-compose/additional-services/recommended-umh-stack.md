@@ -16,7 +16,7 @@ TimescaleDB is placed in an internal network that only PgBouncer can reach, so n
 
 Copy this into `docker-compose.yaml` and fill in the fields marked `TODO`. Find the latest umh-core version on the [Releases](https://github.com/united-manufacturing-hub/united-manufacturing-hub/releases) page and replace `ENTER_VERSION_HERE`.
 
-> **IMPORTANT:** Change the database and Grafana credentials before using this in production!
+> **IMPORTANT:** Compose refuses to start the stack until you set `GRAFANA_ADMIN_PASSWORD` and `TIMESCALEDB_PASSWORD` in your shell or in a `.env` file next to `docker-compose.yaml`. Do not commit the `.env` file to version control. Grafana and TimescaleDB apply these passwords only the first time each starts with an empty data volume; a volume that already exists keeps the password it was created with, and Compose reports no error. To change a password a volume already has, change it in Grafana's UI or in the database with `ALTER ROLE postgres PASSWORD '...'`, or set the variable to the password the volume already has.
 
 ```yaml
 services:
@@ -49,11 +49,9 @@ services:
     ports:
       - 3000:3000
     environment:
-      # TODO: Set your desired username and password here
-      # You'll need these credentials to
-      # access your local Grafana instance
+      # Anyone who can reach this host can reach Grafana on port 3000.
       - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - "GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD before you start the stack}"
     volumes:
       - grafana-data:/var/lib/grafana
     healthcheck:
@@ -67,10 +65,9 @@ services:
     restart: unless-stopped
     environment:
       - POSTGRES_DB=umh
-      # TODO: Set your postgresDB
-      # Password and Username here
+      # The Historian connection form needs the same password.
       - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=postgres
+      - "POSTGRES_PASSWORD=${TIMESCALEDB_PASSWORD:?Set TIMESCALEDB_PASSWORD before you start the stack}"
     volumes:
       - timescaledb-data:/var/lib/postgresql/data
     healthcheck:
@@ -89,9 +86,8 @@ services:
       # This has to be the same value as
       # timescaledb.environment.POSTGRES_USER
       - DB_USER=postgres
-      # This has to be the same value as
-      # timescaledb.environment.POSTGRES_PASSWORD
-      - DB_PASSWORD=postgres
+      # PgBouncer logs in to timescaledb with this password.
+      - "DB_PASSWORD=${TIMESCALEDB_PASSWORD:?Set TIMESCALEDB_PASSWORD before you start the stack}"
       - DB_HOST=timescaledb
       - AUTH_TYPE=scram-sha-256
     ports:

@@ -82,6 +82,7 @@
 * [Production](production/README.md)
   * [Architecture Patterns](production/architecture-patterns/README.md)
     * [Redundant Data Collection](production/architecture-patterns/redundant-data-collection.md)
+    * [Unified Namespace Across Several Sites](production/architecture-patterns/unified-namespace-across-several-sites.md)
   * [Deployment](production/deployment/README.md)
     * [Docker](production/deployment/docker/README.md)
       * [Setup](production/deployment/docker/setup.md)
@@ -113,6 +114,7 @@
     * [Topic Browser GraphQL API](reference/http-api/topic-browser-graphql.md)
   * [Supported Protocols and Systems](reference/supported-protocols-and-systems.md)
 * [UMH Core vs UMH Classic](umh-core-vs-classic-faq.md)
+* [Product Features and Supported Paths](product-features-and-supported-paths.md)
 * [Get Help](get-help.md)
 
 ## UMH Classic

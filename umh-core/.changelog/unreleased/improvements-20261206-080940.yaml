@@ -1,3 +1,0 @@
-kind: improvements
-body: AWS DynamoDB CDC input (aws_dynamodb_cdc) with snapshot deduplication no longer skips change events for writes made just after the snapshot started when the host clock runs up to one minute ahead of AWS. Writes made in the minute before the snapshot start can now appear twice. If the host clock is further ahead, the input now logs a warning
-time: 2026-12-06T08:09:40.797108758Z

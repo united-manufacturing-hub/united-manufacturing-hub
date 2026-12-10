@@ -1,3 +1,0 @@
-kind: improvements
-body: 'S7 input (s7comm): an address the PLC refuses, for example in a data block that does not exist or has optimized block access, no longer reads as 0. The input now sends no value for any of its addresses until you correct or remove the refused address. The log names the address and the PLC''s reason.'
-time: 2026-12-07T09:00:01.106982+01:00
