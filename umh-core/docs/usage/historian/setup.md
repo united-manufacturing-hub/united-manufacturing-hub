@@ -13,7 +13,7 @@ page lists what the database needs and the fields of the connection form.
   as this role. A database-level grant is enough:
 
   ```sql
-  CREATE ROLE umh_owner WITH LOGIN PASSWORD 'change-me';
+  CREATE ROLE umh_owner WITH LOGIN PASSWORD 'your_password';
   GRANT CREATE, CONNECT ON DATABASE umh TO umh_owner;
   ```
 
@@ -38,7 +38,7 @@ historian:
     port: 5432
     database: umh
     username: postgres
-    password: postgres
+    password: your_timescaledb_password
     sslmode: disable
 ```
 
@@ -48,7 +48,7 @@ historian:
 | **Port** | `port` | `5432` | Point this at PgBouncer if you use one. |
 | **Database** | `database` | `umh` | Must already exist. |
 | **User** | `username` | `umh_owner` | The login role from the requirements. |
-| **Password** | `password` | required | Hidden in the UI and redacted in logs. A literal value: environment variable references such as `${PGPASSWORD}` are not supported. |
+| **Password** | `password` | required | Hidden in the UI and redacted in logs. A literal value: environment variable references such as `${PGPASSWORD}` are not supported. In the [Getting Started Stack](../../production/deployment/docker-compose/additional-services/recommended-umh-stack.md), the value you set `TIMESCALEDB_PASSWORD` to. |
 | **SSL Mode** | `sslmode` | `require` | `require` or `disable` in the form. |
 
 `require` encrypts the connection without verifying the server certificate. Use `disable` only when

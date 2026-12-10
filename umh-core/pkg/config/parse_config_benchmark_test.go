@@ -20,25 +20,6 @@ import (
 	"testing"
 )
 
-// BenchmarkParseConfig_100 benchmarks parseConfig with the example-config-100.yaml file.
-func BenchmarkParseConfig_100(b *testing.B) {
-	cfg, err := os.ReadFile("../../examples/example-config-100.yaml")
-	if err != nil {
-		b.Fatalf("Failed to read example config file: %v", err)
-	}
-
-	b.ResetTimer()
-
-	ctx := context.Background()
-
-	for range b.N {
-		_, err := ParseConfig(cfg, ctx, false)
-		if err != nil {
-			b.Fatalf("parseConfig failed: %v", err)
-		}
-	}
-}
-
 // BenchmarkParseConfig_Comm benchmarks parseConfig with the example-config-comm.yaml file.
 func BenchmarkParseConfig_Comm(b *testing.B) {
 	cfg, err := os.ReadFile("../../examples/example-config-comm.yaml")

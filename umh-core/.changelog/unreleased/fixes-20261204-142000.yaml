@@ -1,0 +1,3 @@
+kind: fixes
+body: 'EtherNet/IP input (ethernetip): a refused connection showed only the general status, for example "Connection failure", so its cause could not be diagnosed. The error now also shows the controller''s additional status codes, for example general status 0x01 with additional status 0x031C, and for a routing error the remaining path size.'
+time: 2026-12-04T14:20:00.000000000Z

@@ -17,8 +17,6 @@
 
 package cpuhealth
 
-import "encoding/json"
-
 // State is the customer-visible health state of the CPU verdict. Two values and
 // no third: limited visibility is an annotation on a healthy verdict, never a
 // state.
@@ -129,25 +127,4 @@ type Verdict struct {
 	State       State       `json:"state"`
 	Attribution Attribution `json:"attribution,omitempty"`
 	Causes      []Cause     `json:"causes,omitempty"`
-}
-
-// UnmarshalJSON accepts the object this build writes and the bare state string an
-// older build stored, so a document written before the verdict grew past its state
-// still loads.
-func (v *Verdict) UnmarshalJSON(data []byte) error {
-	var state State
-	if err := json.Unmarshal(data, &state); err == nil {
-		// An older build stored the verdict as a bare state string. That
-		// document carries no attribution and no causes, so it cannot be
-		// reconstructed as a verdict this package would emit. Decode it as no
-		// verdict at all: the seam's default arm already reads an empty verdict
-		// as "no determination", which it reports rather than trusts.
-		*v = Verdict{}
-		return nil
-	}
-
-	// A defined type, not an alias: it carries none of Verdict's methods, so
-	// this one is not re-entered.
-	type verdict Verdict
-	return json.Unmarshal(data, (*verdict)(v))
 }

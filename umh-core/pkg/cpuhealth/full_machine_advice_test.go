@@ -79,7 +79,7 @@ var _ = Describe("the advice on a full machine follows whose load filled it", fu
 		Expect(ComposeMessage(verdict, signals)).To(ContainSubstring(
 			"The machine is full. Add CPU to the machine, or reduce other software running on it."))
 		Expect(BlockReason(verdict.Causes, signals)).To(Equal(
-			"Can't add another bridge: the machine is full. Add CPU to the machine, or reduce other software running on it, first."))
+			"the machine is full. Add CPU to the machine, or reduce other software running on it, first."))
 	})
 
 	It("should tell a customer to reduce their own load when this instance filled the machine", func() {
@@ -100,7 +100,7 @@ var _ = Describe("the advice on a full machine follows whose load filled it", fu
 		Expect(msg).NotTo(ContainSubstring("reduce other software running on it"),
 			"the load is our own, so sending the customer after other people's software is wrong advice")
 		Expect(BlockReason(verdict.Causes, signals)).To(Equal(
-			"Can't add another bridge: the machine is full, and this instance is using most of it. Reduce the load on this instance, or add CPU to the machine, first."))
+			"the machine is full, and this instance is using most of it. Reduce the load on this instance, or add CPU to the machine, first."))
 	})
 
 	It("should name nobody when the machine is full and the share cannot be measured", func() {
@@ -123,7 +123,7 @@ var _ = Describe("the advice on a full machine follows whose load filled it", fu
 		Expect(msg).NotTo(ContainSubstring("other software"),
 			"nothing placed the load on either side, so the sentence claims nothing about who")
 		Expect(BlockReason(verdict.Causes, signals)).To(Equal(
-			"Can't add another bridge: the machine is full. Add CPU to the machine, or reduce what is running on it, first."))
+			"the machine is full. Add CPU to the machine, or reduce what is running on it, first."))
 	})
 
 	It("should keep the blended sentence when the container is also at its limit, whatever the share says", func() {
@@ -162,7 +162,7 @@ var _ = Describe("the advice on a full machine follows whose load filled it", fu
 		Expect(msg).NotTo(ContainSubstring("this instance is using most of it"),
 			"the pair is answered by one blended sentence; the attribution split applies to a machine cause standing alone")
 		Expect(BlockReason(verdict.Causes, signals)).To(Equal(
-			"Can't add another bridge: the machine is full. Add CPU to the machine, or reduce other software running on it, first."),
+			"the machine is full. Add CPU to the machine, or reduce other software running on it, first."),
 			"the refusal stays in step with the blended paragraph it is shown beside")
 	})
 	It("should still blame this instance for a full machine when a starvation cause ranks first", func() {

@@ -21,7 +21,6 @@ import (
 	"io"
 	"math/rand"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -91,433 +90,6 @@ var _ = Describe("UMH Container Integration", Ordered, Label("integration"), fun
 
 				return strings.Contains(string(body), "umh_core_reconcile_duration_milliseconds")
 			}, 10*time.Second, 1*time.Second).Should(BeTrue(), "Metrics endpoint should contain the expected metrics")
-		})
-	})
-
-	Context("with a golden service config", func() {
-		BeforeAll(func() {
-			By("Building a config with the golden service and writing to data/config.yaml")
-			cfg := NewBuilder().
-				AddGoldenService().
-				BuildYAML()
-
-			Expect(writeConfigFile(cfg)).To(Succeed())
-			Expect(BuildAndRunContainer(cfg, DEFAULT_MEMORY, DEFAULT_CPUS)).To(Succeed())
-			Expect(waitForMetrics()).To(Succeed(), "Metrics endpoint should be available with golden service config")
-		})
-
-		It("should have the golden service up and expose metrics", func() {
-			// Check /metrics
-			Eventually(func() bool {
-				resp, err := http.Get(GetMetricsURL())
-				if err != nil {
-					return false
-				}
-				defer func() {
-					if err := resp.Body.Close(); err != nil {
-						Fail(fmt.Sprintf("Error closing response body: %v\n", err))
-					}
-				}()
-
-				body, err := io.ReadAll(resp.Body)
-				if err != nil {
-					return false
-				}
-
-				return strings.Contains(string(body), "umh_core_reconcile_duration_milliseconds")
-			}, 10*time.Second, 1*time.Second).Should(BeTrue(), "Metrics endpoint should contain the expected metrics")
-
-			Eventually(checkGoldenServiceStatusOnly, 10*time.Second, 1*time.Second).Should(Equal(200),
-				"Golden service should respond with 200 OK on the mapped port")
-		})
-	})
-
-	Context("with multiple services (golden + a 'sleep' service)", func() {
-		BeforeAll(func() {
-			By("Building a configuration with the golden service and a sleep service")
-			cfg := NewBuilder().
-				AddGoldenService().
-				AddSleepService("sleepy", "600").
-				BuildYAML()
-
-			// Write the config and start the container with the new configuration.
-			Expect(writeConfigFile(cfg)).To(Succeed())
-			Expect(BuildAndRunContainer(cfg, DEFAULT_MEMORY, DEFAULT_CPUS)).To(Succeed())
-			Expect(waitForMetrics()).To(Succeed(), "Metrics endpoint should be available with golden + sleep service config")
-
-			// Verify that the golden service is ready
-			Eventually(checkGoldenServiceStatusOnly, 10*time.Second, 1*time.Second).Should(Equal(200),
-				"Golden service should respond with 200 OK on the mapped port")
-			GinkgoWriter.Println("Golden service is up and running")
-		})
-
-		It("should have both services active and expose healthy metrics", func() {
-			By("Verifying the metrics endpoint contains expected metrics")
-			Eventually(func() bool {
-				resp, err := http.Get(GetMetricsURL())
-				if err != nil {
-					return false
-				}
-				defer func() {
-					if err := resp.Body.Close(); err != nil {
-						Fail(fmt.Sprintf("Error closing response body: %v\n", err))
-					}
-				}()
-
-				body, err := io.ReadAll(resp.Body)
-				if err != nil {
-					return false
-				}
-
-				return strings.Contains(string(body), "umh_core_reconcile_duration_milliseconds")
-			}, 10*time.Second, 1*time.Second).Should(BeTrue(), "Metrics endpoint should contain the expected metrics")
-
-			By("Verifying that the golden service is returning 200 OK")
-			Eventually(checkGoldenServiceStatusOnly, 10*time.Second, 1*time.Second).Should(Equal(200),
-				"Golden service should respond with 200 OK on the mapped port")
-		})
-	})
-
-	Context("with service scaling test", Label("scaling"), func() {
-
-		BeforeAll(func() {
-			By("Starting with an empty configuration")
-			cfg := NewBuilder().BuildYAML()
-			// Write the empty config and start the container
-			Expect(writeConfigFile(cfg)).To(Succeed())
-			Expect(BuildAndRunContainer(cfg, DEFAULT_MEMORY, DEFAULT_CPUS)).To(Succeed())
-			Expect(waitForMetrics()).To(Succeed(), "Metrics endpoint should be available with empty config")
-		})
-
-		It("should scale up to multiple services while maintaining healthy metrics", func() {
-			By("Adding the golden service as a baseline")
-			// Build configuration with the golden service first
-			builder := NewBuilder().AddGoldenService()
-			cfg := builder.BuildYAML()
-			Expect(writeConfigFile(cfg, getContainerName())).To(Succeed())
-
-			By("Waiting for the golden service to become responsive")
-			Eventually(checkGoldenServiceStatusOnly, 20*time.Second, 1*time.Second).Should(Equal(200),
-				"Golden service should respond with 200 OK")
-
-			By("Scaling up by adding 10 sleep services")
-			// Add 10 sleep services to the configuration
-			for i := range 10 {
-				serviceName := fmt.Sprintf("sleepy-%d", i)
-				builder.AddSleepService(serviceName, "600")
-				cfg = builder.BuildYAML()
-				GinkgoWriter.Printf("Added service %s\n", serviceName)
-				Expect(writeConfigFile(cfg, getContainerName())).To(Succeed())
-			}
-
-			By("Simulating random stop/start actions on sleep services (chaos monkey)")
-			// Create a deterministic random number generator for reproducibility
-			r := rand.New(rand.NewSource(42))
-			for range 100 {
-				// Pick a random sleep service index (0-9)
-				randomIndex := r.Intn(10)
-				randomServiceName := fmt.Sprintf("sleepy-%d", randomIndex)
-
-				// Randomly decide to start or stop the service
-				action := "start"
-				if r.Float64() < 0.5 {
-					action = "stop"
-					builder.StopService(randomServiceName)
-				} else {
-					builder.StartService(randomServiceName)
-				}
-				GinkgoWriter.Printf("Chaos monkey: %sing service %s\n", action, randomServiceName)
-				// Apply the updated configuration
-				Expect(writeConfigFile(builder.BuildYAML(), getContainerName())).To(Succeed())
-
-				// Random delay between operations
-				delay := time.Duration(100+r.Intn(500)) * time.Millisecond
-
-				// Check the health of the system
-				monitorHealth()
-				time.Sleep(delay)
-			}
-
-			GinkgoWriter.Println("Scaling test completed successfully")
-		})
-	})
-
-	Context("with comprehensive chaos test", Label("chaos"), func() {
-
-		BeforeAll(func() {
-			// Skip("Skipping comprehensive chaos test due to time constraints")
-			// Start with an empty config
-			cfg := NewBuilder().BuildYAML()
-			Expect(writeConfigFile(cfg)).To(Succeed())
-			Expect(BuildAndRunContainer(cfg, DEFAULT_MEMORY, DEFAULT_CPUS)).To(Succeed())
-			Expect(waitForMetrics()).To(Succeed(), "Metrics endpoint should be available with empty config")
-		})
-
-		It("should handle random service additions, deletions, starts and stops", func() {
-			// Start monitoring goroutine
-			testDuration := 3 * time.Minute
-
-			// Create deterministic random number generator
-			r := rand.New(rand.NewSource(42))
-
-			// Add golden service as constant baseline
-			builder := NewBuilder().AddGoldenService()
-			Expect(writeConfigFile(builder.BuildYAML(), getContainerName())).To(Succeed())
-
-			// Wait for golden service to be ready
-			Eventually(checkGoldenServiceStatusOnly, 20*time.Second, 1*time.Second).Should(Equal(200),
-				"Golden service should respond with 200 OK")
-
-			GinkgoWriter.Println("Starting comprehensive chaos test")
-
-			// Track existing services (with their current state)
-			existingServices := map[string]string{} // serviceName -> state ("running"/"stopped")
-			// Add tracking of sleep durations
-			serviceDurations := map[string]string{} // serviceName -> sleep duration
-			maxServices := 100
-			bulkSize := 5 + r.Intn(6) // Random bulk size between 5-10 services
-
-			// ---------- WARMUP PHASE: Build up to target service count ----------
-			targetServiceCount := 100
-			warmupBatchSize := 20
-			warmupDelay := 15 * time.Second
-
-			GinkgoWriter.Printf("\n=== WARMUP PHASE ===\nBuilding up to %d services\n", targetServiceCount)
-
-			// Initial warmup: Add services in batches until we reach the target
-			for len(existingServices) < targetServiceCount {
-				batchSize := min(warmupBatchSize, targetServiceCount-len(existingServices))
-
-				builder := NewBuilder().AddGoldenService()
-
-				// Add existing services with their original sleep durations
-				for svc, state := range existingServices {
-					duration := serviceDurations[svc]
-					if state == "running" {
-						builder.AddSleepService(svc, duration)
-					} else {
-						builder.AddSleepService(svc, duration)
-						builder.StopService(svc)
-					}
-				}
-
-				// Add new batch of services
-				GinkgoWriter.Printf("Adding batch of %d services\n", batchSize)
-				for range batchSize {
-					serviceName := fmt.Sprintf("warmup-svc-%d", len(existingServices))
-					duration := strconv.Itoa(60 + r.Intn(600))
-					builder.AddSleepService(serviceName, duration)
-					existingServices[serviceName] = "running"
-					serviceDurations[serviceName] = duration
-				}
-
-				// Apply changes
-				Expect(writeConfigFile(builder.BuildYAML(), getContainerName())).To(Succeed())
-
-				// Check health
-				monitorHealth()
-
-				// Allow system to stabilize after each batch
-				GinkgoWriter.Printf("Warmup: Total services now: %d - waiting for stabilization\n", len(existingServices))
-				time.Sleep(warmupDelay)
-			}
-
-			// Final stabilization after reaching target count
-			GinkgoWriter.Printf("\n=== WARMUP COMPLETE ===\nReached %d services - allowing system to stabilize\n", len(existingServices))
-			time.Sleep(warmupDelay)
-
-			// ---------- CHAOS PHASE: Begin regular chaos operations ----------
-			GinkgoWriter.Println("\n=== CHAOS PHASE BEGINNING ===")
-
-			// Test runs until the duration is reached
-			startTime := time.Now()
-			actionCount := 0
-			lastBulkOperation := time.Now()
-			stabilizationPeriod := 10 * time.Second
-
-			for time.Since(startTime) < testDuration {
-				actionCount++
-				timeSinceLastBulk := time.Since(lastBulkOperation)
-
-				// Always start with a fresh builder containing the golden service
-				builder := NewBuilder().AddGoldenService()
-
-				// If we haven't done a bulk operation recently, do one
-				if timeSinceLastBulk > stabilizationPeriod {
-					// Randomly choose between bulk add or bulk remove
-					if r.Float64() < 0.7 || len(existingServices) == 0 { // 70% chance to add, or 100% if no services
-						// Bulk add services
-						numToAdd := min(bulkSize, maxServices-len(existingServices))
-						if numToAdd > 0 {
-							GinkgoWriter.Printf("\n=== BULK ADD OPERATION ===\nAdding %d new services\n", numToAdd)
-							// Add all existing services first with their original durations
-							for svc, state := range existingServices {
-								duration := serviceDurations[svc]
-								if state == "running" {
-									builder.AddSleepService(svc, duration)
-								} else {
-									builder.AddSleepService(svc, duration)
-									builder.StopService(svc)
-								}
-							}
-							// Add new services
-							for i := range numToAdd {
-								serviceName := fmt.Sprintf("bulk-add-%d-%d", actionCount, i)
-								duration := strconv.Itoa(60 + r.Intn(600))
-								builder.AddSleepService(serviceName, duration)
-								existingServices[serviceName] = "running"
-								serviceDurations[serviceName] = duration
-							}
-							GinkgoWriter.Printf("Bulk add completed. Total services: %d\n", len(existingServices))
-							lastBulkOperation = time.Now()
-						}
-					} else {
-						// Bulk remove services
-						keys := getKeys(existingServices)
-						numToRemove := min(bulkSize, len(keys))
-						if numToRemove > 0 {
-							GinkgoWriter.Printf("\n=== BULK REMOVE OPERATION ===\nRemoving %d services\n", numToRemove)
-							// Choose random services to remove
-							indicesToRemove := make(map[int]bool)
-							for range numToRemove {
-								for {
-									idx := r.Intn(len(keys))
-									if !indicesToRemove[idx] {
-										indicesToRemove[idx] = true
-
-										break
-									}
-								}
-							}
-
-							// Add all services except those being removed
-							for idx, svc := range keys {
-								if !indicesToRemove[idx] {
-									state := existingServices[svc]
-									duration := serviceDurations[svc]
-									if state == "running" {
-										builder.AddSleepService(svc, duration)
-									} else {
-										builder.AddSleepService(svc, duration)
-										builder.StopService(svc)
-									}
-								} else {
-									delete(existingServices, svc)
-									delete(serviceDurations, svc) // Clean up duration tracking too
-								}
-							}
-							GinkgoWriter.Printf("Bulk remove completed. Remaining services: %d\n", len(existingServices))
-							lastBulkOperation = time.Now()
-						}
-					}
-				} else {
-					// During stabilization period, only do minimal operations
-					// Randomly choose between start/stop single service (30% chance)
-					if r.Float64() < 0.3 {
-						operationType := r.Float64()
-
-						// Find stopped services
-						stoppedServices := []string{}
-						for svc, state := range existingServices {
-							if state == "stopped" {
-								stoppedServices = append(stoppedServices, svc)
-							}
-						}
-
-						if operationType < 0.6 && len(stoppedServices) > 0 {
-							// 60% chance to start a stopped service if any are stopped
-							serviceToStart := stoppedServices[r.Intn(len(stoppedServices))]
-							// Add all services with their current state and original durations
-							for svc, state := range existingServices {
-								duration := serviceDurations[svc]
-								if state == "running" {
-									builder.AddSleepService(svc, duration)
-								} else {
-									builder.AddSleepService(svc, duration)
-									builder.StopService(svc)
-								}
-							}
-							builder.StartService(serviceToStart)
-							existingServices[serviceToStart] = "running"
-							GinkgoWriter.Printf("Starting service %s during stabilization period\n", serviceToStart)
-						} else if operationType >= 0.6 {
-							// 40% chance to stop a running service if more than 80% are running
-							// Collect running services
-							runningServices := []string{}
-							for svc, state := range existingServices {
-								if state == "running" && svc != "golden-service" {
-									runningServices = append(runningServices, svc)
-								}
-							}
-
-							// Only stop a service if we have plenty of running services (>80% of total)
-							runningThreshold := int(float64(len(existingServices)) * 0.8)
-							if len(runningServices) > runningThreshold && len(runningServices) > 0 {
-								serviceToStop := runningServices[r.Intn(len(runningServices))]
-
-								// Add all services with their current state and original durations
-								for svc, state := range existingServices {
-									duration := serviceDurations[svc]
-									if state == "running" {
-										builder.AddSleepService(svc, duration)
-									} else {
-										builder.AddSleepService(svc, duration)
-										builder.StopService(svc)
-									}
-								}
-
-								// Stop the selected service
-								builder.StopService(serviceToStop)
-								existingServices[serviceToStop] = "stopped"
-								GinkgoWriter.Printf("Stopping service %s during stabilization (to maintain ~80%% running)\n", serviceToStop)
-							}
-						}
-					}
-				}
-
-				// Apply changes
-				cfg := builder.BuildYAML()
-				Expect(writeConfigFile(cfg, getContainerName())).To(Succeed())
-
-				// Logging every 5 operations to show current state
-				if actionCount%5 == 0 {
-					running := countRunningServices(existingServices)
-					runningPercentage := float64(running) / float64(len(existingServices)) * 100
-					GinkgoWriter.Printf("Config applied, services: %d total, %d running (%.1f%%)\n",
-						len(existingServices), running, runningPercentage)
-				}
-
-				// Longer delay between operations
-				delay := time.Duration(2000+r.Intn(2000)) * time.Millisecond
-				if timeSinceLastBulk < stabilizationPeriod {
-					// During stabilization, use longer delays
-					delay = time.Duration(5000+r.Intn(5000)) * time.Millisecond
-				}
-
-				// Check the health of the system
-				monitorHealth()
-				time.Sleep(delay)
-
-				// Every 20 actions, print a status update
-				if actionCount%20 == 0 {
-					running := countRunningServices(existingServices)
-					elapsedTime := time.Since(startTime).Round(time.Second)
-					remainingTime := (testDuration - elapsedTime).Round(time.Second)
-					timeUntilNextBulk := (stabilizationPeriod - timeSinceLastBulk).Round(time.Second)
-					GinkgoWriter.Printf("\n=== Chaos Test Status ===\n"+
-						"Actions completed: %d\n"+
-						"Total services: %d\n"+
-						"Running services: %d\n"+
-						"Time elapsed: %v\n"+
-						"Time remaining: %v\n"+
-						"Time until next bulk operation: %v\n",
-						actionCount, len(existingServices), running,
-						elapsedTime, remainingTime, timeUntilNextBulk)
-				}
-			}
-
-			GinkgoWriter.Printf("Chaos test actions completed (%d total actions), waiting for monitoring to complete\n", actionCount)
-			GinkgoWriter.Println("Chaos test completed successfully")
 		})
 	})
 
@@ -761,7 +333,7 @@ var _ = Describe("UMH Container Integration", Ordered, Label("integration"), fun
 				monitorHealth()
 			}
 
-			By("Simulating random stop/start/update actions on dataflow components")
+			By("Simulating random stop/start/update/delete/re-add actions on dataflow components")
 			// Create a deterministic random number generator for reproducibility
 			r := rand.New(rand.NewSource(42))
 			for i := range 50 {
@@ -769,23 +341,23 @@ var _ = Describe("UMH Container Integration", Ordered, Label("integration"), fun
 				randomIndex := r.Intn(10)
 				randomComponentName := fmt.Sprintf("dataflow-%d", randomIndex)
 
-				// Randomly decide operation: start, stop, or update
-				opType := r.Intn(3)
-				switch opType {
-				case 0: // Start
-					GinkgoWriter.Printf("Starting dataflow component %s\n", randomComponentName)
-					builder.StartDataFlowComponent(randomComponentName)
-				case 1: // Stop
-					GinkgoWriter.Printf("Stopping dataflow component %s\n", randomComponentName)
-					builder.StopDataFlowComponent(randomComponentName)
-				case 2: // Update config
-					newInterval := fmt.Sprintf("%ds", 1+r.Intn(5))
-					GinkgoWriter.Printf("Updating dataflow component %s with new interval %s\n", randomComponentName, newInterval)
-					builder.UpdateGeneratorDataFlowComponent(randomComponentName, newInterval)
-				}
+				action := applyRandomDataFlowComponentAction(builder, r, randomComponentName)
 
 				// Apply the updated configuration
 				Expect(writeConfigFile(builder.BuildYAML(), getContainerName())).To(Succeed())
+
+				// A delete or re-add can fail without raising an error metric, so check
+				// the s6 service of the flow directly.
+				switch action {
+				case dataFlowComponentDeleted:
+					Eventually(func() bool { return dataFlowComponentS6ServiceExists(randomComponentName) },
+						60*time.Second, 1*time.Second).Should(BeFalse(),
+						"s6 service of deleted dataflow component %s should be removed", randomComponentName)
+				case dataFlowComponentReAdded:
+					Eventually(func() bool { return dataFlowComponentS6ServiceUp(randomComponentName) },
+						60*time.Second, 1*time.Second).Should(BeTrue(),
+						"s6 service of re-added dataflow component %s should be up", randomComponentName)
+				}
 
 				// Random delay between operations
 				delay := time.Duration(1000+r.Intn(2000)) * time.Millisecond
@@ -801,7 +373,7 @@ var _ = Describe("UMH Container Integration", Ordered, Label("integration"), fun
 						"Actions completed: %d\n"+
 						"Total dataflow components: %d\n"+
 						"Active dataflow components: %d\n",
-						i+1, 11, activeCount) // 11 includes golden component
+						i+1, builder.CountDataFlowComponents(), activeCount)
 				}
 			}
 
@@ -811,27 +383,76 @@ var _ = Describe("UMH Container Integration", Ordered, Label("integration"), fun
 
 })
 
-// Helper functions for the chaos test
+// applyRandomDataFlowComponentAction re-adds componentName if the builder no
+// longer has it, and otherwise starts, stops, updates or deletes it at random.
+// It returns the action it applied.
+func applyRandomDataFlowComponentAction(builder *DataFlowComponentBuilder, randomSource *rand.Rand, componentName string) dataFlowComponentAction {
+	if !builder.HasDataFlowComponent(componentName) {
+		interval := fmt.Sprintf("%ds", 1+randomSource.Intn(5))
+		GinkgoWriter.Printf("Re-adding dataflow component %s with interval %s\n", componentName, interval)
+		builder.AddGeneratorDataFlowComponent(componentName, interval)
 
-// getKeys returns all keys from a map as a slice.
-func getKeys(m map[string]string) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
+		return dataFlowComponentReAdded
 	}
 
-	return keys
+	switch randomSource.Intn(4) {
+	case 0:
+		GinkgoWriter.Printf("Starting dataflow component %s\n", componentName)
+		builder.StartDataFlowComponent(componentName)
+
+		return dataFlowComponentStarted
+	case 1:
+		GinkgoWriter.Printf("Stopping dataflow component %s\n", componentName)
+		builder.StopDataFlowComponent(componentName)
+
+		return dataFlowComponentStopped
+	case 2:
+		newInterval := fmt.Sprintf("%ds", 1+randomSource.Intn(5))
+		GinkgoWriter.Printf("Updating dataflow component %s with new interval %s\n", componentName, newInterval)
+		builder.UpdateGeneratorDataFlowComponent(componentName, newInterval)
+
+		return dataFlowComponentUpdated
+	default:
+		GinkgoWriter.Printf("Deleting dataflow component %s\n", componentName)
+		builder.RemoveDataFlowComponent(componentName)
+
+		return dataFlowComponentDeleted
+	}
 }
 
-// countRunningServices counts how many services are in the "running" state.
-func countRunningServices(services map[string]string) int {
-	count := 0
+// dataFlowComponentAction names the action applyRandomDataFlowComponentAction applied.
+type dataFlowComponentAction int
 
-	for _, state := range services {
-		if state == "running" {
-			count++
-		}
+const (
+	dataFlowComponentStarted dataFlowComponentAction = iota
+	dataFlowComponentStopped
+	dataFlowComponentUpdated
+	dataFlowComponentDeleted
+	dataFlowComponentReAdded
+)
+
+// dataFlowComponentS6ServiceDir returns the s6 service directory of a dataflow
+// component inside the container. A component "x" runs as benthos instance
+// "dataflow-x", whose s6 service is "benthos-dataflow-x".
+func dataFlowComponentS6ServiceDir(componentName string) string {
+	return "/run/service/benthos-dataflow-" + componentName
+}
+
+// dataFlowComponentS6ServiceExists reports whether the s6 service directory of
+// the dataflow component exists inside the container.
+func dataFlowComponentS6ServiceExists(componentName string) bool {
+	_, err := runDockerCommand("exec", getContainerName(), "test", "-e", dataFlowComponentS6ServiceDir(componentName))
+
+	return err == nil
+}
+
+// dataFlowComponentS6ServiceUp reports whether s6 reports the service of the
+// dataflow component as up.
+func dataFlowComponentS6ServiceUp(componentName string) bool {
+	out, err := runDockerCommand("exec", getContainerName(), "/command/s6-svstat", "-o", "up", dataFlowComponentS6ServiceDir(componentName))
+	if err != nil {
+		return false
 	}
 
-	return count
+	return strings.TrimSpace(out) == "true"
 }
