@@ -16,11 +16,13 @@ package supervisor_test
 
 import (
 	"context"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/config"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor"
 )
 
 var _ = Describe("A parent worker restarts", func() {
@@ -48,5 +50,28 @@ var _ = Describe("A parent worker restarts", func() {
 		Expect(cfg.instanceCount("parent")).To(Equal(2),
 			"within 20 ticks the restart recreates the parent worker, without the 30s graceful-restart timeout")
 		Expect(treeChildOf(parent, treeChildName)).NotTo(BeNil(), "the new parent worker has its child again")
+	})
+
+	It("does not delete the children while the worker that a collector reset created has not rendered", func() {
+		cfg := newTreeConfig()
+		cfg.parentStopKeepsSpecs = true
+		registerTreeWorkerType(cfg, treeParentType, treeKindParent)
+		registerTreeWorkerType(cfg, treeChildType, treeKindChild)
+		cfg.setSpecs([]config.ChildSpec{treeChildSpec()})
+
+		parentConfig := treeRunningParentConfig()
+		parentConfig.CollectorHealth = supervisor.CollectorHealthConfig{MaxRestartAttempts: 1}
+		parent := newTreeRoot(treeParentType, "parent", parentConfig)
+		parent.Start(context.Background())
+		DeferCleanup(parent.Shutdown)
+
+		Eventually(func() int { return cfg.instanceCount(treeChildName) }, 5*time.Second, 10*time.Millisecond).Should(Equal(1))
+
+		cfg.parentStale.Store(true)
+		Eventually(func() int { return cfg.instanceCount("parent") }, 10*time.Second, 10*time.Millisecond).Should(Equal(2),
+			"the unresponsive collector reset the parent worker")
+
+		Consistently(func() []treeStop { return cfg.deletionsOf(treeChildName) }, time.Second, 10*time.Millisecond).Should(BeEmpty(),
+			"a collector reset of the parent deleted its child")
 	})
 })

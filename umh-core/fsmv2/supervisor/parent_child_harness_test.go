@@ -73,6 +73,7 @@ type treeConfig struct {
 	restartChild      atomic.Bool
 	parentSawDisabled atomic.Bool
 	staleRecovered    atomic.Bool
+	parentStale       atomic.Bool
 }
 
 func newTreeConfig() *treeConfig {
@@ -140,6 +141,18 @@ func (c *treeConfig) stopsOfInstance(name string, instance int) []treeStop {
 	return stops
 }
 
+func (c *treeConfig) deletionsOf(name string) []treeStop {
+	var deletions []treeStop
+
+	for _, stop := range c.stopsOf(name) {
+		if stop.deleted {
+			deletions = append(deletions, stop)
+		}
+	}
+
+	return deletions
+}
+
 func (c *treeConfig) instancesWithoutStop(name string) []int {
 	stopped := map[int]bool{}
 	for _, stop := range c.stopsOf(name) {
@@ -166,7 +179,9 @@ type treeWorker struct {
 
 func (w *treeWorker) CollectObservedState(context.Context, fsmv2.DesiredState) (fsmv2.ObservedState, error) {
 	collectedAt := time.Now()
-	if w.kind == treeKindStale && !w.cfg.staleRecovered.Load() {
+
+	staleParent := w.kind == treeKindParent && w.cfg.parentStale.Load()
+	if staleParent || (w.kind == treeKindStale && !w.cfg.staleRecovered.Load()) {
 		collectedAt = collectedAt.Add(-time.Hour)
 	}
 
