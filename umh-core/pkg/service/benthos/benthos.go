@@ -19,7 +19,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -278,10 +277,6 @@ type configCacheEntry struct {
 
 // hash is a helper function for configCacheEntry.hash.
 func hash(buf []byte) uint64 { return xxhash.Sum64(buf) }
-
-// benthosLogRe is a helper function for BenthosService.IsLogsFine.
-// no ^ anchor since redpanda-connect logs may start with time= prefix.
-var benthosLogRe = regexp.MustCompile(`level=(error|warning)\s+msg=(.+)`)
 
 // BenthosServiceOption is a function that modifies a BenthosService.
 type BenthosServiceOption func(*BenthosService)
@@ -1048,7 +1043,7 @@ func (s *BenthosService) ReconcileManager(ctx context.Context, services servicer
 }
 
 // IsLogsFine reports true when recent Benthos logs (within the supplied
-// window) contain no critical errors or warnings.
+// window) contain no line that ClassifyLogLine marks as degrading.
 //
 // It returns:
 //
@@ -1063,39 +1058,15 @@ func (s *BenthosService) IsLogsFine(
 		return true, s6service.LogEntry{}
 	}
 
-	cutoff := now.Add(-window)         // pre-compute once
-	critWarnSubstrings := [...]string{ // small, fixed slice
-		"failed to", "connection lost", "unable to",
-	}
+	cutoff := now.Add(-window)
 
 	for _, l := range logs {
 		if l.Timestamp.Before(cutoff) {
 			continue // outside the window
 		}
 
-		// Very cheap checks first — just bytes/prefix matches.
-		switch {
-		case strings.HasPrefix(l.Content, "configuration file read error:"),
-			strings.HasPrefix(l.Content, "failed to create logger:"),
-			strings.HasPrefix(l.Content, "Config lint error:"):
+		if degrades, _, _ := ClassifyLogLine(l.Content); degrades {
 			return false, l
-		}
-
-		// Only one regexp call per line.
-		if m := benthosLogRe.FindStringSubmatch(l.Content); m != nil {
-			level, msg := m[1], m[2]
-
-			if level == "error" {
-				return false, l
-			}
-
-			if level == "warning" {
-				for _, sub := range critWarnSubstrings {
-					if strings.Contains(msg, sub) {
-						return false, l
-					}
-				}
-			}
 		}
 	}
 

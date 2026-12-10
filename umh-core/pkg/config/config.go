@@ -81,7 +81,12 @@ type Field struct {
 }
 
 type InternalConfig struct {
-	Services        []S6FSMConfig           `yaml:"services,omitempty"`        // Services to manage, can be updated while running
+	// Services is ignored when set in config.yaml. It stays declared because the
+	// config parse rejects unknown keys, so dropping it would stop a config.yaml
+	// that still carries an internal.services block from loading. The benthos,
+	// redpanda and monitor services fill it in memory as input for their own s6
+	// manager.
+	Services        []S6FSMConfig           `yaml:"services,omitempty"`
 	Benthos         []BenthosConfig         `yaml:"benthos,omitempty"`         // Benthos services to manage, can be updated while running
 	Nmap            []NmapConfig            `yaml:"nmap,omitempty"`            // Nmap services to manage, can be updated while running
 	BenthosMonitor  []BenthosMonitorConfig  `yaml:"benthosMonitor,omitempty"`  // BenthosMonitor config, can be updated while running

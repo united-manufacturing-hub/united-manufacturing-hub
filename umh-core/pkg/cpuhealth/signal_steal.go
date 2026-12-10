@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/diagnosis"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 // This pair is a ratio on a 0..1 scale with capacity 1.0, and it is shared by
@@ -45,7 +46,7 @@ func stealSignal() diagnosis.Signal[Sample] {
 		Tier: tierStarvation,
 		// A hypervisor took the CPU, so the cause is outside this box by
 		// definition and no measurement can move the blame.
-		Attribution:     blameHost,
+		Attribution:     resourcehealth.BlameHost,
 		DemoteSpan:      60 * time.Second,
 		ReleaseOnAbsent: true,
 		Instruments: []diagnosis.Instrument[Sample]{

@@ -90,7 +90,7 @@ REDPANDA_VERSION = 24.3.18
 REDPANDA_BINARIES = bin/redpanda libexec/redpanda
 ## Benthos version is a tag or a sha-<commit hash> (e.g. 0.9.4 or sha-a51a685) to be used in the docker image
 ## Each benthos-umh release opens a PR (author umh-cross-repo-automation) that bumps this value. Review that PR instead of bumping by hand, and add a changelog fragment to it.
-BENTHOS_UMH_VERSION = 0.19.0
+BENTHOS_UMH_VERSION = 0.21.0
 BUF_VERSION = 1.55.1
 PROTOC_GEN_GO_VERSION = 1.36.6
 
@@ -545,12 +545,15 @@ redpanda-extended-test: pre-test
 badssl-test: pre-test
 	go run github.com/onsi/ginkgo/v2/ginkgo -r --tags=test --label-filter='tls' --fail-fast ./...
 
+# vendor-sync-regenerate.sh tidies, vendors and strips the Management Console
+# source, as the Renovate vendor sync does. It uses MC_READ_TOKEN if set, and
+# your git credentials otherwise, and the installed Go (GOTOOLCHAIN=local).
+VENDOR_SYNC_REGENERATE := $(ROOT_DIR)/.github/scripts/vendor-sync-regenerate.sh
+
 update-go-dependencies:
 	go get -u ./...
-	cd $(FSMV2_DIR) && go get -u ./... && go mod tidy
-	go mod tidy
-	go work vendor
-	rm -rf vendor/$(MC_MODULE)
+	cd $(FSMV2_DIR) && go get -u ./...
+	$(VENDOR_SYNC_REGENERATE)
 
 MC_MODULE := github.com/united-manufacturing-hub/ManagementConsole
 
@@ -562,9 +565,7 @@ bump-managementconsole:
 	GOPRIVATE=$(MC_MODULE) go get $(MC_MODULE)/cryptolib@$(REF)
 	version="$$(go list -m -f '{{.Version}}' $(MC_MODULE)/cryptolib)"; \
 	  go mod edit -replace=$(MC_MODULE)/shared@v0.0.0=$(MC_MODULE)/shared@$$version
-	GOPRIVATE=$(MC_MODULE) go mod tidy
-	GOPRIVATE=$(MC_MODULE) go work vendor
-	rm -rf vendor/$(MC_MODULE)
+	$(VENDOR_SYNC_REGENERATE)
 
 # Print version variables for use in other scripts/tools
 print-versions:
@@ -648,21 +649,6 @@ test-clean-install: stop-and-remove-umh-core-latest $(BUILD_TARGET)
 		--cpus $(CPUS) \
 		$(IMAGE_NAME):$(TAG)
 
-test-hello: stop-and-remove-umh-core-latest $(BUILD_TARGET)
-	@mkdir -p $(PWD)/data
-	@cp $(PWD)/examples/example-config.yaml $(PWD)/data/config.yaml
-	docker run \
-		--name $(IMAGE_NAME) \
-		-v $(PWD)/data:/data \
-		-p 8081:8080 \
-		-p 4195:4195 \
-		-p 6060:6060 \
-		-p 40000:40000 \
-		--memory $(MEMORY) \
-		--cpus $(CPUS) \
-		-e LOGGING_LEVEL=DEBUG \
-		$(IMAGE_NAME):$(TAG)
-
 test-comm: stop-and-remove-umh-core-latest $(BUILD_TARGET)
 	@mkdir -p $(PWD)/data
 	@cp $(PWD)/examples/example-config-comm.yaml $(PWD)/data/config.yaml
@@ -677,20 +663,6 @@ test-comm: stop-and-remove-umh-core-latest $(BUILD_TARGET)
 		--cpus $(CPUS) \
 		-e AUTH_TOKEN=$(AUTH_TOKEN) \
 		-e LOGGING_LEVEL=DEBUG \
-		$(IMAGE_NAME):$(TAG)
-
-test-broken: stop-and-remove-umh-core-latest $(BUILD_TARGET)
-	@mkdir -p $(PWD)/data
-	@cp $(PWD)/examples/example-config-broken.yaml $(PWD)/data/config.yaml
-	docker run \
-		--name $(IMAGE_NAME) \
-		-v $(PWD)/data:/data \
-		-p 8081:8080 \
-		-p 4195:4195 \
-		-p 6060:6060 \
-		-p 40000:40000 \
-		--memory $(MEMORY) \
-		--cpus $(CPUS) \
 		$(IMAGE_NAME):$(TAG)
 
 test-benthos: stop-and-remove-umh-core-latest $(BUILD_TARGET)
@@ -801,20 +773,6 @@ test-connection: stop-and-remove-umh-core-latest $(BUILD_TARGET)
 		--cpus $(CPUS) \
 		-e LOGGING_LEVEL=DEBUG \
 		$(IMAGE_NAME):$(TAG)
-
-test-benthos-monitor: stop-and-remove-umh-core-latest $(BUILD_TARGET)
-	@mkdir -p $(PWD)/data
-	@cp $(PWD)/examples/example-config-benthos-monitor.yaml $(PWD)/data/config.yaml
-	docker run \
-		--name umh-core-staging \
-		-v $(PWD)/data:/data \
-		-p 8081:8080 \
-		-p 4195:4195 \
-		-p 6060:6060 \
-		-p 40000:40000 \
-		--memory $(MEMORY) \
-		--cpus $(CPUS) \
-		ghcr.io/united-manufacturing-hub/united-manufacturing-hub/umh-core:staging
 
 # GraphQL API Demo: Complete GraphQL server with real-time simulator data
 #

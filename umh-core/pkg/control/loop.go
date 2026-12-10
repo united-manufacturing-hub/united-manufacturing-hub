@@ -12,12 +12,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package control
-
 // Package control implements the central control system for UMH.
 //
 // This package is responsible for:
-// - Creating and coordinating FSM managers for different service types (S6, Benthos)
+// - Creating and coordinating FSM managers for different service types (Benthos, Redpanda and others)
 // - Executing the single-threaded control loop that drives the system
 // - Managing the reconciliation process to maintain desired system state
 // - Handling errors and ensuring system stability
@@ -29,10 +27,11 @@ package control
 //
 // The main components are:
 // - ControlLoop: Coordinates the entire system's operation
-// - FSMManagers: Type-specific managers that handle individual services (S6, Benthos)
+// - FSMManagers: Type-specific managers that handle individual services (Benthos, Redpanda and others)
 // - ConfigManager: Provides the desired system state from configuration
 // - StarvationChecker: Monitors system health and detects control loop problems
 // - SnapshotManager: Maintains thread-safe snapshots of the system state
+package control
 
 import (
 	"context"
@@ -56,7 +55,6 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/dataflowcomponent"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/protocolconverter"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/redpanda"
-	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/s6"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/streamprocessor"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/topicbrowser"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/metrics"
@@ -94,12 +92,12 @@ type ControlLoop struct {
 
 // NewControlLoop creates a new control loop with all necessary managers.
 // It initializes the complete orchestration system with all required components:
-// - S6 and Benthos managers for service instance management
+// - FSM managers for service instance management
 // - Config manager for tracking desired system state
 // - Starvation checker for detecting loop health issues
 // - Snapshot manager for sharing system state with external components
 //
-// The control loop runs at a fixed interval (defaultTickerTime) and orchestrates
+// The control loop runs at a fixed interval (constants.DefaultTickerTime) and orchestrates
 // all components according to the configuration.
 func NewControlLoop(configManager config.ConfigManager) *ControlLoop {
 	// Get a component-specific logger
@@ -117,7 +115,6 @@ func NewControlLoop(configManager config.ConfigManager) *ControlLoop {
 
 	// Create the managers
 	managers := []fsm.FSMManager[any]{
-		s6.NewS6Manager(constants.DefaultManagerName),
 		benthos.NewBenthosManager(constants.DefaultManagerName),
 		container.NewContainerManager(constants.DefaultManagerName),
 		redpanda.NewRedpandaManager(constants.DefaultManagerName),

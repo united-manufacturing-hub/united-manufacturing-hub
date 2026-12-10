@@ -1,0 +1,3 @@
+kind: fixes
+body: 'EtherNet/IP input (ethernetip): a `bool` tag that addresses a bit of a SINT, such as `MySint.3`, failed on every read with `value was a SINT, but bit 3 was requested`, and now reads the bit.'
+time: 2026-12-04T18:40:26.226873789Z

@@ -12,56 +12,31 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Decide, the judgement entry point. Observe runs first and buildVerdict ranks
-// the set it returned, so no verdict field is asserted without the evidence for
-// it. buildDetails reads this tick's numbers back out of the same engine. The
-// attribution is read off the fired signal that ranked first, where the table
-// declared it.
+// Decide, the judgement entry point. Observe runs first and
+// resourcehealth.BuildVerdict ranks the set it returned, so no verdict field is
+// asserted without the evidence for it. buildDetails reads this tick's numbers
+// back out of the same engine. The attribution is read off the fired signal
+// that ranked first, where the table declared it.
 
 package cpuhealth
 
 import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/diagnosis"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 // Decide runs one tick and returns the tick's Verdict and Details. Each stage
 // takes the previous stage's output: only Observe touches state, because the
 // engine advances its windows as it reads them.
-func Decide(engine *diagnosis.Engine[Sample], s Sample, env diagnosis.Environment) (Verdict, Details) {
+func Decide(engine *diagnosis.Engine[Sample], s Sample, env diagnosis.Environment) (resourcehealth.Verdict, Details) {
 	fired, readiness := engine.Observe(s, env, s.Timestamp)
-	verdict := buildVerdict(engine, fired)
+	verdict := resourcehealth.BuildVerdict(engine, fired, causeKind)
 	details := buildDetails(engine, s, env, readiness)
 	return verdict, details
 }
 
-// buildVerdict ranks the fired set and builds the Verdict. Nothing runs before
-// the ranking: every fired signal reaches it, and Rank is the only thing that
-// orders Verdict.Causes.
-//
-// Exactly one rule decides State: degraded when at least one signal fired this
-// tick, healthy when none did — no severity floor, no second condition. It owns
-// no Details fields — it returns the Verdict only. The attribution is the blame
-// the table declared for the signal Rank put first, or for the refinement
-// narrowing it. The Fired that ranked first is kept for that read; the Cause
-// built from it carries no blame.
-func buildVerdict(engine *diagnosis.Engine[Sample], fired []diagnosis.Fired) Verdict {
-	ranked := diagnosis.Rank(fired)
-	causes := make([]Cause, len(ranked))
-	for i, f := range ranked {
-		causes[i] = describeCause(engine, f)
-	}
-	verdict := Verdict{Causes: causes}
-	if len(causes) == 0 {
-		verdict.State = StateHealthy
-	} else {
-		verdict.State = StateDegraded
-		verdict.Attribution = causes[0].Attribution
-	}
-	return verdict
-}
-
-// buildDetails fills every Details field. buildVerdict returns the Verdict alone,
-// so this is the sole producer of the struct.
+// buildDetails fills every Details field. resourcehealth.BuildVerdict returns
+// the Verdict alone, so this is the sole producer of the struct.
 func buildDetails(engine *diagnosis.Engine[Sample], s Sample, env diagnosis.Environment, readiness []diagnosis.Readiness) Details {
 	var d Details
 

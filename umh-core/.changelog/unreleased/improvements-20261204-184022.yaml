@@ -1,0 +1,3 @@
+kind: improvements
+body: 'EtherNet/IP input (ethernetip): a `struct` tag too large for one reply of the CIP connection is no longer published. Before, it was published cut off, holding only the bytes of the first reply, with nothing in the log. The input now skips the tag and warns `Skipping <tag>: partial transfer read of <tag>: structured tag types are not yet supported in fragmented reads`. On a CIP connection, a bridge whose only configured tags are such tags reconnects on every poll until the tags are changed. If you see this warning after the upgrade, read the struct''s members as separate tags.'
+time: 2026-12-04T18:40:22.902376099Z
