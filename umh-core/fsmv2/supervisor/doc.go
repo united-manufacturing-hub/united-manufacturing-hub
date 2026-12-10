@@ -173,8 +173,9 @@
 //
 // State.Next() runs only on an observation whose collection started after the
 // worker's last action finished:
-//   - The action's finish time comes from the executor's completion result for
-//     the pending action; a result of another action does not count
+//   - The action's finish time is when the supervisor records the executor's
+//     completion result for the pending action, after the action history holds
+//     it; a result of another action does not count
 //   - An action the executor drops after three times its timeout counts as finished
 //   - The gate also holds while the worker stops, including a child its parent
 //     shuts down while umh-core runs

@@ -52,7 +52,8 @@ func (w *WorkerContext[TObserved, TDesired]) recordActionFinished(result deps.Ac
 		return
 	}
 
-	w.actionFinishedAt = result.Timestamp
+	// result.Timestamp is taken before the history records the result, so a collection between them would miss it.
+	w.actionFinishedAt = time.Now()
 }
 
 // collectionStartedAt falls back to the end of the collection for an observed state that does not record its start, which only test types not built on fsmv2.NewObservation do.
