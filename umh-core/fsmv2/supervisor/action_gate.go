@@ -102,7 +102,7 @@ func (s *Supervisor[TObserved, TDesired]) actionGateBlocks(workerCtx *WorkerCont
 	}
 
 	exitWait := s.actionGateExitWait(workerCtx)
-	if exitWait < actionGateExitLimit {
+	if exitWait < s.actionGateExitLimit() {
 		s.recordActionGateBlocked(workerCtx, pendingActionID, actionFinishedAt, collectionStartedAt)
 
 		return true
@@ -117,6 +117,13 @@ func (s *Supervisor[TObserved, TDesired]) actionGateBlocks(workerCtx *WorkerCont
 		deps.String("observation_collection_started_at", collectionStartedAt.Format(time.RFC3339Nano)))
 
 	return false
+}
+
+// actionGateExitLimit is two observation timeouts, so a slow collector can still
+// deliver an observation, and at most half of a leaf level's drain budget, so the
+// stop states still run within that budget after the escape.
+func (s *Supervisor[TObserved, TDesired]) actionGateExitLimit() time.Duration {
+	return min(2*s.collectorHealth.observationTimeout, s.gracefulShutdownTimeout/2)
 }
 
 func (s *Supervisor[TObserved, TDesired]) actionGateExitWait(workerCtx *WorkerContext[TObserved, TDesired]) time.Duration {

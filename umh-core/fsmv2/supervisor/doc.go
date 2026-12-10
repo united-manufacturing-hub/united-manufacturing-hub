@@ -178,8 +178,9 @@
 //   - An action the executor drops after three times its timeout counts as finished
 //   - The gate also holds while the worker stops, including a child its parent
 //     shuts down while umh-core runs
-//   - During the exit drain, once the gate has blocked for actionGateExitLimit
-//     (2 × DefaultObservationTimeout, 4.4s), State.Next() runs on the older
+//   - During the exit drain, once the gate has blocked for two observation
+//     timeouts or half of GracefulShutdownTimeout, whichever is shorter (1s in
+//     umh-core, where a leaf level's drain budget is 2s), State.Next() runs on the older
 //     observation and the supervisor sends the Sentry warning
 //     action_gate_shutdown_escape
 //

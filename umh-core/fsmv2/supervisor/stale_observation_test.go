@@ -488,8 +488,13 @@ var _ = Describe("Stale observations while a worker stops", func() {
 		Expect(env.instances.Load()).To(Equal(int64(1)), "nothing recreates the worker before the restart timeout")
 	})
 
-	It("does not call Next on a deleted child's frozen observation during the exit drain while its action gate holds, until the drain budget ends", func() {
+	It("calls Next on a deleted child's frozen observation during the exit drain only once its action gate's exit limit has passed", func() {
 		parent := startDeletedChild()
+
+		child := staleChildOf(parent)
+		Expect(child).NotTo(BeNil())
+
+		exitLimit := child.TestActionGateExitLimit()
 
 		env.hangInstance.Store(1)
 		time.Sleep(2 * staleThreshold)
@@ -498,12 +503,15 @@ var _ = Describe("Stale observations while a worker stops", func() {
 
 		parent.Shutdown()
 
-		shutdownTook := time.Since(shutdownStart)
+		calls := env.callsSince(shutdownStart)
+		Expect(calls).NotTo(BeEmpty(), "the exit escape lets the cleanup run within the drain budget")
 
-		summary := summarizeStaleCalls(env.callsSince(shutdownStart))
-		Expect(summary.count).To(BeZero(), "the cleanup action is pending, and no observation collected after it finished arrives: "+summary.String())
-		Expect(shutdownTook).To(BeNumerically("<", 2*time.Second), "the drain budget ends it")
-		Expect(staleEventCount(recorder, "graceful_shutdown_timeout")).To(BeNumerically(">=", 1))
+		for _, call := range calls {
+			Expect(call.calledAt.Sub(shutdownStart)).To(BeNumerically(">=", exitLimit),
+				"the cleanup action is pending, and no observation collected after it finished arrives: "+summarizeStaleCalls(calls).String())
+		}
+
+		Expect(staleEventCount(recorder, "action_gate_shutdown_escape")).To(BeNumerically(">=", 1))
 	})
 
 	It("does not call Next on a deleted child's stale observation when its parent shuts the child down while umh-core runs", func() {
