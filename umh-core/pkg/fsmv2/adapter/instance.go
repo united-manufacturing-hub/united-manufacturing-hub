@@ -75,7 +75,7 @@ type AdaptedInstance[TConfig, TStatus any] struct {
 
 	minRequiredTime time.Duration
 	// maxObservationAge is the observation age past which a reading is Stale; see
-	// maxObservationAgeFor. Framework-owned, not a developer knob.
+	// fsmv2.MaxObservationAgeFor. Framework-owned, not a developer knob.
 	maxObservationAge time.Duration
 
 	// holdLastStatusOnUnknown turns on the hold-and-re-map rule of
@@ -128,7 +128,7 @@ func newAdaptedInstance[TConfig, TStatus any](
 		cfg:                     cfg,
 		desiredState:            desiredState,
 		minRequiredTime:         minRequiredTime,
-		maxObservationAge:       maxObservationAgeFor(ref.WorkerType),
+		maxObservationAge:       fsmv2.MaxObservationAgeFor(ref.WorkerType),
 		mapFresh:                mapFresh,
 		mapObserved:             mapObserved,
 		isDisabled:              isDisabled,
@@ -136,16 +136,6 @@ func newAdaptedInstance[TConfig, TStatus any](
 		states:                  states,
 		holdLastStatusOnUnknown: holdLastStatusOnUnknown,
 	}
-}
-
-// maxObservationAgeFor returns fsmv2.MaxObservationAge of the interval the collector uses
-// for the worker type: its registered one, else fsmv2.DefaultObservationInterval.
-func maxObservationAgeFor(workerType string) time.Duration {
-	if interval, ok := fsmv2.ObservationIntervalFor(workerType); ok {
-		return fsmv2.MaxObservationAge(interval)
-	}
-
-	return fsmv2.MaxObservationAge(fsmv2.DefaultObservationInterval)
 }
 
 // getFreshStatus reads the child status for ref, bounded by storeReadTimeout.

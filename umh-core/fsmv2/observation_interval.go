@@ -77,3 +77,13 @@ func MaxObservationAge(interval time.Duration) time.Duration {
 		DefaultObservationTimeout + // which runs until it is cancelled
 		MaxCgroupThrottlePeriod // a throttled container runs it late
 }
+
+// MaxObservationAgeFor returns MaxObservationAge of the interval the collector
+// uses for the worker type: its registered one, else DefaultObservationInterval.
+func MaxObservationAgeFor(workerType string) time.Duration {
+	if interval, registered := ObservationIntervalFor(workerType); registered {
+		return MaxObservationAge(interval)
+	}
+
+	return MaxObservationAge(DefaultObservationInterval)
+}
