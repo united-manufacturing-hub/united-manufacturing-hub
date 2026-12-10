@@ -4,6 +4,8 @@
 
 Stream processors are one way to create business models by transforming multiple device model streams into KPIs and metrics.
 
+Stream processors are a [product feature](../../product-features-and-supported-paths.md).
+
 ## Overview
 
 Stream processors aggregate device data into business KPIs:
@@ -119,7 +121,7 @@ streamProcessor:
 
 ### Expression Language
 
-Mappings use JavaScript expressions with dependency-based evaluation:
+Mappings use JavaScript expressions with dependency-based evaluation. Each mapping is one expression over the source aliases, without statements such as `var` or `return`. This `mapping:` section goes into a stream processor template:
 
 ```yaml
 mapping:
@@ -131,13 +133,10 @@ mapping:
   average: "(source1 + source2) / 2"
 
   # Conditionals
-  status: "value > 100 ? 'HIGH' : 'NORMAL'"
+  status: "source1 > 100 ? 'HIGH' : 'NORMAL'"
 
-  # Complex logic
-  efficiency: |
-    var produced = source1;
-    var planned = source2;
-    return (produced / planned) * 100;
+  # Percentage
+  efficiency: "(source1 / source2) * 100"
 ```
 
 **Evaluation behavior:**

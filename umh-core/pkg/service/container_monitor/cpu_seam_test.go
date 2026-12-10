@@ -37,6 +37,7 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/cpuhealth"
 	fsmv2cpu "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsmv2/cpu"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/container_monitor"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/filesystem"
 )
@@ -49,9 +50,9 @@ var staleCPUObservationAge = fsmv2.MaxObservationAge(fsmv2cpu.PollInterval) + fs
 // message-format regression moves the staged value and the assertion together,
 // so a drift cannot sail the suite.
 var workerVerdictMessage = cpuhealth.ComposeMessage(
-	cpuhealth.Verdict{
-		State:  cpuhealth.StateDegraded,
-		Causes: []cpuhealth.Cause{{Kind: cpuhealth.CauseKindThrottling, Value: 0.5}},
+	resourcehealth.Verdict{
+		State:  resourcehealth.StateDegraded,
+		Causes: []resourcehealth.Cause{{Kind: cpuhealth.CauseKindThrottling, Value: 0.5}},
 	},
 	cpuhealth.Details{ThrottleRatio: 0.5},
 )
@@ -77,7 +78,7 @@ var workerHealthyDetails = cpuhealth.Details{
 // workerHealthyMessage is cpuhealth.ComposeMessage's output for a healthy
 // verdict, sourced from the same Details.
 var workerHealthyMessage = cpuhealth.ComposeMessage(
-	cpuhealth.Verdict{State: cpuhealth.StateHealthy},
+	resourcehealth.Verdict{State: resourcehealth.StateHealthy},
 	workerHealthyDetails,
 )
 
@@ -219,7 +220,7 @@ var _ = Describe("the CPU seam", func() {
 				CollectedAt: time.Now().Add(-500 * time.Millisecond), // Fresh: well inside the seam's maxAge
 				Status: simple.Status[fsmv2cpu.CPUStatus]{
 					Result: fsmv2cpu.CPUStatus{
-						Verdict: cpuhealth.Verdict{State: cpuhealth.StateDegraded},
+						Verdict: resourcehealth.Verdict{State: resourcehealth.StateDegraded},
 						Message: workerVerdictMessage,
 					},
 				},
@@ -262,9 +263,9 @@ var _ = Describe("the CPU seam", func() {
 				CollectedAt: time.Now().Add(-500 * time.Millisecond), // Fresh: inside the seam's maxAge
 				Status: simple.Status[fsmv2cpu.CPUStatus]{
 					Result: fsmv2cpu.CPUStatus{
-						Verdict: cpuhealth.Verdict{
-							State:  cpuhealth.StateDegraded,
-							Causes: []cpuhealth.Cause{{Kind: cpuhealth.CauseKindThrottling, Value: 0.5}},
+						Verdict: resourcehealth.Verdict{
+							State:  resourcehealth.StateDegraded,
+							Causes: []resourcehealth.Cause{{Kind: cpuhealth.CauseKindThrottling, Value: 0.5}},
 						},
 						Details: cpuhealth.Details{
 							AvgUsageCores:   3.5,
@@ -308,7 +309,7 @@ var _ = Describe("the CPU seam", func() {
 				CollectedAt: time.Now().Add(-500 * time.Millisecond),
 				Status: simple.Status[fsmv2cpu.CPUStatus]{
 					Result: fsmv2cpu.CPUStatus{
-						Verdict: cpuhealth.Verdict{State: cpuhealth.StateHealthy},
+						Verdict: resourcehealth.Verdict{State: resourcehealth.StateHealthy},
 						Details: workerHealthyDetails,
 						Message: workerHealthyMessage,
 					},
@@ -404,14 +405,14 @@ var _ = Describe("the CPU seam", func() {
 			// framework Degraded flag and Reason ride along too, exactly as
 			// worker.go stores a measured degraded tick, so the staging is the
 			// reachable pairing rather than one no writer produces.
-			stagedVerdict := cpuhealth.Verdict{
-				State:       cpuhealth.StateDegraded,
-				Attribution: cpuhealth.AttributionHost,
-				Causes: []cpuhealth.Cause{{
+			stagedVerdict := resourcehealth.Verdict{
+				State:       resourcehealth.StateDegraded,
+				Attribution: resourcehealth.AttributionHost,
+				Causes: []resourcehealth.Cause{{
 					Kind:        cpuhealth.CauseKindThrottling,
 					Instrument:  "cpu.stat",
 					Unit:        "ratio",
-					Attribution: cpuhealth.AttributionHost,
+					Attribution: resourcehealth.AttributionHost,
 					Value:       0.5,
 				}},
 			}
@@ -519,7 +520,7 @@ var _ = Describe("the CPU seam", func() {
 			env := diagnosis.NewEnvironment(cpuhealth.HasVirtualization, cpuhealth.HasLimit, cpuhealth.HasPressureStats)
 			base := time.Now()
 
-			var verdict cpuhealth.Verdict
+			var verdict resourcehealth.Verdict
 			var details cpuhealth.Details
 			for i := 0; i <= 65; i++ {
 				verdict, details = cpuhealth.Decide(engine, cpuhealth.Sample{
@@ -542,7 +543,7 @@ var _ = Describe("the CPU seam", func() {
 			// The sequence must have earned the degraded verdict the document
 			// below asserts: one that failed to fire would leave this spec
 			// asserting a healthy tick's layout and pass vacuously.
-			Expect(verdict.State).To(Equal(cpuhealth.StateDegraded))
+			Expect(verdict.State).To(Equal(resourcehealth.StateDegraded))
 			Expect(verdict.Causes).NotTo(BeEmpty())
 			_, p95Present := details.P95UsageCores.Get()
 			Expect(p95Present).To(BeTrue(), "a full window's p95 must be present, so the document carries a number rather than a null")
@@ -669,7 +670,7 @@ var _ = Describe("the CPU seam", func() {
 				CollectedAt: time.Now().Add(-staleCPUObservationAge),
 				Status: simple.Status[fsmv2cpu.CPUStatus]{
 					Result: fsmv2cpu.CPUStatus{
-						Verdict: cpuhealth.Verdict{State: cpuhealth.StateHealthy},
+						Verdict: resourcehealth.Verdict{State: resourcehealth.StateHealthy},
 						Details: workerHealthyDetails,
 						Message: workerHealthyMessage,
 					},
@@ -757,7 +758,7 @@ var _ = Describe("the CPU seam", func() {
 				DeletedAt:   &deletedAt,
 				Status: simple.Status[fsmv2cpu.CPUStatus]{
 					Result: fsmv2cpu.CPUStatus{
-						Verdict: cpuhealth.Verdict{State: cpuhealth.StateDegraded},
+						Verdict: resourcehealth.Verdict{State: resourcehealth.StateDegraded},
 						Message: workerVerdictMessage,
 					},
 				},
@@ -786,7 +787,7 @@ var _ = Describe("the CPU seam", func() {
 				CollectedAt: time.Now(),
 				Status: simple.Status[fsmv2cpu.CPUStatus]{
 					Result: fsmv2cpu.CPUStatus{
-						Verdict: cpuhealth.Verdict{State: cpuhealth.StateHealthy},
+						Verdict: resourcehealth.Verdict{State: resourcehealth.StateHealthy},
 						Details: workerHealthyDetails,
 						Message: workerHealthyMessage,
 					},
@@ -888,7 +889,7 @@ var _ = Describe("the CPU seam", func() {
 				CollectedAt: time.Now().Add(-500 * time.Millisecond),
 				Status: simple.Status[fsmv2cpu.CPUStatus]{
 					Result: fsmv2cpu.CPUStatus{
-						Verdict: cpuhealth.Verdict{State: cpuhealth.StateHealthy},
+						Verdict: resourcehealth.Verdict{State: resourcehealth.StateHealthy},
 						Details: workerHealthyDetails,
 						Message: workerHealthyMessage,
 					},
@@ -997,7 +998,7 @@ var _ = Describe("the CPU seam's judgement, called without a client", func() {
 		Expect(health.Message).To(Equal(workerHealthyMessage))
 		Expect(health.Category).To(Equal(models.Active))
 		Expect(cpuHealth).NotTo(BeNil())
-		Expect(cpuHealth.Verdict.State).To(Equal(cpuhealth.StateHealthy))
+		Expect(cpuHealth.Verdict.State).To(Equal(resourcehealth.StateHealthy))
 		Expect(cpuHealth.Details).To(Equal(workerHealthyDetails))
 	})
 })
@@ -1007,7 +1008,7 @@ var _ = Describe("the CPU seam's judgement, called without a client", func() {
 func healthyWorkerStatus() simple.Status[fsmv2cpu.CPUStatus] {
 	return simple.Status[fsmv2cpu.CPUStatus]{
 		Result: fsmv2cpu.CPUStatus{
-			Verdict: cpuhealth.Verdict{State: cpuhealth.StateHealthy},
+			Verdict: resourcehealth.Verdict{State: resourcehealth.StateHealthy},
 			Details: workerHealthyDetails,
 			Message: workerHealthyMessage,
 		},

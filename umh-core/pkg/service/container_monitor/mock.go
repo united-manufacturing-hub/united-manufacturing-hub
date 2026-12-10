@@ -19,6 +19,7 @@ import (
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/cpuhealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 // MockService is a mock implementation of the container monitor Service interface.
@@ -43,7 +44,7 @@ func CreateDefaultContainerStatus() *ServiceInfo {
 	return &ServiceInfo{
 		CPU: &models.CPU{
 			CPUHealth: &models.CPUHealth{
-				Verdict: cpuhealth.Verdict{State: cpuhealth.StateHealthy},
+				Verdict: resourcehealth.Verdict{State: resourcehealth.StateHealthy},
 				Details: cpuhealth.Details{AvgUsageCores: 0.35, LogicalCpus: 4, CapacityCores: 4, UsageRingActive: true},
 			},
 		},
@@ -69,7 +70,7 @@ func CreateDegradedContainerStatus() *ServiceInfo {
 	return &ServiceInfo{
 		CPU: &models.CPU{
 			CPUHealth: &models.CPUHealth{
-				Verdict: cpuhealth.Verdict{State: cpuhealth.StateDegraded},
+				Verdict: resourcehealth.Verdict{State: resourcehealth.StateDegraded},
 				Details: cpuhealth.Details{AvgUsageCores: 0.95, LogicalCpus: 4, CapacityCores: 4, UsageRingActive: true},
 			},
 		},
