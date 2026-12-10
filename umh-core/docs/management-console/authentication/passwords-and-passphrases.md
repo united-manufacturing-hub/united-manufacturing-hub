@@ -19,7 +19,7 @@ Community accounts created with a password use that password as their passphrase
 
 The passphrase unlocks your access to your instances. Behind that access is a permission grant, which the Management Console issues to your account. It is stored locked on our servers, and your passphrase is the only thing that unlocks it.
 
-You create the passphrase. It never leaves your device. We never see it, so we cannot unlock your access for you, and no one can reset it.
+You create the passphrase when you set up your account, and it must be at least 12 characters. It never leaves your device. We never see it, so we cannot unlock your access for you, and no one can reset it.
 
 Keep the passphrase somewhere you can find it again, such as your password manager. If you lose it, no one can unlock your access again, including us.
 
