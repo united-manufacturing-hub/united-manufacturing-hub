@@ -200,9 +200,10 @@ func main() {
 	controlLoop := control.NewControlLoop(configManager)
 	systemSnapshotManager := controlLoop.GetSnapshotManager()
 
-	hardwareID, err := hardwareid.Read(ctx, filesystem.NewDefaultService(), constants.DataMountPath, log)
+	// a failed read sends no hardware ID, which the Container card shows as N/A
+	hardwareID, err := hardwareid.Read(ctx, filesystem.NewDefaultService(), constants.DataMountPath)
 	if err != nil {
-		log.Error("Failed to get hardware ID", zap.Error(err))
+		sentry.ReportIssuef(sentry.IssueTypeError, log, "Failed to get hardware ID: %w", err)
 	}
 
 	// Initialize the communication state

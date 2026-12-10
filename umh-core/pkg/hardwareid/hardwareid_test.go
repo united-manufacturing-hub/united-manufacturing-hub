@@ -21,7 +21,6 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	"go.uber.org/zap"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/hardwareid"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/filesystem"
@@ -44,13 +43,11 @@ var _ = Describe("Read", func() {
 	var (
 		mockFS *filesystem.MockFileSystem
 		ctx    context.Context
-		logger *zap.SugaredLogger
 	)
 
 	BeforeEach(func() {
 		mockFS = filesystem.NewMockFileSystem()
 		ctx = context.Background()
-		logger = zap.NewNop().Sugar()
 	})
 
 	It("returns the ID stored in the file", func() {
@@ -63,7 +60,7 @@ var _ = Describe("Read", func() {
 			return nil, errSimulated
 		})
 
-		id, err := hardwareid.Read(ctx, mockFS, dataPath, logger)
+		id, err := hardwareid.Read(ctx, mockFS, dataPath)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(id).To(Equal("stored-hwid"))
 	})
@@ -83,26 +80,27 @@ var _ = Describe("Read", func() {
 			return nil
 		})
 
-		id, err := hardwareid.Read(ctx, mockFS, dataPath, logger)
+		id, err := hardwareid.Read(ctx, mockFS, dataPath)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(id).To(HaveLen(64))
 		Expect(string(written)).To(Equal(id))
 	})
 
-	It("returns the fallback ID when the file cannot be created", func() {
+	It("returns no ID and the cause when the file cannot be created", func() {
 		mockFS.WithFileExistsFunc(fileExistsReturns(false))
 		mockFS.WithEnsureDirectoryFunc(func(_ context.Context, _ string) error { return errSimulated })
 
-		id, err := hardwareid.Read(ctx, mockFS, dataPath, logger)
-		Expect(err).NotTo(HaveOccurred())
-		Expect(id).To(Equal("hwid-12345"))
+		id, err := hardwareid.Read(ctx, mockFS, dataPath)
+		Expect(err).To(MatchError(hardwareid.ErrCollection))
+		Expect(err).To(MatchError(errSimulated))
+		Expect(id).To(BeEmpty())
 	})
 
 	It("returns an error when the file cannot be read", func() {
 		mockFS.WithFileExistsFunc(fileExistsReturns(true))
 		mockFS.WithReadFileFunc(func(_ context.Context, _ string) ([]byte, error) { return nil, errSimulated })
 
-		_, err := hardwareid.Read(ctx, mockFS, dataPath, logger)
+		_, err := hardwareid.Read(ctx, mockFS, dataPath)
 		Expect(err).To(MatchError(hardwareid.ErrCollection))
 	})
 })
