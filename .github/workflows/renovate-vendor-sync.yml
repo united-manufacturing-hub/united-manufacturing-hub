@@ -24,19 +24,24 @@
 # repository.
 #
 # The jobs hold tokens, so they run only trusted code. A pull request from
-# this repository runs its own copy of this file, but changing it needs the
-# `workflows` permission. That permission does not protect .github/scripts, so
-# the jobs check the scripts out from the default branch, never from the pull
-# request. A workflow_dispatch runs only on the default branch. No step runs a
-# file from the pull request, such as its Makefile or scripts: the pull request
-# checkout is data, which go reads once vendor-sync-check-manifests.sh has
-# refused any change to the manifests but require, go and toolchain lines, such
-# as a new replace or use. Keep it that way, and keep caches and persisted
-# credentials off: a cache that a workflow_dispatch writes is saved for the
-# default branch, and every branch can restore it.
+# this repository runs its own copy of this file. A bot or app can change that
+# copy only with the `workflows` permission, and people with write access are
+# trusted. That permission does not protect .github/scripts, so the jobs check
+# the scripts out from the default branch, never from the pull request. A
+# workflow_dispatch runs only on the default branch. No step runs a file from
+# the pull request checkout, such as its Makefile or scripts: that checkout is
+# data, which go reads once vendor-sync-check-manifests.sh has refused any
+# change to the manifests but require, go and toolchain lines, such as a new
+# replace or use. Keep it that way, and keep caches and persisted credentials
+# off: a cache that a workflow_dispatch writes is saved for the default branch,
+# and every branch can restore it.
+#
+# GitHub starts no run for a pull request with a merge conflict. Renovate
+# rebases it, or dispatch this workflow from the default branch.
 #
 # To test this on a pull request from this repository, add the
-# `vendor-sync-test` label.
+# `vendor-sync-test` label. The test runs the pull request's copy of this file
+# with the default branch's scripts.
 
 name: Renovate Vendor Sync
 
@@ -63,8 +68,8 @@ jobs:
   # again, and the pull request's head branch and commit.
   regenerate:
     name: Regenerate vendor tree
-    # Dispatches from other branches never start: they would run their own
-    # scripts with secrets. Fork pull requests get no secrets, so they skip
+    # Dispatches from other branches never start: they would run that branch's
+    # copy of this file with secrets. Fork pull requests get no secrets, so they skip
     # instead of failing. vendor-sync-resolve-pr.sh checks the fork again,
     # before any token exists.
     # Renovate adds its labels right after opening a pull request. Only the
