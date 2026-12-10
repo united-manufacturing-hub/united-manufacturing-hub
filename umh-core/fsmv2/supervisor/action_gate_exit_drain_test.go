@@ -16,12 +16,14 @@ package supervisor_test
 
 import (
 	"context"
+	"sync/atomic"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/config"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/persistence"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor"
@@ -33,6 +35,31 @@ const (
 
 	productionGracefulShutdownTimeout = 2 * time.Second
 )
+
+type stopActionState struct {
+	stopActionsEmitted *atomic.Int32
+}
+
+func (stopActionState) String() string { return "running" }
+
+func (stopActionState) LifecyclePhase() config.LifecyclePhase {
+	return config.PhaseRunningHealthy
+}
+
+func (s stopActionState) Next(snapshot any) fsmv2.NextResult[any, any] {
+	snap, _ := snapshot.(fsmv2.Snapshot)
+	if snap.Desired != nil && snap.Desired.IsShutdownRequested() {
+		if s.stopActionsEmitted.Load() >= 1 {
+			return fsmv2.NextResult[any, any]{Signal: fsmv2.SignalNeedsRemoval, State: s, Reason: "stopped"}
+		}
+
+		s.stopActionsEmitted.Add(1)
+
+		return fsmv2.NextResult[any, any]{Signal: fsmv2.SignalNone, State: s, Action: gateNoopAction{}, Reason: "stopping"}
+	}
+
+	return fsmv2.NextResult[any, any]{Signal: fsmv2.SignalNone, State: s, Action: gateNoopAction{}, Reason: "running"}
+}
 
 func startExitGateSupervisor(buf *shutdownTestSyncBuffer, gracefulShutdownTimeout time.Duration, initialState fsmv2.State[any, any], collectedAt func() time.Time) *supervisor.Supervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState] {
 	triangularStore := supervisor.CreateTestTriangularStoreForWorkerType(exitGateWorkerType)
@@ -99,5 +126,22 @@ var _ = Describe("The action gate during umh-core's exit", func() {
 			"the level ran out of its 2s drain budget before the worker was removed")
 		Expect(containsLogEvent(buf.String(), "graceful_shutdown_workers_removed")).To(BeTrue(),
 			"the drain loop did not end through worker removal")
+	})
+
+	It("lets a worker that emits one more action while it stops waits for the exit limit only once", func() {
+		maxExitLimit := 2 * fsmv2.DefaultObservationTimeout
+		frozen := time.Now()
+		s := startExitGateSupervisor(buf, 4*maxExitLimit, stopActionState{stopActionsEmitted: &atomic.Int32{}}, func() time.Time { return frozen })
+
+		exitLimit := s.TestActionGateExitLimit()
+		shutdownStart := time.Now()
+
+		s.Shutdown()
+
+		shutdownDuration := time.Since(shutdownStart)
+		GinkgoWriter.Printf("shutdown took %s, escapes logged: %d\n", shutdownDuration, len(findLogEvents(buf.String(), "action_gate_shutdown_escape")))
+
+		Expect(shutdownDuration).To(BeNumerically("<", exitLimit+1500*time.Millisecond),
+			"the exit wait restarted when the stopping worker emitted its next action")
 	})
 })

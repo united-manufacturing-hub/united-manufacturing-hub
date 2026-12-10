@@ -1,0 +1,67 @@
+// Copyright 2025 UMH Systems GmbH
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package supervisor
+
+import (
+	"context"
+	"time"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
+)
+
+const (
+	internalGateWorkerType = "container"
+	internalGateWorkerID   = "internal-gate-worker"
+)
+
+func newInternalGateWorker() (*Supervisor[*TestObservedState, *TestDesiredState], *WorkerContext[*TestObservedState, *TestDesiredState]) {
+	s := NewSupervisor[*TestObservedState, *TestDesiredState](Config{
+		WorkerType: internalGateWorkerType,
+		Store:      CreateTestTriangularStoreForWorkerType(internalGateWorkerType),
+		Logger:     deps.NewNopFSMLogger(),
+	})
+	worker := &TestWorker{
+		CollectFunc: func(_ context.Context) (fsmv2.ObservedState, error) {
+			return &TestObservedState{ID: internalGateWorkerID, CollectedAt: time.Now(), Desired: &TestDesiredState{}}, nil
+		},
+	}
+	Expect(s.AddWorker(deps.Identity{ID: internalGateWorkerID, Name: "Internal Gate Worker", WorkerType: internalGateWorkerType}, worker)).To(Succeed())
+
+	s.mu.RLock()
+	workerCtx := s.workers[internalGateWorkerID]
+	s.mu.RUnlock()
+
+	return s, workerCtx
+}
+
+var _ = Describe("The action gate's record of a finished action", func() {
+	It("ignores the completion result of an action the gate does not wait for", func() {
+		s, workerCtx := newInternalGateWorker()
+
+		s.armActionGate(workerCtx, "second-action")
+		workerCtx.recordActionFinished(deps.ActionResult{ActionType: "first-action", Timestamp: time.Now(), Success: true})
+
+		Expect(s.actionGateBlocks(workerCtx, time.Now().Add(time.Second))).To(BeTrue(),
+			"the result of another action opened the gate")
+
+		workerCtx.recordActionFinished(deps.ActionResult{ActionType: "second-action", Timestamp: time.Now(), Success: true})
+
+		Expect(s.actionGateBlocks(workerCtx, time.Now().Add(time.Second))).To(BeFalse())
+	})
+})

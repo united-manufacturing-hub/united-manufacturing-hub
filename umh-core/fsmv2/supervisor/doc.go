@@ -182,7 +182,8 @@
 //     timeouts or half of GracefulShutdownTimeout, whichever is shorter (1s in
 //     umh-core, where a leaf level's drain budget is 2s), State.Next() runs on the older
 //     observation and the supervisor sends the Sentry warning
-//     action_gate_shutdown_escape
+//     action_gate_shutdown_escape. The wait starts once per worker, so later
+//     actions of the worker during the exit do not wait again
 //
 // The action's effect is observed before re-evaluation.
 //
