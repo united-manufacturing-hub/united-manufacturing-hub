@@ -48,7 +48,8 @@ Run these from `umh-core/` (targets are in `umh-core/Makefile`).
 
 Every PR with user-visible changes adds a changelog fragment with `make changelog`, run from `umh-core/`. It asks for the kind and the entry text and writes a file to `umh-core/.changelog/unreleased/`. Without prompts: `./.tools/changie new --kind fixes --body "..."` (run `make changelog` once first to install changie). Which section an entry belongs in and how it is worded are on [the handbook's changelog page](https://engineering.umh.app/engineering/development-process/how-to-ship/changelog.md); `/changelog-entry` drafts one.
 
-- **Kinds**: `new`, `improvements`, `fixes`. They render as `### New Features`, `### Improvements` and `### Fixes`. No Linear IDs in the entry text.
+- **Kinds**: `action`, `new`, `improvements`, `fixes`, `security`, `earlyaccess`, rendering as `### Action required`, `### New Features`, `### Improvements`, `### Fixes`, `### Security updates` and `### Early access`. No Linear IDs in the entry text.
+- **Write the entry only.** `.changie.yaml` supplies each section's heading and, for Security updates and Early access, its opening sentence.
 - **Do not edit `umh-core/CHANGELOG.md`**: changie generates it from one `.changelog/<version>.md` per release, and CI fails if they differ.
 - **Releases**: a bot keeps a release PR ("Release umh-core vX.Y.Z") open against `staging`. Approving and merging it releases. `umh-core/RELEASING.md` describes the process.
 - **Fixing a released entry**: edit `umh-core/.changelog/<version>.md`, run `make rebuild-changelog`, commit both files and add the `skip-changelog-guard` label.

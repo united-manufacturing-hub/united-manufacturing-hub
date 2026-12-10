@@ -29,13 +29,30 @@ kindFormat: '### {{.Kind}}'
 changeFormat: '- {{.Body}}'
 body:
   block: true
+# The six sections of the engineering handbook, in the order it prints them.
+# Security updates and Early access open with a sentence the handbook mandates. It comes
+# from `format` here, so no author types it and a release cannot repeat it (ENG-8770).
 kinds:
+  - key: action
+    label: Action required
   - key: new
     label: New Features
   - key: improvements
     label: Improvements
   - key: fixes
     label: Fixes
+  - key: security
+    label: Security updates
+    format: |-
+      ### Security updates
+
+      Update to reduce your attack surface.
+  - key: earlyaccess
+    label: Early access
+    format: |-
+      ### Early access
+
+      Early access features are off by default, aren't available to everyone yet, and can still change or break.
 newlines:
   afterChangelogHeader: 1
   beforeKind: 1
