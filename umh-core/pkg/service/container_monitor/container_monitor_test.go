@@ -17,6 +17,7 @@ package container_monitor_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 
@@ -104,7 +105,7 @@ var _ = Describe("Container Monitor Service", func() {
 				nearlyFullDisk := filesystem.DiskUsage{UsedBytes: 95 << 30, TotalBytes: 100 << 30}
 				mockFS.WithDiskUsageFunc(func(_ context.Context, path string) (filesystem.DiskUsage, error) {
 					if path != testDataPath {
-						return filesystem.DiskUsage{}, errors.New("disk usage read for a path other than the data path")
+						return filesystem.DiskUsage{}, fmt.Errorf("DiskUsage called for %q, want the data path %q", path, testDataPath)
 					}
 
 					return nearlyFullDisk, nil
@@ -115,6 +116,23 @@ var _ = Describe("Container Monitor Service", func() {
 				Expect(status.Disk.DataPartitionUsedBytes).To(Equal(int64(nearlyFullDisk.UsedBytes)))
 				Expect(status.Disk.DataPartitionTotalBytes).To(Equal(int64(nearlyFullDisk.TotalBytes)))
 				Expect(status.DiskHealth).To(Equal(models.Degraded))
+			})
+
+			It("should fail when the disk usage of the data path cannot be read", func() {
+				diskReadErr := errors.New("cannot statfs the data path")
+				mockFS.WithDiskUsageFunc(func(_ context.Context, path string) (filesystem.DiskUsage, error) {
+					if path != testDataPath {
+						return filesystem.DiskUsage{}, fmt.Errorf("DiskUsage called for %q, want the data path %q", path, testDataPath)
+					}
+
+					return filesystem.DiskUsage{}, diskReadErr
+				})
+
+				status, err := service.GetStatus(ctx)
+
+				Expect(status).To(BeNil())
+				Expect(err).To(MatchError(diskReadErr))
+				Expect(err.Error()).To(ContainSubstring("failed to get disk metrics"))
 			})
 
 			It("should set architecture from runtime", func() {
