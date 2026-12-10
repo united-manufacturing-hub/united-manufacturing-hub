@@ -95,6 +95,19 @@ Every page that names a component or a part of one states its status, because a 
 
 An early access notice is the exception to the rule for child pages: it repeats on every page of the feature, guides and troubleshooting pages included, because a reader who arrives from search never passes the parent page.
 
+### Checks
+
+<!-- vale off -->
+
+| Concept | Use | Instead of |
+|---|---|---|
+| An action an authenticated user carries out although the system's check on it failed. The check keeps running, and the system keeps reporting that the state is wrong | **forced action** | escape hatch |
+| A setting that turns a check off, so data keeps flowing while the problem is fixed. Whatever it guards shows as degraded while it is in place | **emergency setting** | escape hatch |
+
+<!-- vale on -->
+
+**Save Anyway** in the Management Console is a forced action, not an emergency setting. The page that documents a check documents its emergency setting.
+
 The words in the table that are wrong in every context, and the direction words, are also [Vale](https://vale.sh) rules in `.vale/styles/UMH/`. Change the table and the rules together. To check your pages, run `make docs-lint` from `umh-core`. It runs Vale in Docker. CI adds the same warnings to a pull request, on the lines it adds. Vale flags the direction words, such as sends or receives, only right after a bridge or a flow. Words that are right in some contexts, such as device, endpoint or connection, have no rule. Check them in review.
 
 - The read flow publishes what it reads to the UNS, and the write flow writes to the external system what it subscribed to. "Reads from the PLC" and "writes to the MES" need no direction words.

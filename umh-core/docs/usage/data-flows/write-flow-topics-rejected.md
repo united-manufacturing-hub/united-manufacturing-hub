@@ -80,6 +80,6 @@ Add `-e BYPASS_WRITE_FLOW_VALIDATION=true` to the `docker run` command and recre
 
 Each topic pattern must still start with `^umh\.v1\.` and name one data contract, written out in full and followed by `\.`, such as `\._pump_v1\.`. A wildcard in place of the contract stays rejected.
 
-A bridge whose topic patterns need the setting shows as degraded, with a status that starts with "flow degraded: BYPASS_WRITE_FLOW_VALIDATION is set". For an existing bridge, **Save & Deploy** waits for a healthy bridge, so it rolls this change back. Select **Save Anyway** instead.
+A bridge whose topic patterns need the setting shows as degraded, with a status that starts with "flow degraded: BYPASS_WRITE_FLOW_VALIDATION is set". For an existing bridge, **Save & Deploy** waits for a healthy bridge, so it rolls this change back. Select [**Save Anyway**](../../product-features-and-supported-paths.md#forced-actions) instead.
 
 To turn the setting off, remove the variable and recreate the container. Bridges whose topic patterns still break the rules then stop their write flow and show as degraded.

@@ -30,6 +30,12 @@ A provisional path is a way to use UMH Core that works today and that we have no
 
 The documentation does not describe provisional paths. If you rely on one, [tell us](get-help.md), so that we know who to warn.
 
-## Escape hatches
+## Forced actions
 
-Some checks have an escape hatch: an emergency switch that turns off the check, so data keeps flowing while you fix what the check found. The page that documents the check documents its escape hatch, as [Bridges Do Not Start](usage/data-flows/bridges-do-not-start.md) does for bridge admission.
+A forced action is an action that an authenticated user carries out although the system's check on that action has failed. The check keeps running after a forced action, and the system keeps reporting that the state is wrong. A compatibility flag instead changes what the system considers correct, so the check no longer fails. For example, **Save Anyway** in the Management Console saves a bridge although its health check failed.
+
+A blocked action can cost more than the wrong state the check found: in a running plant, data that is not collected is lost for good.
+
+## Emergency settings
+
+Some checks have an emergency setting that turns the check off, so data keeps flowing while you fix what the check found. Whatever the setting guards shows as degraded while it is in place, so it is not left on by accident. The page that documents the check documents its emergency setting, as [Bridges Do Not Start](usage/data-flows/bridges-do-not-start.md) does for bridge admission.
