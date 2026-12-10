@@ -17,6 +17,8 @@ The Communicator card on the instance details page shows the health of the conne
 
 The Usage and Peak Usage rows appear while the badge is Active or Degraded. Each viewer adds a copy of every status message to the queue, so many open tabs can fill it.
 
+The connection status in the header of the Management Console watches a different leg: the header indicator, an early access feature [Instances: The connection status in the header](../README.md#the-connection-status-in-the-header) describes, measures the browser that shows the page, while the Communicator connects the instance to the Management Console. A green header while the Communicator is degraded means the browser reaches the Management Console, and the cause is on the instance's leg, not the browser's.
+
 ## Communicator states
 
 | Badge | Reason | What it means |
