@@ -117,7 +117,7 @@
 //     CollectedAt stays the time it ended, which the freshness checks read
 //   - The gate also holds while the worker stops
 //   - An action dropped after three times its timeout counts as finished
-//   - Only during umh-core's exit, once the gate has blocked for two observation
+//   - Only during umh-core's exit, for a worker asked to stop, once the gate has blocked for two observation
 //     timeouts or half of GracefulShutdownTimeout, whichever is shorter,
 //     state.Next() runs on the older observation
 //     and the supervisor sends the Sentry warning action_gate_shutdown_escape.

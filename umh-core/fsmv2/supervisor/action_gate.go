@@ -71,7 +71,7 @@ func collectionStartedAt(observed fsmv2.ObservedState) time.Time {
 	return startedAt
 }
 
-func (s *Supervisor[TObserved, TDesired]) actionGateBlocks(workerCtx *WorkerContext[TObserved, TDesired], collectionStartedAt time.Time) bool {
+func (s *Supervisor[TObserved, TDesired]) actionGateBlocks(workerCtx *WorkerContext[TObserved, TDesired], collectionStartedAt time.Time, stopsDuringExitDrain bool) bool {
 	workerCtx.mu.RLock()
 	pendingActionID := workerCtx.pendingActionID
 	actionFinishedAt := workerCtx.actionFinishedAt
@@ -94,7 +94,7 @@ func (s *Supervisor[TObserved, TDesired]) actionGateBlocks(workerCtx *WorkerCont
 		return false
 	}
 
-	if !s.exitDraining.Load() {
+	if !stopsDuringExitDrain {
 		s.recordActionGateBlocked(workerCtx, pendingActionID, actionFinishedAt, collectionStartedAt)
 
 		return true
