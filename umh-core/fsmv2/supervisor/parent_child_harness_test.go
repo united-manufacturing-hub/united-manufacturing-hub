@@ -37,6 +37,7 @@ type treeSupervisor = supervisor.Supervisor[*supervisor.TestObservedState, *supe
 const (
 	treeParentType = "treeparent"
 	treeChildType  = "treechild"
+	treeStaleType  = "treestale"
 	treeRootID     = "root-worker"
 	treeChildName  = "child1"
 )
@@ -46,6 +47,8 @@ type treeKind int
 const (
 	treeKindParent treeKind = iota
 	treeKindChild
+	// treeKindStale reports observations one hour old until staleRecovered is set.
+	treeKindStale
 )
 
 type treeStop struct {
@@ -69,6 +72,7 @@ type treeConfig struct {
 	restartParent     atomic.Bool
 	restartChild      atomic.Bool
 	parentSawDisabled atomic.Bool
+	staleRecovered    atomic.Bool
 }
 
 func newTreeConfig() *treeConfig {
@@ -161,7 +165,12 @@ type treeWorker struct {
 }
 
 func (w *treeWorker) CollectObservedState(context.Context, fsmv2.DesiredState) (fsmv2.ObservedState, error) {
-	return &supervisor.TestObservedState{ID: w.name, CollectedAt: time.Now()}, nil
+	collectedAt := time.Now()
+	if w.kind == treeKindStale && !w.cfg.staleRecovered.Load() {
+		collectedAt = collectedAt.Add(-time.Hour)
+	}
+
+	return &supervisor.TestObservedState{ID: w.name, CollectedAt: collectedAt}, nil
 }
 
 func (w *treeWorker) DeriveDesiredState(spec any) (fsmv2.DesiredState, error) {
