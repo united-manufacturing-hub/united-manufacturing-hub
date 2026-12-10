@@ -42,6 +42,8 @@ type CollectorHealth struct {
 	timeout            time.Duration // Age when collector considered broken (trigger restart)
 	maxRestartAttempts int           // Maximum restart attempts before escalation
 	restartCount       int           // Current restart attempt counter
+	resetsInRun        int           // Worker resets the collector caused since the last fresh observation
+	lastResetAt        time.Time     // When the last of those resets was requested
 }
 
 // SupervisorInterface provides a type-erased interface for hierarchical supervisor composition.
