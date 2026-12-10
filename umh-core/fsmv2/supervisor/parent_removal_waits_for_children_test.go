@@ -22,6 +22,8 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/config"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor"
 )
 
 var _ = Describe("The removal of a parent worker waits for its children", func() {
@@ -68,5 +70,34 @@ var _ = Describe("The removal of a parent worker waits for its children", func()
 
 		Eventually(parent.ListWorkers, 3*time.Second, 10*time.Millisecond).Should(BeEmpty(),
 			"the parent's worker is removed within 3s although its child never finishes its stop")
+	})
+
+	It("waits for a grandchild whose cleanup outlasts one ChildShutdownTimeout but not the child's own wait", func() {
+		const midName, leafName = "mid", "leaf"
+
+		registerTreeWorkerType(cfg, treeMidType, treeKindMid)
+		cfg.setSpecs([]config.ChildSpec{{Name: midName, WorkerType: treeMidType, Enabled: true}})
+		cfg.midSpecs = []config.ChildSpec{{Name: leafName, WorkerType: treeChildType, Enabled: true}}
+		cfg.midStopTicks = 50
+		cfg.childCleanupTicks = 120
+
+		parent := newTreeRoot(treeParentType, "parent", supervisor.Config{
+			WorkerType:              treeParentType,
+			Logger:                  deps.NewNopFSMLogger(),
+			Store:                   createStoreForWorkerTypes(treeParentType, treeMidType, treeChildType),
+			TickInterval:            10 * time.Millisecond,
+			GracefulShutdownTimeout: 50 * time.Millisecond,
+			ChildShutdownTimeout:    time.Second,
+		})
+		parent.Start(ctx)
+		DeferCleanup(parent.Shutdown)
+
+		Eventually(func() int { return cfg.instanceCount(leafName) }, 2*time.Second, 10*time.Millisecond).Should(Equal(1))
+
+		Expect(parent.TestRequestShutdown(ctx, treeRootID, "supervisor_shutdown")).To(Succeed())
+
+		Eventually(parent.ListWorkers, 5*time.Second, 10*time.Millisecond).Should(BeEmpty())
+		Expect(cfg.cleanedUpCount(leafName)).To(Equal(1),
+			"the grandchild's cleanup was cut short by the wait of the parent two levels up")
 	})
 })
