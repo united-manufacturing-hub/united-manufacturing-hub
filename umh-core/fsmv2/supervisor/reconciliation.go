@@ -1514,6 +1514,10 @@ func (s *Supervisor[TObserved, TDesired]) processSignal(ctx context.Context, wor
 
 // A child supervisor has no tick loop, so a Shutdown() inside this tick would end the children without running their stop states.
 func (s *Supervisor[TObserved, TDesired]) removalWaitsForChildren(workerID string) bool {
+	// Each level below waits up to childShutdownTimeout for its own children, so the wait covers every level.
+	levelsBelow := s.calculateSubtreeHeight() - 1
+	waitLimit := s.childShutdownTimeout * time.Duration(levelsBelow)
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -1536,7 +1540,7 @@ func (s *Supervisor[TObserved, TDesired]) removalWaitsForChildren(workerID strin
 	}
 
 	waited := time.Since(waitSince)
-	if waited < s.childShutdownTimeout {
+	if waited < waitLimit {
 		return true
 	}
 
