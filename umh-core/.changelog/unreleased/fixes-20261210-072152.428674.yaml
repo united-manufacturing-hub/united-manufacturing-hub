@@ -1,3 +1,0 @@
-kind: fixes
-body: The Docker Compose recipes printed working passwords, `admin`/`admin` for Grafana and `postgres`/`postgres` for TimescaleDB and PgBouncer. They now take the passwords from the required Compose variables `GRAFANA_ADMIN_PASSWORD` and `TIMESCALEDB_PASSWORD`; `docker compose up` refuses to start and names the missing variable until both are set, in the shell or in a `.env` file next to `docker-compose.yaml`. One `TIMESCALEDB_PASSWORD` feeds TimescaleDB and PgBouncer, so the two services can no longer disagree. If you started a stack from a recipe before, Grafana still accepts `admin`/`admin` on port 3000 and TimescaleDB still accepts `postgres`/`postgres` through PgBouncer on port 5432; change both passwords now.
-time: 2026-12-10T07:21:52.426183+00:00

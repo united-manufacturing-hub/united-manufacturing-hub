@@ -14,7 +14,7 @@ TimescaleDB is placed in an internal network that only PgBouncer can reach, so n
 
 ## The configuration
 
-Copy this into `docker-compose.yaml`, fill in the fields marked `TODO`, and set `GRAFANA_ADMIN_PASSWORD` and `TIMESCALEDB_PASSWORD` before you start the stack. Find the latest umh-core version on the [Releases](https://github.com/united-manufacturing-hub/united-manufacturing-hub/releases) page and replace `ENTER_VERSION_HERE`.
+Copy this into `docker-compose.yaml` and fill in the fields marked `TODO`. Find the latest umh-core version on the [Releases](https://github.com/united-manufacturing-hub/united-manufacturing-hub/releases) page and replace `ENTER_VERSION_HERE`.
 
 > **IMPORTANT:** Compose refuses to start the stack until you set `GRAFANA_ADMIN_PASSWORD` and `TIMESCALEDB_PASSWORD` in your shell or in a `.env` file next to `docker-compose.yaml`. Do not commit the `.env` file to version control.
 
@@ -49,8 +49,7 @@ services:
     ports:
       - 3000:3000
     environment:
-      # Compose refuses to start the stack until you set GRAFANA_ADMIN_PASSWORD.
-      # Grafana is reachable on port 3000 from anywhere this host is reachable.
+      # Anyone who can reach this host can reach Grafana on port 3000.
       - GF_SECURITY_ADMIN_USER=admin
       - "GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD before you start the stack}"
     volumes:
@@ -66,8 +65,7 @@ services:
     restart: unless-stopped
     environment:
       - POSTGRES_DB=umh
-      # Compose refuses to start the stack until you set TIMESCALEDB_PASSWORD.
-      # Use the same value in the Historian connection form.
+      # The Historian connection form needs the same password.
       - POSTGRES_USER=postgres
       - "POSTGRES_PASSWORD=${TIMESCALEDB_PASSWORD:?Set TIMESCALEDB_PASSWORD before you start the stack}"
     volumes:
@@ -88,8 +86,7 @@ services:
       # This has to be the same value as
       # timescaledb.environment.POSTGRES_USER
       - DB_USER=postgres
-      # Reads the same TIMESCALEDB_PASSWORD as the timescaledb service,
-      # so the two services cannot disagree.
+      # PgBouncer logs in to timescaledb with this password.
       - "DB_PASSWORD=${TIMESCALEDB_PASSWORD:?Set TIMESCALEDB_PASSWORD before you start the stack}"
       - DB_HOST=timescaledb
       - AUTH_TYPE=scram-sha-256

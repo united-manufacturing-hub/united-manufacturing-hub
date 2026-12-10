@@ -8,9 +8,9 @@ PgBouncer is a connection pooler for TimescaleDB. umh-core bridges can create ma
 
 ## Complete docker-compose.yaml
 
-umh-core with TimescaleDB and PgBouncer. Copy this into `docker-compose.yaml`, fill in the fields marked `TODO`, and set `TIMESCALEDB_PASSWORD` before you start the stack.
+umh-core with TimescaleDB and PgBouncer. Copy this into `docker-compose.yaml` and fill in the fields marked `TODO`.
 
-> **IMPORTANT**: Compose refuses to start the stack until you set `TIMESCALEDB_PASSWORD` in your shell or in a `.env` file next to `docker-compose.yaml`. Do not commit the `.env` file to version control.
+> **IMPORTANT:** Compose refuses to start the stack until you set `TIMESCALEDB_PASSWORD` in your shell or in a `.env` file next to `docker-compose.yaml`. Do not commit the `.env` file to version control.
 
 ```yaml
 services:
@@ -42,8 +42,7 @@ services:
     restart: unless-stopped
     environment:
       - POSTGRES_DB=umh
-      # Compose refuses to start the stack until you set TIMESCALEDB_PASSWORD.
-      # Use the same value in the Historian connection form.
+      # The Historian connection form needs the same password.
       - POSTGRES_USER=postgres
       - "POSTGRES_PASSWORD=${TIMESCALEDB_PASSWORD:?Set TIMESCALEDB_PASSWORD before you start the stack}"
     volumes:
@@ -64,8 +63,7 @@ services:
       # This has to be the same value as
       # timescaledb.environment.POSTGRES_USER
       - DB_USER=postgres
-      # Reads the same TIMESCALEDB_PASSWORD as the timescaledb service,
-      # so the two services cannot disagree.
+      # PgBouncer logs in to timescaledb with this password.
       - "DB_PASSWORD=${TIMESCALEDB_PASSWORD:?Set TIMESCALEDB_PASSWORD before you start the stack}"
       - DB_HOST=timescaledb
       - AUTH_TYPE=scram-sha-256
@@ -107,8 +105,7 @@ Add the following to the `docker-compose.yaml` you already have. Your existing `
     restart: unless-stopped
     environment:
       - POSTGRES_DB=umh
-      # Compose refuses to start the stack until you set TIMESCALEDB_PASSWORD.
-      # Use the same value in the Historian connection form.
+      # The Historian connection form needs the same password.
       - POSTGRES_USER=postgres
       - "POSTGRES_PASSWORD=${TIMESCALEDB_PASSWORD:?Set TIMESCALEDB_PASSWORD before you start the stack}"
     volumes:
@@ -129,8 +126,7 @@ Add the following to the `docker-compose.yaml` you already have. Your existing `
       # This has to be the same value as
       # timescaledb.environment.POSTGRES_USER
       - DB_USER=postgres
-      # Reads the same TIMESCALEDB_PASSWORD as the timescaledb service,
-      # so the two services cannot disagree.
+      # PgBouncer logs in to timescaledb with this password.
       - "DB_PASSWORD=${TIMESCALEDB_PASSWORD:?Set TIMESCALEDB_PASSWORD before you start the stack}"
       - DB_HOST=timescaledb
       - AUTH_TYPE=scram-sha-256
@@ -174,7 +170,7 @@ See [Starting the Stack](../setup.md#starting-the-stack) for the other compose c
 
 ## What this declares
 
-- 2 services called `pgbouncer` and `timescaledb`: PgBouncer acts as a proxy to TimescaleDB, so the credentials have to match between these two services; both read `TIMESCALEDB_PASSWORD`, so they cannot disagree. The `depends_on` entry with `condition: service_healthy` on `pgbouncer` enforces the startup order; the healthchecks only report whether a service is healthy. `timescaledb` is isolated in the network `timescaledb-network`. `pgbouncer` is in both `default` and `timescaledb-network`, which makes PgBouncer the only service that can talk to TimescaleDB directly.
+- 2 services called `pgbouncer` and `timescaledb`: PgBouncer acts as a proxy to TimescaleDB, so the credentials have to match between these two services. The `depends_on` entry with `condition: service_healthy` on `pgbouncer` enforces the startup order; the healthchecks only report whether a service is healthy. `timescaledb` is isolated in the network `timescaledb-network`. `pgbouncer` is in both `default` and `timescaledb-network`, which makes PgBouncer the only service that can talk to TimescaleDB directly.
 - 2 networks called `timescaledb-network` and `default`: Docker Compose always creates the network `default`, and services without their own network configuration use it. `timescaledb-network` is internal, so a service connected only to it can't reach the internet or any service outside it.
 - 1 volume called `timescaledb-data`: this is where TimescaleDB stores its data.
 

@@ -48,7 +48,7 @@ historian:
 | **Port** | `port` | `5432` | Point this at PgBouncer if you use one. |
 | **Database** | `database` | `umh` | Must already exist. |
 | **User** | `username` | `umh_owner` | The login role from the requirements. |
-| **Password** | `password` | required | Hidden in the UI and redacted in logs. A literal value: environment variable references such as `${PGPASSWORD}` are not supported. In the Getting Started Stack, the value you set `TIMESCALEDB_PASSWORD` to. |
+| **Password** | `password` | required | Hidden in the UI and redacted in logs. A literal value: environment variable references such as `${PGPASSWORD}` are not supported. In the [Getting Started Stack](../../production/deployment/docker-compose/additional-services/recommended-umh-stack.md), the value you set `TIMESCALEDB_PASSWORD` to. |
 | **SSL Mode** | `sslmode` | `require` | `require` or `disable` in the form. |
 
 `require` encrypts the connection without verifying the server certificate. Use `disable` only when
