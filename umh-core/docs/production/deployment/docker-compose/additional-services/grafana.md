@@ -10,7 +10,7 @@ Grafana's admin account defaults to `admin` / `admin`, and port 3000 is publishe
 
 umh-core with Grafana. Copy this into `docker-compose.yaml` and fill in the fields marked `TODO`.
 
-> **IMPORTANT:** Compose refuses to start the stack until you set `GRAFANA_ADMIN_PASSWORD` in your shell or in a `.env` file next to `docker-compose.yaml`. Do not commit the `.env` file to version control.
+> **IMPORTANT:** Compose refuses to start the stack until you set `GRAFANA_ADMIN_PASSWORD` in your shell or in a `.env` file next to `docker-compose.yaml`. Do not commit the `.env` file to version control. Do not use `${` in the password: Grafana treats `${...}` as a reference to an environment variable and stores the password with the reference replaced, so you cannot log in with the password you set.
 
 ```yaml
 services:
@@ -103,7 +103,7 @@ See [Starting the Stack](../setup.md#starting-the-stack) for the other compose c
 ## Connecting to Grafana
 Once the stack is running, Grafana is reachable at `http://localhost:3000`.
 
-To log into Grafana, use the username from `docker-compose.yaml` and the password you set `GRAFANA_ADMIN_PASSWORD` to. Grafana sets that password only the first time it starts with an empty `grafana-data` volume; change it in Grafana's UI afterwards.
+To log into Grafana, use the username from `docker-compose.yaml` and the password you set `GRAFANA_ADMIN_PASSWORD` to. Grafana sets that password only the first time it starts with an empty `grafana-data` volume; change it in Grafana's UI afterward. If your `grafana-data` volume already exists, log in with the password Grafana first started with: a new value in `GRAFANA_ADMIN_PASSWORD` changes nothing, and no error points to the cause.
 
 ## Add the Historian database as a data source
 

@@ -122,8 +122,10 @@ per hour for the last week". Check each generated query in Grafana before you re
 1. In Grafana, add the database as a
    [PostgreSQL data source](https://grafana.com/docs/grafana/latest/datasources/postgres/). For the
    Getting Started Stack, use host `pgbouncer:5432`, database `umh`, the username from its Docker
-   Compose file and the password you set `TIMESCALEDB_PASSWORD` to. Set the TLS/SSL mode as in the
-   [connection form](setup.md#connection-form).
+   Compose file and the password you set `TIMESCALEDB_PASSWORD` to. That variable sets the password
+   only when the data volume is first created, so an existing stack keeps the password it was
+   created with; use that password, or change it inside the database if you want a new one. Set the
+   TLS/SSL mode as in the [connection form](setup.md#connection-form).
 2. Under **PostgreSQL Options**, turn on
    [**TimescaleDB**](https://grafana.com/docs/grafana/latest/datasources/postgres/configure/#postgresql-configuration-options).
    Grafana then offers the TimescaleDB functions, such as `time_bucket`, in the query builder. When

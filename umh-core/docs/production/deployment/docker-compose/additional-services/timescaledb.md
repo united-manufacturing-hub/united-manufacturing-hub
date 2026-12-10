@@ -97,6 +97,8 @@ To start the stack, see [Starting the Stack](../setup.md#starting-the-stack).
 
 Add the following to the `docker-compose.yaml` you already have. Your existing `umh:` service stays as it is.
 
+`TIMESCALEDB_PASSWORD` sets the database password only when the `timescaledb-data` volume is first created. A volume that already exists keeps the password it was created with, so set the variable to that password, or change the password inside the database first with `ALTER ROLE postgres PASSWORD '...'` and then set the variable to the new value.
+
 **1. Two new services inside `services:`**
 
 ```yaml
