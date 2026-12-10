@@ -114,6 +114,7 @@
     * [Topic Browser GraphQL API](reference/http-api/topic-browser-graphql.md)
   * [Supported Protocols and Systems](reference/supported-protocols-and-systems.md)
 * [UMH Core vs UMH Classic](umh-core-vs-classic-faq.md)
+* [Product Features and Supported Paths](product-features-and-supported-paths.md)
 * [Get Help](get-help.md)
 
 ## UMH Classic
