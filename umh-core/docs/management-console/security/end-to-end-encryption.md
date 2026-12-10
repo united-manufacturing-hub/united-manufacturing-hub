@@ -8,7 +8,7 @@ Your instances run on your own hardware. They hold your configuration and your p
 
 An instance acts on a command only when that command carries a signature it can verify against your company's trust anchor. The trust anchor is created in the browser of the person who registers the company, and UMH never holds the key to it. So UMH cannot produce a command your instances will accept, and neither can anyone who takes over UMH's servers.
 
-Instances connect outwards to UMH, and UMH does not connect inwards. No service on an instance is designed to listen for connections from the internet. See [Network and Connections](../../production/security/umh-core/network-configuration.md).
+UMH uses an outbound-only connection model: instances connect outwards to UMH, and UMH does not connect inwards. No service on an instance is designed to listen for connections from the internet. See [Network and Connections](../../production/security/umh-core/network-configuration.md).
 
 Your instances do not wait on the Console to do their work. It queues configuration changes, and instances pull them on their own schedule. umh-core also runs with no connection to the Console at all: it starts and supervises its flows as usual, and you configure it through `config.yaml` on the host instead.
 
