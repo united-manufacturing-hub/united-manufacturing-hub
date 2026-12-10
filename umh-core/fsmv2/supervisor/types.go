@@ -178,6 +178,7 @@ type WorkerContext[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] s
 	gatingExplainedOnce bool // True after first DEBUG log for action-observation gating
 
 	lastTickSawShutdownRequested bool
+	lastTickSawDisabled          bool
 }
 
 // CollectorHealthConfig configures observation collector health monitoring.
