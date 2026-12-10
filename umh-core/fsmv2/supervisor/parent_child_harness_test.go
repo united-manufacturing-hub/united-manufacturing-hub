@@ -16,6 +16,8 @@ package supervisor_test
 
 import (
 	"context"
+	"errors"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -61,6 +63,7 @@ type treeConfig struct {
 	parentStopTicks        int
 	parentWaitsForChildren bool
 	parentChildCount       func() int
+	parentStopKeepsSpecs   bool
 
 	restartParent atomic.Bool
 	restartChild  atomic.Bool
@@ -159,7 +162,11 @@ func (w *treeWorker) CollectObservedState(context.Context, fsmv2.DesiredState) (
 	return &supervisor.TestObservedState{ID: w.name, CollectedAt: time.Now()}, nil
 }
 
-func (w *treeWorker) DeriveDesiredState(any) (fsmv2.DesiredState, error) {
+func (w *treeWorker) DeriveDesiredState(spec any) (fsmv2.DesiredState, error) {
+	if userSpec, ok := spec.(config.UserSpec); ok && strings.Contains(userSpec.Config, "{{") {
+		return nil, &config.ConfigError{Field: "config", Err: errors.New(userSpec.Config)}
+	}
+
 	return &config.DesiredState{State: "running"}, nil
 }
 
@@ -207,24 +214,28 @@ func (s *treeState) nextChild(snap fsmv2.Snapshot) fsmv2.NextResult[any, any] {
 	return fsmv2.NextResult[any, any]{State: s, Reason: "running"}
 }
 
-// nextParent follows exampleparent: its stop renders no children.
+// nextParent follows exampleparent: its stop renders no children, unless parentStopKeepsSpecs is set.
 func (s *treeState) nextParent(snap fsmv2.Snapshot) fsmv2.NextResult[any, any] {
 	cfg := s.worker.cfg
-	noChildren := []config.ChildSpec{}
+
+	stopChildren := []config.ChildSpec{}
+	if cfg.parentStopKeepsSpecs {
+		stopChildren = cfg.currentSpecs()
+	}
 
 	if snap.Desired.IsShutdownRequested() {
 		cfg.recordStop(s.worker.name, treeStop{instance: s.worker.instance})
 		s.stopTicks++
 
 		if s.stopTicks < cfg.parentStopTicks {
-			return fsmv2.NextResult[any, any]{State: s, Reason: "stopping", Children: noChildren}
+			return fsmv2.NextResult[any, any]{State: s, Reason: "stopping", Children: stopChildren}
 		}
 
 		if cfg.parentWaitsForChildren && cfg.parentChildCount() > 0 {
-			return fsmv2.NextResult[any, any]{State: s, Reason: "waiting for children", Children: noChildren}
+			return fsmv2.NextResult[any, any]{State: s, Reason: "waiting for children", Children: stopChildren}
 		}
 
-		return fsmv2.NextResult[any, any]{Signal: fsmv2.SignalNeedsRemoval, State: s, Reason: "stopped", Children: noChildren}
+		return fsmv2.NextResult[any, any]{Signal: fsmv2.SignalNeedsRemoval, State: s, Reason: "stopped", Children: stopChildren}
 	}
 
 	if cfg.restartParent.CompareAndSwap(true, false) {

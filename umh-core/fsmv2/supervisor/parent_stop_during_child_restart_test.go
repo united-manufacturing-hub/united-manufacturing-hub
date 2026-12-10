@@ -84,3 +84,43 @@ var _ = Describe("A parent stops its child while the child's worker restarts", f
 		Expect(treeChildOf(parent, treeChildName).ListWorkers()).To(HaveLen(1))
 	})
 })
+
+var _ = Describe("A supervisor whose parent stops it while its worker restarts", func() {
+	It("stops the children while the new worker stops on a config error", func() {
+		ctx := context.Background()
+		cfg := newTreeConfig()
+		cfg.parentStopTicks = 3
+		cfg.parentStopKeepsSpecs = true
+		registerTreeWorkerType(cfg, treeParentType, treeKindParent)
+		registerTreeWorkerType(cfg, treeChildType, treeKindChild)
+		cfg.setSpecs([]config.ChildSpec{treeChildSpec()})
+
+		parent := newTreeRoot(treeParentType, "parent", treeTickedParentConfig(newMockTriangularStore()))
+		parent.TestMarkAsStarted()
+		DeferCleanup(parent.Shutdown)
+
+		treeTick(ctx, parent, 2)
+		Expect(cfg.instanceCount(treeChildName)).To(Equal(1))
+
+		cfg.restartParent.Store(true)
+		treeTick(ctx, parent, 1)
+		Expect(parent.RequestShutdown(ctx, "removed_from_specs")).To(Succeed())
+
+		for range 10 {
+			if cfg.instanceCount("parent") == 2 {
+				break
+			}
+
+			treeTick(ctx, parent, 1)
+		}
+
+		Expect(cfg.instanceCount("parent")).To(Equal(2), "the restart created a second parent worker")
+
+		parent.TestUpdateUserSpec(config.UserSpec{Config: "{{ broken"})
+		treeTick(ctx, parent, 10)
+
+		Expect(cfg.stopsOfInstance("parent", 2)).NotTo(BeEmpty(), "the second parent worker saw the parent's stop")
+		Expect(cfg.instancesWithoutStop(treeChildName)).To(BeEmpty(),
+			"a child worker ran on without a stop while the parent's worker stopped on a config error")
+	})
+})
