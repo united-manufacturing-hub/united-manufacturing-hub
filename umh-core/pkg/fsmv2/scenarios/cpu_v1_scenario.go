@@ -22,9 +22,9 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/scenariorunner"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/simple"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/constants"
-	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/cpuhealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/cpuhealth/fakebox"
 	fsmv2cpu "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsmv2/cpu"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 const (
@@ -80,7 +80,7 @@ var CPUV1Scenario = scenariorunner.Scenario{
 		}
 
 		if err := waitCPUFirstReading(ctx, env, "first reading healthy, as on v2", func(st simple.Status[fsmv2cpu.CPUStatus]) (bool, string) {
-			healthy := !st.Degraded && st.Result.Verdict.State == cpuhealth.StateHealthy
+			healthy := !st.Degraded && st.Result.Verdict.State == resourcehealth.StateHealthy
 			done := healthy && firstLine(st.Result.Message) == cpuV1HealthyHeadlineAsOnV2
 
 			return done, cpuStatusSeen(st)
@@ -99,7 +99,7 @@ var CPUV1Scenario = scenariorunner.Scenario{
 		// The throttle ratio climbs towards 10% as the 60-second window fills,
 		// and the signal stays fired while it is over the 3% clear mark.
 		return waitCPUFresh(ctx, env, "degraded by its CPU limit, as on v2", func(st simple.Status[fsmv2cpu.CPUStatus]) (bool, string) {
-			degraded := st.Degraded && st.Result.Verdict.State == cpuhealth.StateDegraded
+			degraded := st.Degraded && st.Result.Verdict.State == resourcehealth.StateDegraded
 			done := degraded && strings.HasPrefix(st.Result.Message, cpuV1LimitedHeadlineAsOnV2)
 
 			return done, cpuStatusSeen(st)

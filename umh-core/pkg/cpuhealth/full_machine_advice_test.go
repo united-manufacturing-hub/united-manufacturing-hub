@@ -29,6 +29,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/diagnosis"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 // fullMachineRun drives six one-second ticks on a four-core box with a
@@ -40,13 +41,13 @@ import (
 // container-limit-full stays quiet and the machine cause stands alone. Only
 // HasLimit is granted: the estimate from our own usage needs
 // HasLimitedVisibility, so host-headroom is the only arm that can answer.
-func fullMachineRun(hostBusy float64, usage diagnosis.Reading) (Verdict, Details) {
+func fullMachineRun(hostBusy float64, usage diagnosis.Reading) (resourcehealth.Verdict, Details) {
 	engine, err := NewEngine(4, 4.0)
 	Expect(err).NotTo(HaveOccurred())
 	env := diagnosis.NewEnvironment(HasLimit)
 	base := time.Now()
 
-	var verdict Verdict
+	var verdict resourcehealth.Verdict
 	var signals Details
 	for i := 0; i <= 5; i++ {
 		verdict, signals = Decide(engine, Sample{
@@ -70,11 +71,11 @@ var _ = Describe("the advice on a full machine follows whose load filled it", fu
 		// of the busy time.
 		verdict, signals := fullMachineRun(3.2, diagnosis.Known(1.0))
 
-		Expect(kindsOf(verdict.Causes)).To(Equal([]CauseKind{CauseKindHostCpuFull}),
+		Expect(kindsOf(verdict.Causes)).To(Equal([]resourcehealth.CauseKind{CauseKindHostCpuFull}),
 			"the machine cause must stand alone, or the blend answers instead of the split")
 		Expect(verdict.Causes[0].Instrument).To(Equal(instrumentHostHeadroom))
 		Expect(signals.LimitApplies).To(BeTrue(), "the paragraph that splits is the limit-mode one")
-		Expect(verdict.Attribution).To(Equal(AttributionHost))
+		Expect(verdict.Attribution).To(Equal(resourcehealth.AttributionHost))
 
 		Expect(ComposeMessage(verdict, signals)).To(ContainSubstring(
 			"The machine is full. Add CPU to the machine, or reduce other software running on it."))
@@ -88,11 +89,11 @@ var _ = Describe("the advice on a full machine follows whose load filled it", fu
 		// well inside the four-core limit, so only the machine fires.
 		verdict, signals := fullMachineRun(3.2, diagnosis.Known(2.0))
 
-		Expect(kindsOf(verdict.Causes)).To(Equal([]CauseKind{CauseKindHostCpuFull}),
+		Expect(kindsOf(verdict.Causes)).To(Equal([]resourcehealth.CauseKind{CauseKindHostCpuFull}),
 			"the machine cause must stand alone, or the blend answers instead of the split")
 		Expect(verdict.Causes[0].Instrument).To(Equal(instrumentHostHeadroom))
 		Expect(signals.LimitApplies).To(BeTrue())
-		Expect(verdict.Attribution).To(Equal(AttributionContainer))
+		Expect(verdict.Attribution).To(Equal(resourcehealth.AttributionContainer))
 
 		msg := ComposeMessage(verdict, signals)
 		Expect(msg).To(ContainSubstring(
@@ -111,11 +112,11 @@ var _ = Describe("the advice on a full machine follows whose load filled it", fu
 		// fired once.
 		verdict, signals := fullMachineRun(3.2, diagnosis.Unknown())
 
-		Expect(kindsOf(verdict.Causes)).To(Equal([]CauseKind{CauseKindHostCpuFull}),
+		Expect(kindsOf(verdict.Causes)).To(Equal([]resourcehealth.CauseKind{CauseKindHostCpuFull}),
 			"the machine cause must stand alone, or the blend answers instead of the split")
 		Expect(verdict.Causes[0].Instrument).To(Equal(instrumentHostHeadroom))
 		Expect(signals.LimitApplies).To(BeTrue())
-		Expect(verdict.Attribution).To(Equal(AttributionUnknown))
+		Expect(verdict.Attribution).To(Equal(resourcehealth.AttributionUnknown))
 
 		msg := ComposeMessage(verdict, signals)
 		Expect(msg).To(ContainSubstring(
@@ -137,7 +138,7 @@ var _ = Describe("the advice on a full machine follows whose load filled it", fu
 		env := diagnosis.NewEnvironment(HasLimit)
 		base := time.Now()
 
-		var verdict Verdict
+		var verdict resourcehealth.Verdict
 		var signals Details
 		for i := 0; i <= 5; i++ {
 			verdict, signals = Decide(engine, Sample{
@@ -153,7 +154,7 @@ var _ = Describe("the advice on a full machine follows whose load filled it", fu
 
 		Expect(kindsOf(verdict.Causes)).To(ConsistOf(CauseKindHostCpuFull, CauseKindContainerLimitFull),
 			"both capacity causes must fire, or this spec is not the blend")
-		Expect(verdict.Attribution).To(Equal(AttributionContainer),
+		Expect(verdict.Attribution).To(Equal(resourcehealth.AttributionContainer),
 			"the attribution must say container, or the blend is not being asked to beat it")
 
 		msg := ComposeMessage(verdict, signals)
@@ -174,7 +175,7 @@ var _ = Describe("the advice on a full machine follows whose load filled it", fu
 		env := diagnosis.NewEnvironment(HasLimit, HasVirtualization)
 		base := time.Now()
 
-		var verdict Verdict
+		var verdict resourcehealth.Verdict
 		var signals Details
 		for i := 0; i < 70; i++ {
 			verdict, signals = Decide(engine, Sample{
@@ -192,7 +193,7 @@ var _ = Describe("the advice on a full machine follows whose load filled it", fu
 
 		Expect(kindsOf(verdict.Causes)).To(ConsistOf(CauseKindSteal, CauseKindHostCpuFull),
 			"steal and the machine cause must both fire, or this spec is not the disagreement")
-		Expect(verdict.Attribution).To(Equal(AttributionHost),
+		Expect(verdict.Attribution).To(Equal(resourcehealth.AttributionHost),
 			"steal ranked first and blames the host, or this spec is not being asked to beat it")
 
 		Expect(ComposeMessage(verdict, signals)).To(ContainSubstring(detailSatHostFullContainer),

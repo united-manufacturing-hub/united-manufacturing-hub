@@ -27,8 +27,8 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/scenariorunner"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/simple"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/constants"
-	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/cpuhealth"
 	fsmv2cpu "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsmv2/cpu"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 const (
@@ -115,7 +115,7 @@ var CPULatchScenario = scenariorunner.Scenario{
 
 		// The window is covered, so the first reading at 5% releases.
 		if err := waitCPUFresh(ctx, env, "healthy with pressure at 5%", func(st simple.Status[fsmv2cpu.CPUStatus]) (bool, string) {
-			healthy := !st.Degraded && st.Result.Verdict.State == cpuhealth.StateHealthy
+			healthy := !st.Degraded && st.Result.Verdict.State == resourcehealth.StateHealthy
 			done := healthy && strings.Contains(st.Result.Message, "Pressure 5% (degrades above 20%)")
 
 			return done, cpuStatusSeen(st)
@@ -179,7 +179,7 @@ var CPULatchScenario = scenariorunner.Scenario{
 // cpuLatchDegradedAt reports whether a reading is degraded by pressure at the
 // given percentage.
 func cpuLatchDegradedAt(st simple.Status[fsmv2cpu.CPUStatus], percent int) (bool, string) {
-	degraded := st.Degraded && st.Result.Verdict.State == cpuhealth.StateDegraded
+	degraded := st.Degraded && st.Result.Verdict.State == resourcehealth.StateDegraded
 	done := degraded && strings.Contains(st.Result.Message, fmt.Sprintf("spent %d%% of the last minute", percent))
 
 	return done, cpuStatusSeen(st)

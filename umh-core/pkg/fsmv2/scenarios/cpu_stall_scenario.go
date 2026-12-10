@@ -24,8 +24,8 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/scenariorunner"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/simple"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/constants"
-	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/cpuhealth"
 	fsmv2cpu "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsmv2/cpu"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 // CPUStallScenario drives the real CPU monitor over a fake machine whose
@@ -75,7 +75,7 @@ var CPUStallScenario = scenariorunner.Scenario{
 		// The headline names the machine's usage, which a reading of a machine the
 		// worker cannot measure does not carry.
 		if err := waitCPUFirstReading(ctx, env, "first reading healthy", func(st simple.Status[fsmv2cpu.CPUStatus]) (bool, string) {
-			healthy := !st.Degraded && st.Result.Verdict.State == cpuhealth.StateHealthy
+			healthy := !st.Degraded && st.Result.Verdict.State == resourcehealth.StateHealthy
 			done := healthy && strings.Contains(st.Result.Message, "The machine is using 1.2 of 4 cores")
 
 			return done, cpuStatusSeen(st)
@@ -140,7 +140,7 @@ var CPUStallScenario = scenariorunner.Scenario{
 
 			seenFresh = true
 
-			healthy := !st.Degraded && st.Result.Verdict.State == cpuhealth.StateHealthy &&
+			healthy := !st.Degraded && st.Result.Verdict.State == resourcehealth.StateHealthy &&
 				strings.Contains(st.Result.Message, "The machine is using 1.2 of 4 cores")
 
 			return healthy, fmt.Sprintf("fresh %s", cpuStatusSeen(st)), nil
