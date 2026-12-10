@@ -6,26 +6,22 @@ UMH is a product supplier, so the Management Console is assessed as a component 
 
 ## Threat coverage
 
-Every control below answers a threat named in the [Threat Model](threat-model.md). This
-table says which. A control that answers no threat should not be here, and a threat with
-no control is one of the two limits at the bottom of the threat model.
+Every control below answers something an actor could do, from the [Threat Model](threat-model.md).
+This table says which section holds the controls for each actor. A control that answers nothing an
+actor could do should not be here, and an actor with no control here is one the Management Console
+cannot protect against.
 
-| Threat | Where its controls are |
+| Actor | Where its controls are |
 | -- | -- |
-| `T1` Outside attacker | [Authentication](#authentication) |
-| `T2` A user whose account is taken over | [Authorization](#authorization), [Sessions](#sessions) |
-| `T3` A user acting in bad faith from inside | [Authorization](#authorization) |
-| `T4` The Account Owner | [Authorization](#authorization); accepted on purpose, see [By design](#by-design) |
-| `A1` Guessing or replaying credentials | [Authentication](#authentication) |
-| `A2` Stealing a session | [Sessions](#sessions) |
-| `A3` Reaching another company's data | [Authorization](#authorization) |
-| `A4` Granting yourself more permissions | [Authorization](#authorization) |
-| `A5` Phishing an invitation | [Authentication](#authentication) |
-| `X1` Compromised devices and instances | No control here. Outside what the Management Console can prevent |
-| `X2` Identity provider infrastructure | No control here. Outside what the Management Console can prevent |
+| 1 Anyone on the internet | [Authentication](#authentication), [Sessions](#sessions) |
+| 2 User of another company | [Authorization](#authorization) |
+| 3 User of the same company | [Authorization](#authorization). The Account Owner keeps full control on purpose, see [By design](#by-design) |
+| 4 Someone with UMH's access | No control in this table. The passphrase gates access to your instances, and the threat model's assumptions state what it covers |
+| 5 UMH as a whole | The one exclusion. The threat model's actor list states it |
+| 6 Someone in the customer network | No control here. The host an instance runs on is outside what the Management Console can prevent |
 
-The instance has its own threat model with its own identifiers, see
-[umh-core Threat Model](../../production/security/umh-core/threat-model.md).
+The instance's own security controls are listed separately, see
+[umh-core Security Controls](../../production/security/umh-core/deployment-security.md).
 
 ## Authentication
 
