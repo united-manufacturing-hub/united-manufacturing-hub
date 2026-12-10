@@ -133,8 +133,9 @@
 // The deletion mark is kept on the child supervisor and written into the
 // desired state on every tick, so it also reaches a worker that a reset
 // creates. A deleted parent deletes its children, a stopping parent stops
-// them, and a parent that restarts leaves them to its new worker. A worker
-// is removed only after its children are gone.
+// them, and a parent that restarts stops the children it no longer renders and
+// leaves the others to its new worker. A worker is removed only after its
+// children are gone.
 //
 // # Template expansion
 //
