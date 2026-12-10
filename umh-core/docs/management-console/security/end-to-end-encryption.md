@@ -1,20 +1,28 @@
 # End-to-End Encryption
 
-Messages between your browser and your instances are encrypted so that only the two ends can read them. UMH's servers pass them along and cannot read them, because the keys that would open them never reach UMH.
+In most cloud software the backend holds your data. The server stores it, reads it to answer requests, and sends your browser a view of it. The Management Console does not work that way, and almost everything else on this page follows from that.
 
-Your process data is not involved. Tags, historian rows and Grafana dashboards stay in your own infrastructure and never reach UMH at all.
+Your instances run on your own hardware. They hold your configuration and your process data. The Console relays messages between your browser and those instances: it routes them, and it does not read them.
 
-## What TLS does, and what it does not
+## What UMH can and cannot do to your instances
 
-Every connection to UMH uses TLS, the encryption behind HTTPS. It protects a message while it travels, so nobody on the network between you and us can read it.
+An instance acts on a command only when that command carries a signature it can verify against your company's trust anchor. The trust anchor is created in the browser of the person who registers the company, and UMH never holds the key to it. So UMH cannot produce a command your instances will accept, and neither can anyone who takes over UMH's servers.
+
+Instances connect outwards to UMH, and UMH does not connect inwards. No service on an instance is designed to listen for connections from the internet. See [Network and Connections](../../production/security/umh-core/network-configuration.md).
+
+Your instances do not wait on the Console to do their work. It queues configuration changes, and instances pull them on their own schedule. umh-core does need outbound access to `management.umh.app`, so it is not built for air-gapped sites.
+
+## What TLS does, and where it stops
+
+Every connection to UMH uses TLS, the encryption behind HTTPS. It protects a message while it travels, so nobody on the network in between can read it.
 
 TLS ends where the connection ends. Your traffic reaches our servers and is decrypted there, because a server has to read a request to answer it. Anything protected only by TLS can be read at the servers it arrives at, including ours.
 
-End-to-end encryption is a second lock. It is closed at one end, in your browser or on your instance, and opened only at the other. Our servers handle the message while it is still locked. The two layers do different jobs: TLS protects a message while it moves, end-to-end encryption protects it at the stops along the way.
+End-to-end encryption is applied before that. A message is encrypted at one end, in your browser or on your instance, and decrypted only at the other. Our servers forward it still encrypted. The keys that would open it are generated on your devices and never sent to us.
 
-For the algorithms both layers use, see [Cryptography](../../reference/cryptography.md). For the connections an instance makes, and what a corporate proxy that inspects TLS changes, see [Network and Connections](../../production/security/umh-core/network-configuration.md).
+For the algorithms both layers use, see [Cryptography](../../reference/cryptography.md).
 
-## What UMH's servers see
+## What our servers see
 
 Our servers see which user is talking to which instance, when, and how much. They need that to deliver anything at all: a message is routed on who sent it, which instance it is for, and what kind of message it is, so those fields travel in the clear. Sizes and timing are visible for the same reason, and nothing is padded to disguise them.
 
@@ -24,21 +32,19 @@ Our servers see which user is talking to which instance, when, and how much. The
 | When a message was sent, and how large it was | The commands you send, or the answers that come back |
 | Which kind of message it is | The keys that would open any of it |
 
-We cannot, for example, tell you which command you ran on an instance last Tuesday, or what it returned.
+A message waits in a queue until the other end collects it, and it stays encrypted the whole time it waits. We cannot tell you which command you ran on an instance last Tuesday, or what it returned, because we never held it in a form we could read.
+
+## Which traffic this covers
+
+This page is about the management traffic between your browser and your instances: configuration, commands, and the status your instances report back.
+
+It is not about your process data. Tags, historian rows and the dashboards you build on them stay in your own infrastructure and never reach UMH at all. How that data is segmented inside your plant is yours to design, and encryption here does not change it.
 
 ## Your passphrase
 
 The key that opens your messages is locked with your passphrase, and your passphrase never leaves your device. That is what keeps us out.
 
-It also means we cannot reset it. A passphrase we could reset would be a passphrase we could use, and so could anyone who reached our servers. If you lose it, no one can unlock your access again, including us. See [Passwords and Passphrases](../authentication/passwords-and-passphrases.md).
-
-## What this does not protect
-
-Whoever controls a signed-in device holds that user's access, and whoever controls the machine an instance runs on holds that instance. We cannot tell a compromised device from its real user. Your own machines and networks are yours to secure, see [Shared Responsibility](shared-responsibility.md) and [Security](../../production/security/README.md).
-
-Availability is not part of this. A server that holds messages back stops your work from reaching your instances, and encryption does not change that.
-
-These protections hold while browsers and instances run the code UMH released.
+It also means we cannot reset it. A passphrase we could reset would be a passphrase we could use. See [Passwords and Passphrases](../authentication/passwords-and-passphrases.md).
 
 ## Who it protects you against
 
