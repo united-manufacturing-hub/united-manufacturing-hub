@@ -97,9 +97,11 @@ type workerChildren struct {
 	specs []config.ChildSpec
 	// renderedByWorker is false when specs come from GetChildrenSpecs or no worker exists.
 	renderedByWorker bool
-	restarting       bool
-	stopping         bool
-	disabled         bool
+	// awaitingRender is true while the worker exists but has not rendered children, for example while its observation is stale.
+	awaitingRender bool
+	restarting     bool
+	stopping       bool
+	disabled       bool
 }
 
 // reconcileChildrenForWorker applies what the worker this tick used means for
@@ -108,7 +110,8 @@ type workerChildren struct {
 // the new worker, a worker that stops for any other reason stops them without
 // deleting them, a disabled worker gets the children it rendered and stops the
 // others without deleting them, and a running worker gets the children it
-// rendered.
+// rendered. A worker that has not rendered and has no specs from its desired
+// state leaves them unchanged.
 func (s *Supervisor[TObserved, TDesired]) reconcileChildrenForWorker(children workerChildren, workerPath string) error {
 	if s.isMarkedDeleted() {
 		return s.reconcileChildren(nil, workerPath, true)
@@ -128,6 +131,10 @@ func (s *Supervisor[TObserved, TDesired]) reconcileChildrenForWorker(children wo
 
 	if children.disabled {
 		return s.reconcileChildren(children.specs, workerPath, false)
+	}
+
+	if children.awaitingRender && children.specs == nil {
+		return nil
 	}
 
 	return s.reconcileChildren(children.specs, workerPath, true)
@@ -998,6 +1005,7 @@ func (s *Supervisor[TObserved, TDesired]) tick(ctx context.Context) (err error) 
 	workerSawShutdownRequested := false
 	workerSawDisabled := false
 	renderedByWorker := false
+	awaitingRender := false
 
 	if renderedExists {
 		renderedCtx.mu.RLock()
@@ -1005,6 +1013,8 @@ func (s *Supervisor[TObserved, TDesired]) tick(ctx context.Context) (err error) 
 		workerSawShutdownRequested = renderedCtx.lastTickSawShutdownRequested
 		workerSawDisabled = renderedCtx.lastTickSawDisabled
 		renderedCtx.mu.RUnlock()
+
+		awaitingRender = rendered == nil
 
 		if rendered != nil {
 			childrenSpecs = rendered
@@ -1094,6 +1104,7 @@ func (s *Supervisor[TObserved, TDesired]) tick(ctx context.Context) (err error) 
 	children := workerChildren{
 		specs:            childrenSpecs,
 		renderedByWorker: renderedByWorker,
+		awaitingRender:   awaitingRender,
 		restarting:       restarting,
 		stopping:         workerStopping,
 		disabled:         workerDisabled,
