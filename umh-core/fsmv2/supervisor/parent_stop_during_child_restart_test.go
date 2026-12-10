@@ -51,4 +51,36 @@ var _ = Describe("A parent stops its child while the child's worker restarts", f
 		Expect(cfg.instancesWithoutStop(treeChildName)).To(BeEmpty(),
 			"a child worker instance ran without ever seeing the parent's stop")
 	})
+
+	It("runs the child again when the parent lists it again before the child's restart ends", func() {
+		ctx := context.Background()
+		cfg := newTreeConfig()
+		cfg.childCleanupTicks = 3
+		registerTreeWorkerType(cfg, treeParentType, treeKindParent)
+		registerTreeWorkerType(cfg, treeChildType, treeKindChild)
+		cfg.setSpecs([]config.ChildSpec{treeChildSpec()})
+
+		parent := newTreeRoot(treeParentType, "parent", treeTickedParentConfig(newMockTriangularStore()))
+		parent.TestMarkAsStarted()
+		DeferCleanup(parent.Shutdown)
+
+		treeTick(ctx, parent, 2)
+		Expect(treeChildOf(parent, treeChildName)).NotTo(BeNil())
+
+		cfg.restartChild.Store(true)
+		treeTick(ctx, parent, 1)
+
+		cfg.setSpecs([]config.ChildSpec{})
+		treeTick(ctx, parent, 1)
+		Expect(parent.TestIsPendingRemoval(treeChildName)).To(BeTrue(), "the parent asked the child to stop")
+
+		cfg.setSpecs([]config.ChildSpec{treeChildSpec()})
+		treeTick(ctx, parent, 15)
+
+		latest := cfg.instanceCount(treeChildName)
+		Expect(latest).To(BeNumerically(">=", 2), "the restart created another child worker")
+		Expect(cfg.stopsOfInstance(treeChildName, latest)).To(BeEmpty(),
+			"the latest child worker stopped although the parent lists the child again")
+		Expect(treeChildOf(parent, treeChildName).ListWorkers()).To(HaveLen(1))
+	})
 })
