@@ -75,6 +75,7 @@
     * [Emergency Access](management-console/users-and-permissions/fallback-access.md)
   * [Security](management-console/security/README.md)
     * [End-to-End Encryption](management-console/security/end-to-end-encryption.md)
+      * [Threat Model: End-to-End Encryption](management-console/security/end-to-end-encryption-threat-model.md)
     * [Threat Model](management-console/security/threat-model.md)
     * [Shared Responsibility](management-console/security/shared-responsibility.md)
     * [Compliance](management-console/security/compliance.md)
