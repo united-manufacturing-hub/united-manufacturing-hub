@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/fsmv2client"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/scenariorunner"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/simple"
@@ -82,7 +83,7 @@ var CPUStallScenario = scenariorunner.Scenario{
 			return err
 		}
 
-		env.Step(fmt.Sprintf("hang reads of cpu.stat; the worker stays running, so wait for GetFresh to call the reading stale (%s)", fsmv2cpu.MaxObservationAge))
+		env.Step(fmt.Sprintf("hang reads of cpu.stat; the worker stays running, so wait for GetFresh to call the reading stale (%s)", fsmv2.MaxObservationAge(fsmv2cpu.PollInterval)))
 
 		// The deferred release is the backstop that lets teardown finish if a
 		// wait fails with the read still hung; the release step below is the

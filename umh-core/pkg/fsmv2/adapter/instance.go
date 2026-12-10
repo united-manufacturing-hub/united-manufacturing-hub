@@ -34,7 +34,7 @@ const (
 	// The StateReader non-blocking contract requires a deadline-bounded context.
 	storeReadTimeout = 100 * time.Millisecond
 
-	// unregisteredStaleFallback is the staleAfter window applied when the worker
+	// unregisteredStaleFallback is the maximum observation age applied when the worker
 	// type has no registered observation interval. Hardcoded (rather than reading
 	// the supervisor's DefaultObservationInterval) to keep the adapter cycle-free.
 	unregisteredStaleFallback = 1 * time.Second
@@ -79,10 +79,9 @@ type AdaptedInstance[TConfig, TStatus any] struct {
 	desiredState string
 
 	minRequiredTime time.Duration
-	// staleAfter is the observation-age threshold for Stale classification:
-	// 3 × the worker type's registered observation interval, or the 1s fallback
-	// when unregistered. Framework-owned, not a developer knob.
-	staleAfter time.Duration
+	// maxObservationAge is the observation age past which a reading is Stale; see
+	// maxObservationAgeFor. Framework-owned, not a developer knob.
+	maxObservationAge time.Duration
 
 	// holdLastStatusOnUnknown turns on the hold-and-re-map rule of
 	// GetLastObservedState; see WorkerManagerSpec.HoldLastStatusOnUnknown.
@@ -134,7 +133,7 @@ func newAdaptedInstance[TConfig, TStatus any](
 		cfg:                     cfg,
 		desiredState:            desiredState,
 		minRequiredTime:         minRequiredTime,
-		staleAfter:              staleAfterFor(ref.WorkerType),
+		maxObservationAge:       maxObservationAgeFor(ref.WorkerType),
 		mapFresh:                mapFresh,
 		mapObserved:             mapObserved,
 		isDisabled:              isDisabled,
@@ -144,12 +143,12 @@ func newAdaptedInstance[TConfig, TStatus any](
 	}
 }
 
-// staleAfterFor returns 3 × the worker type's registered observation interval,
-// falling back to unregisteredStaleFallback when the type has no registered
-// interval.
-func staleAfterFor(workerType string) time.Duration {
+// maxObservationAgeFor returns fsmv2.MaxObservationAge of the worker type's registered
+// observation interval, falling back to unregisteredStaleFallback when the type
+// has no registered interval.
+func maxObservationAgeFor(workerType string) time.Duration {
 	if interval, ok := fsmv2.ObservationIntervalFor(workerType); ok {
-		return 3 * interval
+		return fsmv2.MaxObservationAge(interval)
 	}
 
 	return unregisteredStaleFallback
@@ -169,7 +168,7 @@ func (i *AdaptedInstance[TConfig, TStatus]) getFreshStatus() (TStatus, fsmv2clie
 	ctx, cancel := context.WithTimeout(context.Background(), storeReadTimeout)
 	defer cancel()
 
-	obs, freshness, err := fsmv2client.GetFresh[TStatus](ctx, c, i.ref, i.staleAfter)
+	obs, freshness, err := fsmv2client.GetFresh[TStatus](ctx, c, i.ref, i.maxObservationAge)
 	if err != nil {
 		return zero, fsmv2client.Unknown
 	}

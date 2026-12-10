@@ -23,6 +23,7 @@ import (
 
 	"go.uber.org/zap"
 
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/fsmv2client"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/logger"
@@ -34,8 +35,6 @@ import (
 )
 
 const (
-	memoryWorkerMaxAge = 3 * fsmv2memory.PollInterval
-
 	memoryClientUnavailableTag = "memory::worker_client_unavailable"
 
 	memorySupervisorNotRunningMessage = "USE_FSMV2_MEMORY_MONITOR is enabled but the fsmv2 supervisor is not running, so memory is not measured"
@@ -64,7 +63,7 @@ func (c *ContainerMonitorService) collectMemoryFromWorker(ctx context.Context) (
 		return degradedMemory(memorySupervisorNotRunningMessage), nil
 	}
 
-	workerObs, freshness, err := fsmv2client.GetFresh[simple.Status[fsmv2memory.MemoryStatus]](ctx, client, fsmv2memory.Ref, memoryWorkerMaxAge)
+	workerObs, freshness, err := fsmv2client.GetFresh[simple.Status[fsmv2memory.MemoryStatus]](ctx, client, fsmv2memory.Ref, fsmv2.MaxObservationAge(fsmv2memory.PollInterval))
 	if err != nil {
 		return degradedMemory(fmt.Sprintf("Memory worker observation could not be read: %v", err)), nil
 	}
@@ -94,7 +93,7 @@ func judgeWorkerMemory(status simple.Status[fsmv2memory.MemoryStatus], freshness
 func unfreshMemoryMessage(freshness fsmv2client.Freshness) string {
 	switch freshness {
 	case fsmv2client.Stale:
-		return fmt.Sprintf("Memory worker observation is stale (older than %s); no memory measurement to judge", memoryWorkerMaxAge)
+		return fmt.Sprintf("Memory worker observation is stale (older than %s); no memory measurement to judge", fsmv2.MaxObservationAge(fsmv2memory.PollInterval))
 	case fsmv2client.NotFound:
 		return "Memory worker has never observed; no memory measurement to judge"
 	case fsmv2client.Deleted:

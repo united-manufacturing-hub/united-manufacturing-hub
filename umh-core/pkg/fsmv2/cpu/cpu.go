@@ -54,14 +54,9 @@ const (
 	FilesystemDepsKey = WorkerType + ".filesystem"
 
 	// PollInterval is how often the worker samples the cgroup. simple.Register
-	// also publishes it as this worker's observation interval, and
-	// pkg/fsmv2/adapter calls an observation stale at three times it.
+	// also publishes it as this worker's observation interval. A reading counts
+	// as fresh for fsmv2.MaxObservationAge(PollInterval).
 	PollInterval = 1 * time.Second
-
-	// MaxObservationAge is the oldest a reading may be and still count as
-	// Fresh for fsmv2client.GetFresh. At three polls, one slow or missed poll
-	// leaves the reading Fresh.
-	MaxObservationAge = 3 * PollInterval
 )
 
 // Ref is the pair the configworker upserts this child under, and that a
