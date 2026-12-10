@@ -85,7 +85,7 @@ var _ = Describe("Shutdown reap past action gating (ENG-4971)", func() {
 			Store:                   triangularStore,
 			Logger:                  logger,
 			TickInterval:            20 * time.Millisecond,
-			GracefulShutdownTimeout: supervisor.TestActionGateExitLimit() + 3*time.Second,
+			GracefulShutdownTimeout: 4 * fsmv2.DefaultObservationTimeout,
 		})
 
 		identity := deps.Identity{
@@ -131,7 +131,7 @@ var _ = Describe("Shutdown reap past action gating (ENG-4971)", func() {
 
 		s.Shutdown()
 
-		Expect(time.Since(shutdownStart)).To(BeNumerically(">=", supervisor.TestActionGateExitLimit()),
+		Expect(time.Since(shutdownStart)).To(BeNumerically(">=", s.TestActionGateExitLimit()),
 			"Next ran on the frozen observation before the exit limit")
 		Expect(s.TestWorkerCount()).To(Equal(0), "the mid-action worker was not reaped")
 		Expect(containsLogEvent(buf.String(), "graceful_shutdown_workers_removed")).To(BeTrue())

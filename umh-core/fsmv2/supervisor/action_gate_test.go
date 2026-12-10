@@ -270,7 +270,7 @@ var _ = Describe("Action gate", func() {
 		Eventually(func() int { return len(env.recordedCalls()) }, 2*time.Second, 10*time.Millisecond).Should(Equal(1))
 		Expect(sup.TestRequestShutdown(context.Background(), actionGateWorkerID, "test")).To(Succeed())
 
-		Consistently(func() int { return len(env.recordedCalls()) }, supervisor.TestActionGateExitLimit()+500*time.Millisecond, 50*time.Millisecond).Should(Equal(1),
+		Consistently(func() int { return len(env.recordedCalls()) }, 2*fsmv2.DefaultObservationTimeout+500*time.Millisecond, 50*time.Millisecond).Should(Equal(1),
 			"Next ran on an observation collected before the action finished")
 		Expect(staleEventCount(recorder, "action_gate_shutdown_escape")).To(BeZero())
 	})
@@ -287,7 +287,7 @@ var _ = Describe("Action gate", func() {
 			second: actionGateNamedHungAction{name: "action-gate-second", hung: actionGateHungAction{release: releaseSecond, running: secondRunning}},
 		}
 
-		sup := newActionGateSupervisorInState(state, time.Now, deps.NewNopFSMLogger(), supervisor.TestActionGateExitLimit()+5*time.Second)
+		sup := newActionGateSupervisorInState(state, time.Now, deps.NewNopFSMLogger(), 4*fsmv2.DefaultObservationTimeout)
 		sup.Start(context.Background())
 
 		Eventually(firstRunning.Load, 2*time.Second, 10*time.Millisecond).Should(BeTrue())
@@ -300,7 +300,7 @@ var _ = Describe("Action gate", func() {
 			sup.Shutdown()
 		}()
 
-		Eventually(secondRunning.Load, supervisor.TestActionGateExitLimit()+2*time.Second, 10*time.Millisecond).Should(BeTrue(),
+		Eventually(secondRunning.Load, sup.TestActionGateExitLimit()+2*time.Second, 10*time.Millisecond).Should(BeTrue(),
 			"the exit escape did not let Next start the second action")
 
 		close(releaseFirst)
