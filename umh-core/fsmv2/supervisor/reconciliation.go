@@ -163,8 +163,9 @@ func collectorResetWait(resetsInRun int) time.Duration {
 }
 
 // takeCollectorReset records a reset of workerID when the wait after the
-// previous reset of the run is over and no restart is pending. It returns the
-// resets of the run before this one, and false when it records none.
+// previous reset of the run is over, no restart is pending and the supervisor
+// is not shutting down. It returns the resets of the run before this one, and
+// false when it records none.
 func (s *Supervisor[TObserved, TDesired]) takeCollectorReset(workerID string) (int, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -173,6 +174,11 @@ func (s *Supervisor[TObserved, TDesired]) takeCollectorReset(workerID string) (i
 
 	// A second request would move restartRequestedAt, and the restart timeout would never expire.
 	if s.pendingRestart[workerID] {
+		return resetsBefore, false
+	}
+
+	// During Shutdown() no restart runs (restartPending, takeTimedOutRestarts), so none is requested or reported.
+	if !s.started.Load() {
 		return resetsBefore, false
 	}
 	if resetsBefore > 0 && time.Since(s.collectorHealth.lastResetAt) < collectorResetWait(resetsBefore) {
