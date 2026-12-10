@@ -457,7 +457,7 @@ In your states' `Next()`:
   - Children hold state that must survive a pause (e.g., the transport's push buffer): call `RenderChildren(cfg, false)` so children stay resident in Stopped.
   - Children are stateless: return an empty slice `[]config.ChildSpec{}` so children despawn.
 
-The supervisor reconciles from this slice. Omitting a child deletes it: the child sees `snap.IsDeleted`, cleans up what it owns and is removed. Including it with `Enabled=false` keeps it resident in Stopped.
+The supervisor reconciles from this slice. Omitting a child deletes it: the child sees `snap.IsDeleted`, cleans up what it owns and is removed. While the parent is disabled or stops, an omitted child is only stopped and removed, without `snap.IsDeleted`. Including it with `Enabled=false` keeps it resident in Stopped.
 
 > **Note:** children are disabled by default. `Enabled` is a plain bool whose zero value is `false`, so a spec that never sets it produces a child that spawns but stays in Stopped — with no validation error. Set `Enabled` explicitly in every spec, or build specs via `config.NewChildSpec`, which requires it as a parameter.
 

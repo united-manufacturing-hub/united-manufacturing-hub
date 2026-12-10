@@ -50,6 +50,7 @@ const (
 
 type treeStop struct {
 	instance int
+	deleted  bool
 }
 
 // treeConfig drives every worker of the harness and records what they see.
@@ -65,8 +66,9 @@ type treeConfig struct {
 	parentChildCount       func() int
 	parentStopKeepsSpecs   bool
 
-	restartParent atomic.Bool
-	restartChild  atomic.Bool
+	restartParent     atomic.Bool
+	restartChild      atomic.Bool
+	parentSawDisabled atomic.Bool
 }
 
 func newTreeConfig() *treeConfig {
@@ -183,6 +185,12 @@ func (s *treeState) String() string { return "tree" }
 
 func (s *treeState) LifecyclePhase() config.LifecyclePhase { return config.PhaseRunningHealthy }
 
+func treeIsDeleted(desired fsmv2.DesiredState) bool {
+	marked, ok := desired.(fsmv2.Deletable)
+
+	return ok && marked.IsDeleted()
+}
+
 func (s *treeState) Next(snapshotAny any) fsmv2.NextResult[any, any] {
 	snap := snapshotAny.(fsmv2.Snapshot)
 
@@ -197,7 +205,7 @@ func (s *treeState) nextChild(snap fsmv2.Snapshot) fsmv2.NextResult[any, any] {
 	cfg := s.worker.cfg
 
 	if snap.Desired.IsShutdownRequested() {
-		cfg.recordStop(s.worker.name, treeStop{instance: s.worker.instance})
+		cfg.recordStop(s.worker.name, treeStop{instance: s.worker.instance, deleted: treeIsDeleted(snap.Desired)})
 		s.stopTicks++
 
 		if s.stopTicks < cfg.childCleanupTicks {
@@ -214,7 +222,7 @@ func (s *treeState) nextChild(snap fsmv2.Snapshot) fsmv2.NextResult[any, any] {
 	return fsmv2.NextResult[any, any]{State: s, Reason: "running"}
 }
 
-// nextParent follows exampleparent: its stop renders no children, unless parentStopKeepsSpecs is set.
+// nextParent follows exampleparent: its stop and its disabled state render no children, unless parentStopKeepsSpecs is set for the stop.
 func (s *treeState) nextParent(snap fsmv2.Snapshot) fsmv2.NextResult[any, any] {
 	cfg := s.worker.cfg
 
@@ -224,7 +232,7 @@ func (s *treeState) nextParent(snap fsmv2.Snapshot) fsmv2.NextResult[any, any] {
 	}
 
 	if snap.Desired.IsShutdownRequested() {
-		cfg.recordStop(s.worker.name, treeStop{instance: s.worker.instance})
+		cfg.recordStop(s.worker.name, treeStop{instance: s.worker.instance, deleted: treeIsDeleted(snap.Desired)})
 		s.stopTicks++
 
 		if s.stopTicks < cfg.parentStopTicks {
@@ -236,6 +244,12 @@ func (s *treeState) nextParent(snap fsmv2.Snapshot) fsmv2.NextResult[any, any] {
 		}
 
 		return fsmv2.NextResult[any, any]{Signal: fsmv2.SignalNeedsRemoval, State: s, Reason: "stopped", Children: stopChildren}
+	}
+
+	if snap.Desired.IsDisabled() {
+		cfg.parentSawDisabled.Store(true)
+
+		return fsmv2.NextResult[any, any]{State: s, Reason: "disabled", Children: []config.ChildSpec{}}
 	}
 
 	if cfg.restartParent.CompareAndSwap(true, false) {

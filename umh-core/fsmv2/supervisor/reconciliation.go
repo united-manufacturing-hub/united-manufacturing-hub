@@ -99,13 +99,16 @@ type workerChildren struct {
 	renderedByWorker bool
 	restarting       bool
 	stopping         bool
+	disabled         bool
 }
 
 // reconcileChildrenForWorker applies what the worker this tick used means for
 // its children: a deleted supervisor deletes them, a worker that stops for a
 // restart stops the children it no longer renders and leaves the others to
 // the new worker, a worker that stops for any other reason stops them without
-// deleting them, and a running worker gets the children it rendered.
+// deleting them, a disabled worker gets the children it rendered and stops the
+// others without deleting them, and a running worker gets the children it
+// rendered.
 func (s *Supervisor[TObserved, TDesired]) reconcileChildrenForWorker(children workerChildren, workerPath string) error {
 	if s.isMarkedDeleted() {
 		return s.reconcileChildren(nil, workerPath, true)
@@ -121,6 +124,10 @@ func (s *Supervisor[TObserved, TDesired]) reconcileChildrenForWorker(children wo
 
 	if children.stopping {
 		return s.reconcileChildren(nil, workerPath, false)
+	}
+
+	if children.disabled {
+		return s.reconcileChildren(children.specs, workerPath, false)
 	}
 
 	return s.reconcileChildren(children.specs, workerPath, true)
@@ -242,6 +249,7 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 
 	workerCtx.mu.Lock()
 	workerCtx.lastTickSawShutdownRequested = desired.IsShutdownRequested()
+	workerCtx.lastTickSawDisabled = desired.IsDisabled()
 	workerCtx.mu.Unlock()
 
 	snapshot := &fsmv2.Snapshot{
@@ -929,12 +937,14 @@ func (s *Supervisor[TObserved, TDesired]) tick(ctx context.Context) (err error) 
 	s.mu.RUnlock()
 
 	workerSawShutdownRequested := false
+	workerSawDisabled := false
 	renderedByWorker := false
 
 	if renderedExists {
 		renderedCtx.mu.RLock()
 		rendered := renderedCtx.lastRenderedChildren
 		workerSawShutdownRequested = renderedCtx.lastTickSawShutdownRequested
+		workerSawDisabled = renderedCtx.lastTickSawDisabled
 		renderedCtx.mu.RUnlock()
 
 		if rendered != nil {
@@ -1018,14 +1028,16 @@ func (s *Supervisor[TObserved, TDesired]) tick(ctx context.Context) (err error) 
 		}
 	}
 
-	// desiredDoc was read before the tick, so an exit requested during the tick shows only in what the worker saw
+	// desiredDoc was read before the tick, so an exit or a disable requested during the tick shows only in what the worker saw
 	workerStopping := desiredDoc[FieldShutdownRequested] == true || workerSawShutdownRequested
+	workerDisabled := desiredDoc[FieldDisabled] == true || workerSawDisabled
 
 	children := workerChildren{
 		specs:            childrenSpecs,
 		renderedByWorker: renderedByWorker,
 		restarting:       restarting,
 		stopping:         workerStopping,
+		disabled:         workerDisabled,
 	}
 
 	if err := s.reconcileChildrenForWorker(children, firstWorkerPath); err != nil {
