@@ -1,76 +1,45 @@
 # End-to-End Encryption
 
-Messages between your browser and your instances are sealed so that only their recipient can open them. UMH's servers carry them and cannot read them.
+Messages between your browser and your instances are encrypted so that only the two ends can read them. UMH's servers pass them along and cannot read them, because the keys that would open them never reach UMH.
 
-Your process data is not involved. Tags, historian rows and Grafana dashboards stay in your own infrastructure and never reach UMH at all, so there is nothing of yours there to seal.
+Your process data is not involved. Tags, historian rows and Grafana dashboards stay in your own infrastructure and never reach UMH at all.
 
-| Situation | What is promised |
+## What TLS does, and what it does not
+
+Every connection to UMH uses TLS, the encryption behind HTTPS. It protects a message while it travels, so nobody on the network between you and us can read it.
+
+TLS ends where the connection ends. Your traffic reaches our servers and is decrypted there, because a server has to read a request to answer it. Anything protected only by TLS can be read at the servers it arrives at, including ours.
+
+End-to-end encryption is a second lock. It is closed at one end, in your browser or on your instance, and opened only at the other. Our servers handle the message while it is still locked. The two layers do different jobs: TLS protects a message while it moves, end-to-end encryption protects it at the stops along the way.
+
+For the algorithms both layers use, see [Cryptography](../../reference/cryptography.md). For the connections an instance makes, and what a corporate proxy that inspects TLS changes, see [Network and Connections](../../production/security/umh-core/network-configuration.md).
+
+## What UMH's servers see
+
+Our servers see which user is talking to which instance, when, and how much. They need that to deliver anything at all: a message is routed on who sent it, which instance it is for, and what kind of message it is, so those fields travel in the clear. Sizes and timing are visible for the same reason, and nothing is padded to disguise them.
+
+| What our servers see | What they do not see |
 | --- | --- |
-| Someone on the internet, or from another company | Cannot read, change or act |
-| An employee of your company | Only what their role allows, and out within about a minute |
-| An admin of one of your sites | Cannot act at your other sites |
-| A former admin who kept their key | Their signatures stop taking effect |
-| Someone who reads UMH's stored data | No message content, no keys or tokens |
-| Someone who breaks into UMH's servers | No message content, no forged messages |
+| Which user is talking to which instance | The content of any message |
+| When a message was sent, and how large it was | The commands you send, or the answers that come back |
+| Which kind of message it is | The keys that would open any of it |
 
-## The words
+We cannot, for example, tell you which command you ran on an instance last Tuesday, or what it returned.
 
-- **Sealed messages**: each message is signed and sealed so only its recipient can open it.
-- **Trust anchor**: your company's root certificate. A browser or an instance accepts it as the top of every certificate chain.
-- **Pin**: to keep the first trust anchor that opens and refuse a different one later.
+## Your passphrase
 
-## If someone on the internet, or from another company, tries to get in
+The key that opens your messages is locked with your passphrase, and your passphrase never leaves your device. That is what keeps us out.
 
-They cannot read or change your company's messages, and they cannot act in your company.
+It also means we cannot reset it. A passphrase we could reset would be a passphrase we could use, and so could anyone who reached our servers. If you lose it, no one can unlock your access again, including us. See [Passwords and Passphrases](../authentication/passwords-and-passphrases.md).
 
-TLS protects every connection. UMH's servers accept a message only from the signed-in user it names. umh-core checks a sender's user certificate against its own trust anchor before it runs a command.
+## What this does not protect
 
-## If an employee of your company misuses their access
+Whoever controls a signed-in device holds that user's access, and whoever controls the machine an instance runs on holds that instance. We cannot tell a compromised device from its real user. Your own machines and networks are yours to secure, see [Shared Responsibility](shared-responsibility.md) and [Security](../../production/security/README.md).
 
-A user below admin can send only the commands their role allows at their own sites, and loses access within about a minute of being removed.
+Availability is not part of this. A server that holds messages back stops your work from reaching your instances, and encryption does not change that.
 
-umh-core reads the role only from user certificates signed under the Account Owner key. It fetches the user certificate of an active user again every 45 seconds, and drops the user when UMH's servers answer that the user has none. Removal happens at UMH's sign-in.
+These protections hold while browsers and instances run the code UMH released.
 
-A user who may edit data flows controls the instance fully, because a data flow can run commands. Removal in your own login system, such as Microsoft Entra, is outside this promise.
+## Who it protects you against
 
-## If an admin of one of your sites tries to act at your other sites
-
-An admin whose role covers only some sites cannot act or give out rights at your other sites, even on purpose.
-
-The browser and umh-core read site rights only from signature-verified user certificates.
-
-## If a former admin of your company kept their key
-
-Their signatures stop taking effect once they are removed.
-
-## If someone takes over your company's own computers or network
-
-Whoever controls a signed-in device holds that user's access, and whoever controls the machine an instance runs on holds that instance. UMH cannot tell a compromised device from its real user. Securing your own machines and network is yours; see [Shared Responsibility](shared-responsibility.md).
-
-## If someone can read UMH's stored data
-
-They cannot read your message content. Neither they nor UMH's analytics and error tools receive login tokens, private keys, protected copies of the trust anchor, passphrases or computed passwords.
-
-This covers UMH's database, logs, queues and backups.
-
-UMH's servers do see who talks to whom, when, how much, and which kind of command. That is not protected, and there is no padding, so message sizes and timing are visible.
-
-## If someone breaks into UMH's servers
-
-They cannot read your message content, and they cannot make a browser or instance accept a command or status report in someone else's name.
-
-umh-core opens a message, verifies the sender's signature, and checks the sender's user certificate against its pinned trust anchor before umh-core sees the message. The sender is taken from the verified certificate inside the seal, never from the outer envelope.
-
-Availability is not promised: a server that holds messages back stops work from reaching your instances.
-
-These promises hold while browsers and instances run the code UMH released.
-
-## The passphrase
-
-The key that opens your messages is unlocked by your passphrase, which never leaves your device, so UMH cannot unlock it and no one can reset it. See [Passwords and Passphrases](../authentication/passwords-and-passphrases.md).
-
-## Your own infrastructure
-
-This page covers the messages between the Management Console and your instances. Securing the machines, networks and databases you run is yours, and [umh-core security](../../production/security/umh-core/deployment-security.md) covers it.
-
-For the algorithms these messages use, see [Cryptography](../../reference/cryptography.md).
+[Threat Model: End-to-End Encryption](end-to-end-encryption-threat-model.md) takes each kind of attacker in turn and says what they could do and whether we stop them.
