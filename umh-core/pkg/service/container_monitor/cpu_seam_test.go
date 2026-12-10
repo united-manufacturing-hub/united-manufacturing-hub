@@ -649,7 +649,7 @@ var _ = Describe("the CPU seam", func() {
 				CollectedAt: time.Now().Add(-oneIntervalInsideTheLimit),
 				Status: simple.Status[fsmv2cpu.CPUStatus]{
 					Result: fsmv2cpu.CPUStatus{
-						Verdict: cpuhealth.Verdict{State: cpuhealth.StateHealthy},
+						Verdict: resourcehealth.Verdict{State: resourcehealth.StateHealthy},
 						Details: workerHealthyDetails,
 						Message: workerHealthyMessage,
 					},
