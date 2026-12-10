@@ -25,6 +25,7 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/diagnosis"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/simple"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/cpuhealth"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 var _ = Describe("CPUStatus carries the measured evidence", func() {
@@ -79,7 +80,7 @@ var _ = Describe("CPUStatus carries the measured evidence", func() {
 		// A present zero: the value an implementation could mistake for an absence.
 		filled := func() CPUStatus {
 			return CPUStatus{
-				Verdict: cpuhealth.Verdict{State: cpuhealth.StateHealthy},
+				Verdict: resourcehealth.Verdict{State: resourcehealth.StateHealthy},
 				Message: "CPU healthy.",
 				Details: cpuhealth.Details{
 					P95UsageCores: diagnosis.Known(0),
@@ -152,7 +153,7 @@ var _ = Describe("the verdict on the stored document", func() {
 		// advances the windows it reads.
 		twin := newDeps(fixedSampler(sample), 4, 0)
 		expected, _ := cpuhealth.Decide(twin.engine, sample, cpuhealth.DeriveEnvironment(sample))
-		Expect(expected.State).To(Equal(cpuhealth.StateDegraded))
+		Expect(expected.State).To(Equal(resourcehealth.StateDegraded))
 		Expect(expected.Attribution).NotTo(BeEmpty())
 		Expect(expected.Causes).NotTo(BeEmpty())
 
@@ -187,7 +188,7 @@ var _ = Describe("the verdict on the stored document", func() {
 		var backNull simple.Status[CPUStatus]
 		Expect(json.Unmarshal(document(`null`), &backNull)).To(Succeed(),
 			"encoding/json leaves a struct unchanged on null and returns no error")
-		Expect(backNull.Result.Verdict).To(Equal(cpuhealth.Verdict{}))
+		Expect(backNull.Result.Verdict).To(Equal(resourcehealth.Verdict{}))
 
 		for _, bad := range []struct {
 			name  string

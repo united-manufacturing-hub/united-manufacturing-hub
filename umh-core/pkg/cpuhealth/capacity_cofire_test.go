@@ -32,6 +32,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/diagnosis"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 // orderedEngine builds an engine whose two capacity rows appear in the given
@@ -81,7 +82,7 @@ var _ = Describe("two capacity causes on one tick", func() {
 			env := diagnosis.NewEnvironment(HasLimit)
 			base := time.Now()
 
-			var verdict Verdict
+			var verdict resourcehealth.Verdict
 			var details Details
 			for i := 0; i <= 5; i++ {
 				smp := Sample{
@@ -167,14 +168,14 @@ var _ = Describe("two capacity causes on one tick", func() {
 		}
 		env := DeriveEnvironment(sample(base))
 
-		var verdict Verdict
+		var verdict resourcehealth.Verdict
 		var details Details
 		for i := 0; i <= 5; i++ {
 			verdict, details = Decide(engine, sample(base.Add(time.Duration(i)*time.Second)), env)
 		}
 
 		// One capacity cause, and it is the limit's.
-		Expect(kindsOf(verdict.Causes)).To(Equal([]CauseKind{CauseKindContainerLimitFull}))
+		Expect(kindsOf(verdict.Causes)).To(Equal([]resourcehealth.CauseKind{CauseKindContainerLimitFull}))
 		Expect(verdict.Causes[0].Instrument).To(Equal(instrumentLimitHeadroom))
 
 		// The machine question was asked and could not be answered. The
@@ -204,8 +205,8 @@ var _ = Describe("two capacity causes on one tick", func() {
 
 // kindsOf lists the cause kinds a verdict carries, for a set comparison that
 // says nothing about their order.
-func kindsOf(causes []Cause) []CauseKind {
-	kinds := make([]CauseKind, 0, len(causes))
+func kindsOf(causes []resourcehealth.Cause) []resourcehealth.CauseKind {
+	kinds := make([]resourcehealth.CauseKind, 0, len(causes))
 	for _, c := range causes {
 		kinds = append(kinds, c.Kind)
 	}
@@ -215,12 +216,12 @@ func kindsOf(causes []Cause) []CauseKind {
 
 // causeOfKind returns the cause of this kind, or the zero Cause when the
 // verdict carries none.
-func causeOfKind(causes []Cause, kind CauseKind) Cause {
+func causeOfKind(causes []resourcehealth.Cause, kind resourcehealth.CauseKind) resourcehealth.Cause {
 	for _, c := range causes {
 		if c.Kind == kind {
 			return c
 		}
 	}
 
-	return Cause{}
+	return resourcehealth.Cause{}
 }

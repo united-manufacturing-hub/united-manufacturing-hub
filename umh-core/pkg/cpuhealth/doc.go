@@ -25,8 +25,9 @@
 // fsmv2/diagnosis and are not searchable in this directory; run
 // "go doc ./fsmv2/diagnosis" for all of them. What this package declares for
 // itself is the CPU vocabulary those are built from: Sample and Scope (the
-// readings), Verdict, Cause, CauseKind, State, Attribution and Unit (the
-// judgement), and Details (the facts the sentences interpolate).
+// readings), the CPU cause kinds (the judgement), and Details (the facts the
+// sentences interpolate). The verdict they appear in, its states and its
+// attributions are declared in pkg/resourcehealth.
 //
 // # How it fits together
 //
@@ -39,7 +40,8 @@
 //	table     Table(cores, quota) declares the signals; NewEngine builds the
 //	          engine from that same table.
 //	verdict   Decide(engine, sample, env) calls Engine.Observe and returns a
-//	          Verdict and a Details. DeriveEnvironment(sample) builds the env.
+//	          resourcehealth.Verdict and a Details. DeriveEnvironment(sample)
+//	          builds the env.
 //	message   ComposeMessage(verdict, details) renders the customer-facing text;
 //	          BlockReason renders why a new bridge is refused, one
 //	          sentence per cause: a bridge is a data pipeline the customer
