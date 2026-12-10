@@ -1454,7 +1454,7 @@ func (s *Supervisor[TObserved, TDesired]) removalWaitsForChildren(workerID strin
 	}
 
 	waited := time.Since(waitSince)
-	if waited < DefaultChildShutdownTimeout {
+	if waited < s.childShutdownTimeout {
 		return true
 	}
 
