@@ -251,4 +251,46 @@ var _ = Describe("The freshness check while a worker stops", func() {
 			fmt.Sprintf("root worker without a stop request got %d Next calls on an observation up to %s old during Shutdown()",
 				len(staleRunningCalls), oldest.Round(time.Millisecond)))
 	})
+
+	It("restarts the collector of a worker that signalled a restart and whose observation then times out", func() {
+		env := &freshnessEnv{}
+		env.allowFinish.Store(true)
+		registerFreshnessWorkerType(env, freshnessRestartType)
+
+		root := newFreshnessRoot(freshnessRestartType, supervisor.Config{
+			WorkerType:              freshnessRestartType,
+			Store:                   createStoreForWorkerTypes(freshnessRestartType),
+			Logger:                  recorder,
+			GracefulShutdownTimeout: 100 * time.Millisecond,
+		})
+
+		root.TestMarkAsStarted()
+		defer root.Shutdown()
+
+		Eventually(func() int {
+			_ = root.TestTick(ctx)
+
+			return len(env.callsSince(time.Time{}))
+		}, 2*time.Second, 10*time.Millisecond).Should(BeNumerically(">", 0))
+
+		env.signalRestart.Store(true)
+
+		Eventually(func() bool {
+			_ = root.TestTick(ctx)
+
+			return root.TestIsPendingRestart("root-worker")
+		}, 2*time.Second, 10*time.Millisecond).Should(BeTrue())
+
+		env.stale.Store(true)
+		time.Sleep(150 * time.Millisecond)
+
+		tickTimes(ctx, root, 5)
+
+		stopCalls := env.stopCallCount()
+		restartCount := root.TestGetRestartCount()
+
+		Expect(stopCalls > 0 || restartCount > 0).To(BeTrue(),
+			fmt.Sprintf("stop-state Next calls=%d, collector restarts=%d, pending restart=%t",
+				stopCalls, restartCount, root.TestIsPendingRestart("root-worker")))
+	})
 })
