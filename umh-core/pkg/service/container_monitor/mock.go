@@ -59,7 +59,6 @@ func CreateDefaultContainerStatus() *ServiceInfo {
 		CPUHealth:     models.Active,
 		MemoryHealth:  models.Active,
 		DiskHealth:    models.Active,
-		Hwid:          "hwid-test-12345",
 		Architecture:  models.ArchitectureAmd64,
 	}
 }
@@ -85,7 +84,6 @@ func CreateDegradedContainerStatus() *ServiceInfo {
 		CPUHealth:     models.Degraded,
 		MemoryHealth:  models.Active,
 		DiskHealth:    models.Active,
-		Hwid:          "hwid-test-12345",
 		Architecture:  models.ArchitectureAmd64,
 	}
 }

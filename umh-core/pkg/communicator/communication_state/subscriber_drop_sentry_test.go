@@ -159,6 +159,7 @@ var _ = Describe("Subscriber drop reaches Sentry through the production wiring",
 			logger,
 			nil,
 			nil,
+			"", // hardwareID
 		)
 		state.LoginResponse = &communication_state.LoginResponse{
 			UUID: uuid.New(),

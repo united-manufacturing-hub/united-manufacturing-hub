@@ -71,6 +71,7 @@ func newTestHandler(outbound chan handoff.Message) *subscriber.Handler {
 	return subscriber.NewHandler(
 		&mockWatchdog{},
 		uuid.New(),
+		"",
 		time.Minute,
 		time.Minute,
 		config.ReleaseChannelStable,

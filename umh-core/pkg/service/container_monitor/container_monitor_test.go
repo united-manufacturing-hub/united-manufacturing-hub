@@ -109,7 +109,6 @@ var _ = Describe("Container Monitor Service", func() {
 
 			// Print all metrics for manual inspection
 			GinkgoWriter.Printf("\n=== CONTAINER MONITOR REAL METRICS ===\n")
-			GinkgoWriter.Printf("Hardware ID: %s\n", container.Hwid)
 			GinkgoWriter.Printf("Architecture: %s\n", container.Architecture)
 
 			GinkgoWriter.Printf("\n--- CPU Metrics ---\n")

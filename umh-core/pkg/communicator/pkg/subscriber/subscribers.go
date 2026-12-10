@@ -60,6 +60,7 @@ type Handler struct {
 func NewHandler(
 	dog watchdog.Iface,
 	instanceUUID uuid.UUID,
+	hardwareID string,
 	ttl time.Duration,
 	cull time.Duration,
 	releaseChannel config.ReleaseChannel,
@@ -96,6 +97,7 @@ func NewHandler(
 		featureUsage,
 		s.subscriberRegistry.Length,
 		status,
+		hardwareID,
 	)
 
 	return s

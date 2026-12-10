@@ -28,7 +28,6 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/logger"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/constants"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/env"
-	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/hwid"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/memoryhealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/filesystem"
@@ -43,7 +42,6 @@ type ServiceInfo struct {
 	Disk   *models.Disk   // Keep existing Disk metrics
 
 	// Existing fields
-	Hwid         string
 	Architecture models.ContainerArchitecture
 
 	// Health assessments using existing models.HealthCategory
@@ -64,7 +62,6 @@ type ContainerMonitorService struct {
 	fs           filesystem.Service
 	logger       *zap.SugaredLogger
 	instanceName string
-	hwid         string
 	dataPath     string // Path to check for disk metrics and HWID file
 
 	useFSMv2MemoryMonitor bool
@@ -101,7 +98,6 @@ func (c *ContainerMonitorService) GetStatus(ctx context.Context) (*ServiceInfo, 
 		MemoryHealth:  models.Active,
 		DiskHealth:    models.Active,
 		OverallHealth: models.Active,
-		Hwid:          c.hwid,
 		Architecture:  models.ContainerArchitecture(runtime.GOARCH),
 	}
 
@@ -127,16 +123,6 @@ func (c *ContainerMonitorService) GetStatus(ctx context.Context) (*ServiceInfo, 
 	}
 
 	status.Disk = diskStat
-
-	// Get hardware info
-	hardwareID, err := hwid.Read(ctx, c.fs, c.dataPath, c.logger)
-	if err != nil {
-		c.logger.Error("Failed to get hardware ID", zap.Error(err))
-		// Use empty string as fallback
-		hardwareID = ""
-	}
-
-	status.Hwid = hardwareID
 
 	// The status starts Active, so only a Degraded CPU health category needs copying.
 	if status.CPU.Health.Category == models.Degraded {

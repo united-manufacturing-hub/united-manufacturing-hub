@@ -45,10 +45,12 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/redpanda"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/streamprocessor"
 	topicbrowserfsm "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/topicbrowser"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/hwid"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/metrics"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/sentry"
 	benthossvc "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/benthos"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/filesystem"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/version"
 )
 
@@ -198,6 +200,11 @@ func main() {
 	controlLoop := control.NewControlLoop(configManager)
 	systemSnapshotManager := controlLoop.GetSnapshotManager()
 
+	hardwareID, err := hwid.Read(ctx, filesystem.NewDefaultService(), constants.DataMountPath, log)
+	if err != nil {
+		log.Error("Failed to get hardware ID", zap.Error(err))
+	}
+
 	// Initialize the communication state
 	communicationState := communication_state.NewCommunicationState(
 		watchdog.NewWatchdog(ctx, time.NewTicker(time.Second*10), true, logger.For(logger.ComponentCommunicator)),
@@ -209,6 +216,7 @@ func main() {
 		logger.For(logger.ComponentCommunicator),
 		topicbrowser.NewCache(),
 		featureUsage,
+		hardwareID,
 	)
 
 	// Initialize the topic browser simulator (cache update logic moved to subscriber notification pipeline)
