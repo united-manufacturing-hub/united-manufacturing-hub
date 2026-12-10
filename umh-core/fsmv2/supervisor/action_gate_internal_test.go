@@ -109,4 +109,22 @@ var _ = Describe("The action gate during umh-core's exit", func() {
 		Expect(s.actionGateBlocks(workerCtx, time.Now(), false)).To(BeTrue(),
 			"the exit escape released the gate for a worker that was not asked to stop")
 	})
+
+	It("counts only the time the gate blocked a stopping worker towards the exit limit", func() {
+		s, workerCtx := newInternalGateWorkerWithShutdownTimeout(200 * time.Millisecond)
+		s.exitDraining.Store(true)
+
+		s.armActionGate(workerCtx, "first-stop-action")
+		Expect(s.actionGateBlocks(workerCtx, time.Now(), true)).To(BeTrue())
+
+		workerCtx.recordActionFinished(deps.ActionResult{ActionType: "first-stop-action", Timestamp: time.Now(), Success: true})
+		time.Sleep(time.Millisecond)
+		Expect(s.actionGateBlocks(workerCtx, time.Now(), true)).To(BeFalse())
+
+		time.Sleep(2 * s.actionGateExitLimit())
+
+		s.armActionGate(workerCtx, "second-stop-action")
+		Expect(s.actionGateBlocks(workerCtx, time.Now(), true)).To(BeTrue(),
+			"the second action passed the gate at once, although the gate blocked the worker only briefly before")
+	})
 })
