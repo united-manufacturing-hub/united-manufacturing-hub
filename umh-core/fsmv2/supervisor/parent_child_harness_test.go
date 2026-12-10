@@ -119,6 +119,18 @@ func (c *treeConfig) stopsOf(name string) []treeStop {
 	return append([]treeStop{}, c.stops[name]...)
 }
 
+func (c *treeConfig) stopsOfInstance(name string, instance int) []treeStop {
+	var stops []treeStop
+
+	for _, stop := range c.stopsOf(name) {
+		if stop.instance == instance {
+			stops = append(stops, stop)
+		}
+	}
+
+	return stops
+}
+
 func (c *treeConfig) instancesWithoutStop(name string) []int {
 	stopped := map[int]bool{}
 	for _, stop := range c.stopsOf(name) {

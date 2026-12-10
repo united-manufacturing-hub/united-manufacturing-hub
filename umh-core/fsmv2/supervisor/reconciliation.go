@@ -1676,6 +1676,7 @@ func (s *Supervisor[TObserved, TDesired]) reconcileChildren(specs []config.Child
 				s.logger.Debug("child_reappeared_clearing_pending_removal",
 					deps.String("child_name", spec.Name))
 				delete(s.pendingRemoval, spec.Name)
+				child.clearStopRequestedByParent()
 			}
 
 			// Merge parent User variables with child's (child overrides parent)
