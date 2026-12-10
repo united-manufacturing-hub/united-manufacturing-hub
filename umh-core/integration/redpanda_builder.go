@@ -39,7 +39,6 @@ func NewRedpandaBuilder() *RedpandaBuilder {
 				MetricsPort: 8080,
 			},
 			Internal: config.InternalConfig{
-				Services: []config.S6FSMConfig{},
 				Redpanda: config.RedpandaConfig{},
 			},
 		},

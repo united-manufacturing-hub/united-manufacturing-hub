@@ -2,7 +2,9 @@
 
 ## Managing users
 
-Any Admin and Account Owner is able to manage users. However, an admin can grant permissions only for locations where they are an admin themselves, which stops anyone from inviting their way to more access than they have.
+With roles per location, any Admin and Account Owner is able to manage users. However, an admin can grant permissions only for locations where they are an admin themselves, which stops anyone from inviting their way to more access than they have.
+
+With one role for the whole company, only the Account Owner can manage users, see [One role for the whole company](roles-reference.md#one-role-for-the-whole-company).
 
 ### Inviting a user
 
@@ -27,6 +29,7 @@ Both halves are needed on purpose. The link proves the person controls the email
 | Remove a user | Their session ends immediately and they can no longer sign in |
 | Change a user's permissions | Applied while they are signed in, within a few seconds. A user who is offline keeps their previous permissions until they sign in again |
 | Remove an instance | The instance can no longer communicate with the console |
+| Delete a pending invite | The invite link stops working. If the identity provider cannot revoke the invite, the console shows "The invite could not be deleted" and keeps the invite in the list. Nobody can join through that invite; delete it again to finish |
 
 To take access away straight away, remove the user rather than lowering their role, then invite them again with the permissions you want. What they built stays: their bridges, data models and the users they invited belong to the company, not to them.
 

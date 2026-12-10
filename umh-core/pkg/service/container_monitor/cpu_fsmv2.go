@@ -28,9 +28,9 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/logger"
 	fsmv2sentry "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/sentry"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/simple"
-	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/cpuhealth"
 	fsmv2cpu "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsmv2/cpu"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 // collectCPUFromWorker reports CPU from the fsmv2 worker: it builds the
@@ -114,7 +114,7 @@ func judgeWorkerCPU(
 	// usage is not measured yet (cpuhealth.UsageMeasured). Send no verdict. A
 	// healthy verdict next to a degraded category would contradict the message
 	// the operator reads.
-	if status.Degraded && status.Result.Verdict.State != cpuhealth.StateDegraded {
+	if status.Degraded && status.Result.Verdict.State != resourcehealth.StateDegraded {
 		return degradedCPU(status.Reason)
 	}
 
@@ -122,7 +122,7 @@ func judgeWorkerCPU(
 	// switch maps only the two spelled-out states, so a rename of either
 	// fails the seam tests too.
 	switch status.Result.Verdict.State {
-	case cpuhealth.StateHealthy:
+	case resourcehealth.StateHealthy:
 		return cpuVerdict{
 			cpuHealth: &models.CPUHealth{
 				Verdict: status.Result.Verdict,
@@ -131,7 +131,7 @@ func judgeWorkerCPU(
 			message:  status.Result.Message,
 			category: models.Active,
 		}
-	case cpuhealth.StateDegraded:
+	case resourcehealth.StateDegraded:
 		return cpuVerdict{
 			cpuHealth: &models.CPUHealth{
 				Verdict: status.Result.Verdict,
