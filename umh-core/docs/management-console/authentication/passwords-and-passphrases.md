@@ -21,7 +21,7 @@ Community accounts created with a password use that password as their passphrase
 
 The passphrase unlocks your access to your instances. Behind that access is a permission grant, which the Management Console issues to your account. It is stored encrypted on our servers.
 
-No one can reset the passphrase.
+If you join through an invitation, the passphrase you create must be at least 12 characters. No one can reset the passphrase.
 
 Keep the passphrase somewhere you can find it again, such as your password manager. If you lose it, no one can unlock your access again, including us.
 
