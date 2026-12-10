@@ -184,6 +184,13 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 		return fmt.Errorf("failed to load typed desired state: %w", err)
 	}
 
+	// The config-error path saves no desired state, so the parent's stop is also set on the loaded copy.
+	if s.isStopRequestedByParent() {
+		if requestable, ok := shutdownRequestable(&desired); ok {
+			requestable.SetShutdownRequested(true)
+		}
+	}
+
 	snapshot := &fsmv2.Snapshot{
 		Identity: deps.Identity{
 			ID:            workerID,
@@ -1131,7 +1138,8 @@ func (s *Supervisor[TObserved, TDesired]) saveDerivedDesiredState(
 		return desiredDoc, nil
 	}
 
-	if shutdown {
+	// The parent's stop comes from the supervisor, not from the stored document, which a restart clears.
+	if shutdown || s.isStopRequestedByParent() {
 		desiredDoc[FieldShutdownRequested] = true
 	}
 

@@ -701,7 +701,14 @@ func (s *Supervisor[TObserved, TDesired]) requestShutdown(ctx context.Context, w
 //
 // This method is used by parent supervisors to request graceful shutdown of
 // child supervisors when children are removed from ChildrenSpecs.
+//
+// The request is also kept on the supervisor and never cleared, so a worker
+// that a restart or a retried re-add creates afterwards stops as well.
 func (s *Supervisor[TObserved, TDesired]) RequestShutdown(ctx context.Context, reason string) error {
+	s.mu.Lock()
+	s.stopRequestedByParent = true
+	s.mu.Unlock()
+
 	s.mu.RLock()
 
 	workerIDs := make([]string, 0, len(s.workers))
@@ -720,6 +727,23 @@ func (s *Supervisor[TObserved, TDesired]) RequestShutdown(ctx context.Context, r
 	}
 
 	return nil
+}
+
+func (s *Supervisor[TObserved, TDesired]) isStopRequestedByParent() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	return s.stopRequestedByParent
+}
+
+func shutdownRequestable[TDesired any](desired *TDesired) (fsmv2.ShutdownRequestable, bool) {
+	if requestable, ok := any(*desired).(fsmv2.ShutdownRequestable); ok {
+		return requestable, true
+	}
+
+	requestable, ok := any(desired).(fsmv2.ShutdownRequestable)
+
+	return requestable, ok
 }
 
 // reportPendingReAddFailure sends a pending re-add's failure to Sentry the
