@@ -81,6 +81,8 @@ Deploy umh-core in a DMZ with firewalls on both OT and IT boundaries. See IEC 62
 
 **Customer-Configured HTTP Servers**: Customer-configured HTTP servers require coordination between application teams (who configure bridges via ManagementConsole) and security/infrastructure teams (who must explicitly expose container ports). This two-team requirement ensures managed attack surface. umh-core does not provide built-in authentication for HTTP inputs. Deploy behind your standard reverse proxy (nginx, HAProxy) for authentication and TLS.
 
+**Redpanda is internal only**: The Redpanda broker inside the container serves only umh-core's own processes. Its Kafka API (port 9092), admin API (port 9644) and schema registry (port 8081) have no authentication, because nothing outside the container is meant to reach them. Do not publish these ports, and do not make them reachable from your network. With the default Docker bridge network they are not reachable. With host networking (`--network host`), or in Kubernetes without a NetworkPolicy, they listen on the host's or the pod's address: anyone who can reach that address can read and write all Unified Namespace data, bypassing bridges, and delete it. If you run umh-core with host networking, block these ports in the host firewall.
+
 **Deployment Considerations**: The edge-only design requires outbound internet access to function and is not suitable for air-gapped or fully disconnected environments. Network segmentation and firewall rules must be configured properly by the customer to achieve defense in depth.
 
 ---
