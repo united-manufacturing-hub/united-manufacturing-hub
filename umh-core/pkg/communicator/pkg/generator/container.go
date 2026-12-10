@@ -145,7 +145,7 @@ func defaultContainer() models.Container {
 				Category:      models.Neutral,
 			},
 		},
-		Hwid:         "unknown",
+		Hwid:         "",
 		Architecture: models.ArchitectureAmd64,
 	}
 }
