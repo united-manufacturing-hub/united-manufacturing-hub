@@ -44,7 +44,7 @@ The container cannot escalate to root privileges even if a bridge is compromised
 
 **Implementation**: umh-core runs at the edge only; see [Deployment Model: Edge-Only Architecture](#deployment-model-edge-only-architecture) for the network architecture. By default, no services listen for inbound internet connections. However, customers can configure data flows with HTTP server inputs that expose ports within the container. umh-core does not provide built-in authentication for HTTP inputs. The input listens inside the container, and it is reachable from outside only if the container publishes that port, which is set when the container starts. A data flow configuration alone does not publish a port. Network isolation is enforced through separate network namespaces unless explicitly configured otherwise.
 
-**Deployment Considerations**: The edge-only design does not run air-gapped; see [Deployment Model: Edge-Only Architecture](#deployment-model-edge-only-architecture). Network segmentation and firewall rules must be configured properly by the customer to achieve defense in depth. The steps are in [Network Placement](hardening.md#network-placement).
+**Deployment Considerations**: An air-gapped site runs umh-core without the Management Console and is configured through `config.yaml`; see [Deployment Model: Edge-Only Architecture](#deployment-model-edge-only-architecture). Network segmentation and firewall rules must be configured properly by the customer to achieve defense in depth. The steps are in [Network Placement](hardening.md#network-placement).
 
 ### C5 Cryptography and TLS
 
@@ -106,7 +106,7 @@ umh-core is designed for edge-only deployment with a specific network architectu
 
 The deployment position is the boundary between the OT and IT networks, on-premises at customer sites, with a firewall on each side. [Network Placement](hardening.md#network-placement) gives the steps. No service listens for inbound connections from the internet. The Management Console queues configuration changes, and instances pull them on their own schedule. umh-core sits between the OT network and IT infrastructure, at the boundary.
 
-The system is not designed for air-gapped environments. umh-core requires outbound internet access to management.umh.app to function and cannot operate in fully disconnected deployments.
+umh-core runs with or without a connection to the Management Console. When `API_URL` or `AUTH_TOKEN` is unset it starts and supervises its flows as usual and records that it is running without the Console. An air-gapped site therefore runs umh-core, and gives up the Console: configuration happens through `config.yaml` on the host.
 
 ## Access
 
