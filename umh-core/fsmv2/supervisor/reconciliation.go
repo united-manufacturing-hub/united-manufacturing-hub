@@ -1862,7 +1862,7 @@ func (s *Supervisor[TObserved, TDesired]) reconcileChildren(specs []config.Child
 
 			// A name listed again while its child is removed waits: the child is created again once the old one is reaped.
 			if s.pendingRemoval[spec.Name] {
-				s.logTrace("child_relisted_waits_for_removal",
+				s.logger.Info("child_relisted_waits_for_removal",
 					deps.String("child_name", spec.Name))
 
 				continue
