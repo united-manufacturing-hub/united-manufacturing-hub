@@ -27,6 +27,7 @@ What the audit log records, and who can read or export it, is on [Compliance](co
 | Joiners and leavers | Remove people when they leave your organization |
 | Access reviews | Check periodically who holds what, and where |
 | Your identity provider | Configure and secure the single sign-on you connect |
+| Devices | Secure the computers your users sign in from, with your own device management and endpoint security |
 | UMH staff | Decide which UMH people to invite, and remove them when the work is done |
 
 ## Both
