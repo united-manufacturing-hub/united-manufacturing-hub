@@ -182,11 +182,11 @@ func (c *Collector[TObserved]) IsRunning() bool {
 // This does NOT restart the collector goroutine - it just triggers an early collection.
 // Use Restart() for emergency recovery when the collector goroutine is hung.
 func (c *Collector[TObserved]) TriggerNow() {
+	// the send holds the read lock so Restart cannot replace restartChan in between
 	c.mu.RLock()
-	running := c.state == collectorStateRunning
-	c.mu.RUnlock()
+	defer c.mu.RUnlock()
 
-	if !running {
+	if c.state != collectorStateRunning {
 		c.config.Logger.SentryWarn(deps.FeatureForWorker(c.config.Identity.WorkerType), c.config.Identity.HierarchyPath, "collector_trigger_now_failed",
 			deps.Reason("not_running"),
 			deps.String("current_state", c.state.String()))
@@ -229,7 +229,7 @@ func (c *Collector[TObserved]) Restart() {
 
 	c.Stop(stopCtx)
 
-	// Reset state so we can start again (Stop sets state to stopped)
+	// Reset state so we can start again
 	c.mu.Lock()
 	c.state = collectorStateCreated
 	c.restartChan = make(chan struct{}, 1)
@@ -356,6 +356,8 @@ func (c *Collector[TObserved]) CollectFinalObservation(ctx context.Context) erro
 func (c *Collector[TObserved]) observationLoop() {
 	c.mu.RLock()
 	doneChan := c.goroutineDone
+	// a loop that outlived Restart keeps its own channel, so it cannot take the new loop's trigger
+	restartChan := c.restartChan
 	ctx := c.ctx
 	interval := c.config.ObservationInterval
 	timeout := c.config.ObservationTimeout
@@ -363,15 +365,23 @@ func (c *Collector[TObserved]) observationLoop() {
 
 	defer func() {
 		c.mu.Lock()
-		c.state = collectorStateStopped
-		c.running = false
+		// Restart may start loop B while loop A is still stuck in a check.
+		// When A eventually exits, it must not mark B as stopped:
+		// Stop would then skip cancelling B when the component is deleted.
+		// Only the current loop may update the collector's running state.
+		superseded := doneChan != c.goroutineDone
+		if !superseded {
+			c.state = collectorStateStopped
+			c.running = false
+		}
 
 		close(doneChan)
 		// Read state string while holding lock to avoid race with Restart()
 		finalState := c.state.String()
 		c.mu.Unlock()
 		c.config.Logger.Debug("collector_loop_stopped",
-			deps.String("final_state", finalState))
+			deps.String("final_state", finalState),
+			deps.Bool("superseded_by_restart", superseded))
 	}()
 
 	c.config.Logger.Debug("collector_loop_starting",
@@ -388,37 +398,44 @@ func (c *Collector[TObserved]) observationLoop() {
 
 			return
 
-		case <-c.restartChan:
+		case <-restartChan:
 			c.config.Logger.Debug("collector_restart_triggered")
 
-			collectCtx, cancel := context.WithTimeout(ctx, timeout)
-
-			c.collectionMu.Lock()
-			err := c.collectAndSaveObservedState(collectCtx)
-			c.collectionMu.Unlock()
-
-			if err != nil {
-				c.config.Logger.SentryError(deps.FeatureForWorker(c.config.Identity.WorkerType), c.config.Identity.HierarchyPath, err, "collector_observation_failed",
-					deps.String("trigger", "restart"))
+			if collected := c.collectUnlessCancelled(ctx, timeout, "restart"); !collected {
+				return
 			}
-
-			cancel()
 
 		case <-ticker.C:
-			collectCtx, cancel := context.WithTimeout(ctx, timeout)
-
-			c.collectionMu.Lock()
-			err := c.collectAndSaveObservedState(collectCtx)
-			c.collectionMu.Unlock()
-
-			if err != nil {
-				c.config.Logger.SentryError(deps.FeatureForWorker(c.config.Identity.WorkerType), c.config.Identity.HierarchyPath, err, "collector_observation_failed",
-					deps.String("trigger", "ticker"))
+			if collected := c.collectUnlessCancelled(ctx, timeout, "ticker"); !collected {
+				return
 			}
-
-			cancel()
 		}
 	}
+}
+
+// collectUnlessCancelled runs one collection and returns false when ctx was cancelled before it could start.
+func (c *Collector[TObserved]) collectUnlessCancelled(ctx context.Context, timeout time.Duration, trigger string) bool {
+	collectCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	c.collectionMu.Lock()
+	// checked after Lock: select picks a ready case at random (https://go.dev/ref/spec#Select_statements),
+	// and the loop can be cancelled while it waits here for a hung collection
+	if ctx.Err() != nil {
+		c.collectionMu.Unlock()
+
+		return false
+	}
+
+	err := c.collectAndSaveObservedState(collectCtx)
+	c.collectionMu.Unlock()
+
+	if err != nil {
+		c.config.Logger.SentryError(deps.FeatureForWorker(c.config.Identity.WorkerType), c.config.Identity.HierarchyPath, err, "collector_observation_failed",
+			deps.String("trigger", trigger))
+	}
+
+	return true
 }
 
 func (c *Collector[TObserved]) collectAndSaveObservedState(ctx context.Context) (err error) {
