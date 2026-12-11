@@ -59,15 +59,15 @@ Each card is explained on the page of its component:
 **Early access.** The connection status in the header is off by default. Switch it on under **Settings**, **Early Access Features**, with **Header Connection Status**. The setting is stored per browser.
 {% endhint %}
 
-With the feature on, the header of every page shows how long your browser's requests to the Management Console take, including the time your browser takes to process each answer. Three bars and the latest latency sit between the instance filter and the search.
+With the feature on, the header of every page shows how long your browser's requests to the Management Console take, including the time your browser takes to process each answer.
 
 ![The top right of the header, with the connection status between the instance filter and the search](../../generated/instances-header-connection-status.png)
 
-Green bars mean the requests are fast; red bars mean they are slow, and the fewer bars are active, the slower. When the Management Console cannot be reached, no bar is active and a slash crosses the indicator. Select the indicator for the details: the state of the connection, from Good to Unreachable, and the latencies behind it.
+Select the indicator for the details: the state of the connection, from Good to Unreachable, and the latencies behind it.
 
 ![The header of the Management Console, with the details of the connection status open below the indicator](../../generated/instances-header-connection-status-details.png)
 
-The indicator shows your browser's connection, not your instances'. The [Communicator](communicator/README.md) reports the connection from each instance to the Management Console. A green header with a number next to an instance that shows **Offline** is normal: the browser reaches the Management Console, the instance does not.
+To see the quality of the connection from an instance to the Management Console, go to [Communicator](communicator/README.md).
 
 ## Reference
 
