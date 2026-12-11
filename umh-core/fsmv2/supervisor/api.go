@@ -355,6 +355,10 @@ func (s *Supervisor[TObserved, TDesired]) newCollector(worker fsmv2.Worker, iden
 			return workerCtx.currentState.String()
 		},
 		ShutdownRequestedProvider: func() bool {
+			if s.isStopRequestedByParent() {
+				return true
+			}
+
 			ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 			defer cancel()
 
