@@ -221,7 +221,7 @@ func (c *ContainerInstance) printSystemState(instanceName string, tick uint64) {
 		kv = append(kv, "disk_used_gb", usedGB, "disk_total_gb", totalGB, "disk_pct", usagePercent)
 	}
 
-	kv = append(kv, "arch", status.Architecture, "hwid", status.Hwid)
+	kv = append(kv, "arch", status.Architecture)
 
 	logger.Debugw("container instance state", kv...)
 }

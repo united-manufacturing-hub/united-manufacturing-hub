@@ -16,15 +16,11 @@ package container_monitor
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/sha3"
 	"fmt"
 	"runtime"
 	"sync"
 
 	"go.uber.org/zap"
-
-	"encoding/hex"
 
 	"github.com/shirou/gopsutil/v4/disk"
 	"github.com/shirou/gopsutil/v4/mem"
@@ -46,7 +42,6 @@ type ServiceInfo struct {
 	Disk   *models.Disk   // Keep existing Disk metrics
 
 	// Existing fields
-	Hwid         string
 	Architecture models.ContainerArchitecture
 
 	// Health assessments using existing models.HealthCategory
@@ -67,7 +62,6 @@ type ContainerMonitorService struct {
 	fs           filesystem.Service
 	logger       *zap.SugaredLogger
 	instanceName string
-	hwid         string
 	dataPath     string // Path to check for disk metrics and HWID file
 
 	useFSMv2MemoryMonitor bool
@@ -104,7 +98,6 @@ func (c *ContainerMonitorService) GetStatus(ctx context.Context) (*ServiceInfo, 
 		MemoryHealth:  models.Active,
 		DiskHealth:    models.Active,
 		OverallHealth: models.Active,
-		Hwid:          c.hwid,
 		Architecture:  models.ContainerArchitecture(runtime.GOARCH),
 	}
 
@@ -130,16 +123,6 @@ func (c *ContainerMonitorService) GetStatus(ctx context.Context) (*ServiceInfo, 
 	}
 
 	status.Disk = diskStat
-
-	// Get hardware info
-	hwid, err := c.getHWID(ctx)
-	if err != nil {
-		c.logger.Error("Failed to get hardware ID", zap.Error(err))
-		// Use empty string as fallback
-		hwid = ""
-	}
-
-	status.Hwid = hwid
 
 	// The status starts Active, so only a Degraded CPU health category needs copying.
 	if status.CPU.Health.Category == models.Degraded {
@@ -296,66 +279,4 @@ func (c *ContainerMonitorService) getDiskMetrics(ctx context.Context) (*models.D
 	}
 
 	return diskStat, nil
-}
-
-// getHWID gets the hardware ID from system.
-func (c *ContainerMonitorService) getHWID(ctx context.Context) (string, error) {
-	// Try to read from the hardware ID file
-	hwidPath := c.dataPath + "/hwid"
-
-	exists, err := c.fs.FileExists(ctx, hwidPath)
-	if err != nil {
-		return "", WrapMetricsError(ErrHWIDCollection, "error checking if HWID file exists")
-	}
-
-	if exists {
-		data, err := c.fs.ReadFile(ctx, hwidPath)
-		if err != nil {
-			return "", WrapMetricsError(ErrHWIDCollection, "error reading HWID file")
-		}
-
-		return string(data), nil
-	}
-
-	// File doesn't exist, create a new one with a random hash
-	hwid, err := c.generateNewHWID(ctx)
-	if err != nil {
-		c.logger.Error("Failed to generate new HWID", zap.Error(err))
-		// Fallback to static ID if generation fails
-		return "hwid-12345", nil
-	}
-
-	return hwid, nil
-}
-
-// generateNewHWID creates a new hardware ID file with a random hash.
-func (c *ContainerMonitorService) generateNewHWID(ctx context.Context) (string, error) {
-	// Ensure the data directory exists
-	err := c.fs.EnsureDirectory(ctx, c.dataPath)
-	if err != nil {
-		return "", WrapMetricsError(ErrHWIDCollection, "error ensuring data directory exists")
-	}
-
-	// Generate 1024 bytes of random data
-	buffer := make([]byte, 1024)
-
-	_, err = rand.Read(buffer)
-	if err != nil {
-		return "", WrapMetricsError(ErrHWIDCollection, "error generating random data")
-	}
-
-	// Create a SHA3-256 hash
-	hash := sha3.New256()
-	_, _ = hash.Write(buffer)
-	hwid := hex.EncodeToString(hash.Sum(nil))
-
-	// Write the hash to the file
-	hwidPath := c.dataPath + "/hwid"
-
-	err = c.fs.WriteFile(ctx, hwidPath, []byte(hwid), 0644)
-	if err != nil {
-		return "", WrapMetricsError(ErrHWIDCollection, "error writing HWID file")
-	}
-
-	return hwid, nil
 }

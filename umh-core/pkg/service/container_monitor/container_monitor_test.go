@@ -16,13 +16,10 @@ package container_monitor_test
 
 import (
 	"context"
-	"errors"
 	"os"
-	"path/filepath"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/constants"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/container_monitor"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/filesystem"
@@ -33,7 +30,6 @@ var _ = Describe("Container Monitor Service", func() {
 		service      *container_monitor.ContainerMonitorService
 		mockFS       *filesystem.MockFileSystem
 		ctx          context.Context
-		defaultHWID  = "hwid-12345"
 		testDataPath string
 		err          error
 	)
@@ -57,32 +53,7 @@ var _ = Describe("Container Monitor Service", func() {
 	})
 
 	Context("GetStatus", func() {
-		Context("when hardware ID file exists", func() {
-			It("should return container with the hardware ID from file", func() {
-				// Setup the mock to say the file exists
-				hwidPath := filepath.Join(testDataPath, "hwid")
-				mockFS.WithFileExistsFunc(func(_ context.Context, path string) (bool, error) {
-					if path == hwidPath {
-						return true, nil
-					}
-
-					return false, nil
-				})
-				mockFS.WithReadFileFunc(func(_ context.Context, path string) ([]byte, error) {
-					if path == hwidPath {
-						return []byte("test-hwid-123"), nil
-					}
-
-					return nil, errors.New("file not found")
-				})
-
-				// Call the service
-				container, err := service.GetStatus(ctx)
-				Expect(err).NotTo(HaveOccurred())
-				Expect(container).NotTo(BeNil())
-				Expect(container.Hwid).To(Equal("test-hwid-123"))
-			})
-
+		Context("with the mock filesystem", func() {
 			It("should degrade CPU health when no CPU worker is running", func() {
 				service = container_monitor.NewContainerMonitorServiceWithPath(mockFS, testDataPath)
 
@@ -119,93 +90,6 @@ var _ = Describe("Container Monitor Service", func() {
 				Expect(status.Architecture).To(Equal(expectedArch))
 			})
 		})
-
-		Context("when hardware ID file does not exist", func() {
-			It("should generate a new hardware ID", func() {
-				// Setup the mock to say the file doesn't exist
-				hwidPath := filepath.Join(testDataPath, "hwid")
-				mockFS.WithFileExistsFunc(func(_ context.Context, path string) (bool, error) {
-					if path == hwidPath {
-						return false, nil
-					}
-
-					return false, nil
-				})
-				mockFS.WithEnsureDirectoryFunc(func(_ context.Context, path string) error {
-					if path == testDataPath {
-						return nil
-					}
-
-					return errors.New("failed to ensure directory")
-				})
-				mockFS.WithWriteFileFunc(func(_ context.Context, path string, data []byte, perm os.FileMode) error {
-					if path == hwidPath {
-						return nil
-					}
-
-					return errors.New("failed to write file")
-				})
-
-				// Call the service
-				container, err := service.GetStatus(ctx)
-				Expect(err).NotTo(HaveOccurred())
-				Expect(container).NotTo(BeNil())
-				Expect(container.Hwid).NotTo(BeEmpty())
-			})
-		})
-
-		Context("when hardware ID file doesn't exist and creation fails", func() {
-			BeforeEach(func() {
-				mockFS.WithFileExistsFunc(func(_ context.Context, path string) (bool, error) {
-					if path == constants.HWIDFilePath {
-						return false, nil
-					}
-
-					return false, nil
-				})
-
-				// Mock EnsureDirectory to fail, forcing fallback
-				mockFS.WithEnsureDirectoryFunc(func(_ context.Context, path string) error {
-					return errors.New("failed to ensure directory")
-				})
-			})
-
-			It("should return container with fallback hardware ID", func() {
-				container, err := service.GetStatus(ctx)
-				Expect(err).ToNot(HaveOccurred())
-				Expect(container).ToNot(BeNil())
-				Expect(container.Hwid).To(Equal(defaultHWID)) // Fallback value
-			})
-		})
-
-		Context("when hardware ID file read fails", func() {
-			BeforeEach(func() {
-				// The file exists but reading fails
-				hwidPath := filepath.Join(testDataPath, "hwid")
-				mockFS.WithFileExistsFunc(func(_ context.Context, path string) (bool, error) {
-					if path == hwidPath {
-						return true, nil
-					}
-
-					return false, nil
-				})
-
-				mockFS.WithReadFileFunc(func(_ context.Context, path string) ([]byte, error) {
-					if path == hwidPath {
-						return nil, errors.New("read error")
-					}
-
-					return nil, errors.New("file not found")
-				})
-			})
-
-			It("should return container with empty hardware ID", func() {
-				container, err := service.GetStatus(ctx)
-				Expect(err).ToNot(HaveOccurred())
-				Expect(container).ToNot(BeNil())
-				Expect(container.Hwid).To(Equal(""))
-			})
-		})
 	})
 
 	// This test is designed to be run manually to check real system metrics
@@ -225,7 +109,6 @@ var _ = Describe("Container Monitor Service", func() {
 
 			// Print all metrics for manual inspection
 			GinkgoWriter.Printf("\n=== CONTAINER MONITOR REAL METRICS ===\n")
-			GinkgoWriter.Printf("Hardware ID: %s\n", container.Hwid)
 			GinkgoWriter.Printf("Architecture: %s\n", container.Architecture)
 
 			GinkgoWriter.Printf("\n--- CPU Metrics ---\n")

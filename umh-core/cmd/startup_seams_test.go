@@ -116,7 +116,7 @@ func noopRouter() {
 // newBareCommunicationState is the smallest communication state startup
 // accepts: it records the login response and nothing else.
 func newBareCommunicationState() *communication_state.CommunicationState {
-	return communication_state.NewCommunicationState(nil, nil, nil, config.ReleaseChannelStable, nil, nil, zap.NewNop().Sugar(), nil, nil)
+	return communication_state.NewCommunicationState(nil, nil, nil, config.ReleaseChannelStable, nil, nil, zap.NewNop().Sugar(), nil, nil, "")
 }
 
 // runStartup drives the real startup function with the standard stubs and
@@ -401,6 +401,7 @@ var _ = Describe("Startup seams", func() {
 			zap.NewNop().Sugar(),
 			topicbrowser.NewCache(),
 			nil,
+			"", // hardwareID
 		)
 	}
 

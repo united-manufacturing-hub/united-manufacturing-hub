@@ -38,6 +38,7 @@ type StatusCollectorType struct {
 	topicBrowserCommunicator *topicbrowser.TopicBrowserCommunicator
 	featureUsage             *models.FeatureUsage
 	subscriberCount          func() int
+	hardwareID               string
 	// status provides the connection part of each status message. It is nil
 	// in a build from this repository alone, and the connection part is
 	// empty then.
@@ -55,6 +56,7 @@ func NewStatusCollector(
 	featureUsage *models.FeatureUsage,
 	subscriberCount func() int,
 	status managementconsole.StatusFunc,
+	hardwareID string,
 ) *StatusCollectorType {
 	collector := &StatusCollectorType{
 		dog:                      dog,
@@ -65,6 +67,7 @@ func NewStatusCollector(
 		featureUsage:             featureUsage,
 		subscriberCount:          subscriberCount,
 		status:                   status,
+		hardwareID:               hardwareID,
 	}
 
 	return collector
@@ -166,7 +169,7 @@ func (s *StatusCollectorType) GenerateStatusMessage(ctx context.Context, isBoots
 
 	contInst, ok := fsm.FindInstance(snapshot, constants.ContainerManagerName, constants.CoreInstanceName)
 	if ok {
-		containerData = ContainerFromSnapshot(contInst, s.logger)
+		containerData = ContainerFromSnapshot(contInst, s.hardwareID, s.logger)
 	}
 
 	// --- agent + release (only one instance) -------------------------------------------------------------

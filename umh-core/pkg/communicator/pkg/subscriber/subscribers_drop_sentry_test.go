@@ -144,6 +144,7 @@ var _ = Describe("FSMv2 outbound channel drop Sentry warning", func() {
 		handler := subscriber.NewHandler(
 			&mockWatchdog{},
 			uuid.New(),
+			"",
 			time.Minute,
 			time.Minute,
 			config.ReleaseChannelStable,

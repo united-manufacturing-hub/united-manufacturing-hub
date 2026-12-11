@@ -50,6 +50,7 @@ var _ = Describe("CommunicationState Lock Ordering", func() {
 			logger,
 			nil, // topicBrowserCache
 			nil, // featureUsage
+			"",  // hardwareID
 		)
 	})
 
