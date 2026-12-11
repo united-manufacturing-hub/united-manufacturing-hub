@@ -1,0 +1,3 @@
+kind: improvements
+body: 'EtherNet/IP input (ethernetip): a tag read the controller refuses with additional status words, such as a tag the connection may not reach, now fails with an error naming the controller''s general status, e.g. `read of <tag> returned status Connection failure - A connection related service failed along the connection path.`, instead of an `unknown type` error. A refusal the controller sends without additional status words, such as the read of a misspelled tag, still reports a reply-parsing error; that is ENG-8653.'
+time: 2026-12-04T18:40:29.548715011Z

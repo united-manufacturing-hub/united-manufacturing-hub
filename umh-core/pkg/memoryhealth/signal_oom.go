@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/diagnosis"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 const (
@@ -40,7 +41,7 @@ func oomKillSignal(sum diagnosis.Reduction) diagnosis.Signal[Sample] {
 	return diagnosis.Signal[Sample]{
 		Name:            signalOomKill,
 		Tier:            tierOomKill,
-		Attribution:     blameContainer,
+		Attribution:     resourcehealth.BlameContainer,
 		DemoteSpan:      averageSpan,
 		ReleaseOnAbsent: true,
 		Instruments: []diagnosis.Instrument[Sample]{{

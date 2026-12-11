@@ -90,7 +90,7 @@ func expectNoMetricsAfterSpec(hierarchyPath string) {
 
 		Consistently(func() map[string]float64 {
 			return fsmv2SeriesFor(hierarchyPath)
-		}, 2*supervisor.DefaultObservationInterval, 100*time.Millisecond).Should(Equal(atEnd),
+		}, 2*fsmv2.DefaultObservationInterval, 100*time.Millisecond).Should(Equal(atEnd),
 			"a worker is still recording metrics under %s after the spec ended", hierarchyPath)
 	})
 }

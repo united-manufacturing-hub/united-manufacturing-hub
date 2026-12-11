@@ -132,7 +132,28 @@ var _ = Describe("HistorianFromFSMv2", func() {
 
 		Expect(result).NotTo(BeNil())
 		Expect(result.Timescale.Health.Category).To(Equal(models.Degraded))
-		Expect(result.Timescale.Health.Message).To(Equal("historian monitor observation is stale"))
+		Expect(result.Timescale.Health.Message).To(ContainSubstring(fsmv2.MaxObservationAge(fsmv2historian.PollInterval).String()))
+	})
+
+	It("reports an observation just inside the maximum observation age as active", func() {
+		observationAge := fsmv2.MaxObservationAge(fsmv2historian.PollInterval) - fsmv2historian.PollInterval/2
+		useStore(&historianStore{obs: observationAt(time.Now().Add(-observationAge), false)})
+
+		result := generator.HistorianFromFSMv2(context.Background(), log)
+
+		Expect(result).NotTo(BeNil())
+		Expect(result.Timescale.Health.Category).To(Equal(models.Active))
+	})
+
+	It("reports an observation older than the maximum observation age as stale", func() {
+		observationAge := fsmv2.MaxObservationAge(fsmv2historian.PollInterval) + fsmv2historian.PollInterval/2
+		useStore(&historianStore{obs: observationAt(time.Now().Add(-observationAge), false)})
+
+		result := generator.HistorianFromFSMv2(context.Background(), log)
+
+		Expect(result).NotTo(BeNil())
+		Expect(result.Timescale.Health.Category).To(Equal(models.Degraded))
+		Expect(result.Timescale.Health.Message).To(ContainSubstring(fsmv2.MaxObservationAge(fsmv2historian.PollInterval).String()))
 	})
 
 	It("omits the section when nothing is stored", func() {
