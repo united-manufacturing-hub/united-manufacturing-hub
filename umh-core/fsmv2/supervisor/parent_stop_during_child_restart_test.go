@@ -28,32 +28,45 @@ import (
 )
 
 var _ = Describe("A parent stops its child while the child's worker restarts", func() {
-	It("lets every child worker the restart creates see the parent's stop", func() {
-		ctx := context.Background()
-		cfg := newTreeConfig()
-		cfg.childCleanupTicks = 3
-		cfg.parentStopTicks = 6
-		registerTreeWorkerType(cfg, treeParentType, treeKindParent)
-		registerTreeWorkerType(cfg, treeChildType, treeKindChild)
-		cfg.setSpecs([]config.ChildSpec{treeChildSpec()})
+	Context("when the parent stops before the restart ends", func() {
+		var (
+			cfg    *treeConfig
+			parent *treeSupervisor
+		)
 
-		parent := newTreeRoot(treeParentType, "parent", treeTickedParentConfig(newMockTriangularStore()))
-		parent.TestMarkAsStarted()
-		DeferCleanup(parent.Shutdown)
+		BeforeEach(func() {
+			ctx := context.Background()
+			cfg = newTreeConfig()
+			cfg.childCleanupTicks = 3
+			cfg.parentStopTicks = 6
+			registerTreeWorkerType(cfg, treeParentType, treeKindParent)
+			registerTreeWorkerType(cfg, treeChildType, treeKindChild)
+			cfg.setSpecs([]config.ChildSpec{treeChildSpec()})
 
-		treeTick(ctx, parent, 2)
-		Expect(treeChildOf(parent, treeChildName)).NotTo(BeNil())
+			parent = newTreeRoot(treeParentType, "parent", treeTickedParentConfig(newMockTriangularStore()))
+			parent.TestMarkAsStarted()
+			DeferCleanup(parent.Shutdown)
 
-		cfg.restartChild.Store(true)
-		treeTick(ctx, parent, 2)
-		Expect(cfg.stopsOf(treeChildName)).NotTo(BeEmpty(), "the child's worker entered its stop for the restart")
+			treeTick(ctx, parent, 2)
+			Expect(treeChildOf(parent, treeChildName)).NotTo(BeNil())
 
-		Expect(parent.TestRequestShutdown(ctx, treeRootID, "supervisor_shutdown")).To(Succeed())
-		treeTick(ctx, parent, 15)
+			cfg.restartChild.Store(true)
+			treeTick(ctx, parent, 2)
+			Expect(cfg.stopsOf(treeChildName)).NotTo(BeEmpty(), "the child's worker entered its stop for the restart")
 
-		Expect(cfg.instanceCount(treeChildName)).To(Equal(2), "the restart created a second child worker")
-		Expect(cfg.instancesWithoutStop(treeChildName)).To(BeEmpty(),
-			"a child worker instance ran without ever seeing the parent's stop")
+			Expect(parent.TestRequestShutdown(ctx, treeRootID, "supervisor_shutdown")).To(Succeed())
+			treeTick(ctx, parent, 15)
+		})
+
+		It("lets every child worker the restart creates see the parent's stop", func() {
+			Expect(cfg.instanceCount(treeChildName)).To(Equal(2), "the restart created a second child worker")
+			Expect(cfg.instancesWithoutStop(treeChildName)).To(BeEmpty(),
+				"a child worker instance ran without ever seeing the parent's stop")
+		})
+
+		It("removes the parent's worker without waiting for the child shutdown timeout", func() {
+			Expect(parent.ListWorkers()).To(BeEmpty(), "15 ticks after the exit the parent's worker is removed")
+		})
 	})
 
 	It("runs the child again when the parent lists it again before the child's restart ends", func() {

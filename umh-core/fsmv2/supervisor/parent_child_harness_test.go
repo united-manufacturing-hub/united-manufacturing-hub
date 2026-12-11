@@ -37,6 +37,8 @@ type treeSupervisor = supervisor.Supervisor[*supervisor.TestObservedState, *supe
 const (
 	treeParentType = "treeparent"
 	treeChildType  = "treechild"
+	treeStaleType  = "treestale"
+	treeMidType    = "treemid"
 	treeRootID     = "root-worker"
 	treeChildName  = "child1"
 )
@@ -46,10 +48,15 @@ type treeKind int
 const (
 	treeKindParent treeKind = iota
 	treeKindChild
+	// treeKindStale reports observations one hour old until staleRecovered is set.
+	treeKindStale
+	// treeKindMid is a parent that renders midSpecs and stops in midStopTicks.
+	treeKindMid
 )
 
 type treeStop struct {
 	instance int
+	deleted  bool
 }
 
 // treeConfig drives every worker of the harness and records what they see.
@@ -64,14 +71,23 @@ type treeConfig struct {
 	parentWaitsForChildren bool
 	parentChildCount       func() int
 	parentStopKeepsSpecs   bool
+	parentStoppedTicks     int
+	midSpecs               []config.ChildSpec
+	midStopTicks           int
+	cleanedUp              map[string]int
 
-	restartParent atomic.Bool
-	restartChild  atomic.Bool
+	restartParent     atomic.Bool
+	restartChild      atomic.Bool
+	parentSawDisabled atomic.Bool
+	childSawDisabled  atomic.Bool
+	staleRecovered    atomic.Bool
+	parentStale       atomic.Bool
 }
 
 func newTreeConfig() *treeConfig {
 	return &treeConfig{
 		stops:             map[string][]treeStop{},
+		cleanedUp:         map[string]int{},
 		instances:         map[string]int{},
 		childCleanupTicks: 1,
 		parentStopTicks:   1,
@@ -134,6 +150,32 @@ func (c *treeConfig) stopsOfInstance(name string, instance int) []treeStop {
 	return stops
 }
 
+func (c *treeConfig) recordCleanedUp(name string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.cleanedUp[name]++
+}
+
+func (c *treeConfig) cleanedUpCount(name string) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	return c.cleanedUp[name]
+}
+
+func (c *treeConfig) deletionsOf(name string) []treeStop {
+	var deletions []treeStop
+
+	for _, stop := range c.stopsOf(name) {
+		if stop.deleted {
+			deletions = append(deletions, stop)
+		}
+	}
+
+	return deletions
+}
+
 func (c *treeConfig) instancesWithoutStop(name string) []int {
 	stopped := map[int]bool{}
 	for _, stop := range c.stopsOf(name) {
@@ -159,7 +201,14 @@ type treeWorker struct {
 }
 
 func (w *treeWorker) CollectObservedState(context.Context, fsmv2.DesiredState) (fsmv2.ObservedState, error) {
-	return &supervisor.TestObservedState{ID: w.name, CollectedAt: time.Now()}, nil
+	collectedAt := time.Now()
+
+	staleParent := w.kind == treeKindParent && w.cfg.parentStale.Load()
+	if staleParent || (w.kind == treeKindStale && !w.cfg.staleRecovered.Load()) {
+		collectedAt = collectedAt.Add(-time.Hour)
+	}
+
+	return &supervisor.TestObservedState{ID: w.name, CollectedAt: collectedAt}, nil
 }
 
 func (w *treeWorker) DeriveDesiredState(spec any) (fsmv2.DesiredState, error) {
@@ -175,18 +224,25 @@ func (w *treeWorker) GetInitialState() fsmv2.State[any, any] {
 }
 
 type treeState struct {
-	worker    *treeWorker
-	stopTicks int
+	worker       *treeWorker
+	stopTicks    int
+	stoppedTicks int
 }
 
 func (s *treeState) String() string { return "tree" }
 
 func (s *treeState) LifecyclePhase() config.LifecyclePhase { return config.PhaseRunningHealthy }
 
+func treeIsDeleted(desired fsmv2.DesiredState) bool {
+	marked, ok := desired.(fsmv2.Deletable)
+
+	return ok && marked.IsDeleted()
+}
+
 func (s *treeState) Next(snapshotAny any) fsmv2.NextResult[any, any] {
 	snap := snapshotAny.(fsmv2.Snapshot)
 
-	if s.worker.kind == treeKindParent {
+	if s.worker.kind == treeKindParent || s.worker.kind == treeKindMid {
 		return s.nextParent(snap)
 	}
 
@@ -197,14 +253,20 @@ func (s *treeState) nextChild(snap fsmv2.Snapshot) fsmv2.NextResult[any, any] {
 	cfg := s.worker.cfg
 
 	if snap.Desired.IsShutdownRequested() {
-		cfg.recordStop(s.worker.name, treeStop{instance: s.worker.instance})
+		cfg.recordStop(s.worker.name, treeStop{instance: s.worker.instance, deleted: treeIsDeleted(snap.Desired)})
 		s.stopTicks++
 
 		if s.stopTicks < cfg.childCleanupTicks {
 			return fsmv2.NextResult[any, any]{State: s, Reason: "cleaning up"}
 		}
 
+		cfg.recordCleanedUp(s.worker.name)
+
 		return fsmv2.NextResult[any, any]{Signal: fsmv2.SignalNeedsRemoval, State: s, Reason: "cleaned up"}
+	}
+
+	if snap.Desired.IsDisabled() {
+		cfg.childSawDisabled.Store(true)
 	}
 
 	if cfg.restartChild.CompareAndSwap(true, false) {
@@ -214,20 +276,29 @@ func (s *treeState) nextChild(snap fsmv2.Snapshot) fsmv2.NextResult[any, any] {
 	return fsmv2.NextResult[any, any]{State: s, Reason: "running"}
 }
 
-// nextParent follows exampleparent: its stop renders no children, unless parentStopKeepsSpecs is set.
+// nextParent renders no children in its stop and its disabled state, unless parentStopKeepsSpecs is set for the stop.
+// With parentStoppedTicks set, each new parent worker first lists its children disabled, as exampleparent's Stopped state does.
 func (s *treeState) nextParent(snap fsmv2.Snapshot) fsmv2.NextResult[any, any] {
 	cfg := s.worker.cfg
 
+	specs := cfg.currentSpecs()
+	stopTicks := cfg.parentStopTicks
+
+	if s.worker.kind == treeKindMid {
+		specs = cfg.midSpecs
+		stopTicks = cfg.midStopTicks
+	}
+
 	stopChildren := []config.ChildSpec{}
 	if cfg.parentStopKeepsSpecs {
-		stopChildren = cfg.currentSpecs()
+		stopChildren = specs
 	}
 
 	if snap.Desired.IsShutdownRequested() {
-		cfg.recordStop(s.worker.name, treeStop{instance: s.worker.instance})
+		cfg.recordStop(s.worker.name, treeStop{instance: s.worker.instance, deleted: treeIsDeleted(snap.Desired)})
 		s.stopTicks++
 
-		if s.stopTicks < cfg.parentStopTicks {
+		if s.stopTicks < stopTicks {
 			return fsmv2.NextResult[any, any]{State: s, Reason: "stopping", Children: stopChildren}
 		}
 
@@ -238,11 +309,33 @@ func (s *treeState) nextParent(snap fsmv2.Snapshot) fsmv2.NextResult[any, any] {
 		return fsmv2.NextResult[any, any]{Signal: fsmv2.SignalNeedsRemoval, State: s, Reason: "stopped", Children: stopChildren}
 	}
 
-	if cfg.restartParent.CompareAndSwap(true, false) {
-		return fsmv2.NextResult[any, any]{Signal: fsmv2.SignalNeedsRestart, State: s, Reason: "restart", Children: cfg.currentSpecs()}
+	if snap.Desired.IsDisabled() {
+		cfg.parentSawDisabled.Store(true)
+
+		return fsmv2.NextResult[any, any]{State: s, Reason: "disabled", Children: []config.ChildSpec{}}
 	}
 
-	return fsmv2.NextResult[any, any]{State: s, Reason: "running", Children: cfg.currentSpecs()}
+	if s.stoppedTicks < cfg.parentStoppedTicks {
+		s.stoppedTicks++
+
+		return fsmv2.NextResult[any, any]{State: s, Reason: "stopped", Children: treeDisabled(specs)}
+	}
+
+	if cfg.restartParent.CompareAndSwap(true, false) {
+		return fsmv2.NextResult[any, any]{Signal: fsmv2.SignalNeedsRestart, State: s, Reason: "restart", Children: specs}
+	}
+
+	return fsmv2.NextResult[any, any]{State: s, Reason: "running", Children: specs}
+}
+
+func treeDisabled(specs []config.ChildSpec) []config.ChildSpec {
+	disabled := make([]config.ChildSpec, 0, len(specs))
+	for _, spec := range specs {
+		spec.Enabled = false
+		disabled = append(disabled, spec)
+	}
+
+	return disabled
 }
 
 func registerTreeWorkerType(cfg *treeConfig, workerType string, kind treeKind) {
@@ -303,5 +396,15 @@ func treeTickedParentConfig(store storage.TriangularStoreInterface) supervisor.C
 		Logger:                  deps.NewNopFSMLogger(),
 		Store:                   store,
 		GracefulShutdownTimeout: 100 * time.Millisecond,
+	}
+}
+
+func treeRunningParentConfig() supervisor.Config {
+	return supervisor.Config{
+		WorkerType:              treeParentType,
+		Logger:                  deps.NewNopFSMLogger(),
+		Store:                   createStoreForWorkerTypes(treeParentType, treeChildType),
+		TickInterval:            10 * time.Millisecond,
+		GracefulShutdownTimeout: 200 * time.Millisecond,
 	}
 }

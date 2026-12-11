@@ -66,7 +66,7 @@ var _ = Describe("Supervisor Lifecycle", func() {
 
 	Describe("Tick with shutdown request error", func() {
 		Context("when RequestShutdown fails during timeout handling", func() {
-			It("should still return error about unresponsive collector", func() {
+			It("should still request the reset", func() {
 				store := newMockTriangularStore()
 
 				s := newSupervisorWithWorker(&mockWorker{
@@ -95,9 +95,8 @@ var _ = Describe("Supervisor Lifecycle", func() {
 
 				store.SaveDesiredErr = errors.New("save error")
 
-				err := s.TestTick(context.Background())
-				Expect(err).To(HaveOccurred())
-				Expect(err.Error()).To(ContainSubstring("unresponsive"))
+				Expect(s.TestTick(context.Background())).To(Succeed(), "a reset is not a tick error, so it does not reach Sentry")
+				Expect(s.TestIsPendingRestart(identity.ID)).To(BeTrue())
 			})
 		})
 	})
@@ -496,7 +495,7 @@ var _ = Describe("Supervisor Lifecycle", func() {
 		})
 
 		Context("when graceful restart times out", func() {
-			It("should force reset worker after timeout", func() {
+			It("should recreate the worker without the restart's stop request after timeout", func() {
 				store := newMockTriangularStore()
 
 				state := &mockState{}
@@ -506,8 +505,12 @@ var _ = Describe("Supervisor Lifecycle", func() {
 				identity := mockIdentity()
 
 				s.TestSetPendingRestart(identity.ID)
+				Expect(s.TestRequestShutdown(context.Background(), identity.ID, "restart_requested")).To(Succeed())
 
 				s.TestSetRestartRequestedAt(identity.ID, time.Now().Add(-35*time.Second))
+
+				s.TestMarkAsStarted()
+				defer s.Shutdown()
 
 				err := s.TestTick(context.Background())
 				Expect(err).ToNot(HaveOccurred())
@@ -516,6 +519,9 @@ var _ = Describe("Supervisor Lifecycle", func() {
 				Expect(workers).To(HaveLen(1))
 
 				Expect(s.TestIsPendingRestart(identity.ID)).To(BeFalse())
+
+				stop, _ := storedStopFlags(context.Background(), store, "test", identity.ID)
+				Expect(stop).To(BeFalse(), "a reset worker that kept the stop request would shut down again and be removed")
 			})
 		})
 	})

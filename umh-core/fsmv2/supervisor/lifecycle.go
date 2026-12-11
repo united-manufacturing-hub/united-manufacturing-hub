@@ -699,12 +699,12 @@ func (s *Supervisor[TObserved, TDesired]) requestShutdown(ctx context.Context, w
 // Workers continue ticking and can complete their FSM shutdown transitions.
 // This does NOT cancel the context - use Shutdown() for forced stop.
 //
-// This method is used by parent supervisors to request graceful shutdown of
-// child supervisors when children are removed from ChildrenSpecs.
+// A parent calls it on a child when the parent's worker stops; a child that
+// its parent no longer lists gets MarkDeleted instead.
 //
-// The request is also kept on the supervisor until the parent lists the child
-// again, so a worker that a restart or a retried re-add creates afterwards
-// stops as well.
+// The request is also kept on the supervisor and never cleared, so a worker
+// that a restart or a retried re-add creates afterwards stops as well. A child
+// that the parent lists again is reaped and created anew.
 func (s *Supervisor[TObserved, TDesired]) RequestShutdown(ctx context.Context, reason string) error {
 	s.mu.Lock()
 	s.stopRequestedByParent = true
@@ -737,13 +737,6 @@ func (s *Supervisor[TObserved, TDesired]) isStopRequestedByParent() bool {
 	return s.stopRequestedByParent
 }
 
-func (s *Supervisor[TObserved, TDesired]) clearStopRequestedByParent() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	s.stopRequestedByParent = false
-}
-
 func shutdownRequestable[TDesired any](desired *TDesired) (fsmv2.ShutdownRequestable, bool) {
 	if requestable, ok := any(*desired).(fsmv2.ShutdownRequestable); ok {
 		return requestable, true
@@ -752,6 +745,46 @@ func shutdownRequestable[TDesired any](desired *TDesired) (fsmv2.ShutdownRequest
 	requestable, ok := any(desired).(fsmv2.ShutdownRequestable)
 
 	return requestable, ok
+}
+
+// MarkDeleted marks this supervisor deleted. The mark is never cleared. Every
+// tick writes it into the desired state of the worker the supervisor has at
+// that time, so a worker created by a reset or a pending re-add sees it too.
+func (s *Supervisor[TObserved, TDesired]) MarkDeleted() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if !s.deletionMarkedAt.IsZero() {
+		return
+	}
+
+	s.deletionMarkedAt = time.Now()
+
+	s.logger.Info("deletion_marked")
+}
+
+// DeletionMarkedAt returns when this supervisor was marked deleted, and false when it was not.
+func (s *Supervisor[TObserved, TDesired]) DeletionMarkedAt() (time.Time, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	return s.deletionMarkedAt, !s.deletionMarkedAt.IsZero()
+}
+
+func (s *Supervisor[TObserved, TDesired]) isMarkedDeleted() bool {
+	_, marked := s.DeletionMarkedAt()
+
+	return marked
+}
+
+func deletable[TDesired any](desired *TDesired) (fsmv2.Deletable, bool) {
+	if marked, ok := any(*desired).(fsmv2.Deletable); ok {
+		return marked, true
+	}
+
+	marked, ok := any(desired).(fsmv2.Deletable)
+
+	return marked, ok
 }
 
 // reportPendingReAddFailure sends a pending re-add's failure to Sentry the

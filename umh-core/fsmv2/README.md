@@ -416,7 +416,7 @@ Developers implement business logic; the supervisor handles:
 | **Actions** | Worker pool, panic recovery, timeout | 10 workers, 30s timeout, auto-retry |
 | **Metrics** | FrameworkMetrics auto-injected | TimeInCurrentStateMs, StateTransitionsTotal |
 | **Persistence** | Delta checking (skips unchanged writes) | Automatic I/O reduction |
-| **Shutdown** | `IsShutdownRequested()` propagated to all states | Graceful cleanup |
+| **Shutdown** | `IsShutdownRequested()` for every stop, `IsDeleted` when the parent no longer lists the worker | Graceful cleanup; a deleted worker cleans up what it owns |
 | **Templates** | Variable expansion (User/Global/Internal) | Strict mode (fails on missing) |
 | **Children** | Spawn, manage, reconcile child workers | Automatic lifecycle |
 
@@ -453,15 +453,13 @@ func RenderChildren(cfg MyParentConfig, enabled bool) ([]config.ChildSpec, error
 In your states' `Next()`:
 
 - Alive-trajectory states (Running, Degraded, TryingToStart) call `RenderChildren(cfg, true)` and pass the slice through.
-- Stop-trajectory states (TryingToStop, Stopped) choose one of two patterns:
-  - Children hold state that must survive a pause (e.g., the transport's push buffer): call `RenderChildren(cfg, false)` so children stay resident in Stopped.
-  - Children are stateless: return an empty slice `[]config.ChildSpec{}` so children despawn.
+- Stop-trajectory states (TryingToStop, Stopped) call `RenderChildren(cfg, false)`, so the children stay resident in Stopped.
 
-The supervisor reconciles from this slice. Omitting a child despawns it; including it with `Enabled=false` keeps it resident in Stopped.
+The supervisor reconciles from this slice. Omitting a child deletes it: the child sees `snap.IsDeleted`, cleans up what it owns and is removed. An empty list deletes every child. To stop children, list them with `Enabled=false`. While the parent is disabled or stops, an omitted child is only stopped and removed, without `snap.IsDeleted`.
 
 > **Note:** children are disabled by default. `Enabled` is a plain bool whose zero value is `false`, so a spec that never sets it produces a child that spawns but stays in Stopped — with no validation error. Set `Enabled` explicitly in every spec, or build specs via `config.NewChildSpec`, which requires it as a parameter.
 
-`ChildSpec` in `config/childspec.go` has the fields `Name`, `WorkerType`, `UserSpec` (which holds the child's `Config` and `Variables`), `Enabled` and `Dependencies`. For the despawn variant see [`exampleparent/children.go`](../pkg/fsmv2/workers/example/exampleparent/children.go). No worker in this repository uses the resident-disable variant. The transport worker in the Management Console repository uses it, in `cryptolib/runtimes/umhcore/transport/snapshot/children.go`.
+`ChildSpec` in `config/childspec.go` has the fields `Name`, `WorkerType`, `UserSpec` (which holds the child's `Config` and `Variables`), `Enabled` and `Dependencies`. [`exampleparent/children.go`](../pkg/fsmv2/workers/example/exampleparent/children.go) shows the pattern. The transport worker in the Management Console repository uses it too, in `cryptolib/runtimes/umhcore/transport/snapshot/children.go`.
 
 **Accessing children's state from the parent**: `snap.ChildrenView` holds one `config.ChildInfo` per child on every tick. Each entry has the child's `Name`, `StateName` and `StateReason`, and the flags `IsHealthy`, `IsOperational`, `IsStopped`, `IsStale` and `IsCircuitOpen`. A state reads it in `Next()`:
 
@@ -498,7 +496,7 @@ Available via `snapshot.Observed.Metrics.Framework`:
 The supervisor handles stale observations:
 1. Data older than 10s → FSM paused with clear logging
 2. Data older than 20s → collector restarted with exponential backoff
-3. Max 3 restart attempts → graceful shutdown requested
+3. Max 3 restart attempts → the worker is reset (recreated with a new collector). A collector that stays unresponsive resets the worker again after 1 minute, then 2, 4 and at most 5 minutes. A run of resets sends one Sentry error. A fresh observation starts the count again.
 4. Circuit breaker state → observable via Prometheus
 
 ## Testing

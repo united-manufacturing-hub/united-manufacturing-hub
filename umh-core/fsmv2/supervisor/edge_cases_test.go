@@ -317,9 +317,8 @@ var _ = Describe("Edge Cases", func() {
 
 				s.TestSetRestartCount(3)
 
-				err = s.TestTick(context.Background())
-				Expect(err).To(HaveOccurred())
-				Expect(err.Error()).To(ContainSubstring("unresponsive"))
+				Expect(s.TestTick(context.Background())).To(Succeed(), "a reset is not a tick error, so it does not reach Sentry")
+				Expect(s.TestIsPendingRestart(identity.ID)).To(BeTrue())
 			})
 		})
 
@@ -529,7 +528,7 @@ var _ = Describe("Edge Cases", func() {
 
 	Describe("Shutdown escalation with SaveDesired error", func() {
 		Context("when max restart attempts reached and SaveDesired fails", func() {
-			It("should log error and return shutdown error", func() {
+			It("should still request the reset", func() {
 				mockStore := newMockTriangularStore()
 
 				identity := mockIdentity()
@@ -579,9 +578,8 @@ var _ = Describe("Edge Cases", func() {
 
 				s.TestSetRestartCount(3)
 
-				err = s.TestTick(context.Background())
-				Expect(err).To(HaveOccurred())
-				Expect(err.Error()).To(ContainSubstring("unresponsive"))
+				Expect(s.TestTick(context.Background())).To(Succeed(), "a reset is not a tick error, so it does not reach Sentry")
+				Expect(s.TestIsPendingRestart(identity.ID)).To(BeTrue())
 			})
 		})
 	})

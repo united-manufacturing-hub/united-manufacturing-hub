@@ -42,6 +42,8 @@ type CollectorHealth struct {
 	timeout            time.Duration // Age when collector considered broken (trigger restart)
 	maxRestartAttempts int           // Maximum restart attempts before escalation
 	restartCount       int           // Current restart attempt counter
+	resetsInRun        int           // Worker resets the collector caused since the last fresh observation
+	lastResetAt        time.Time     // When the last of those resets was requested
 }
 
 // SupervisorInterface provides a type-erased interface for hierarchical supervisor composition.
@@ -54,7 +56,8 @@ type SupervisorInterface interface {
 	StartAsChild(ctx context.Context)
 	Shutdown()
 	RequestShutdown(ctx context.Context, reason string) error
-	clearStopRequestedByParent()
+	MarkDeleted()
+	DeletionMarkedAt() (time.Time, bool)
 	SetDisabled(ctx context.Context, disabled bool) error
 	ListWorkers() []string
 	tick(ctx context.Context) error
@@ -175,6 +178,9 @@ type WorkerContext[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] s
 	tickInProgress      atomic.Bool
 	actionPending       bool
 	gatingExplainedOnce bool // True after first DEBUG log for action-observation gating
+
+	lastTickSawShutdownRequested bool
+	lastTickSawDisabled          bool
 }
 
 // CollectorHealthConfig configures observation collector health monitoring.

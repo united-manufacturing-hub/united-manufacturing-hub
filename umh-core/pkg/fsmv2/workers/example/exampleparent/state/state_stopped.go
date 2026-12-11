@@ -18,7 +18,6 @@ import (
 	"time"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
-	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/config"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/helpers"
 	exampleparent "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsmv2/workers/example/exampleparent"
 )
@@ -31,8 +30,8 @@ func init() {
 // Declared as var (not const) to allow test overrides. Production workers should use dependency injection instead.
 var StoppedWaitDuration = 5 * time.Second
 
-// StoppedState represents the initial state before any children are spawned.
-// It waits for StoppedWaitDuration before transitioning to TryingToStart.
+// StoppedState is the initial state. It lists the children with Enabled=false
+// and waits for StoppedWaitDuration before transitioning to TryingToStart.
 type StoppedState struct {
 	helpers.StoppedBase
 }
@@ -40,16 +39,16 @@ type StoppedState struct {
 func (s *StoppedState) Next(snapAny any) fsmv2.NextResult[any, any] {
 	snap := fsmv2.ConvertWorkerSnapshot[exampleparent.ExampleparentConfig, exampleparent.ExampleparentStatus](snapAny)
 
-	despawnChildren := []config.ChildSpec{}
+	stoppedChildren := childrenStopped(snap.Config)
 
 	if snap.IsShutdownRequested {
-		return fsmv2.Transition(s, fsmv2.SignalNeedsRemoval, nil, "Shutdown requested, signaling removal", despawnChildren)
+		return fsmv2.Transition(s, fsmv2.SignalNeedsRemoval, nil, "Shutdown requested, signaling removal", stoppedChildren)
 	}
 
 	// Parent workers need the IsDisabled branch too: they are themselves
 	// children of an application supervisor that can disable them.
 	if snap.IsDisabled {
-		return fsmv2.Transition(s, fsmv2.SignalNone, nil, "Disabled by supervisor, staying stopped", despawnChildren)
+		return fsmv2.Transition(s, fsmv2.SignalNone, nil, "Disabled by supervisor, staying stopped", stoppedChildren)
 	}
 
 	elapsed := time.Duration(snap.Metrics.Metrics.Framework.TimeInCurrentStateMs) * time.Millisecond
@@ -62,7 +61,7 @@ func (s *StoppedState) Next(snapAny any) fsmv2.NextResult[any, any] {
 		return fsmv2.Transition(&TryingToStartState{}, fsmv2.SignalNone, nil, "Wait duration elapsed, transitioning to TryingToStart", aliveChildren)
 	}
 
-	return fsmv2.Transition(s, fsmv2.SignalNone, nil, "Parent is stopped, no children spawned", despawnChildren)
+	return fsmv2.Transition(s, fsmv2.SignalNone, nil, "Parent is stopped, children stopped", stoppedChildren)
 }
 
 func (s *StoppedState) String() string {

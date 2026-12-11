@@ -171,27 +171,30 @@
 //
 // Parents declare children via a package-level RenderChildren function,
 // called from each state's Next(). RenderChildren returns the slice of
-// ChildSpec that should currently exist; the supervisor reconciles spawn,
-// update, and despawn from that slice.
+// ChildSpec that should currently exist; the supervisor creates, updates
+// and deletes children from that slice.
 //
 // Lifecycle:
 //
 //   - Include a child in the slice: the supervisor creates it if absent,
 //     otherwise leaves it running.
-//   - Omit a child from the slice: the supervisor despawns it. Absence is
-//     the despawn signal; there is no separate remove-child call.
+//   - Omit a child from the slice: the supervisor deletes it. The child sees
+//     snap.IsDeleted, cleans up what it owns and is then removed. Absence is
+//     the deletion signal; there is no separate remove-child call. A child
+//     listed again during its cleanup is created again once it is removed.
 //   - Include a child with Enabled=false: the child stays resident in its
 //     Stopped state without resuming, preserving dependency state (e.g.,
 //     the transport push worker's buffer).
+//
+// An empty list deletes every child. To stop children, list them with
+// Enabled=false.
 //
 // Per-child variables (e.g., DEVICE_ID, INDEX) are passed via UserSpec.Variables;
 // see VariableBundle. See config/childspec.go for the field-level definitions
 // of ChildSpec, Enabled, IsShutdownRequested, and IsDisabled.
 //
-// See workers/example/exampleparent/children.go for the despawn variant
-// (children are stateless, so the empty slice is correct in stop states).
-// See workers/transport/snapshot/children.go for the resident-disable
-// variant (children hold buffers, so Enabled=false keeps them in Stopped).
+// See workers/example/exampleparent/children.go: its stop states list the
+// children with Enabled=false.
 // The matching child-side logic is in workers/example/examplechild/state/state_stopped.go.
 //
 // ## Helper functions
@@ -348,7 +351,10 @@
 // Active states check snap.ShouldStop() as the first conditional in Next().
 // ShouldStop() is true when shutdown is requested and when the parent disabled
 // the worker. Stopped states check snap.IsShutdownRequested first and return
-// SignalNeedsRemoval, then check snap.IsDisabled and stay stopped. The
+// SignalNeedsRemoval, then check snap.IsDisabled and stay stopped.
+// snap.IsDeleted tells a stopping worker that its parent no longer lists it,
+// so it deletes what it owns; on any other stop it leaves it for its next
+// instance. The
 // architecture test rejects an active state whose first conditional is not
 // snap.ShouldStop() or snap.IsShutdownRequested || snap.IsDisabled. It also
 // rejects a Stopped state that can leave Stopped before its snap.IsDisabled

@@ -129,7 +129,7 @@ const (
 // 4-layer defense for data freshness:
 //   - Layer 1: Pause FSM when data is stale (>10s)
 //   - Layer 2: Restart collector when data times out (>20s)
-//   - Layer 3: Request graceful shutdown after max restart attempts
+//   - Layer 3: Reset the worker after max restart attempts, with a growing wait between resets
 //   - Layer 4: Logging and metrics
 //
 // Single-node coordination only; distributed deployments require a different storage backend.
@@ -158,12 +158,14 @@ type Supervisor[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] stru
 	pendingRemoval     map[string]bool
 	pendingRestart     map[string]bool
 	restartRequestedAt map[string]time.Time
+	removalWaitSince   map[string]time.Time
 	globalVars         map[string]any
 	pendingReAdds      map[string]deps.Identity
 	// pendingReAddSentrySent holds the worker IDs whose pending re-add has
 	// already sent its one Sentry error. Later retries log at Debug.
 	pendingReAddSentrySent map[string]bool
 	stopRequestedByParent  bool
+	deletionMarkedAt       time.Time
 	// removing holds, per worker id, a channel that is closed when the
 	// removal of that worker finishes. The worker stays in workers until its
 	// final observation, and AddWorker waits on this channel for the same id.
@@ -320,6 +322,7 @@ func NewSupervisor[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState](c
 		pendingRemoval:         make(map[string]bool),
 		pendingRestart:         make(map[string]bool),
 		restartRequestedAt:     make(map[string]time.Time),
+		removalWaitSince:       make(map[string]time.Time),
 		pendingReAdds:          make(map[string]deps.Identity),
 		pendingReAddSentrySent: make(map[string]bool),
 		removing:               make(map[string]chan struct{}),

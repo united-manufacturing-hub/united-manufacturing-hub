@@ -116,18 +116,27 @@
 //
 // # DesiredState and shutdown control
 //
-// DesiredState includes IsShutdownRequested() for graceful shutdown:
+// BaseDesiredState carries the lifecycle flags that only the supervisor sets:
 //
-//	type DesiredState struct {
-//	    State            string
+//	type BaseDesiredState struct {
 //	    ShutdownRequested bool
-//	    ChildrenSpecs    []ChildSpec
+//	    Disabled          bool
+//	    Deleted           bool
 //	}
 //
-// The supervisor sets ShutdownRequested when shutdown is initiated. Workers
-// check this flag in their state transitions and complete cleanup states
-// before signaling removal. Parent shutdown propagates ShutdownRequested
-// to all children, so children clean up before parent completes shutdown.
+// IsShutdownRequested() is true when the worker must stop for any reason:
+// umh-core exits, FSMv2 resets the worker, its parent stops, or it is deleted.
+// IsDeleted() is true only when the worker's parent no longer lists it; the
+// worker then cleans up what it owns before it signals removal. A worker that
+// stops without a deletion leaves what it owns to its next instance.
+//
+// The deletion mark is kept on the child supervisor and written into the
+// desired state on every tick, so it also reaches a worker that a reset
+// creates. A deleted parent deletes its children, a stopping parent stops
+// them, and a parent that restarts stops the children it no longer renders and
+// leaves the others to its new worker. A disabled parent stops the children it
+// does not render without deleting them. A worker is removed only after its
+// children are gone.
 //
 // # Template expansion
 //
