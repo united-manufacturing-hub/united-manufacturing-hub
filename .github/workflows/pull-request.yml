@@ -428,6 +428,12 @@ jobs:
         run: ./.tools/changie batch 0.0.0 --dry-run > /dev/null
       - name: Validate CHANGELOG.md
         run: npx tsx changelog-scripts/.github/scripts/validate-changelog.ts --format version --changelog-path umh-core/CHANGELOG.md
+      # A heading inside an entry body becomes a real heading once changie writes the
+      # version file, and from there nothing can tell it from a real one. Catch it while
+      # the fragment still says the text belongs to one entry. This also covers the
+      # fragments the benthos-umh bump copies in, since that bump is a pull request here.
+      - name: Lint changelog fragments
+        run: npx tsx changelog-scripts/.github/scripts/lint-fragments.ts --fragments-dir umh-core/.changelog/unreleased
 
   # Gather results from all required steps
   # Also marks them as "success", if they are "skipped" by paths-filter
