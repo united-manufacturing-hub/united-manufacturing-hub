@@ -1,4 +1,4 @@
-# Threat Model: End-to-End Encryption
+# Threat Model: End-to-End Encryption and Authenticity
 
 This page names who could attack the messages between your browser and your instances, what each of them could do, and whether we protect against it. It covers only those messages.
 
