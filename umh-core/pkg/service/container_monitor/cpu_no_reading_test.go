@@ -90,7 +90,7 @@ var _ = Describe("the CPU seam without a usable reading", func() {
 		}, "never observed"),
 		Entry("a stale reading", func() {
 			stale := freshReader(healthyWorkerStatus())
-			stale.obs.CollectedAt = time.Now().Add(-4 * fsmv2cpu.PollInterval)
+			stale.obs.CollectedAt = time.Now().Add(-staleCPUObservationAge)
 			publishCPUClient(stale)
 		}, "stale"),
 		Entry("a deleted worker", func() {

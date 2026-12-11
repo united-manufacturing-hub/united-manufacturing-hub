@@ -257,7 +257,7 @@ type Memory struct {
 // MemoryHealth is the wire shape of one memory health observation: the verdict
 // beside every Details member inline at the same level, like CPUHealth.
 type MemoryHealth struct {
-	Verdict memoryhealth.Verdict `json:"verdict"`
+	Verdict resourcehealth.Verdict `json:"verdict"`
 	memoryhealth.Details
 }
 

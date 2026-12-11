@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/fsmv2client"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/scenariorunner"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/simple"
@@ -41,8 +42,9 @@ import (
 //
 // The hang must end well before 20 seconds. At 10 seconds the supervisor logs
 // data_stale, which every run allows; at 20 seconds it logs the timeout and
-// restart warnings this scenario does not expect. The stale wait ends at about
-// three seconds and the release step follows it at once.
+// restart warnings this scenario does not expect. The stale wait ends at
+// fsmv2.MaxObservationAge of the CPU interval, about 4.4 seconds, and the
+// release step follows it at once.
 var CPUStallScenario = scenariorunner.Scenario{
 	Name:        "cpu-stall",
 	Description: "Hangs the cpu.stat read mid-poll, and watches the reading go stale and then recover",
@@ -82,7 +84,7 @@ var CPUStallScenario = scenariorunner.Scenario{
 			return err
 		}
 
-		env.Step(fmt.Sprintf("hang reads of cpu.stat; the worker stays running, so wait for GetFresh to call the reading stale (%s)", fsmv2cpu.MaxObservationAge))
+		env.Step(fmt.Sprintf("hang reads of cpu.stat; the worker stays running, so wait for GetFresh to call the reading stale (%s)", fsmv2.MaxObservationAge(fsmv2cpu.PollInterval)))
 
 		// The deferred release is the backstop that lets teardown finish if a
 		// wait fails with the read still hung; the release step below is the

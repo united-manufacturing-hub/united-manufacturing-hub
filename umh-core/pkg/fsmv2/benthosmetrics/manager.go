@@ -18,6 +18,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/dynamicchildren"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/fsmv2client"
@@ -200,8 +201,8 @@ func quantileOrZero(p *float64) float64 {
 	return *p
 }
 
-// staleAfter is the staleness rule: three missed scrapes.
-const staleAfter = 3 * benthosmetrics.ScrapeInterval
+// staleAfter is the adapter's staleness rule for this worker.
+var staleAfter = fsmv2.MaxObservationAge(benthosmetrics.ScrapeInterval)
 
 // IsFresh reports whether a scrape that began at takenAt can still vouch for
 // liveness at now. A zero takenAt means no scrape has succeeded. The FSMv1
