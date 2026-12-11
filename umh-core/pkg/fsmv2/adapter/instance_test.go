@@ -49,11 +49,10 @@ import (
 // Type param ORDER is [TConfig, TStatus] (matches the brief's
 // WorkerManagerSpec[TConfig, TStatus]), NOT the old skeleton's [TStatus, TConfig].
 //
-// staleAfter is NOT a constructor parameter. Per the brief it is framework-owned:
-//   staleAfter = 3 × fsmv2.ObservationIntervalFor(ref.WorkerType); fallback 1s
-//   when the worker type is unregistered.
-// These specs use an UNREGISTERED worker type ("adapter-probe") so staleAfter is
-// the 1s fallback, which the Fresh/Stale CollectedAt offsets below straddle.
+// maxObservationAge is framework-owned: fsmv2.MaxObservationAge of the worker
+// type's registered interval, or the unregistered fallback. Most specs use the
+// unregistered type "adapter-probe"; the "registered observation interval"
+// Context covers a registered one.
 //
 // mapFresh / mapObserved take (cfg, status) ONLY — the verdict is NOT a mapper
 // input. The framework reads the degraded verdict off the stored status via the
@@ -153,7 +152,7 @@ func (*flipReader) LoadDesiredTyped(_ context.Context, _, _ string, _ any) error
 }
 
 var _ = Describe("AdaptedInstance", func() {
-	// Unregistered worker type → staleAfter falls back to 1s.
+	// Unregistered worker type → maxObservationAge uses the default observation interval.
 	ref := dynamicchildren.Ref{WorkerType: "adapter-probe", Name: "probe-1"}
 
 	cfg := testConfig{Target: "192.0.2.1"}
@@ -168,9 +167,9 @@ var _ = Describe("AdaptedInstance", func() {
 	// them. The words are inlined (not the package constants) so the specs see
 	// stable values independent of any constant the implementation may later
 	// delete.
-	newInstance := func(desiredState string, isDisabled bool) *AdaptedInstance[testConfig, probeStatus] {
+	newInstanceFor := func(instanceRef dynamicchildren.Ref, desiredState string, isDisabled bool) *AdaptedInstance[testConfig, probeStatus] {
 		return newAdaptedInstance(
-			ref, cfg, desiredState, 0, mapFresh, mapObserved, isDisabled, nil,
+			instanceRef, cfg, desiredState, 0, mapFresh, mapObserved, isDisabled, nil,
 			StateVocabulary{
 				Starting:       "starting",
 				Degraded:       "degraded",
@@ -179,6 +178,10 @@ var _ = Describe("AdaptedInstance", func() {
 			},
 			false,
 		)
+	}
+
+	newInstance := func(desiredState string, isDisabled bool) *AdaptedInstance[testConfig, probeStatus] {
+		return newInstanceFor(ref, desiredState, isDisabled)
 	}
 
 	// stageClient publishes a global client whose store returns the given
@@ -250,9 +253,9 @@ var _ = Describe("AdaptedInstance", func() {
 		Expect(inst.GetCurrentFSMState()).To(Equal("starting"))
 	})
 
-	It("a Stale observation (older than staleAfter) returns the Degraded word", func() {
+	It("a Stale observation (older than maxObservationAge) returns the Degraded word", func() {
 		stale := &fsmv2.Observation[probeStatus]{
-			CollectedAt: time.Now().Add(-5 * time.Second), // > 1s fallback staleAfter
+			CollectedAt: time.Now().Add(-5 * time.Second), // > maxObservationAge of the default interval
 			Status:      probeStatus{PortState: "open"},
 		}
 		stageClient(stale, nil)
@@ -260,6 +263,51 @@ var _ = Describe("AdaptedInstance", func() {
 		inst := newInstance("running", false)
 
 		Expect(inst.GetCurrentFSMState()).To(Equal("degraded"))
+	})
+
+	It("an unregistered worker type's observation one interval inside the maximum observation age stays fresh", func() {
+		oneIntervalInsideTheLimit := fsmv2.MaxObservationAge(fsmv2.DefaultObservationInterval) - fsmv2.DefaultObservationInterval
+		stageClient(&fsmv2.Observation[probeStatus]{
+			CollectedAt: time.Now().Add(-oneIntervalInsideTheLimit),
+			Status:      probeStatus{PortState: "open"},
+		}, nil)
+
+		inst := newInstance("running", false)
+
+		Expect(inst.GetCurrentFSMState()).To(Equal("open"))
+	})
+
+	Context("for a worker type with a registered observation interval", func() {
+		const registeredInterval = 2 * time.Second
+
+		registeredRef := dynamicchildren.Ref{WorkerType: "adapter-probe-registered", Name: "probe-1"}
+
+		observedAgo := func(age time.Duration) *fsmv2.Observation[probeStatus] {
+			return &fsmv2.Observation[probeStatus]{
+				CollectedAt: time.Now().Add(-age),
+				Status:      probeStatus{PortState: "open"},
+			}
+		}
+
+		BeforeEach(func() {
+			fsmv2.RegisterObservationInterval(registeredRef.WorkerType, registeredInterval)
+		})
+
+		It("an observation two intervals old is Fresh and returns the mapFresh output", func() {
+			stageClient(observedAgo(2*registeredInterval), nil)
+
+			inst := newInstanceFor(registeredRef, "running", false)
+
+			Expect(inst.GetCurrentFSMState()).To(Equal("open"))
+		})
+
+		It("an observation four intervals old is Stale and returns the Degraded word", func() {
+			stageClient(observedAgo(4*registeredInterval), nil)
+
+			inst := newInstanceFor(registeredRef, "running", false)
+
+			Expect(inst.GetCurrentFSMState()).To(Equal("degraded"))
+		})
 	})
 
 	It("a Fresh healthy observation returns the mapFresh output", func() {

@@ -20,10 +20,10 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config/dataflowcomponentserviceconfig"
 )
 
-var _ = Describe("BenthosPluginID", func() {
+var _ = Describe("BenthosPluginName", func() {
 	DescribeTable("extracts the benthos plugin name",
 		func(input map[string]any, expected string) {
-			Expect(dataflowcomponentserviceconfig.BenthosPluginID(input)).To(Equal(expected))
+			Expect(dataflowcomponentserviceconfig.BenthosPluginName(input)).To(Equal(expected))
 		},
 		Entry("nil map", nil, ""),
 		Entry("empty map", map[string]any{}, ""),
@@ -38,5 +38,6 @@ var _ = Describe("BenthosPluginID", func() {
 		Entry("processors metadata + direct plugin", map[string]any{"processors": []any{}, "mqtt": map[string]any{}}, "mqtt"),
 		Entry("processors metadata inside input wrapper", map[string]any{"input": map[string]any{"processors": []any{}, "mqtt": map[string]any{}}}, "mqtt"),
 		Entry("scalar value direct", map[string]any{"mqtt": "scalar"}, "mqtt"),
+		Entry("wrapped output", map[string]any{"output": map[string]any{"label": "x", "ads": map[string]any{}}}, "ads"),
 	)
 })

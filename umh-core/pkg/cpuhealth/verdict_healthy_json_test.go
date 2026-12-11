@@ -14,7 +14,7 @@
 
 // This file asserts the healthy shape of the wire key contract the Verdict
 // doc defines: the console's CpuVerdict type (ManagementConsole
-// frontend/src/lib/utils/cpu/cpuHealth.ts) is a discriminated union whose
+// frontend/src/lib/utils/cpu/types.ts) is a discriminated union whose
 // healthy case carries no attribution and no causes, so a healthy verdict
 // marshals to the state key alone. verdict_json_test.go asserts the
 // degraded shape, which requires an attribution and at least one cause.
@@ -28,13 +28,14 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 var _ = Describe("healthy verdict JSON", func() {
 	It("should omit attribution and causes from a healthy verdict and keep them on a degraded one", func() {
 		// The staged healthy shape is the zero value — State set, attribution
 		// empty, causes empty — which is what omitempty needs to drop both keys.
-		healthy := Verdict{State: StateHealthy}
+		healthy := resourcehealth.Verdict{State: resourcehealth.StateHealthy}
 
 		rawHealthy, err := json.Marshal(healthy)
 		Expect(err).NotTo(HaveOccurred())
@@ -53,11 +54,11 @@ var _ = Describe("healthy verdict JSON", func() {
 		// A degraded verdict in the same test: its non-empty attribution and
 		// cause list prove the omission comes from emptiness, not from a tag
 		// that would drop the keys from every verdict.
-		degraded := Verdict{
-			State:       StateDegraded,
-			Attribution: AttributionHost,
-			Causes: []Cause{
-				{Kind: CauseKindSteal, Instrument: instrumentStealP95, Attribution: AttributionHost, Unit: unitRatio, Value: 0.18},
+		degraded := resourcehealth.Verdict{
+			State:       resourcehealth.StateDegraded,
+			Attribution: resourcehealth.AttributionHost,
+			Causes: []resourcehealth.Cause{
+				{Kind: CauseKindSteal, Instrument: instrumentStealP95, Attribution: resourcehealth.AttributionHost, Unit: unitRatio, Value: 0.18},
 			},
 		}
 

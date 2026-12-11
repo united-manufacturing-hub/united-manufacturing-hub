@@ -27,9 +27,9 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/fsmv2client"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/persistence"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/simple"
-	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/cpuhealth"
 	fsmv2cpu "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsmv2/cpu"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/container_monitor"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/filesystem"
 )
@@ -90,7 +90,7 @@ var _ = Describe("the CPU seam without a usable reading", func() {
 		}, "never observed"),
 		Entry("a stale reading", func() {
 			stale := freshReader(healthyWorkerStatus())
-			stale.obs.CollectedAt = time.Now().Add(-4 * fsmv2cpu.PollInterval)
+			stale.obs.CollectedAt = time.Now().Add(-staleCPUObservationAge)
 			publishCPUClient(stale)
 		}, "stale"),
 		Entry("a deleted worker", func() {
@@ -114,7 +114,7 @@ var _ = Describe("the CPU seam without a usable reading", func() {
 		}, "deadline exceeded"),
 		Entry("a poll without a verdict", func() {
 			publishCPUClient(freshReader(simple.Status[fsmv2cpu.CPUStatus]{
-				Result: fsmv2cpu.CPUStatus{Verdict: cpuhealth.Verdict{}},
+				Result: fsmv2cpu.CPUStatus{Verdict: resourcehealth.Verdict{}},
 			}))
 		}, "no verdict"),
 	)
