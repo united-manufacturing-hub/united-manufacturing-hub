@@ -140,8 +140,8 @@ type WorkerContext[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] s
 	currentState fsmv2.State[any, any]
 
 	// Pointers (8 bytes each)
-	// mu protects currentState. Uses RWMutex for frequent reads, rare writes.
-	// Lock Order: Acquire AFTER Supervisor.mu when both needed.
+	// mu protects currentState and the action gate's fields. Uses RWMutex for frequent reads, rare writes.
+	// Lock Order: Acquire AFTER Supervisor.mu when both needed, and BEFORE the action history's lock.
 	// WorkerContext.mu locks are independent from each other (enables parallel worker processing).
 	mu            *lockmanager.Lock
 	collector     *collection.Collector[TObserved]
