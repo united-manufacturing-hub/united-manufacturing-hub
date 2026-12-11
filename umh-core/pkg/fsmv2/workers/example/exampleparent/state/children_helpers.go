@@ -22,14 +22,23 @@ import (
 
 // Returning nil on a RenderChildren error is NOT safe: the supervisor falls
 // back to GetChildrenSpecs(), which is also nil for migrated workers, so
-// reconcileChildren(nil) marks every resident child pendingRemoval (despawn).
+// reconcileChildren(nil) deletes every resident child.
 // exampleparent's RenderChildren builds its specs literally and cannot fail
 // today; the guard and log are future-proofing for when it can. The semantic
 // fix (nil = keep last rendered children) is tracked in ENG-5115.
 func childrenAlive(cfg exampleparent.ExampleparentConfig) []config.ChildSpec {
-	specs, err := exampleparent.RenderChildren(cfg, true)
+	return renderChildrenOrNil(cfg, true)
+}
+
+// childrenStopped lists the children with Enabled=false: an empty list would delete them.
+func childrenStopped(cfg exampleparent.ExampleparentConfig) []config.ChildSpec {
+	return renderChildrenOrNil(cfg, false)
+}
+
+func renderChildrenOrNil(cfg exampleparent.ExampleparentConfig, enabled bool) []config.ChildSpec {
+	specs, err := exampleparent.RenderChildren(cfg, enabled)
 	if err != nil {
-		logger.For("exampleparent").Errorf("RenderChildren(enabled=true) failed, all resident children will be despawned (ENG-5115): %v", err)
+		logger.For("exampleparent").Errorf("RenderChildren(enabled=%t) failed, all resident children will be deleted (ENG-5115): %v", enabled, err)
 
 		return nil
 	}

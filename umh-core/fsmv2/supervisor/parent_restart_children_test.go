@@ -52,6 +52,33 @@ var _ = Describe("A parent worker restarts", func() {
 		Expect(treeChildOf(parent, treeChildName)).NotTo(BeNil(), "the new parent worker has its child again")
 	})
 
+	It("stops the children without deleting them while a new worker that starts stopped lists them disabled", func() {
+		ctx := context.Background()
+		cfg := newTreeConfig()
+		cfg.parentStopKeepsSpecs = true
+		cfg.parentStoppedTicks = 3
+		registerTreeWorkerType(cfg, treeParentType, treeKindParent)
+		registerTreeWorkerType(cfg, treeChildType, treeKindChild)
+		cfg.setSpecs([]config.ChildSpec{treeChildSpec()})
+
+		parent := newTreeRoot(treeParentType, "parent", treeTickedParentConfig(newMockTriangularStore()))
+		parent.TestMarkAsStarted()
+		DeferCleanup(parent.Shutdown)
+
+		treeTick(ctx, parent, 5)
+		Expect(treeChildOf(parent, treeChildName)).NotTo(BeNil())
+		cfg.childSawDisabled.Store(false)
+
+		cfg.restartParent.Store(true)
+		treeTick(ctx, parent, 20)
+
+		Expect(cfg.instanceCount("parent")).To(Equal(2), "the restart recreated the parent worker")
+		Expect(cfg.deletionsOf(treeChildName)).To(BeEmpty(), "a parent's restart deleted its child")
+		Expect(cfg.childSawDisabled.Load()).To(BeTrue(), "the new parent worker stopped its child")
+		Expect(cfg.instanceCount(treeChildName)).To(Equal(1), "the child worker was recreated")
+		Expect(treeChildOf(parent, treeChildName)).NotTo(BeNil())
+	})
+
 	It("does not delete the children while the worker that a collector reset created has not rendered", func() {
 		cfg := newTreeConfig()
 		cfg.parentStopKeepsSpecs = true

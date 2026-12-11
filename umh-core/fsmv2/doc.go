@@ -171,8 +171,8 @@
 //
 // Parents declare children via a package-level RenderChildren function,
 // called from each state's Next(). RenderChildren returns the slice of
-// ChildSpec that should currently exist; the supervisor reconciles spawn,
-// update, and despawn from that slice.
+// ChildSpec that should currently exist; the supervisor creates, updates
+// and deletes children from that slice.
 //
 // Lifecycle:
 //
@@ -186,14 +186,15 @@
 //     Stopped state without resuming, preserving dependency state (e.g.,
 //     the transport push worker's buffer).
 //
+// An empty list deletes every child. To stop children, list them with
+// Enabled=false.
+//
 // Per-child variables (e.g., DEVICE_ID, INDEX) are passed via UserSpec.Variables;
 // see VariableBundle. See config/childspec.go for the field-level definitions
 // of ChildSpec, Enabled, IsShutdownRequested, and IsDisabled.
 //
-// See workers/example/exampleparent/children.go for the despawn variant
-// (children are stateless, so the empty slice is correct in stop states).
-// See workers/transport/snapshot/children.go for the resident-disable
-// variant (children hold buffers, so Enabled=false keeps them in Stopped).
+// See workers/example/exampleparent/children.go: its stop states list the
+// children with Enabled=false.
 // The matching child-side logic is in workers/example/examplechild/state/state_stopped.go.
 //
 // ## Helper functions
