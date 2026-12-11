@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"time"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
@@ -770,6 +771,12 @@ func (s *Supervisor[TObserved, TDesired]) setParent(parent SupervisorInterface, 
 
 	s.parent = parent
 	s.parentID = parentID
+	s.exitDraining = parent.exitDrainingFlag()
+}
+
+// exitDrainingFlag implements SupervisorInterface.
+func (s *Supervisor[TObserved, TDesired]) exitDrainingFlag() *atomic.Bool {
+	return s.exitDraining
 }
 
 // GetChildren returns a copy of the children map for inspection.

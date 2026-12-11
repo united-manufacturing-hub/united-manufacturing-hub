@@ -107,6 +107,9 @@ var _ = Describe("DataFreshness Full Cycle Integration", func() {
 			MaxRestartAttempts: 3,
 		})
 
+		s.TestMarkAsStarted()
+		defer s.Shutdown()
+
 		ctx := context.Background()
 
 		// Phase 1: Normal operation (fresh data)

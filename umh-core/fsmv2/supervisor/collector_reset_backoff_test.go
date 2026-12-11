@@ -46,6 +46,16 @@ var _ = Describe("Resets of a worker whose collector does not recover", func() {
 		return count
 	}
 
+	resetRequested := func() bool { return root.TestIsPendingRestart(treeRootID) }
+
+	// A reset worker whose observation stays stale is recreated only by the restart timeout, so the specs move its request back.
+	completeReset := func(instances int) {
+		GinkgoHelper()
+		Eventually(resetRequested, 10*time.Second, 10*time.Millisecond).Should(BeTrue())
+		root.TestSetRestartRequestedAt(treeRootID, time.Now().Add(-supervisor.DefaultGracefulRestartTimeout-time.Second))
+		Eventually(func() int { return cfg.instanceCount(staleName) }, 5*time.Second, 10*time.Millisecond).Should(Equal(instances))
+	}
+
 	BeforeEach(func() {
 		ctx = context.Background()
 		cfg = newTreeConfig()
@@ -64,20 +74,18 @@ var _ = Describe("Resets of a worker whose collector does not recover", func() {
 		root.Start(ctx)
 		DeferCleanup(root.Shutdown)
 
-		Eventually(func() int { return cfg.instanceCount(staleName) }, 10*time.Second, 10*time.Millisecond).Should(Equal(2),
-			"the first reset of the run happens without a wait")
+		completeReset(2)
 	})
 
 	It("waits before the next reset instead of resetting on every collector timeout", func() {
-		Consistently(func() int { return cfg.instanceCount(staleName) }, 5*time.Second, 50*time.Millisecond).Should(Equal(2),
+		Consistently(resetRequested, 5*time.Second, 50*time.Millisecond).Should(BeFalse(),
 			"the next reset waits for the backoff, which is longer than the 5s window")
 	})
 
 	It("sends one Sentry error per run of resets", func() {
 		root.TestSetLastCollectorResetAt(time.Now().Add(-supervisor.CollectorResetBackoffMax))
 
-		Eventually(func() int { return cfg.instanceCount(staleName) }, 10*time.Second, 10*time.Millisecond).Should(Equal(3),
-			"the next reset happens once its wait is over")
+		completeReset(3)
 		Expect(unresponsiveErrors()).To(Equal(1), "the second reset of the run is not sent to Sentry")
 		Expect(logger.sentryErrorEvents()).To(ConsistOf("collector_unresponsive_max_attempts"),
 			"a run of resets sends one Sentry error, and the tick that requests a reset reports none")
@@ -89,8 +97,7 @@ var _ = Describe("Resets of a worker whose collector does not recover", func() {
 			"a fresh observation ends the run")
 
 		cfg.staleRecovered.Store(false)
-		Eventually(func() int { return cfg.instanceCount(staleName) }, 10*time.Second, 10*time.Millisecond).Should(Equal(3),
-			"the first reset of the new run happens without a wait")
+		completeReset(3)
 		Expect(unresponsiveErrors()).To(Equal(2), "the first reset of each run is sent to Sentry")
 	})
 })

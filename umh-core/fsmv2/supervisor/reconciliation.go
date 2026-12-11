@@ -163,13 +163,24 @@ func collectorResetWait(resetsInRun int) time.Duration {
 }
 
 // takeCollectorReset records a reset of workerID when the wait after the
-// previous reset of the run is over. It returns the resets of the run before
-// this one, and false while the wait lasts.
+// previous reset of the run is over, no restart is pending and the supervisor
+// is not shutting down. It returns the resets of the run before this one, and
+// false when it records none.
 func (s *Supervisor[TObserved, TDesired]) takeCollectorReset(workerID string) (int, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	resetsBefore := s.collectorHealth.resetsInRun
+
+	// A second request would move restartRequestedAt, and the restart timeout would never expire.
+	if s.pendingRestart[workerID] {
+		return resetsBefore, false
+	}
+
+	// During Shutdown() no restart runs (restartPending, takeTimedOutRestarts), so none is requested or reported.
+	if !s.started.Load() {
+		return resetsBefore, false
+	}
 	if resetsBefore > 0 && time.Since(s.collectorHealth.lastResetAt) < collectorResetWait(resetsBefore) {
 		return resetsBefore, false
 	}
@@ -352,16 +363,15 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 		workerCtx.mu.Unlock()
 	}
 
-	// Shutdown bypass: Allow FSM to process shutdown even with stale data.
-	// During graceful shutdown, child supervisors shut down first (correct order),
-	// which causes parent's observation to become stale (collectors can't observe gone children).
-	// The shutdown transition only needs the ShutdownRequested flag, not fresh observation data.
 	isShutdownRequested := desired.IsShutdownRequested()
 
 	// I3: Check data freshness BEFORE calling state.Next()
-	// This is the trust boundary: states assume data is always fresh
-	// EXCEPT when shutdown is requested - shutdown doesn't need fresh observation
-	if !isShutdownRequested && !s.checkDataFreshness(observationTimestamp, workerCtx.identity.HierarchyPath) {
+	// This is the trust boundary: states assume data is always fresh.
+	// No reset can happen during the exit drain, so a worker asked to stop then skips it; a running worker stays paused.
+	stopsDuringExitDrain := s.exitDraining.Load() && isShutdownRequested
+
+	freshnessChecked := !stopsDuringExitDrain
+	if freshnessChecked && !s.checkDataFreshness(observationTimestamp, workerCtx.identity.HierarchyPath) {
 		if s.freshnessChecker.IsTimeout(observationTimestamp) {
 			// I4: Check if we've exhausted restart attempts
 			// Acquire lock to read mutable collectorHealth fields (restartCount)
@@ -408,9 +418,9 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 		s.collectorHealth.restartCount = 0
 	}
 
-	// A stopping worker skipped the freshness check, so only a running worker's observation ends the run of resets.
+	// The exit drain skipped the freshness check, so only a checked observation ends the run of resets.
 	resetsInRun := 0
-	if !isShutdownRequested {
+	if freshnessChecked {
 		resetsInRun = s.collectorHealth.resetsInRun
 		s.collectorHealth.resetsInRun = 0
 	}

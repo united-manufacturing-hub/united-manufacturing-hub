@@ -496,8 +496,10 @@ Available via `snapshot.Observed.Metrics.Framework`:
 The supervisor handles stale observations:
 1. Data older than 10s → FSM paused with clear logging
 2. Data older than 20s → collector restarted with exponential backoff
-3. Max 3 restart attempts → the worker is reset (recreated with a new collector). A collector that stays unresponsive resets the worker again after 1 minute, then 2, 4 and at most 5 minutes. A run of resets sends one Sentry error. A fresh observation starts the count again.
+3. Max 3 restart attempts → the worker is reset (recreated with a new collector). A collector that stays unresponsive resets the worker again after 1 minute, then 2, 4 and at most 5 minutes. A run of resets sends one Sentry error. Each reset of a worker whose observation is stale also sends the Sentry warning `restart_graceful_timeout`, because the worker cannot run its stop states. A fresh observation starts the count again.
 4. Circuit breaker state → observable via Prometheus
+
+These steps also apply while a worker stops or is deleted. Only a worker that stops during the exit drain, which starts when the root supervisor shuts down, runs on the last observation; a running worker stays paused then. A child that its parent shuts down while umh-core runs keeps the check.
 
 ## Testing
 

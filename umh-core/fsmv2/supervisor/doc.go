@@ -147,7 +147,12 @@
 //   - Stale threshold: Data older than expected but not yet timeout
 //   - Timeout threshold: Data old enough to indicate collector failure
 //
-// Freshness check skipped during shutdown (collectors already stopped).
+// The check also runs while a worker stops or is deleted, because cleanup
+// acts on what the observation reports. Only a worker asked to stop during the
+// exit drain skips it, because no reset can happen then; a running worker keeps
+// the check during the exit drain as well. The exit drain starts when the root
+// supervisor shuts down; a child that its parent shuts down while umh-core
+// runs keeps the check.
 //
 // On timeout:
 //   - Restarts collector with linear backoff
@@ -155,8 +160,14 @@
 //   - Escalates to a reset of the worker if max attempts exhausted. The first reset of a
 //     run goes to Sentry at once; each further reset waits CollectorResetBackoffInitial,
 //     doubled per reset up to CollectorResetBackoffMax. A fresh observation ends the run.
+//   - Requests the reset once: while a restart is pending, whether the worker
+//     signalled it or the collector caused it, no second one is requested, and
+//     the worker stays paused until its observation is fresh again or the
+//     restart timeout recreates it. The collector restarts above still run.
+//   - Requests no reset during Shutdown(), because no restart runs then: a child
+//     that its parent shuts down stays paused until its drain budget ends
 //
-// States assume data is fresh except during shutdown.
+// States assume data is fresh, except a stopping worker's states during the exit drain.
 //
 // 3. Action-observation gating
 //

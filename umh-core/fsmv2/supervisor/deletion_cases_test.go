@@ -455,9 +455,15 @@ var _ = Describe("Deletion cases", func() {
 		Expect(root.TestIsPendingRestart("root-worker")).To(BeTrue())
 
 		Expect(root.TestTick(ctx)).To(Succeed())
+		Expect(cfg.recorder.stops("root")).To(BeEmpty(), "a worker whose observation is stale is paused, also while it stops")
+		Expect(root.TestIsPendingRestart("root-worker")).To(BeTrue())
 
-		Expect(cfg.recorder.stops("root")).To(Equal([]stopSeen{{instance: 1, deleted: false}}))
+		root.TestSetRestartRequestedAt("root-worker", time.Now().Add(-time.Hour))
+		Expect(root.TestTick(ctx)).To(Succeed())
+
+		Expect(root.TestIsPendingRestart("root-worker")).To(BeFalse(), "the restart timeout recreates the worker")
 		Expect(root.ListWorkers()).To(HaveLen(1), "the worker is reset, not removed")
+		Expect(cfg.recorder.sawDeletion("root")).To(BeFalse())
 
 		stop, deleted := storedStopFlags(ctx, store, caseStaleType, "root-worker")
 		Expect(stop).To(BeFalse(), "the new worker starts without a stop request")

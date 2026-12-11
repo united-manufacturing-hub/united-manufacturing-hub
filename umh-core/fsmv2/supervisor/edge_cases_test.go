@@ -315,6 +315,9 @@ var _ = Describe("Edge Cases", func() {
 				err = s.AddWorker(identity, worker)
 				Expect(err).ToNot(HaveOccurred())
 
+				s.TestMarkAsStarted()
+				defer s.Shutdown()
+
 				s.TestSetRestartCount(3)
 
 				Expect(s.TestTick(context.Background())).To(Succeed(), "a reset is not a tick error, so it does not reach Sentry")
@@ -575,6 +578,9 @@ var _ = Describe("Edge Cases", func() {
 
 				// Set error AFTER AddWorker (which needs SaveDesired to succeed)
 				mockStore.SaveDesiredErr = errors.New("save failed")
+
+				s.TestMarkAsStarted()
+				defer s.Shutdown()
 
 				s.TestSetRestartCount(3)
 

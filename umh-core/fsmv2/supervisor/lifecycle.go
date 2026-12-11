@@ -250,6 +250,10 @@ func (s *Supervisor[TObserved, TDesired]) Shutdown() {
 
 	s.started.Store(false)
 
+	if s.parent == nil {
+		s.exitDraining.Store(true)
+	}
+
 	s.logger.Info("supervisor_shutting_down")
 
 	// Extract children before releasing lock to avoid deadlock with child Tick() goroutines.
