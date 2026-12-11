@@ -59,8 +59,10 @@ const (
 	// timescale monitor.
 	InstanceName = "timescale"
 
-	// pollInterval is the cadence at which the framework calls Poll.
-	pollInterval = 1 * time.Second
+	// PollInterval is the cadence at which the framework calls Poll.
+	// simple.Register also publishes it as this worker's observation interval.
+	// A reading counts as fresh for fsmv2.MaxObservationAge(PollInterval).
+	PollInterval = 1 * time.Second
 )
 
 // Ref is the (WorkerType, Name) pair identifying the timescale monitor child,
@@ -486,7 +488,7 @@ func pollAndRecord(ctx context.Context, d Deps, cfg config.HistorianConfig) (Tim
 func init() {
 	simple.Register(simple.MonitorSpec[config.HistorianConfig, TimescaleStatus, Deps]{
 		WorkerType: WorkerType,
-		Interval:   pollInterval,
+		Interval:   PollInterval,
 		Poll:       pollAndRecord,
 		Health:     health,
 		NewDeps:    newDeps,

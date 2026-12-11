@@ -767,7 +767,8 @@ func (b *BenthosInstance) processLifetime(currentTime time.Time) time.Duration {
 }
 
 // IsBenthosLogsFine reports true when no suspicious entries are found in the
-// recent log window.
+// recent log window. It also queues the plugin errors in log lines it has not
+// scanned before for Sentry (see reportPluginErrorsAsync).
 //
 // It returns:
 //
@@ -778,18 +779,22 @@ func (b *BenthosInstance) IsBenthosLogsFine(currentTime time.Time, logWindow tim
 	// run, so errors logged before a restart do not count.
 	scanWindow := min(logWindow, b.processLifetime(currentTime))
 
-	logsFine, logEntry := b.service.IsLogsFine(b.ObservedState.ServiceInfo.BenthosStatus.BenthosLogs, currentTime, scanWindow)
-	if !logsFine {
-		reportPluginErrorAsync(
-			dataflowcomponentserviceconfig.BenthosPluginID(b.config.Input),
-			b.baseFSMInstance.GetID(),
-			b.ObservedState.ServiceInfo.BenthosStatus.BenthosLogs,
-			currentTime,
-			scanWindow,
-			logEntry.Content,
-			b.baseFSMInstance.GetLogger(),
-		)
+	logs := b.ObservedState.ServiceInfo.BenthosStatus.BenthosLogs
 
+	// Plugin errors include tagged warnings, which do not degrade the instance.
+	b.pluginErrorsScannedUntil = reportPluginErrorsAsync(
+		dataflowcomponentserviceconfig.BenthosPluginName(b.config.Input),
+		dataflowcomponentserviceconfig.BenthosPluginName(b.config.Output),
+		b.baseFSMInstance.GetID(),
+		logs,
+		b.pluginErrorsScannedUntil,
+		currentTime,
+		scanWindow,
+		b.baseFSMInstance.GetLogger(),
+	)
+
+	logsFine, logEntry := b.service.IsLogsFine(logs, currentTime, scanWindow)
+	if !logsFine {
 		// The line stays in the window until it is older than logWindow,
 		// because the process lifetime only grows.
 		timeUntilClear := logEntry.Timestamp.Add(logWindow).Sub(currentTime)

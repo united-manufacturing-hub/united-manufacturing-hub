@@ -22,9 +22,9 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/scenariorunner"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/simple"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/constants"
-	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/cpuhealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/cpuhealth/fakebox"
 	fsmv2cpu "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsmv2/cpu"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 const (
@@ -74,7 +74,7 @@ var CPUFillingScenario = scenariorunner.Scenario{
 		}
 
 		if err := waitCPUFirstReading(ctx, env, "first reading healthy on the quiet machine", func(st simple.Status[fsmv2cpu.CPUStatus]) (bool, string) {
-			healthy := !st.Degraded && st.Result.Verdict.State == cpuhealth.StateHealthy
+			healthy := !st.Degraded && st.Result.Verdict.State == resourcehealth.StateHealthy
 			done := healthy && strings.Contains(st.Result.Message, "This instance is using 0.5 of 3 cores (17% of its limit)")
 
 			return done, cpuStatusSeen(st)
@@ -89,7 +89,7 @@ var CPUFillingScenario = scenariorunner.Scenario{
 		// filled one, and our share stays at 0.2, so the blame on the host lasts
 		// while this condition holds.
 		if err := waitCPUFresh(ctx, env, "degraded, advising to reduce the other software", func(st simple.Status[fsmv2cpu.CPUStatus]) (bool, string) {
-			degraded := st.Degraded && st.Result.Verdict.State == cpuhealth.StateDegraded
+			degraded := st.Degraded && st.Result.Verdict.State == resourcehealth.StateDegraded
 			done := degraded && strings.Contains(st.Result.Message, "reduce other software running on it")
 
 			return done, cpuStatusSeen(st)
@@ -101,7 +101,7 @@ var CPUFillingScenario = scenariorunner.Scenario{
 		machine.box.Set(cpuFillingOursFilled())
 
 		return waitCPUFresh(ctx, env, "degraded, advising to reduce this instance's load", func(st simple.Status[fsmv2cpu.CPUStatus]) (bool, string) {
-			degraded := st.Degraded && st.Result.Verdict.State == cpuhealth.StateDegraded
+			degraded := st.Degraded && st.Result.Verdict.State == resourcehealth.StateDegraded
 			done := degraded && strings.Contains(st.Result.Message, "this instance is using most of it")
 
 			return done, cpuStatusSeen(st)

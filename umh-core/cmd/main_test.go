@@ -22,6 +22,7 @@ import (
 	"github.com/getsentry/sentry-go"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/fsmv2client"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/logger"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/simple"
@@ -230,7 +231,7 @@ var _ = Describe("buildFSMv2Supervisor", func() {
 
 		Eventually(func() fsmv2client.Freshness {
 			_, freshness, err := fsmv2client.GetFresh[simple.Status[fsmv2cpu.CPUStatus]](
-				ctx, fsmv2client.GetClient(), fsmv2cpu.Ref, 3*fsmv2cpu.PollInterval)
+				ctx, fsmv2client.GetClient(), fsmv2cpu.Ref, fsmv2.MaxObservationAge(fsmv2cpu.PollInterval))
 			if err != nil {
 				return fsmv2client.Unknown
 			}

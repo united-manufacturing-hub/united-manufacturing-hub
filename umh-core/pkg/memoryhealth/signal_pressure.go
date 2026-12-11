@@ -16,6 +16,7 @@ package memoryhealth
 
 import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/diagnosis"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 const (
@@ -35,7 +36,7 @@ func pressureSignal() diagnosis.Signal[Sample] {
 	return diagnosis.Signal[Sample]{
 		Name:            signalMemoryPressure,
 		Tier:            tierMemoryPressure,
-		Attribution:     blameContainer,
+		Attribution:     resourcehealth.BlameContainer,
 		DemoteSpan:      averageSpan,
 		ReleaseOnAbsent: true,
 		Instruments: []diagnosis.Instrument[Sample]{{
