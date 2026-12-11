@@ -15,6 +15,7 @@
 package actions_test
 
 import (
+	"errors"
 	"fmt"
 	"sync"
 	"time"
@@ -31,6 +32,7 @@ import (
 	benthosfsm "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/benthos"
 	dfcfsm "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/dataflowcomponent"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/protocolconverter"
+	fsmv2nmap "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsmv2/nmap"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
 	benthossvc "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/benthos"
 	dfcsvc "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/dataflowcomponent"
@@ -105,28 +107,37 @@ var _ = Describe("DeployProtocolConverter with a benthos config error", func() {
 		}
 	}
 
-	publishFlowLogs := func(readLogLines []string, writeLogLines []string) {
+	publishBridge := func(state string, info protocolconvertersvc.ServiceInfo) {
 		snapMgr.UpdateSnapshot(&fsm.SystemSnapshot{
 			Managers: map[string]fsm.ManagerSnapshot{
 				constants.ProtocolConverterManagerName: &actions.MockManagerSnapshot{
 					Instances: map[string]*fsm.FSMInstanceSnapshot{
 						bridgeName: {
-							ID:           bridgeName,
-							CurrentState: protocolconverter.OperationalStateStartingDFC,
-							DesiredState: protocolconverter.OperationalStateActive,
-							LastObservedState: &protocolconverter.ProtocolConverterObservedStateSnapshot{
-								ServiceInfo: protocolconvertersvc.ServiceInfo{
-									DataflowComponentReadFSMState:       dfcfsm.OperationalStateStarting,
-									DataflowComponentReadObservedState:  flowObservedState(readLogLines),
-									DataflowComponentWriteFSMState:      dfcfsm.OperationalStateStarting,
-									DataflowComponentWriteObservedState: flowObservedState(writeLogLines),
-								},
-							},
+							ID:                bridgeName,
+							CurrentState:      state,
+							DesiredState:      protocolconverter.OperationalStateActive,
+							LastObservedState: &protocolconverter.ProtocolConverterObservedStateSnapshot{ServiceInfo: info},
 						},
 					},
 				},
 			},
 		})
+	}
+
+	publishFlowLogs := func(readLogLines []string, writeLogLines []string) {
+		publishBridge(protocolconverter.OperationalStateStartingDFC, protocolconvertersvc.ServiceInfo{
+			DataflowComponentReadFSMState:       dfcfsm.OperationalStateStarting,
+			DataflowComponentReadObservedState:  flowObservedState(readLogLines),
+			DataflowComponentWriteFSMState:      dfcfsm.OperationalStateStarting,
+			DataflowComponentWriteObservedState: flowObservedState(writeLogLines),
+		})
+	}
+
+	publishStartingConnection := func(lastScan *fsmv2nmap.NmapScanResult) {
+		var info protocolconvertersvc.ServiceInfo
+
+		info.ConnectionObservedState.ServiceInfo.NmapObservedState.ServiceInfo.NmapStatus.LastScan = lastScan
+		publishBridge(protocolconverter.OperationalStateStartingConnection, info)
 	}
 
 	publishWriteFlowLogs := func(logLines ...string) {
@@ -284,5 +295,35 @@ var _ = Describe("DeployProtocolConverter with a benthos config error", func() {
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).NotTo(ContainSubstring(lintErrorText))
 		Expect(elapsed).To(BeNumerically(">=", awaitTimeout))
+	})
+
+	It("reports a bridge stuck waiting for its first scan to Sentry", func() {
+		publishStartingConnection(nil)
+
+		_, err := deploy()
+
+		Expect(err).To(HaveOccurred())
+		Expect(sentryEvents.eventNames()).To(ConsistOf("deploy_protocol_converter_timeout_connection_not_scanned"))
+	})
+
+	It("does not report a device the scan found unreachable to Sentry", func() {
+		publishStartingConnection(&fsmv2nmap.NmapScanResult{
+			Timestamp:  time.Now().Add(time.Minute),
+			PortResult: fsmv2nmap.PortResult{State: string(fsmv2nmap.PortStateClosed)},
+		})
+
+		_, err := deploy()
+
+		Expect(err).To(HaveOccurred())
+		Expect(sentryEvents.eventNames()).To(BeEmpty())
+	})
+
+	It("reports a config it cannot read to Sentry", func() {
+		mockCfg.WithConfigError(errors.New("disk unreadable"))
+
+		_, err := deploy()
+
+		Expect(err).To(MatchError(ContainSubstring("Failed to read current config")))
+		Expect(sentryEvents.eventNames()).To(ConsistOf("deploy_protocol_converter_read_config_failed"))
 	})
 })

@@ -16,11 +16,16 @@ package actions
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/logger"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config/connectionserviceconfig"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/protocolconverter"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
 )
 
@@ -167,5 +172,56 @@ func allKnownActionTypes() []models.ActionType {
 		models.EditStreamProcessor,
 		models.DeployStreamProcessor,
 		models.GetStreamProcessor,
+	}
+}
+
+func TestRolloutTimeoutSentryEvent(t *testing.T) {
+	const (
+		dfc  = protocolconverter.OperationalStateDegradedDFC
+		conn = protocolconverter.OperationalStateDegradedConnection
+	)
+
+	// An empty want means the timeout is the user's and is not reported.
+	for _, c := range []struct {
+		lastState                                     string
+		deviceUnreachable, notScanned, writeFlowError bool
+		want                                          string
+	}{
+		{lastState: protocolconverter.OperationalStateIdle, deviceUnreachable: true},
+		{lastState: conn, deviceUnreachable: true},
+		{lastState: conn, notScanned: true, want: "edit_protocol_converter_timeout_connection_not_scanned"},
+		{lastState: conn, want: "edit_protocol_converter_timeout_in_degraded_connection"},
+		{lastState: protocolconverter.OperationalStateStartingConnection, want: "edit_protocol_converter_timeout_in_starting_connection"},
+		{lastState: dfc, writeFlowError: true},
+		{lastState: protocolconverter.OperationalStateDegradedRedpanda, writeFlowError: true, want: "edit_protocol_converter_timeout_in_degraded_redpanda"},
+		{lastState: protocolconverter.OperationalStateStartingConnection, notScanned: true, want: "edit_protocol_converter_timeout_connection_not_scanned"},
+		{lastState: dfc, want: "edit_protocol_converter_timeout_in_degraded_dfc"},
+		{want: "edit_protocol_converter_timeout_not_observed"},
+	} {
+		if got := rolloutTimeoutSentryEvent("edit_protocol_converter", c.lastState, c.deviceUnreachable, c.notScanned, c.writeFlowError); got != c.want {
+			t.Errorf("%+v: got %q", c, got)
+		}
+	}
+}
+
+// A connection that cannot be rendered, for example because the user's read flow
+// YAML is invalid, is not a missing scan.
+func TestConnectionCheckWaitRenderFailureIsNotScanned(t *testing.T) {
+	a := &EditProtocolConverterAction{
+		configManager:         config.NewMockConfigManager(),
+		systemSnapshotManager: fsm.NewSnapshotManager(),
+	}
+
+	var pcConfig config.ProtocolConverterConfig
+
+	pcConfig.ProtocolConverterServiceConfig.Config.ConnectionServiceConfig.NmapTemplate = &connectionserviceconfig.NmapConfigTemplate{Target: "{{ .IP", Port: "502"}
+
+	wait, notScanned, unreachable := a.connectionCheckWait(pcConfig, &protocolconverter.ProtocolConverterObservedStateSnapshot{})
+	if wait == "" || notScanned || unreachable {
+		t.Errorf("got (%q, notScanned %v, unreachable %v)", wait, notScanned, unreachable)
+	}
+
+	if a.lastRenderErr == nil || strings.Contains(a.lastRenderErr.Error(), "failed to read current config") {
+		t.Errorf("want a template render error, got %v", a.lastRenderErr)
 	}
 }
