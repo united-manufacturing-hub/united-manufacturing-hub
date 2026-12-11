@@ -151,6 +151,39 @@
         }
       ],
       "sha256": "93acdcb06bbd67156d4fec0b6bb66128c94a6f2ebe5ed77df728bc7dc529f690"
+    },
+    {
+      "story": "regions-layout-header--with-connection-status",
+      "published": "umh-core/docs/generated/instances-header-connection-status.png",
+      "viewport": {
+        "width": 1440,
+        "height": 300
+      },
+      "element": {
+        "selector": ".header__end"
+      },
+      "referencedBy": [
+        {
+          "page": "usage/instances/README.md",
+          "heading": "## The connection status in the header"
+        }
+      ],
+      "sha256": "173997e7f4d05b9a83484c7e7a7f0a030b7a396772f4c43fdfb7184d636c5e76"
+    },
+    {
+      "story": "regions-layout-header--with-connection-status-details-open",
+      "published": "umh-core/docs/generated/instances-header-connection-status-details.png",
+      "viewport": {
+        "width": 960,
+        "height": 240
+      },
+      "referencedBy": [
+        {
+          "page": "usage/instances/README.md",
+          "heading": "## The connection status in the header"
+        }
+      ],
+      "sha256": "54e491deee4f708c2d7d70f4532c3057056964248da629e284ed88abae8f97e8"
     }
   ]
 }
