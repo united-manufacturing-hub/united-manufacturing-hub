@@ -67,6 +67,8 @@ The bars and the number measure the requests your browser sends to the Managemen
 
 Select the indicator to open the details, headed "Connection of your browser to the Management Console": the average (avg), the 95th percentile (p95), the maximum (max) and the latest latency over the last minute. Avg, p95 and latest each carry a ▲ when they are above their threshold; the maximum is diagnostic only and never marked. The p95 shows `—` until 20 measurements are in. Select the indicator again, or press Escape, or select anywhere outside, to close the details.
 
+![The header of the Management Console, with the details of the connection status open below the indicator](../../generated/instances-header-connection-status-details.png)
+
 The indicator measures the connection from your browser to the Management Console. The instances in the list connect the other way around, from the instance to the Management Console, and the Communicator watches that leg: see [Communicator](communicator/README.md). A green header while an instance shows **Offline** means the browser reaches the Management Console and the instance does not.
 
 ## Reference
