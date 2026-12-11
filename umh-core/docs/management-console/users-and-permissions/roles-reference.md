@@ -15,7 +15,7 @@ Three roles apply at the locations a user or instance is assigned to.
 
 In addition to setting roles, user access is set on a per-location basis, at the granting person's desired location granularity. Exceptions set at a lower location override what is inherited, see [Permission inheritance](location-based-permissions.md#permission-inheritance).
 
-These capabilities apply in the Management Console. They do not apply on an `umh-core` instance, which does not check the role behind a request, and the Management Console does not check it before it passes the request on, see [Where these roles apply](README.md#where-these-roles-apply).
+These capabilities apply in the Management Console, which does not check them for an action sent to an instance, see [Where these roles apply](README.md#where-these-roles-apply).
 
 ## One role for the whole company
 
