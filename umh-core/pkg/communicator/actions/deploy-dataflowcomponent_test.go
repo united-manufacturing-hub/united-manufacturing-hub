@@ -39,6 +39,7 @@ var _ = Describe("DeployDataflowComponent", func() {
 		actionUUID      uuid.UUID
 		instanceUUID    uuid.UUID
 		outboundChannel chan *models.UMHMessage
+		consumerDone    <-chan struct{}
 		mockConfig      *config.MockConfigManager
 		stateMocker     *actions.StateMocker
 		messages        []*models.UMHMessage
@@ -52,6 +53,8 @@ var _ = Describe("DeployDataflowComponent", func() {
 		actionUUID = uuid.New()
 		instanceUUID = uuid.New()
 		outboundChannel = make(chan *models.UMHMessage, 10) // Buffer to prevent blocking
+		messages = nil
+		consumerDone = actions.StartConsumingOutboundMessages(outboundChannel, &messages, &mu, true)
 
 		// Create initial config
 		initialConfig := config.FullConfig{
@@ -75,17 +78,12 @@ var _ = Describe("DeployDataflowComponent", func() {
 
 		action = actions.NewDeployDataflowComponentAction(userEmail, actionUUID, instanceUUID, outboundChannel, mockConfig, mockStateManager)
 
-		go actions.ConsumeOutboundMessages(outboundChannel, &messages, &mu, true)
-
 	})
 
 	// Cleanup after each test
 	AfterEach(func() {
-		// Drain the outbound channel to prevent goroutine leaks
-		for len(outboundChannel) > 0 {
-			<-outboundChannel
-		}
 		close(outboundChannel)
+		<-consumerDone
 	})
 
 	Describe("Parse", func() {
@@ -635,9 +633,8 @@ var _ = Describe("DeployDataflowComponent", func() {
 			stateMocker.Stop()
 
 			// Verify the failure message content
-			mu.Lock()
-			decodedMessage, err := encoding.DecodeMessageFromUMHInstanceToUser(messages[1].Content)
-			mu.Unlock()
+			Eventually(capturedMessageCount).WithArguments(&messages, &mu).Should(BeNumerically(">=", 2))
+			decodedMessage, err := encoding.DecodeMessageFromUMHInstanceToUser(capturedMessage(&messages, &mu, 1).Content)
 			Expect(err).NotTo(HaveOccurred())
 
 			// Extract the ActionReplyPayload from the decoded message

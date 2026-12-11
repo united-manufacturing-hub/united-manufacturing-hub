@@ -39,6 +39,7 @@ var _ = Describe("EditStreamProcessor", func() {
 		actionUUID      uuid.UUID
 		instanceUUID    uuid.UUID
 		outboundChannel chan *models.UMHMessage
+		consumerDone    <-chan struct{}
 		mockConfig      *config.MockConfigManager
 		stateMocker     *actions.StateMocker
 		messages        []*models.UMHMessage
@@ -60,6 +61,8 @@ var _ = Describe("EditStreamProcessor", func() {
 		actionUUID = uuid.New()
 		instanceUUID = uuid.New()
 		outboundChannel = make(chan *models.UMHMessage, 10) // Buffer to prevent blocking
+		messages = nil
+		consumerDone = actions.StartConsumingOutboundMessages(outboundChannel, &messages, &mu, true)
 		spName = "test-stream-processor"
 		spUUID = dataflowcomponentserviceconfig.GenerateUUIDFromName(spName)
 		spModel = models.StreamProcessorModelRef{
@@ -164,17 +167,12 @@ var _ = Describe("EditStreamProcessor", func() {
 		stateMocker.Tick()
 
 		action = actions.NewEditStreamProcessorAction(userEmail, actionUUID, instanceUUID, outboundChannel, mockConfig, nil)
-
-		go actions.ConsumeOutboundMessages(outboundChannel, &messages, &mu, true)
 	})
 
 	// Cleanup after each test
 	AfterEach(func() {
-		// Drain the outbound channel to prevent goroutine leaks
-		for len(outboundChannel) > 0 {
-			<-outboundChannel
-		}
 		close(outboundChannel)
+		<-consumerDone
 	})
 
 	Describe("Parse", func() {
