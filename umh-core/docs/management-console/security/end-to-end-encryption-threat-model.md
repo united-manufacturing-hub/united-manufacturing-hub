@@ -11,7 +11,7 @@ The rows below name actors by number. The six standard actors, and the conventio
 ## What we assume
 
 - Every connection uses TLS, and TLS ends at our servers. End-to-end encryption exists because of that, not in spite of it.
-- Your company has a trust anchor, meaning the top-level key that every permission grant in your company is issued under. It is created in the browser of whoever registers the company. Each browser and each instance keeps the first trust anchor it accepts and refuses a different one later.
+- Your company has a trust anchor: the top-level permission grant that every other permission grant in your company is issued under. It is created in the browser of whoever registers the company. The trust anchor itself is not secret. What protects you is that each browser and each instance keeps the first one it accepts and refuses a different one later.
 - Your passphrase never leaves your device, and no one can reset it, see [Passwords and Passphrases](../authentication/passwords-and-passphrases.md).
 - Browsers and instances run the code UMH released.
 - You secure your own devices, hosts and networks, see [Shared Responsibility](shared-responsibility.md).
@@ -28,7 +28,7 @@ The rows below name actors by number. The six standard actors, and the conventio
 | 3, with a compromised device | Do everything that user could do. We cannot tell a compromised device from its real user | Not mitigated | Accepted: the device is yours to secure | Apply your own device management and endpoint security |
 | 4 | Read the content of your messages. Content is encrypted to keys that never reach us, and the passphrase that unlocks them never leaves your device | Mitigated | | Choose a passphrase you do not use anywhere else, and keep it where you can find it again, see [Passwords and Passphrases](../authentication/passwords-and-passphrases.md) |
 | 4 | Forge a command or a status report in someone else's name. Each end checks the signature and the signed permission grant against the trust anchor it pinned, and takes the sender from inside the encrypted message rather than from the outer envelope | Mitigated | | — |
-| 4 | Read login tokens, private keys, passphrases or protected copies of the trust anchor out of our database, logs, queues or backups. None of them are stored there, and none reach our analytics or error reporting | Mitigated | | — |
+| 4 | Read login tokens, private keys or passphrases out of our database, logs, queues or backups. None of them are stored there, and none reach our analytics or error reporting | Mitigated | | — |
 | 4 | See which user is talking to which instance, when, how much, and which kind of message it is | Not mitigated | Accepted: our servers route on those fields, so they cannot be encrypted | — |
 | 4 | Hold messages back, delay them or drop them | Not mitigated | Accepted: our servers are on the delivery path, and encryption does not change that | — |
 | 6 | Read or change a message from inside your own network, including at an inspecting proxy. The message is encrypted end to end, so a device in the middle sees only the encrypted form | Mitigated | | — |
