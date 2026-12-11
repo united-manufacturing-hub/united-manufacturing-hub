@@ -61,13 +61,11 @@ Each card is explained on the page of its component:
 
 With the feature on, the header of every page shows how fast your browser reaches the Management Console: three bars and the latest latency, between the instance filter and the search.
 
-![The header of the Management Console, with the connection status between the instance filter and the search](../../generated/instances-header-connection-status.png)
+![The top right of the header, with the connection status between the instance filter and the search](../../generated/instances-header-connection-status.png)
 
 The bars and the number measure the requests your browser sends to the Management Console, not the connection from your instances. Three green bars mean the measurements of the last minute are within their thresholds; the connection is degraded when the average (avg) or the 95th percentile (p95) rises above 200 ms, or the latest above 300 ms: one of them above its threshold turns two bars red, two or three leave one red bar. The same single red bar also shows when no fresh measurement has arrived for more than 35 seconds. Until the first measurement arrives, the three bars are already green and the number shows `—`. The number is the average latency of the last second. When the Management Console cannot be reached, no bar is active and a slash crosses the glyph.
 
 Select the indicator to open the details, headed "Connection of your browser to the Management Console": the average (avg), the 95th percentile (p95), the maximum (max) and the latest latency over the last minute. Avg, p95 and latest each carry a ▲ when they are above their threshold; the maximum is diagnostic only and never marked. The p95 shows `—` until 20 measurements are in. Select the indicator again, or press Escape, or select anywhere outside, to close the details.
-
-![The details of the connection status, open below the indicator](../../generated/instances-header-connection-status-details.png)
 
 The indicator measures the connection from your browser to the Management Console. The instances in the list connect the other way around, from the instance to the Management Console, and the Communicator watches that leg: see [Communicator](communicator/README.md). A green header while an instance shows **Offline** means the browser reaches the Management Console and the instance does not.
 
