@@ -267,7 +267,7 @@ var _ = Describe("ActionHistory Integration", func() {
 		})
 	})
 
-	Describe("ActionHistoryProvider and ActionHistorySetter wiring in AddWorker", func() {
+	Describe("CollectionStartProvider and ActionHistorySetter wiring in AddWorker", func() {
 		var (
 			sup    *supervisor.Supervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState]
 			ctx    context.Context
@@ -285,7 +285,7 @@ var _ = Describe("ActionHistory Integration", func() {
 			cancel()
 		})
 
-		It("should wire up ActionHistoryProvider to drain from workerCtx.actionHistory", func() {
+		It("should wire up CollectionStartProvider to drain from workerCtx.actionHistory", func() {
 			// Create supervisor and worker
 			sup = supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
 				WorkerType: "test",
@@ -311,7 +311,7 @@ var _ = Describe("ActionHistory Integration", func() {
 			err := sup.AddWorker(identity, worker)
 			Expect(err).ToNot(HaveOccurred())
 
-			// The ActionHistoryProvider is wired in AddWorker (api.go:236-242).
+			// The CollectionStartProvider is wired in AddWorker.
 			// We can't directly access workerCtx.actionHistory, but we can verify
 			// the wiring by checking that the supervisor starts without error
 			// and the worker is added successfully.

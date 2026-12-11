@@ -47,6 +47,7 @@
 // 3. CRITICAL: A parent may hold its Supervisor.mu while calling its child supervisors' methods; a child never takes its parent's Supervisor.mu
 // 4. WorkerContext.mu locks are independent (enables parallel worker processing)
 // 5. No code waits for a worker's collector or executor while it holds Supervisor.mu: a running collection asks for it
+// 6. MANDATORY: WorkerContext.mu → the action history's lock (recordActionResult and startCollection)
 package supervisor
 
 import (

@@ -442,14 +442,14 @@ var _ = Describe("Collector", func() {
 				DesiredStateProvider: func() (fsmv2.DesiredState, error) {
 					return &supervisor.TestDesiredState{}, nil
 				},
-				ActionHistoryProvider: func() []deps.ActionResult {
+				CollectionStartProvider: func() (time.Time, []deps.ActionResult) {
 					historyMu.Lock()
 					defer historyMu.Unlock()
 
 					drained := recorded
 					recorded = nil
 
-					return drained
+					return time.Now(), drained
 				},
 				ActionHistorySetter: func(history []deps.ActionResult) {
 					historyGivenToWorker.Store(&history)
@@ -580,10 +580,10 @@ var _ = Describe("Collector", func() {
 						DesiredStateProvider: func() (fsmv2.DesiredState, error) {
 							return &supervisor.TestDesiredState{}, nil
 						},
-						ActionHistoryProvider: func() []deps.ActionResult {
+						CollectionStartProvider: func() (time.Time, []deps.ActionResult) {
 							actionHistoryDrains.Add(1)
 
-							return nil
+							return time.Now(), nil
 						},
 					})
 
@@ -634,10 +634,10 @@ var _ = Describe("Collector", func() {
 				DesiredStateProvider: func() (fsmv2.DesiredState, error) {
 					return &supervisor.TestDesiredState{}, nil
 				},
-				ActionHistoryProvider: func() []deps.ActionResult {
+				CollectionStartProvider: func() (time.Time, []deps.ActionResult) {
 					actionHistoryDrains.Add(1)
 
-					return nil
+					return time.Now(), nil
 				},
 			})
 			Expect(collector.Start(context.Background())).To(Succeed())
