@@ -61,7 +61,7 @@ Relevant standards: NIST SP 800-53 AU-2 and AU-12, IEC 62443-4-2 CR 2.8, OWASP A
 
 | Standard | Requirement | How it is met |
 | -- | -- | -- |
-| IEC 62443-4-2 CR 2.8 | Auditable events for access control and account management | The console records sign-in, sign-up, session invalidation, invitations created, deleted and redeemed, users removed, instances registered, updated and deleted, and permission grant changes |
+| IEC 62443-4-2 CR 2.8 | Auditable events for access control and account management | The console records sign-in, sign-up, session invalidation, invitations created, deleted and redeemed, users removed, instances registered, updated and deleted, and permission grant changes. It does not record actions sent to an instance, see [Logging and Audit Trail](<../../production/security/umh-core/deployment-security.md#logging-and-audit-trail>) |
 | NIST SP 800-53 AU-12 | Audit record generation, readable by authorized users | With [roles per location](<../users-and-permissions/roles-reference.md#roles-per-location>), the Account Owner and Admins read the log under User Management and export it as CSV. With [one role for the whole company](<../users-and-permissions/roles-reference.md#one-role-for-the-whole-company>), only the Account Owner reads and exports it. Records are kept; nothing deletes them |
 
 ## Decisions and roadmap
@@ -75,7 +75,7 @@ Some requirements in the tables above are met differently from the letter of the
 | NIST SP 800-63B AAL2 | Two factors at every sign-in | Community accounts sign in with a one-time email code, and our identity provider adds risk-based challenges when a sign-in looks unusual. Enforced multi-factor is part of the Enterprise plan, where it follows your own identity provider's policy or is switched on by UMH for you |
 | NIST SP 800-63B AAL2, OWASP Session | Reauthentication within 24 hours, idle timeout of 1 hour or less | A session lasts 14 days from its last renewal and 30 days at most. In return, each account holds exactly one session: signing in elsewhere ends the previous one. Sign out when you leave your workstation. See [Sessions](<../authentication/sessions.md>) |
 | NIST SP 800-53 AC-2(3) | Disable inactive accounts automatically | Last sign-in is recorded and visible to you. Whether an account is dormant is your call, not a timer's: removing people who leave is your side of the [Shared Responsibility](<shared-responsibility.md>) split |
-| NIST SP 800-53 AC-3 | Authorization changes take effect at once | A role change is made centrally, in the console. The user's browser applies it at its next check for changes, or at their next sign-in if they are signed out. How long that takes has not been measured yet. A removed user loses access at their next request to the console, because every request is checked against the account. This approach ensures the secret that defines the user's access never leaves their device |
+| NIST SP 800-53 AC-3 | Authorization changes take effect at once | A role change is made centrally, in the console. The user's browser applies it at its next check for changes, or at their next sign-in if they are signed out. A removed user loses access at their next request to the console, because every request is checked against the account |
 | IEC 62443-4-2 CR 1.1 RE 2 (SL3) | Multi-factor on all interfaces | Available to Enterprise companies, see [Authentication](<#authentication>). Our target is SL2, see [Target security level](<#target-security-level>) |
 
 ### On the roadmap
