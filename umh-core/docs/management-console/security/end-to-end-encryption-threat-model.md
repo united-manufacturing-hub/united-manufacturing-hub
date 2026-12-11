@@ -13,7 +13,7 @@ The rows below name actors by number. The six standard actors, and the conventio
 - Every connection uses TLS, and TLS ends at our servers. End-to-end encryption exists because of that, not in spite of it.
 - Your company has a trust anchor: the top-level permission grant that every other permission grant in your company is issued under. It is created in the browser of whoever registers the company. The trust anchor itself is not secret. What protects you is that each browser and each instance keeps the first one it accepts and refuses a different one later.
 - Your passphrase never leaves your device, and no one can reset it, see [Passwords and Passphrases](../authentication/passwords-and-passphrases.md).
-- Browsers and instances run the code UMH released.
+- Browsers and instances run the code UMH released. The rows below say what protects that and where it stops.
 - You secure your own devices, hosts and networks, see [Shared Responsibility](shared-responsibility.md).
 
 ## What happens when an actor misbehaves
@@ -31,5 +31,7 @@ The rows below name actors by number. The six standard actors, and the conventio
 | 4 | Read login tokens, private keys or passphrases out of our database, logs, queues or backups. None of them are stored there, and none reach our analytics or error reporting | Mitigated | | — |
 | 4 | See which user is talking to which instance, when, how much, and which kind of message it is | Not mitigated | Accepted: our servers route on those fields, so they cannot be encrypted | — |
 | 4 | Hold messages back, delay them or drop them | Not mitigated | Accepted: our servers are on the delivery path, and encryption does not change that | — |
+| 4 | Serve browser code that captures your key while it is unlocked. The Console's frontend comes from our servers, so it runs in your browser with your key already in memory. No cryptography inside a web page prevents this, and it bounds every other row on this page | Partially mitigated | Accepted: changes reach production through our change management and access controls, which reduce this and cannot remove it | Read [Compliance](compliance.md) for those controls, and trust.umh.app for their current state |
+| 4 | Use such code to act beyond what the signed-in user may do, or to change what an instance accepts. Code in a browser acts as that user, within their own permission grant, and only while they are signed in. An instance keeps the trust anchor it pinned, so a grant issued under a different one is refused | Mitigated | | Give the admin role only to people who should hold it |
 | 6 | Read or change a message from inside your own network, including at an inspecting proxy. The message is encrypted end to end, so a device in the middle sees only the encrypted form | Mitigated | | — |
 | 6, controlling an instance's host | Act as that instance. Whoever has root on the machine running umh-core holds that instance's keys | Not mitigated | Accepted: the host is yours to secure | Harden the host and the network the instance sits in, see [Security](../../production/security/README.md) |

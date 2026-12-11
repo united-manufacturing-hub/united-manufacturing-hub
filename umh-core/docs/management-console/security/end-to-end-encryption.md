@@ -6,7 +6,7 @@ Your instances run on your own hardware. They hold your configuration and your p
 
 ## What UMH can and cannot do to your instances
 
-An instance acts on a command only when that command carries a signature it can verify against your company's trust anchor. That second property is authenticity: your instance can tell who a message came from, not just that it arrived unaltered. The trust anchor is created in the browser of the person who registers the company, and UMH never holds the key that signs permission grants under it. So UMH cannot produce a command your instances will accept, and neither can anyone who takes over UMH's servers.
+An instance acts on a command only when that command carries a signature it can verify against your company's trust anchor. That second property is authenticity: your instance can tell who a message came from, not just that it arrived unaltered. The trust anchor is created in the browser of the person who registers the company, and UMH never holds the key that signs permission grants under it. So UMH cannot produce a command your instances will accept, and neither can anyone who takes over UMH's servers. What an attacker who took over our servers could still do, through the browser code we serve you, is set out in the [threat model](end-to-end-encryption-threat-model.md).
 
 UMH uses an outbound-only connection model: instances connect outwards to UMH, and UMH does not connect inwards. No service on an instance is designed to listen for connections from the internet. See [Network and Connections](../../production/security/umh-core/network-configuration.md).
 
