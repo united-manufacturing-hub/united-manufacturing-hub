@@ -1,14 +1,14 @@
 # Security
 
-UMH is two systems, and the security documentation splits the same way they do: by who operates the thing.
+UMH is two systems, the Management Console and umh-core, and each has its own security documentation.
 
 | System | Who operates it | Where its security is documented |
 | --- | --- | --- |
-| Management Console | UMH | [Management Console security](../../management-console/security/README.md) |
-| umh-core | You, on your own hardware and network | [umh-core security](umh-core/deployment-security.md) |
+| Management Console | UMH | [Management Console Security](../../management-console/security/README.md) |
+| umh-core | You, on your own hardware and network | [umh-core Security](umh-core/deployment-security.md) |
 
-That split decides which page answers a question. "Who can sign in, and what may they do" is the Management Console's, because UMH runs the thing that decides it. "What the container may reach, and which user it runs as" is umh-core's, because you run it.
+Questions about accounts and permissions are answered on the Management Console's pages, because UMH operates it. Questions about the container, such as what it may reach and which user it runs as, are answered on umh-core's pages, because you operate it.
 
-Each side states what it protects, what it leaves to the other side, and what neither covers. [Shared Responsibility](../../management-console/security/shared-responsibility.md) holds the full split.
+Each system's pages state what it protects and what it leaves to the other. The split between UMH and you is on [Shared Responsibility](../../management-console/security/shared-responsibility.md) for the Management Console, and on [Shared Responsibility Model](umh-core/deployment-security.md#shared-responsibility-model) for umh-core.
 
-For the algorithms both sides require, see [Cryptography](../../reference/cryptography.md).
+For the algorithms both systems require, see [Cryptography](../../reference/cryptography.md).
