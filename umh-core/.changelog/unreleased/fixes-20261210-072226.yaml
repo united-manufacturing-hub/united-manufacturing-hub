@@ -1,0 +1,3 @@
+kind: fixes
+body: 'EtherNet/IP input (ethernetip): an array tag configured with a negative length crashed the input on its first poll, and the restart crashed the same way. `benthos lint` and the input at startup now refuse such a tag, with an error that names it.'
+time: 2026-12-10T07:22:26.846477+01:00

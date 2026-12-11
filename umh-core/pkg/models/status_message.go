@@ -17,6 +17,7 @@ package models
 import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/cpuhealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/memoryhealth"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 // StatusMessage represents the complete system state including core components and plugins.
@@ -233,9 +234,10 @@ type CPU struct {
 
 // CPUHealth is the wire shape of one CPU health observation: the verdict beside
 // every Details member inline at the same level, with no "details" object
-// wrapping them. The json tags are a wire contract; see Verdict in pkg/cpuhealth.
+// wrapping them. The json tags are a wire contract; see Verdict in
+// pkg/resourcehealth.
 type CPUHealth struct {
-	Verdict cpuhealth.Verdict `json:"verdict"`
+	Verdict resourcehealth.Verdict `json:"verdict"`
 	cpuhealth.Details
 }
 
@@ -255,7 +257,7 @@ type Memory struct {
 // MemoryHealth is the wire shape of one memory health observation: the verdict
 // beside every Details member inline at the same level, like CPUHealth.
 type MemoryHealth struct {
-	Verdict memoryhealth.Verdict `json:"verdict"`
+	Verdict resourcehealth.Verdict `json:"verdict"`
 	memoryhealth.Details
 }
 

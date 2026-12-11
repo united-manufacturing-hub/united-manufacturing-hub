@@ -121,7 +121,7 @@ Components that run under FSMv1 report series named `umh_core_<name>`. They carr
 | `component` value | Component |
 |---|---|
 | `protocol_converter_instance` | Bridge |
-| `dataflow_component_instance` | Stand-alone flow |
+| `dataflow_component_instance` | Stand-alone flow, the read flow and the write flow of a bridge, and the flow of a stream processor |
 | `stream_processor_instance` | Stream processor |
 | `topic_browser_instance` | Topic Browser |
 | `redpanda_instance` | Redpanda |
@@ -129,6 +129,15 @@ Components that run under FSMv1 report series named `umh_core_<name>`. They carr
 | `agent_monitor` | Agent |
 
 Other `component` values belong to internal layers of umh-core.
+
+Under `component="dataflow_component_instance"`, the `instance` label tells the flows apart:
+
+| `instance` value | Flow |
+|---|---|
+| The name you gave it | Stand-alone flow |
+| `read-protocolconverter-<bridge>` | Read flow of the bridge `<bridge>` |
+| `write-protocolconverter-<bridge>` | Write flow of the bridge `<bridge>` |
+| `dfc-streamprocessor-<name>` | Flow of the stream processor `<name>` |
 
 Each bridge, stand-alone flow and stream processor runs in Benthos, the engine that moves the data. A bridge runs two flows, a read flow and a write flow. A stand-alone flow and a stream processor run one each. By default, umh-core starts a separate monitoring service for each running flow to read the flow's Benthos metrics. Each of these services reports its own errors and reconcile time under `component="benthos_monitor"`.
 

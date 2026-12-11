@@ -127,7 +127,7 @@ var _ = Describe("mapObserved", func() {
 	// ErrBenthosMonitorNotRunning, which the Benthos FSM in idle, active or
 	// degraded logs as an error and does not apply. Liveness carries a
 	// failed or stale scrape instead: a sample vouches for IsLive and IsReady
-	// for three scrape intervals.
+	// for fsmv2.MaxObservationAge of the scrape interval.
 	It("keeps IsRunning true and reports liveness only from a fresh sample", func() {
 		now := time.Now()
 		restore := swapScrapeClock(func() time.Time { return now })
@@ -148,7 +148,7 @@ var _ = Describe("mapObserved", func() {
 				Degraded: true,
 				Reason:   "poll error: GET http://localhost:4195/version: connection refused",
 			}, true},
-			{"failed poll, last good sample past three scrapes", simple.Status[Scrape]{
+			{"failed poll, last good sample past the maximum observation age", simple.Status[Scrape]{
 				Result:   liveScrape(now.Add(-staleAfter-time.Millisecond), true, true),
 				Degraded: true,
 				Reason:   "poll error: GET http://localhost:4195/version: connection refused",

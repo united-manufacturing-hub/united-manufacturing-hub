@@ -20,6 +20,7 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 const (
@@ -59,8 +60,8 @@ func noLimitDetails(avgHostUsedFraction float64) Details {
 	return details
 }
 
-func degradedBy(causes ...Cause) Verdict {
-	return Verdict{State: StateDegraded, Causes: causes}
+func degradedBy(causes ...resourcehealth.Cause) resourcehealth.Verdict {
+	return resourcehealth.Verdict{State: resourcehealth.StateDegraded, Causes: causes}
 }
 
 func messageLines(message string) []string {
@@ -76,8 +77,8 @@ func technicalDetailsLines(message string) []string {
 
 var _ = Describe("ComposeMessage for a degraded verdict", func() {
 	DescribeTable("opens with the headline of the top-ranked cause",
-		func(kind CauseKind, expectedHeadline string) {
-			message := ComposeMessage(degradedBy(Cause{Kind: kind, Value: 0.9}), limitDetails(0.9))
+		func(kind resourcehealth.CauseKind, expectedHeadline string) {
+			message := ComposeMessage(degradedBy(resourcehealth.Cause{Kind: kind, Value: 0.9}), limitDetails(0.9))
 
 			Expect(messageLines(message)[0]).To(Equal(expectedHeadline))
 		},
@@ -88,19 +89,19 @@ var _ = Describe("ComposeMessage for a degraded verdict", func() {
 	)
 
 	It("explains a full container limit with its numbers and a remedy", func() {
-		message := ComposeMessage(degradedBy(Cause{Kind: CauseKindContainerLimitFull, Value: 0.86}), limitDetails(0.86))
+		message := ComposeMessage(degradedBy(resourcehealth.Cause{Kind: CauseKindContainerLimitFull, Value: 0.86}), limitDetails(0.86))
 
 		Expect(messageLines(message)[1]).To(Equal(fmt.Sprintf(detailLimitFull, 86, "2.0 GiB")))
 	})
 
 	It("explains a full machine with its numbers and a remedy", func() {
-		message := ComposeMessage(degradedBy(Cause{Kind: CauseKindHostMemoryFull, Value: 0.92}), noLimitDetails(0.92))
+		message := ComposeMessage(degradedBy(resourcehealth.Cause{Kind: CauseKindHostMemoryFull, Value: 0.92}), noLimitDetails(0.92))
 
 		Expect(messageLines(message)[1]).To(Equal(fmt.Sprintf(detailHostFull, 92, "16.0 GiB")))
 	})
 
 	It("explains pressure with the share of the minute spent waiting", func() {
-		message := ComposeMessage(degradedBy(Cause{Kind: CauseKindMemoryPressure, Value: 0.25}), limitDetails(0.5))
+		message := ComposeMessage(degradedBy(resourcehealth.Cause{Kind: CauseKindMemoryPressure, Value: 0.25}), limitDetails(0.5))
 
 		Expect(messageLines(message)[1]).To(Equal(fmt.Sprintf(detailPressure, 25)))
 	})
@@ -110,7 +111,7 @@ var _ = Describe("ComposeMessage for a degraded verdict", func() {
 			details := limitDetails(0.5)
 			details.OomKillsLastHour = kills
 
-			message := ComposeMessage(degradedBy(Cause{Kind: CauseKindOomKill, Value: kills}), details)
+			message := ComposeMessage(degradedBy(resourcehealth.Cause{Kind: CauseKindOomKill, Value: kills}), details)
 
 			Expect(messageLines(message)[1]).To(Equal(fmt.Sprintf(detailOomKill, expectedCount)))
 		},
@@ -119,14 +120,14 @@ var _ = Describe("ComposeMessage for a degraded verdict", func() {
 	)
 
 	It("writes one paragraph per cause, the top-ranked first", func() {
-		message := ComposeMessage(degradedBy(Cause{Kind: CauseKindOomKill, Value: 1}, Cause{Kind: CauseKindMemoryPressure, Value: 0.25}), limitDetails(0.5))
+		message := ComposeMessage(degradedBy(resourcehealth.Cause{Kind: CauseKindOomKill, Value: 1}, resourcehealth.Cause{Kind: CauseKindMemoryPressure, Value: 0.25}), limitDetails(0.5))
 
 		body, _, _ := strings.Cut(message, technicalDetailsLabel)
 		Expect(body).To(Equal(headlineOomKill + "\n" + fmt.Sprintf(detailOomKill, "1 process") + "\n\n" + fmt.Sprintf(detailPressure, 25)))
 	})
 
 	It("writes one blended paragraph when the container and the machine are both full", func() {
-		causes := degradedBy(Cause{Kind: CauseKindContainerLimitFull, Value: 0.9}, Cause{Kind: CauseKindHostMemoryFull, Value: 0.85})
+		causes := degradedBy(resourcehealth.Cause{Kind: CauseKindContainerLimitFull, Value: 0.9}, resourcehealth.Cause{Kind: CauseKindHostMemoryFull, Value: 0.85})
 		details := limitDetails(0.9)
 		details.AvgHostUsedFraction = 0.85
 
@@ -138,19 +139,19 @@ var _ = Describe("ComposeMessage for a degraded verdict", func() {
 
 var _ = Describe("ComposeMessage for a healthy verdict", func() {
 	It("states the container's budget against its limit", func() {
-		message := ComposeMessage(Verdict{State: StateHealthy}, limitDetails(0.55))
+		message := ComposeMessage(resourcehealth.Verdict{State: resourcehealth.StateHealthy}, limitDetails(0.55))
 
 		Expect(messageLines(message)[0]).To(Equal(fmt.Sprintf(headlineHealthyLimit, "1.1", "2.0 GiB", 55, "0.5 GiB")))
 	})
 
 	It("states the machine's budget without a limit", func() {
-		message := ComposeMessage(Verdict{State: StateHealthy}, noLimitDetails(0.41))
+		message := ComposeMessage(resourcehealth.Verdict{State: resourcehealth.StateHealthy}, noLimitDetails(0.41))
 
 		Expect(messageLines(message)[0]).To(Equal(fmt.Sprintf(headlineHealthyMachine, "6.6", "16.0 GiB", "6.2 GiB")))
 	})
 
 	It("says the container is close to degraded within the display band", func() {
-		message := ComposeMessage(Verdict{State: StateHealthy}, limitDetails(0.78))
+		message := ComposeMessage(resourcehealth.Verdict{State: resourcehealth.StateHealthy}, limitDetails(0.78))
 
 		Expect(messageLines(message)[0]).To(Equal(fmt.Sprintf(headlineHealthyLimitClose, "1.6", "2.0 GiB", 78)))
 	})
@@ -159,13 +160,13 @@ var _ = Describe("ComposeMessage for a healthy verdict", func() {
 		details := limitDetails(0.5)
 		details.OomKillsSinceContainerStart = 4
 
-		message := ComposeMessage(Verdict{State: StateHealthy}, details)
+		message := ComposeMessage(resourcehealth.Verdict{State: resourcehealth.StateHealthy}, details)
 
 		Expect(messageLines(message)[0]).To(Equal(fmt.Sprintf(headlineHealthyLimit, "1.0", "2.0 GiB", 50, "0.6 GiB") + fmt.Sprintf(noteEarlierOomKills, "4 processes")))
 	})
 
 	It("leaves the healthy headline alone without OOM kills since container start", func() {
-		message := ComposeMessage(Verdict{State: StateHealthy}, limitDetails(0.5))
+		message := ComposeMessage(resourcehealth.Verdict{State: resourcehealth.StateHealthy}, limitDetails(0.5))
 
 		Expect(messageLines(message)[0]).To(Equal(fmt.Sprintf(headlineHealthyLimit, "1.0", "2.0 GiB", 50, "0.6 GiB")))
 	})
@@ -175,7 +176,7 @@ var _ = Describe("ComposeMessage for a healthy verdict", func() {
 		details.OomKillsSinceContainerStart = 4
 		details.OomKillsApply = false
 
-		message := ComposeMessage(Verdict{State: StateHealthy}, details)
+		message := ComposeMessage(resourcehealth.Verdict{State: resourcehealth.StateHealthy}, details)
 
 		Expect(messageLines(message)[0]).To(Equal(fmt.Sprintf(headlineHealthyLimit, "1.0", "2.0 GiB", 50, "0.6 GiB")))
 	})
@@ -185,7 +186,7 @@ var _ = Describe("ComposeMessage for a healthy verdict", func() {
 		details.UsedRingActive = false
 		details.LimitRingActive = false
 
-		message := ComposeMessage(Verdict{State: StateHealthy}, details)
+		message := ComposeMessage(resourcehealth.Verdict{State: resourcehealth.StateHealthy}, details)
 
 		Expect(messageLines(message)[0]).To(Equal(memoryStartingUp))
 		Expect(message).To(ContainSubstring(technicalDetailsLabel))
@@ -194,7 +195,7 @@ var _ = Describe("ComposeMessage for a healthy verdict", func() {
 
 var _ = Describe("the Technical Details table", func() {
 	It("lists every rule with its value and the mark that would degrade it", func() {
-		lines := technicalDetailsLines(ComposeMessage(Verdict{State: StateHealthy}, limitDetails(0.55)))
+		lines := technicalDetailsLines(ComposeMessage(resourcehealth.Verdict{State: resourcehealth.StateHealthy}, limitDetails(0.55)))
 
 		Expect(lines).To(Equal([]string{
 			labelInstanceMemory + " 55% of 2.0 GiB limit (degrades at 80%).",
@@ -205,7 +206,7 @@ var _ = Describe("the Technical Details table", func() {
 	})
 
 	It("states the mark that would clear a fired rule", func() {
-		lines := technicalDetailsLines(ComposeMessage(degradedBy(Cause{Kind: CauseKindContainerLimitFull, Value: 0.86}), limitDetails(0.86)))
+		lines := technicalDetailsLines(ComposeMessage(degradedBy(resourcehealth.Cause{Kind: CauseKindContainerLimitFull, Value: 0.86}), limitDetails(0.86)))
 
 		Expect(lines[0]).To(Equal(labelInstanceMemory + " 86% of 2.0 GiB limit (recovers below 75%)."))
 	})
@@ -215,7 +216,7 @@ var _ = Describe("the Technical Details table", func() {
 		details.PressureApplies = false
 		details.PressureSignalReady = false
 
-		lines := technicalDetailsLines(ComposeMessage(Verdict{State: StateHealthy}, details))
+		lines := technicalDetailsLines(ComposeMessage(resourcehealth.Verdict{State: resourcehealth.StateHealthy}, details))
 
 		Expect(lines[0]).To(Equal(labelInstanceMemory + " not measured (" + reasonNoMemoryLimit + ")."))
 		Expect(lines[2]).To(Equal(labelMemoryPressure + " not measured (" + reasonNoPressureStats + ")."))
@@ -226,7 +227,7 @@ var _ = Describe("the Technical Details table", func() {
 		details.OomKillsLastHour = 1
 		details.OomKillsSinceContainerStart = 4
 
-		lines := technicalDetailsLines(ComposeMessage(degradedBy(Cause{Kind: CauseKindOomKill, Value: 1}), details))
+		lines := technicalDetailsLines(ComposeMessage(degradedBy(resourcehealth.Cause{Kind: CauseKindOomKill, Value: 1}), details))
 
 		Expect(lines[3]).To(Equal(labelOomKills + " 1 in the last hour, 4 since container start (recovers at 0)."))
 	})
@@ -235,8 +236,46 @@ var _ = Describe("the Technical Details table", func() {
 		details := limitDetails(0.55)
 		details.OomSignalReady = false
 
-		lines := technicalDetailsLines(ComposeMessage(Verdict{State: StateHealthy}, details))
+		lines := technicalDetailsLines(ComposeMessage(resourcehealth.Verdict{State: resourcehealth.StateHealthy}, details))
 
 		Expect(lines[3]).To(Equal(labelOomKills + " not available (measuring)."))
+	})
+})
+
+var _ = Describe("BlockReason", func() {
+	DescribeTable("writes the refusal of every cause that speaks, in rank order",
+		func(causes []resourcehealth.Cause, sentence string) {
+			Expect(BlockReason(causes)).To(Equal(sentence))
+		},
+		Entry("container limit full", []resourcehealth.Cause{{Kind: CauseKindContainerLimitFull}}, blockLimitFull),
+		Entry("machine memory full", []resourcehealth.Cause{{Kind: CauseKindHostMemoryFull}}, blockHostFull),
+		Entry("memory pressure", []resourcehealth.Cause{{Kind: CauseKindMemoryPressure}}, blockPressure),
+		Entry("limit and machine both full: the machine remedy, as in the health paragraph",
+			[]resourcehealth.Cause{{Kind: CauseKindContainerLimitFull}, {Kind: CauseKindHostMemoryFull}}, blockHostFull),
+		Entry("machine and limit both full, the machine ranked first",
+			[]resourcehealth.Cause{{Kind: CauseKindHostMemoryFull}, {Kind: CauseKindContainerLimitFull}}, blockHostFull),
+		Entry("pressure and a full limit: both, the higher-ranked first",
+			[]resourcehealth.Cause{{Kind: CauseKindMemoryPressure}, {Kind: CauseKindContainerLimitFull}}, blockPressure+blockJoin+blockLimitFull),
+		Entry("pressure, a full limit and a full machine: the limit stays quiet",
+			[]resourcehealth.Cause{{Kind: CauseKindMemoryPressure}, {Kind: CauseKindContainerLimitFull}, {Kind: CauseKindHostMemoryFull}},
+			blockPressure+blockJoin+blockHostFull),
+		Entry("a kind this version does not know", []resourcehealth.Cause{{Kind: resourcehealth.CauseKind("future-kind")}}, blockGeneric),
+		Entry("two kinds this version does not know: the generic sentence once",
+			[]resourcehealth.Cause{{Kind: resourcehealth.CauseKind("future-kind")}, {Kind: resourcehealth.CauseKind("other-kind")}}, blockGeneric),
+		Entry("no cause", []resourcehealth.Cause{}, blockGeneric),
+	)
+
+	It("gives the OOM refusal the same process count as the health paragraph", func() {
+		oomKills := resourcehealth.Cause{Kind: CauseKindOomKill, Value: 3}
+
+		Expect(BlockReason([]resourcehealth.Cause{oomKills})).To(ContainSubstring(processCount(oomKills.Value)))
+		Expect(ComposeMessage(degradedBy(oomKills), limitDetails(0.5))).To(ContainSubstring(processCount(oomKills.Value)))
+	})
+
+	It("lists OOM kills before pressure", func() {
+		oomKills := resourcehealth.Cause{Kind: CauseKindOomKill, Value: 2}
+
+		Expect(BlockReason([]resourcehealth.Cause{oomKills, {Kind: CauseKindMemoryPressure}})).To(Equal(
+			fmt.Sprintf(blockOomKill, processCount(oomKills.Value)) + blockJoin + blockPressure))
 	})
 })

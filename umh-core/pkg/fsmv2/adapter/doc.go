@@ -32,7 +32,7 @@
 //  2. Unknown (nil client / read hiccup)        -> hold the last known state (the declared Starting word if none)
 //  3. degraded verdict (poll error or Health)   -> the declared Degraded word
 //  4. NotFound / Deleted (nothing to read)      -> the declared Starting word
-//  5. Stale (~3 missed polls)                    -> the declared Degraded word
+//  5. Stale (older than fsmv2.MaxObservationAge) -> the declared Degraded word
 //  6. Fresh and healthy                          -> the developer's MapFresh
 //
 // Every managed worker declares its own fsmv1 state words via
@@ -44,9 +44,9 @@
 //
 // The verdict is read off the stored status through the HealthReporter interface,
 // so the adapter imports nothing from the worker package and stays generic over
-// the stored status type. An observation is stale once it is older than 3x
-// the worker type's ObservationInterval (1s fallback), derived from the
-// registry, not a developer knob. Because the desired state is config-driven,
+// the stored status type. An observation is stale once it is older than
+// fsmv2.MaxObservationAge of the worker type's registered observation interval
+// (1s when unregistered), not a developer knob. Because the desired state is config-driven,
 // SetDesiredFSMState returns an error and the fsmv1 lifecycle methods are
 // no-ops; only Remove actuates (it Deletes the ref).
 //
