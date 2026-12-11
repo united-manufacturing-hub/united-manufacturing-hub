@@ -12,12 +12,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//go:build darwin
-// +build darwin
-
-package container_monitor
-
-// getMacOSAdjustedDiskMetrics is not implemented for Darwin / MacOS.
-func (c *ContainerMonitorService) getMacOSAdjustedDiskMetrics() (usedBytes, totalBytes uint64, err error) {
-	return 0, 0, nil
-}
+// Package filesystem provides file-tree operations behind the Service interface.
+//
+// Create a DefaultService for direct filesystem access, or wrap it in a
+// BufferedService to cache reads and writes for selected directories.
+// MockFileSystem is an in-memory Service for tests. DiskUsage reports the
+// used and total bytes of a path's filesystem, with a correction for
+// Docker Desktop on macOS.
+//
+// The package reports measurements and does not judge them: whether a disk is
+// nearly full is decided by the component that reads it.
+package filesystem

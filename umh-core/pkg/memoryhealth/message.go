@@ -17,10 +17,12 @@ package memoryhealth
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/diagnosis"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 const (
@@ -33,8 +35,8 @@ const (
 
 // ComposeMessage renders a verdict as the memory health message: a headline,
 // then one paragraph per cause, then the Technical Details table.
-func ComposeMessage(verdict Verdict, details Details) string {
-	if verdict.State != StateDegraded || len(verdict.Causes) == 0 {
+func ComposeMessage(verdict resourcehealth.Verdict, details Details) string {
+	if verdict.State != resourcehealth.StateDegraded || len(verdict.Causes) == 0 {
 		return composeHealthy(details)
 	}
 
@@ -148,7 +150,7 @@ func markValue(mark diagnosis.Mark, unit string) string {
 	return strconv.Itoa(int(mark.At))
 }
 
-func technicalDetails(causes []Cause, details Details) string {
+func technicalDetails(causes []resourcehealth.Cause, details Details) string {
 	rules := memoryRules(causes, details)
 
 	lines := make([]string, 0, len(rules))
@@ -159,7 +161,7 @@ func technicalDetails(causes []Cause, details Details) string {
 	return technicalDetailsLabel + strings.Join(lines, "\n")
 }
 
-func memoryRules(causes []Cause, details Details) []memoryRule {
+func memoryRules(causes []resourcehealth.Cause, details Details) []memoryRule {
 	return []memoryRule{
 		{
 			label:                labelInstanceMemory,
@@ -204,7 +206,7 @@ func absentUnless(applies bool, because string) string {
 	return because
 }
 
-func causeHeadline(kind CauseKind) string {
+func causeHeadline(kind resourcehealth.CauseKind) string {
 	switch kind {
 	case CauseKindOomKill:
 		return headlineOomKill
@@ -219,11 +221,11 @@ func causeHeadline(kind CauseKind) string {
 	}
 }
 
-func isFullnessKind(kind CauseKind) bool {
+func isFullnessKind(kind resourcehealth.CauseKind) bool {
 	return kind == CauseKindContainerLimitFull || kind == CauseKindHostMemoryFull
 }
 
-func hasKind(causes []Cause, kind CauseKind) bool {
+func hasKind(causes []resourcehealth.Cause, kind resourcehealth.CauseKind) bool {
 	for _, cause := range causes {
 		if cause.Kind == kind {
 			return true
@@ -233,7 +235,7 @@ func hasKind(causes []Cause, kind CauseKind) bool {
 	return false
 }
 
-func speaksForFullness(cause Cause, causes []Cause) bool {
+func speaksForFullness(cause resourcehealth.Cause, causes []resourcehealth.Cause) bool {
 	if !isFullnessKind(cause.Kind) {
 		return true
 	}
@@ -245,7 +247,7 @@ func speaksForFullness(cause Cause, causes []Cause) bool {
 	return cause.Kind == CauseKindHostMemoryFull
 }
 
-func causeDetails(cause Cause, causes []Cause, details Details) string {
+func causeDetails(cause resourcehealth.Cause, causes []resourcehealth.Cause, details Details) string {
 	switch cause.Kind {
 	case CauseKindOomKill:
 		return fmt.Sprintf(detailOomKill, processCount(cause.Value))
@@ -261,6 +263,48 @@ func causeDetails(cause Cause, causes []Cause, details Details) string {
 		return fmt.Sprintf(detailHostFull, toPercent(cause.Value), fmtGiB(details.HostTotalBytes/bytesPerGiB))
 	default:
 		return detailGeneric
+	}
+}
+
+// BlockReason returns the reason degraded memory gives for keeping a new
+// bridge from starting: every cause that speaks, in rank order, each with its
+// remedy. The caller adds the opening that says what waits. A full machine
+// leaves no room to raise the limit, so when both are full only the machine
+// speaks, as in the health paragraphs. A sentence two causes share is shown
+// once.
+func BlockReason(causes []resourcehealth.Cause) string {
+	var sentences []string
+
+	for _, cause := range causes {
+		if !speaksForFullness(cause, causes) {
+			continue
+		}
+
+		sentence := blockSentence(cause)
+		if !slices.Contains(sentences, sentence) {
+			sentences = append(sentences, sentence)
+		}
+	}
+
+	if len(sentences) == 0 {
+		return blockGeneric
+	}
+
+	return strings.Join(sentences, blockJoin)
+}
+
+func blockSentence(cause resourcehealth.Cause) string {
+	switch cause.Kind {
+	case CauseKindOomKill:
+		return fmt.Sprintf(blockOomKill, processCount(cause.Value))
+	case CauseKindMemoryPressure:
+		return blockPressure
+	case CauseKindContainerLimitFull:
+		return blockLimitFull
+	case CauseKindHostMemoryFull:
+		return blockHostFull
+	default:
+		return blockGeneric
 	}
 }
 
@@ -311,6 +355,13 @@ const (
 	detailHostFull  = "The machine's memory averaged %d%% of %s over the last minute. Add memory to the machine, or reduce what is running on it."
 	detailBothFull  = "The machine's memory is nearly full, so raising this instance's memory limit cannot help. Add memory to the machine, or reduce other software running on it. (This instance is also at %d%% of its %s memory limit.)"
 	detailGeneric   = "Memory is degraded."
+
+	blockJoin      = " Also, "
+	blockOomKill   = "the kernel stopped %s in this instance in the last hour because memory ran out. Give this instance more memory, or reduce the load on it."
+	blockPressure  = "tasks in this instance are waiting for memory. Reduce the load on this instance, or give it more memory."
+	blockLimitFull = "this instance is near its memory limit. Raise its memory limit, or reduce the load on it."
+	blockHostFull  = "the machine's memory is nearly full. Add memory to the machine, or reduce what is running on it."
+	blockGeneric   = "memory is degraded. Reduce the load on this instance, or give it more memory."
 
 	technicalDetailsLabel = "\nTechnical Details:\n"
 

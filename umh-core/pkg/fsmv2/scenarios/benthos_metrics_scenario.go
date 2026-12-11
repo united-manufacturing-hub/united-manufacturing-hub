@@ -34,10 +34,8 @@ import (
 	fsmv2benthosmetrics "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsmv2/benthosmetrics"
 )
 
-// benthosStaleAfter is the observation age the framework calls stale for this
-// worker: three times its registered scrape interval, the threshold the FSMv1
-// adapter reads through (adapter.staleAfterFor).
-const benthosStaleAfter = 3 * benthosmetrics.ScrapeInterval
+// benthosStaleAfter is the observation age the FSMv1 adapter calls stale for this worker.
+var benthosStaleAfter = fsmv2.MaxObservationAge(benthosmetrics.ScrapeInterval)
 
 // fakeBenthosKey holds the two fake Benthos servers the scenario drives, so
 // Run can change their answers, the way nmap's Run reads its mockDialer back
@@ -312,7 +310,7 @@ var BenthosMetricsScenario = scenariorunner.Scenario{
 
 		// A failed scrape degrades the monitor on the first missed scrape; the
 		// store read stays fresh while the collector runs, because the
-		// three-missed-scrapes staleness rule lives in the FSMv1 adapter,
+		// fsmv2.MaxObservationAge staleness rule lives in the FSMv1 adapter,
 		// which the kernel-only supervisor does not run.
 		if err := env.WaitFor(ctx, "the second monitor reads degraded on the stopped metrics, holds its last good sample, and its observation stays fresh",
 			func(ctx context.Context) (bool, string, error) {

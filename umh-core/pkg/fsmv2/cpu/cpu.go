@@ -32,6 +32,7 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/simple"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/constants"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/cpuhealth"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/filesystem"
 )
 
@@ -53,14 +54,9 @@ const (
 	FilesystemDepsKey = WorkerType + ".filesystem"
 
 	// PollInterval is how often the worker samples the cgroup. simple.Register
-	// also publishes it as this worker's observation interval, and
-	// pkg/fsmv2/adapter calls an observation stale at three times it.
+	// also publishes it as this worker's observation interval. A reading counts
+	// as fresh for fsmv2.MaxObservationAge(PollInterval).
 	PollInterval = 1 * time.Second
-
-	// MaxObservationAge is the oldest a reading may be and still count as
-	// Fresh for fsmv2client.GetFresh. At three polls, one slow or missed poll
-	// leaves the reading Fresh.
-	MaxObservationAge = 3 * PollInterval
 )
 
 // Ref is the pair the configworker upserts this child under, and that a
@@ -90,7 +86,7 @@ type CPUStatus struct {
 	// Verdict is everything Decide produced this tick: the state, the
 	// attribution of the dominant cause, and the ranked causes. It is empty
 	// when the tick could not measure.
-	Verdict cpuhealth.Verdict `json:"verdict"`
+	Verdict resourcehealth.Verdict `json:"verdict"`
 
 	// Message is what cpuhealth.ComposeMessage rendered: a headline, then a
 	// Technical Details table with one headroom line per ceiling the instance is
@@ -268,14 +264,14 @@ func limitsFromSample(sample cpuhealth.Sample) (cores, quota float64) {
 // simple calls it after every good poll, and never after a failed one.
 //
 // The worker is degraded until the CPU usage is measured. The verdict stays as
-// Decide returned it, because buildVerdict degrades only on a fired signal,
-// and an unmeasured usage is not one. The Management Console rejects a
-// degraded verdict that names no cause (ManagementConsole
+// Decide returned it, because resourcehealth.BuildVerdict degrades only on a
+// fired signal, and an unmeasured usage is not one. The Management Console
+// rejects a degraded verdict that names no cause (ManagementConsole
 // frontend/src/lib/utils/cpu/cpuHealthAdapter.ts, rejection
 // "degraded-without-causes"). judgeWorkerCPU in the container monitor sends no
 // verdict while the worker is degraded and the verdict is not.
 func healthFromStatus(_ CPUConfig, status CPUStatus) simple.Health {
-	if status.Verdict.State == cpuhealth.StateDegraded || !cpuhealth.UsageMeasured(status.Details) {
+	if status.Verdict.State == resourcehealth.StateDegraded || !cpuhealth.UsageMeasured(status.Details) {
 		return simple.Degraded(status.Message)
 	}
 

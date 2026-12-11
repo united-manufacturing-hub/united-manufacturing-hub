@@ -27,6 +27,15 @@ import (
 
 var _ = Describe("FingerprintDebouncer", func() {
 
+	It("captures a fingerprint again after Forget", func() {
+		debouncer := sentry.NewFingerprintDebouncer(time.Hour)
+		defer debouncer.Stop()
+
+		Expect(debouncer.ShouldCapture("fingerprint-1")).To(BeTrue())
+		debouncer.Forget("fingerprint-1")
+		Expect(debouncer.ShouldCapture("fingerprint-1")).To(BeTrue())
+	})
+
 	Describe("ShouldCapture", func() {
 
 		It("should return true for first call with any fingerprint", func() {

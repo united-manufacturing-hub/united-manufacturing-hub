@@ -22,14 +22,15 @@ import (
 
 	"go.uber.org/zap"
 
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/fsmv2client"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/logger"
 	fsmv2sentry "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/sentry"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/simple"
-	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/cpuhealth"
 	fsmv2cpu "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsmv2/cpu"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 // collectCPUFromWorker reports CPU from the fsmv2 worker: it builds the
@@ -97,7 +98,7 @@ func judgeWorkerCPU(
 
 		switch freshness {
 		case fsmv2client.Stale:
-			message = fmt.Sprintf("CPU worker observation is stale (older than %s); cannot trust the verdict it carries", fsmv2cpu.MaxObservationAge)
+			message = fmt.Sprintf("CPU worker observation is stale (older than %s); cannot trust the verdict it carries", fsmv2.MaxObservationAge(fsmv2cpu.PollInterval))
 		case fsmv2client.NotFound:
 			message = "CPU worker has never observed; no measurement to judge"
 		case fsmv2client.Deleted:
@@ -113,7 +114,7 @@ func judgeWorkerCPU(
 	// usage is not measured yet (cpuhealth.UsageMeasured). Send no verdict. A
 	// healthy verdict next to a degraded category would contradict the message
 	// the operator reads.
-	if status.Degraded && status.Result.Verdict.State != cpuhealth.StateDegraded {
+	if status.Degraded && status.Result.Verdict.State != resourcehealth.StateDegraded {
 		return degradedCPU(status.Reason)
 	}
 
@@ -121,7 +122,7 @@ func judgeWorkerCPU(
 	// switch maps only the two spelled-out states, so a rename of either
 	// fails the seam tests too.
 	switch status.Result.Verdict.State {
-	case cpuhealth.StateHealthy:
+	case resourcehealth.StateHealthy:
 		return cpuVerdict{
 			cpuHealth: &models.CPUHealth{
 				Verdict: status.Result.Verdict,
@@ -130,7 +131,7 @@ func judgeWorkerCPU(
 			message:  status.Result.Message,
 			category: models.Active,
 		}
-	case cpuhealth.StateDegraded:
+	case resourcehealth.StateDegraded:
 		return cpuVerdict{
 			cpuHealth: &models.CPUHealth{
 				Verdict: status.Result.Verdict,
@@ -174,7 +175,7 @@ func (c *ContainerMonitorService) readWorkerCPUHealth(ctx context.Context) (*mod
 	}
 
 	// Get the latest poll result from the worker.
-	workerObs, freshness, err := fsmv2client.GetFresh[simple.Status[fsmv2cpu.CPUStatus]](ctx, client, fsmv2cpu.Ref, fsmv2cpu.MaxObservationAge)
+	workerObs, freshness, err := fsmv2client.GetFresh[simple.Status[fsmv2cpu.CPUStatus]](ctx, client, fsmv2cpu.Ref, fsmv2.MaxObservationAge(fsmv2cpu.PollInterval))
 
 	if err != nil {
 		v := judgeWorkerCPUReadError(err)

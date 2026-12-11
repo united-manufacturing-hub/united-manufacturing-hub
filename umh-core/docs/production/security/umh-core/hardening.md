@@ -49,6 +49,10 @@ For Modbus TCP and S7, which lack native encryption, these firewall rules are th
 
 A data flow with an HTTP server input exposes a port within the container. Opening that port requires two teams: the application team configures the bridge via Management Console, and the security/infrastructure team explicitly exposes the container port. umh-core does not provide built-in authentication for HTTP inputs; deploy behind your standard reverse proxy (nginx, HAProxy) for authentication and TLS.
 
+## Redpanda Ports
+
+The Redpanda broker inside the container serves only umh-core's own processes. Its Kafka API (port 9092), admin API (port 9644) and schema registry (port 8081) have no authentication, because nothing outside the container is meant to reach them. Do not publish these ports, and do not make them reachable from your network. With the default Docker bridge network they are not reachable. With host networking (`--network host`), or in Kubernetes without a NetworkPolicy, they listen on the host's or the pod's address: anyone who can reach that address can read and write all Unified Namespace data, bypassing bridges, and delete it. If you run umh-core with host networking, block these ports in the host firewall.
+
 ## PLC Polling
 
 Start with conservative polling rates. Consult your device manual for each PLC model's limits for concurrent connections, polling rates, and tag counts, and test polling rates in non-production before deployment. S7 is particularly sensitive to connection overload.

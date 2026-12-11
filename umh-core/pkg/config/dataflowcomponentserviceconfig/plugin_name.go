@@ -14,21 +14,21 @@
 
 package dataflowcomponentserviceconfig
 
-// BenthosPluginID returns the benthos plugin name from a single-section input
-// map, descending one level through the "input" wrapper. Non-plugin metadata
-// keys (label, processors) are skipped so that labeled inputs such as
-// {"label":"x","mqtt":{...}} resolve to "mqtt".
-func BenthosPluginID(m map[string]any) string {
+// BenthosPluginName returns the benthos plugin name from a single-section input
+// or output map, descending one level through the "input" or "output"
+// wrapper. Non-plugin metadata keys (label, processors) are skipped so that
+// labeled inputs such as {"label":"x","mqtt":{...}} resolve to "mqtt".
+func BenthosPluginName(m map[string]any) string {
 	pluginKey, ok := benthosPluginKey(m)
 	if !ok {
 		return ""
 	}
 
-	if pluginKey != "input" {
+	if pluginKey != "input" && pluginKey != "output" {
 		return pluginKey
 	}
 
-	inner, _ := m["input"].(map[string]any)
+	inner, _ := m[pluginKey].(map[string]any)
 
 	innerKey, ok := benthosPluginKey(inner)
 	if !ok {
@@ -38,7 +38,7 @@ func BenthosPluginID(m map[string]any) string {
 	return innerKey
 }
 
-// benthosPluginKey returns the sole plugin key in a benthos input map after
+// benthosPluginKey returns the sole plugin key in a benthos section map after
 // skipping non-plugin metadata keys. It reports false when the map holds zero
 // or more than one plugin key.
 func benthosPluginKey(m map[string]any) (string, bool) {
