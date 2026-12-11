@@ -30,9 +30,8 @@ func init() {
 //  2. IsDisabled=true → stay in Stopped (preserve dependency state).
 //  3. Otherwise → TryingToConnect (parent wants the child running).
 //
-// See also workers/transport for the production variant where stopped
-// children stay resident; workers/example/exampleparent/children.go
-// despawns instead (stateless children).
+// workers/example/exampleparent/state lists its children with Enabled=false
+// in its stop states, which leads to branch 2.
 type StoppedState struct {
 	helpers.StoppedBase
 }

@@ -96,7 +96,7 @@ var SimpleScenario = scenariorunner.Scenario{
 			return err
 		}
 
-		env.Step("let the parent stop on its own: after RunningDuration in Running it removes its children and reaches Stopped")
+		env.Step("let the parent stop on its own: after RunningDuration in Running it stops its children and reaches Stopped")
 
 		// TryingToStop enters Stopped only when the parent counts no child as healthy
 		// or unhealthy, and the supervisor counts a stopped child as neither.
