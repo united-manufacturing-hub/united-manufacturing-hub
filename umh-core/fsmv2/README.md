@@ -496,7 +496,7 @@ Available via `snapshot.Observed.Metrics.Framework`:
 The supervisor handles stale observations:
 1. Data older than 10s → FSM paused with clear logging
 2. Data older than 20s → collector restarted with exponential backoff
-3. Max 3 restart attempts → the worker is reset (recreated with a new collector). A collector that stays unresponsive resets the worker again after 1 minute, then 2, 4 and at most 5 minutes; only the first reset is sent to Sentry. A fresh observation starts the count again.
+3. Max 3 restart attempts → the worker is reset (recreated with a new collector). A collector that stays unresponsive resets the worker again after 1 minute, then 2, 4 and at most 5 minutes. A run of resets sends one Sentry error. A fresh observation starts the count again.
 4. Circuit breaker state → observable via Prometheus
 
 ## Testing
