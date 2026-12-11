@@ -432,6 +432,12 @@ jobs:
       # version file, and from there nothing can tell it from a real one. Catch it while
       # the fragment still says the text belongs to one entry. This also covers the
       # fragments the benthos-umh bump copies in, since that bump is a pull request here.
+      # lint-fragments.ts imports the `yaml` package. validate-changelog.ts next to it
+      # uses builtins only, which is why this job needed no install until now, and why
+      # the lint step fails with MODULE_NOT_FOUND without one. `yaml` is a devDependency
+      # of changelog.umh.app, so plain `npm ci` is required rather than `--omit=dev`.
+      - name: Install changelog script dependencies
+        run: npm ci --prefix changelog-scripts
       - name: Lint changelog fragments
         run: npx tsx changelog-scripts/.github/scripts/lint-fragments.ts --fragments-dir umh-core/.changelog/unreleased
 
