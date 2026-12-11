@@ -6,22 +6,19 @@ UMH is a product supplier, so the Management Console is assessed as a component 
 
 ## Threat coverage
 
-Every control below answers something an actor could do, from the [Threat Model](threat-model.md).
-This table says which section holds the controls for each actor. A control that answers nothing an
-actor could do should not be here, and an actor with no control here is one the Management Console
-cannot protect against.
+The table below shows which section of this page holds the controls against each [actor](threat-model.md#actors) in the threat model. Where an actor has no control on this page, its row says why.
 
 | Actor | Where its controls are |
 | -- | -- |
-| 1 Anyone on the internet | [Authentication](#authentication), [Sessions](#sessions) |
+| 1 Anyone on the internet | [Authentication](#authentication), [Sessions](#sessions), and [Audit](#audit) for a taken-over account |
 | 2 User of another company | [Authorization](#authorization) |
-| 3 User of the same company | [Authorization](#authorization). The Account Owner keeps full control on purpose, see [By design](#by-design) |
-| 4 Someone with UMH's access | No control in this table. The passphrase gates access to your instances, and the threat model's assumptions state what it covers |
-| 5 UMH as a whole | The one exclusion. The threat model's actor list states it |
+| 3 User of the same company | [Authorization](#authorization), [Audit](#audit). The Account Owner keeps full control on purpose, see [Emergency Access](../users-and-permissions/fallback-access.md) |
+| 4 Someone with UMH's access | No control in this table. The passphrase gates access to your instances, and [the threat model's assumptions](threat-model.md#what-we-assume) state what it covers |
+| 5 UMH as a whole | The one exclusion: we do not protect against UMH deliberately shipping malicious code through its reviewed release process, see [the threat model's actor list](threat-model.md#actors) |
 | 6 Someone in the customer network | No control here. The host an instance runs on is outside what the Management Console can prevent |
 
 The instance's own security controls are listed separately, see
-[umh-core Security Controls](../../production/security/umh-core/deployment-security.md).
+[umh-core Security](../../production/security/umh-core/deployment-security.md).
 
 ## Authentication
 
