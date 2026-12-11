@@ -20,6 +20,7 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"go.uber.org/zap/zapcore"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/config"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
@@ -37,6 +38,34 @@ var _ = Describe("PendingRemoval of a child listed again", func() {
 	BeforeEach(func() {
 		ctx = context.Background()
 		mockStore = newMockTriangularStore()
+	})
+
+	It("logs at Info that a child listed again waits for the removal of its old worker", func() {
+		cfg := newTreeConfig()
+		cfg.childCleanupTicks = 5
+		registerTreeWorkerType(cfg, treeParentType, treeKindParent)
+		registerTreeWorkerType(cfg, treeChildType, treeKindChild)
+		cfg.setSpecs([]config.ChildSpec{treeChildSpec()})
+
+		logs, logger := createObservedLogger()
+		parentConfig := treeTickedParentConfig(newMockTriangularStore())
+		parentConfig.Logger = logger
+
+		parent := newTreeRoot(treeParentType, "parent", parentConfig)
+		parent.TestMarkAsStarted()
+		DeferCleanup(parent.Shutdown)
+
+		treeTick(ctx, parent, 2)
+		cfg.setSpecs([]config.ChildSpec{})
+		treeTick(ctx, parent, 1)
+		Expect(parent.TestIsPendingRemoval(treeChildName)).To(BeTrue())
+
+		cfg.setSpecs([]config.ChildSpec{treeChildSpec()})
+		treeTick(ctx, parent, 1)
+
+		waits := filterLogs(logs, "child_relisted_waits_for_removal")
+		Expect(waits).NotTo(BeEmpty(), "the wait is not logged")
+		Expect(waits[0].Level).To(Equal(zapcore.InfoLevel))
 	})
 
 	Describe("when child with pendingRemoval flag re-appears in specs", func() {
