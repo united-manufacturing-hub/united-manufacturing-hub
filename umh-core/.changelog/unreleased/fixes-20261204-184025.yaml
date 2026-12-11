@@ -1,3 +1,0 @@
-kind: fixes
-body: 'EtherNet/IP input (ethernetip): every read of a number or boolean array too large for one reply of the CIP connection failed. Such an array is now read in full, in several requests. An array of strings that large still fails, now with an error that says so.'
-time: 2026-12-04T18:40:25.115860164Z

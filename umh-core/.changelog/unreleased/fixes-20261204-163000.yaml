@@ -1,3 +1,0 @@
-kind: fixes
-body: 'EtherNet/IP input (ethernetip): a controller that refused every connection was asked again about once a second, for hours. The input now waits longer after each refusal, up to one minute. When the controller rejects the connection path (general status 0x01 with extended status 0x0311, 0x0312 or 0x0315), its error asks you to check `path` and the chassis slot instead of suggesting unconnected messaging.'
-time: 2026-12-04T16:30:00.000000000Z

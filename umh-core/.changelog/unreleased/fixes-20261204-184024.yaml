@@ -1,3 +1,0 @@
-kind: fixes
-body: 'EtherNet/IP input (ethernetip): a tag configured as `string` that the controller holds as another type, such as a user-defined type, could make the input reserve several gigabytes of memory for one read, or crash the bridge when configured as `arrayofstring`. Such a read now fails with `problem reading tag <tag>: string length <n> exceeds the <m> bytes available`.'
-time: 2026-12-04T18:40:24.009719446Z
