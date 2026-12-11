@@ -111,7 +111,7 @@ func (l *countingLogger) SentryWarn(feature deps.Feature, hierarchyPath string, 
 }
 
 var _ = Describe("WorkerManager", func() {
-	const workerType = "adapter-mgr-probe" // unregistered => staleAfter 1s fallback
+	const workerType = "adapter-mgr-probe" // unregistered => maxObservationAge of the default interval
 
 	ctx := context.Background()
 
@@ -628,7 +628,7 @@ var _ = Describe("WorkerManager", func() {
 		reconcile("r1-degraded")
 		Expect(stateOf("r1-degraded")).To(Equal("benthos_monitoring_degraded"))
 
-		// (4) STALE: observation older than the 1s unregistered fallback staleAfter
+		// (4) STALE: observation older than the unregistered maxObservationAge
 		// => the worker's declared Degraded word.
 		setupClient(&stubReader{obs: &fsmv2.Observation[probeStatus]{
 			CollectedAt: time.Now().Add(-5 * time.Second),

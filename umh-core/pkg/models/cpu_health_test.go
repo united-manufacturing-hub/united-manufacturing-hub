@@ -21,6 +21,7 @@ import (
 	. "github.com/onsi/gomega"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/cpuhealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 var _ = Describe("CPU", func() {
@@ -56,7 +57,7 @@ var _ = Describe("CPU", func() {
 
 		cpu := models.CPU{
 			CPUHealth: &models.CPUHealth{
-				Verdict: cpuhealth.Verdict{State: cpuhealth.StateHealthy},
+				Verdict: resourcehealth.Verdict{State: resourcehealth.StateHealthy},
 				Details: cpuhealth.Details{
 					LogicalCpus: 8,
 					HostCpus:    4,

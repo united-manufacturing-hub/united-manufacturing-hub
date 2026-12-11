@@ -32,6 +32,7 @@ import (
 	"time"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/diagnosis"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 // Marks are the two thresholds that turn a number into a yes or no: the value
@@ -73,7 +74,7 @@ func hostCpuFullSignal(cores float64) diagnosis.Signal[Sample] {
 	return diagnosis.Signal[Sample]{
 		Name:            signalHostCpuFull,
 		Tier:            tierSaturation,
-		Attribution:     blameUnknown,
+		Attribution:     resourcehealth.BlameUnknown,
 		DemoteSpan:      60 * time.Second,
 		ReleaseOnAbsent: true,
 		Refinements:     shareRefinements(),
@@ -185,7 +186,7 @@ func shareRefinements() []diagnosis.Signal[Sample] {
 		{
 			Name:            refinementHostShare,
 			Tier:            tierSaturation,
-			Attribution:     blameHost,
+			Attribution:     resourcehealth.BlameHost,
 			DemoteSpan:      60 * time.Second,
 			ReleaseOnAbsent: true,
 			Instruments: []diagnosis.Instrument[Sample]{{
@@ -208,7 +209,7 @@ func shareRefinements() []diagnosis.Signal[Sample] {
 		{
 			Name:            refinementContainerShare,
 			Tier:            tierSaturation,
-			Attribution:     blameContainer,
+			Attribution:     resourcehealth.BlameContainer,
 			DemoteSpan:      60 * time.Second,
 			ReleaseOnAbsent: true,
 			Instruments: []diagnosis.Instrument[Sample]{{
@@ -253,7 +254,7 @@ func containerLimitFullSignal(quota float64) diagnosis.Signal[Sample] {
 		Tier: tierSaturation,
 		// Spending OUR OWN budget is inside this container by definition, so
 		// this row needs no refinement to place the blame.
-		Attribution:     blameContainer,
+		Attribution:     resourcehealth.BlameContainer,
 		DemoteSpan:      60 * time.Second,
 		ReleaseOnAbsent: true,
 		Instruments: []diagnosis.Instrument[Sample]{{

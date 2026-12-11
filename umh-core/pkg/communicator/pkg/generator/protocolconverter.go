@@ -187,7 +187,7 @@ func buildProtocolConverterAsDfc(
 		writeDesiredState,
 	)
 
-	inputType := dataflowcomponentserviceconfig.BenthosPluginID(input)
+	inputType := dataflowcomponentserviceconfig.BenthosPluginName(input)
 	outputType := observed.ObservedProtocolConverterSpecConfig.Config.DataflowComponentWriteServiceConfig.Destination.Protocol
 
 	// No omitempty on DfcBridgeInfo fields: an unconfigured side must serialize as
@@ -209,7 +209,8 @@ func buildProtocolConverterAsDfc(
 		for k := range input {
 			keys = append(keys, k)
 		}
-		log.Debugf("protocol-converter %q: read input present but BenthosPluginID returned empty (compound or malformed input), keys=%v", instance.ID, keys)
+
+		log.Debugf("protocol-converter %q: read input present but BenthosPluginName returned empty (compound or malformed input), keys=%v", instance.ID, keys)
 	}
 
 	// A Code-only write (Destination.Code set, Protocol empty) leaves outputType

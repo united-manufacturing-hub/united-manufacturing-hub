@@ -46,7 +46,7 @@ Run these from `umh-core/` (targets are in `umh-core/Makefile`).
 
 ## Changelog
 
-Every PR with user-visible changes adds a changelog fragment with `make changelog`, run from `umh-core/`. It asks for the kind and the entry text and writes a file to `umh-core/.changelog/unreleased/`. Without prompts: `./.tools/changie new --kind fixes --body "..."` (run `make changelog` once first to install changie). For format and voice, follow the `changelog-writing` skill (`/changelog-entry` drafts an entry).
+Every PR with user-visible changes adds a changelog fragment with `make changelog`, run from `umh-core/`. It asks for the kind and the entry text and writes a file to `umh-core/.changelog/unreleased/`. Without prompts: `./.tools/changie new --kind fixes --body "..."` (run `make changelog` once first to install changie). Which section an entry belongs in and how it is worded are on [the handbook's changelog page](https://engineering.umh.app/engineering/development-process/how-to-ship/changelog.md); `/changelog-entry` drafts one.
 
 - **Kinds**: `new`, `improvements`, `fixes`. They render as `### New Features`, `### Improvements` and `### Fixes`. No Linear IDs in the entry text.
 - **Do not edit `umh-core/CHANGELOG.md`**: changie generates it from one `.changelog/<version>.md` per release, and CI fails if they differ.

@@ -70,6 +70,19 @@ func ReportIssueWithContext(err error, issueType IssueType, log *zap.SugaredLogg
 	}
 }
 
+// ReportErrorWithContextNoGlobalDebounce reports an error like
+// ReportIssueWithContext with IssueTypeError, but skips the process-wide
+// limit of one error per two hours. The caller must limit the rate itself,
+// for example with a per-fingerprint debouncer.
+func ReportErrorWithContextNoGlobalDebounce(err error, log *zap.SugaredLogger, context map[string]interface{}) {
+	if log == nil {
+		log = zap.NewNop().Sugar()
+	}
+
+	log.Error(err)
+	sendSentryEvent(createSentryEventWithContext(sentry.LevelError, err, context))
+}
+
 // ReportIssuefWithContext formats an error message and reports it with additional context data.
 func ReportIssuefWithContext(issueType IssueType, log *zap.SugaredLogger, context map[string]interface{}, template string, args ...interface{}) {
 	ReportIssueWithContext(fmt.Errorf(template, args...), issueType, log, context)

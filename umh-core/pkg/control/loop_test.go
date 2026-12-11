@@ -83,20 +83,6 @@ var _ = Describe("ControlLoop", func() {
 
 	Describe("Reconcile", func() {
 		It("should fetch config and call manager's reconcile", func() {
-			expectedConfig := config.FullConfig{
-				Internal: config.InternalConfig{
-					Services: []config.S6FSMConfig{
-						{
-							FSMInstanceConfig: config.FSMInstanceConfig{
-								Name:            "test-service",
-								DesiredFSMState: "running",
-							},
-						},
-					},
-				},
-			}
-			mockConfig.Config = expectedConfig
-
 			err := controlLoop.Reconcile(ctx, tick)
 			tick++
 
@@ -139,6 +125,28 @@ var _ = Describe("ControlLoop", func() {
 
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("context canceled"))
+		})
+
+		It("should return each tick's manager error and not keep it for the next tick", func() {
+			for i := range 5 {
+				var managerError error
+				if i%2 == 0 {
+					managerError = fmt.Errorf("manager error #%d", i)
+				}
+
+				mockManager.SetReconcileError(managerError)
+
+				err := controlLoop.Reconcile(ctx, tick)
+				tick++
+
+				if managerError == nil {
+					Expect(err).NotTo(HaveOccurred())
+
+					continue
+				}
+
+				Expect(err).To(MatchError(managerError))
+			}
 		})
 	})
 
@@ -333,7 +341,6 @@ var _ = Describe("ControlLoop", func() {
 		It("should handle random timing delays", func() {
 			// Run multiple iterations with random delays
 			for range 10 {
-				// Create a local random generator for each iteration
 				mockManager.ResetCalls()
 				mockConfig.ResetCalls()
 
@@ -371,37 +378,6 @@ var _ = Describe("ControlLoop", func() {
 				// Just make sure the system doesn't panic
 				if err != nil {
 					GinkgoWriter.Println("Fuzz error:", err.Error())
-				}
-			}
-		})
-
-		// Combination fuzz test for maximum chaos
-		It("should handle combined failures and delays", func() {
-			// Create a more complex test environment
-			complexCtx, complexCancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
-			defer complexCancel()
-
-			for i := range 5 {
-				// Create a local random generator for each iteration
-				rng := rand.New(rand.NewSource(time.Now().UnixNano() + int64(i)))
-
-				// Mix of config delays, manager delays and manager failures
-				mockConfig.ConfigDelay = time.Duration(rng.Intn(30)) * time.Millisecond
-				mockManager.SetReconcileDelay(time.Duration(rng.Intn(30)) * time.Millisecond)
-
-				// Add random manager failures
-				if rng.Float64() < 0.3 {
-					mockManager.SetReconcileError(fmt.Errorf("random manager error #%d", i))
-				} else {
-					mockManager.SetReconcileError(nil)
-				}
-
-				// Run the control loop
-				err := controlLoop.Reconcile(complexCtx, tick)
-				tick++
-
-				if err != nil {
-					GinkgoWriter.Println("Complex fuzz error:", err.Error())
 				}
 			}
 		})
