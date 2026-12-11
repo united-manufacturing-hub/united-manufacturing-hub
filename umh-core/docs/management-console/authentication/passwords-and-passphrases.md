@@ -30,3 +30,5 @@ Keep the passphrase somewhere you can find it again, such as your password manag
 Proving who you are and unlocking your access to your instances are two separate steps. Signing in covers the first. The passphrase covers the second.
 
 An email code involves no password at all, and it does not replace the passphrase.
+
+Your permission grant also signs and encrypts the messages between your browser and your instances. See [End-to-End Encryption and Authenticity](../security/end-to-end-encryption.md).
