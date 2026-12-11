@@ -67,7 +67,7 @@ Green bars mean the requests are fast; red bars mean they are slow, and the fewe
 
 ![The header of the Management Console, with the details of the connection status open below the indicator](../../generated/instances-header-connection-status-details.png)
 
-The indicator shows your browser's connection, not your instances'. The [Communicator](communicator/README.md) reports the connection from each instance. A green header with a number next to an instance that shows **Offline** is normal: the browser reaches the Management Console, the instance does not.
+The indicator shows your browser's connection, not your instances'. The [Communicator](communicator/README.md) reports the connection from each instance to the Management Console. A green header with a number next to an instance that shows **Offline** is normal: the browser reaches the Management Console, the instance does not.
 
 ## Reference
 
