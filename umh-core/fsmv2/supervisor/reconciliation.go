@@ -437,56 +437,8 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 			deps.Int("resets_in_run", resetsInRun))
 	}
 
-	// Action-observation gating: wait for fresh observation after action enqueued.
-	// This prevents duplicate action execution when ticker fires faster than collector.
-	workerCtx.mu.RLock()
-	actionPending := workerCtx.actionPending
-	lastActionObsTime := workerCtx.lastActionObsTime
-	workerCtx.mu.RUnlock()
-
-	if actionPending && !isShutdownRequested {
-		// Observation must be NEWER than last action to unlock gating
-		currentObsTime := observed.GetTimestamp()
-
-		if currentObsTime.After(lastActionObsTime) {
-			workerCtx.mu.Lock()
-			blockedCount := workerCtx.gatingBlockedCount
-			workerCtx.actionPending = false
-			workerCtx.lastActionObsTime = time.Time{}
-			workerCtx.gatingExplainedOnce = false
-			workerCtx.gatingBlockedCount = 0
-			workerCtx.mu.Unlock()
-
-			s.logger.Debug("action_gating_cleared",
-				deps.Int64("waited_ticks", blockedCount),
-				deps.String("last_action_time", lastActionObsTime.Format(time.RFC3339Nano)),
-				deps.String("new_observation_time", currentObsTime.Format(time.RFC3339Nano)))
-		} else {
-			workerCtx.mu.Lock()
-			explained := workerCtx.gatingExplainedOnce
-			workerCtx.gatingBlockedCount++
-
-			blockedCount := workerCtx.gatingBlockedCount
-			if !explained {
-				workerCtx.gatingExplainedOnce = true
-			}
-
-			workerCtx.mu.Unlock()
-
-			if !explained {
-				s.logger.Debug("fsm_progression_paused",
-					deps.Reason("waiting_for_fresh_observation"),
-					deps.String("explanation", "FSM waits for fresh observation after action to prevent duplicate execution. "+
-						"This log appears once per gating cycle."))
-			}
-
-			s.logTrace("action_gating_blocked",
-				deps.Int64("blocked_count", blockedCount),
-				deps.String("last_action_time", lastActionObsTime.Format(time.RFC3339Nano)),
-				deps.String("current_observation_time", currentObsTime.Format(time.RFC3339Nano)))
-
-			return nil
-		}
+	if s.actionGateBlocks(workerCtx, collectionStartedAt(observed), stopsDuringExitDrain) {
+		return nil
 	}
 
 	workerCtx.mu.RLock()
@@ -544,25 +496,20 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 		s.logger.Debug("action_enqueued",
 			deps.String("action_id", actionID))
 
+		s.armActionGate(workerCtx, actionID)
+
 		if err := workerCtx.executor.EnqueueAction(actionID, result.Action, workerDeps); err != nil {
+			s.releaseActionGate(workerCtx)
+
 			s.logger.SentryError(deps.FeatureForWorker(s.workerType), workerCtx.identity.HierarchyPath, err, "action_enqueue_failed",
 				deps.String("action_id", actionID))
 
 			return fmt.Errorf("failed to enqueue action: %w", err)
 		}
 
-		// Block FSM progression until fresh observation confirms action effect
-		workerCtx.mu.Lock()
-		workerCtx.actionPending = true
-
-		currentObsTime := observed.GetTimestamp()
-
-		workerCtx.lastActionObsTime = currentObsTime
-		workerCtx.mu.Unlock()
-
 		s.logger.Debug("action_gating_pending",
 			deps.String("action_id", actionID),
-			deps.String("observation_time", currentObsTime.Format(time.RFC3339Nano)))
+			deps.String("observation_time", observationTimestamp.Format(time.RFC3339Nano)))
 	}
 
 	// Even if the state hasn't changed, the reason might have (e.g.,

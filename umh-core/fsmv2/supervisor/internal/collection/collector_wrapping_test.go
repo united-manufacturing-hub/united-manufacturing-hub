@@ -38,16 +38,23 @@ import (
 // setters used by wrapNewObservation. Type name ends in "ObservedState" so
 // DeriveWorkerType produces "testwrapping"  -  matching the CSE collection name.
 type testWrappingObservedState struct {
-	CollectedAt   time.Time             `json:"collected_at"`
-	State         string                `json:"state"`
-	Metrics       deps.MetricsContainer `json:"metrics,omitempty"`
-	ActionResults []deps.ActionResult   `json:"last_action_results,omitempty"`
+	CollectedAt         time.Time             `json:"collected_at"`
+	CollectionStartedAt time.Time             `json:"collection_started_at"`
+	State               string                `json:"state"`
+	Metrics             deps.MetricsContainer `json:"metrics,omitempty"`
+	ActionResults       []deps.ActionResult   `json:"last_action_results,omitempty"`
 }
 
 func (o testWrappingObservedState) GetTimestamp() time.Time { return o.CollectedAt }
 
 func (o testWrappingObservedState) SetCollectedAt(t time.Time) fsmv2.ObservedState {
 	o.CollectedAt = t
+
+	return o
+}
+
+func (o testWrappingObservedState) SetCollectionStartedAt(t time.Time) fsmv2.ObservedState {
+	o.CollectionStartedAt = t
 
 	return o
 }
@@ -289,7 +296,7 @@ var _ = Describe("Collector post-COS wrapping", func() {
 				DesiredStateProvider:     wrappingDesiredProvider(),
 				FrameworkMetricsProvider: func() *deps.FrameworkMetrics { return expectedFM },
 				FrameworkMetricsSetter:   func(fm *deps.FrameworkMetrics) { bd.SetFrameworkState(fm) },
-				ActionHistoryProvider:    func() []deps.ActionResult { return expectedAH },
+				CollectionStartProvider:  func() (time.Time, []deps.ActionResult) { return time.Now(), expectedAH },
 				ActionHistorySetter:      func(ah []deps.ActionResult) { bd.SetActionHistory(ah) },
 				StateProvider:            func() string { return "running" },
 			})
@@ -436,9 +443,9 @@ var _ = Describe("Collector post-COS wrapping", func() {
 				FrameworkMetricsProvider: func() *deps.FrameworkMetrics {
 					return &deps.FrameworkMetrics{}
 				},
-				FrameworkMetricsSetter: func(fm *deps.FrameworkMetrics) { bd.SetFrameworkState(fm) },
-				ActionHistoryProvider:  func() []deps.ActionResult { return nil },
-				ActionHistorySetter:    func(ah []deps.ActionResult) { bd.SetActionHistory(ah) },
+				FrameworkMetricsSetter:  func(fm *deps.FrameworkMetrics) { bd.SetFrameworkState(fm) },
+				CollectionStartProvider: func() (time.Time, []deps.ActionResult) { return time.Now(), nil },
+				ActionHistorySetter:     func(ah []deps.ActionResult) { bd.SetActionHistory(ah) },
 			})
 
 			err := c.Start(ctx)
@@ -485,9 +492,9 @@ var _ = Describe("Collector post-COS wrapping", func() {
 				FrameworkMetricsProvider: func() *deps.FrameworkMetrics {
 					return &deps.FrameworkMetrics{}
 				},
-				FrameworkMetricsSetter: func(fm *deps.FrameworkMetrics) { bd.SetFrameworkState(fm) },
-				ActionHistoryProvider:  func() []deps.ActionResult { return nil },
-				ActionHistorySetter:    func(ah []deps.ActionResult) { bd.SetActionHistory(ah) },
+				FrameworkMetricsSetter:  func(fm *deps.FrameworkMetrics) { bd.SetFrameworkState(fm) },
+				CollectionStartProvider: func() (time.Time, []deps.ActionResult) { return time.Now(), nil },
+				ActionHistorySetter:     func(ah []deps.ActionResult) { bd.SetActionHistory(ah) },
 			})
 
 			err := c.Start(ctx)
@@ -591,8 +598,8 @@ var _ = Describe("Collector post-COS wrapping", func() {
 			id := wrappingTestIdentity("struct-deps-b")
 
 			coll, store := newWrappingCollector(&wrappingTestWorkerStructDeps{observed: testWrappingObservedState{}}, id, deps.NewNopFSMLogger(), func(cfg *collection.CollectorConfig[testWrappingObservedState]) {
-				cfg.ActionHistoryProvider = func() []deps.ActionResult {
-					return []deps.ActionResult{{ActionType: "test-action", Success: true}}
+				cfg.CollectionStartProvider = func() (time.Time, []deps.ActionResult) {
+					return time.Now(), []deps.ActionResult{{ActionType: "test-action", Success: true}}
 				}
 				// ActionHistorySetter left nil: the split guard still fetches.
 				cfg.StateProvider = func() string { return "running" }
@@ -610,16 +617,16 @@ var _ = Describe("Collector post-COS wrapping", func() {
 		// is invoked exactly once per tick even when the Setter is nil. A second
 		// tick guards against cross-tick fetch suppression (e.g. a misguided
 		// sync.Once that fetches only on tick 1).
-		It("(c) calls ActionHistoryProvider exactly once per tick when the Setter is nil", func() {
+		It("(c) calls CollectionStartProvider exactly once per tick when the Setter is nil", func() {
 			id := wrappingTestIdentity("struct-deps-c")
 
 			var ahCalls int
 
 			coll, _ := newWrappingCollector(&wrappingTestWorkerStructDeps{observed: testWrappingObservedState{}}, id, deps.NewNopFSMLogger(), func(cfg *collection.CollectorConfig[testWrappingObservedState]) {
-				cfg.ActionHistoryProvider = func() []deps.ActionResult {
+				cfg.CollectionStartProvider = func() (time.Time, []deps.ActionResult) {
 					ahCalls++
 
-					return []deps.ActionResult{{ActionType: "test-action", Success: true}}
+					return time.Now(), []deps.ActionResult{{ActionType: "test-action", Success: true}}
 				}
 				// ActionHistorySetter left nil: fetch must still happen once.
 				cfg.StateProvider = func() string { return "running" }
@@ -630,13 +637,13 @@ var _ = Describe("Collector post-COS wrapping", func() {
 
 			Expect(coll.CollectFinalObservation(context.Background())).To(Succeed())
 			Expect(ahCalls).To(Equal(1),
-				"(c) ActionHistoryProvider must be called exactly once on the first tick (not zero, not re-fetched)")
+				"(c) CollectionStartProvider must be called exactly once on the first tick (not zero, not re-fetched)")
 
 			// Second tick: a cross-tick suppression regression (e.g. sync.Once)
 			// would leave the count at 1 instead of 2.
 			Expect(coll.CollectFinalObservation(context.Background())).To(Succeed())
 			Expect(ahCalls).To(Equal(2),
-				"(c) ActionHistoryProvider must be called exactly once per tick across ticks (no cross-tick suppression)")
+				"(c) CollectionStartProvider must be called exactly once per tick across ticks (no cross-tick suppression)")
 		})
 
 		// (d) Framework metrics reach the Observation when the
@@ -706,8 +713,8 @@ var _ = Describe("Collector post-COS wrapping", func() {
 				DesiredStateProvider:     wrappingDesiredProvider(),
 				FrameworkMetricsProvider: func() *deps.FrameworkMetrics { return &deps.FrameworkMetrics{TimeInCurrentStateMs: 987654} },
 				FrameworkMetricsSetter:   func(fm *deps.FrameworkMetrics) { bd.SetFrameworkState(fm) },
-				ActionHistoryProvider: func() []deps.ActionResult {
-					return []deps.ActionResult{{ActionType: "precos-action", Success: true}}
+				CollectionStartProvider: func() (time.Time, []deps.ActionResult) {
+					return time.Now(), []deps.ActionResult{{ActionType: "precos-action", Success: true}}
 				},
 				ActionHistorySetter: func(ah []deps.ActionResult) { bd.SetActionHistory(ah) },
 			})
