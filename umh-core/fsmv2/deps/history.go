@@ -38,7 +38,7 @@ type ActionResult struct {
 //
 // Data flow:
 //  1. ActionExecutor.executeWorkWithRecovery() → workerCtx.actionHistory.Record()
-//  2. ActionHistoryProvider callback drains → ActionHistorySetter injects into deps
+//  2. CollectionStartProvider callback drains → ActionHistorySetter injects into deps
 //  3. CollectObservedState() → deps.GetActionHistory() → ObservedState.LastActionResults
 //
 // Thread-safe: Can be called concurrently from multiple goroutines.
@@ -48,7 +48,7 @@ type ActionHistoryRecorder interface {
 	Record(result ActionResult)
 
 	// Drain returns all buffered results and clears the buffer.
-	// Called by ActionHistoryProvider callback before CollectObservedState().
+	// Called by the CollectionStartProvider callback before CollectObservedState().
 	// Returns an empty slice if no results are buffered.
 	Drain() []ActionResult
 }

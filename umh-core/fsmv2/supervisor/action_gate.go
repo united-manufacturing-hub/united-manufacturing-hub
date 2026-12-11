@@ -49,16 +49,29 @@ func (s *Supervisor[TObserved, TDesired]) releaseActionGate(workerCtx *WorkerCon
 	return blockedTicks
 }
 
-func (w *WorkerContext[TObserved, TDesired]) recordActionFinished(result deps.ActionResult) {
+// recordActionResult records the result and its finish time in one step under
+// w.mu, and startCollection takes a collection's start time and the recorded
+// results in one step under the same lock. A result then appears exactly once,
+// in the first observation that started after the action finished.
+func (w *WorkerContext[TObserved, TDesired]) recordActionResult(result deps.ActionResult) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+
+	w.actionHistory.Record(result)
 
 	if result.ActionType != w.pendingActionID {
 		return
 	}
 
-	// result.Timestamp is taken before the history records the result, so a collection between them would miss it.
+	// result.Timestamp is taken before the result is recorded, so a collection between them would miss it.
 	w.actionFinishedAt = time.Now()
+}
+
+func (w *WorkerContext[TObserved, TDesired]) startCollection() (startedAt time.Time, actionHistory []deps.ActionResult) {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+
+	return time.Now(), w.actionHistory.Drain()
 }
 
 // collectionStartedAt falls back to the end of the collection for an observed state that does not record its start, which only test types not built on fsmv2.NewObservation do.

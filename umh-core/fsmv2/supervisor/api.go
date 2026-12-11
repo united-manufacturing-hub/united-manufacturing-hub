@@ -450,14 +450,7 @@ func (s *Supervisor[TObserved, TDesired]) newCollector(worker fsmv2.Worker, iden
 				}
 			}
 		},
-		// Called BEFORE CollectObservedState to drain action history buffer.
-		ActionHistoryProvider: func() []deps.ActionResult {
-			if workerCtx.actionHistory == nil {
-				return nil
-			}
-
-			return workerCtx.actionHistory.Drain()
-		},
+		CollectionStartProvider: workerCtx.startCollection,
 		ActionHistorySetter: func(history []deps.ActionResult) {
 			type depsGetter interface {
 				GetDependenciesAny() any
@@ -531,8 +524,7 @@ func (s *Supervisor[TObserved, TDesired]) newWorkerContext(worker fsmv2.Worker, 
 	}
 
 	executor.SetOnActionComplete(func(result deps.ActionResult) {
-		actionHistoryBuffer.Record(result)
-		workerCtx.recordActionFinished(result)
+		workerCtx.recordActionResult(result)
 
 		if workerCtx.collector.IsRunning() {
 			workerCtx.collector.TriggerNow()

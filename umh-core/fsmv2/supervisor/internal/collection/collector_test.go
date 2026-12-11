@@ -496,10 +496,10 @@ var _ = Describe("Collector", func() {
 						DesiredStateProvider: func() (fsmv2.DesiredState, error) {
 							return &supervisor.TestDesiredState{}, nil
 						},
-						ActionHistoryProvider: func() []deps.ActionResult {
+						CollectionStartProvider: func() (time.Time, []deps.ActionResult) {
 							actionHistoryDrains.Add(1)
 
-							return nil
+							return time.Now(), nil
 						},
 					})
 
@@ -548,10 +548,10 @@ var _ = Describe("Collector", func() {
 				DesiredStateProvider: func() (fsmv2.DesiredState, error) {
 					return &supervisor.TestDesiredState{}, nil
 				},
-				ActionHistoryProvider: func() []deps.ActionResult {
+				CollectionStartProvider: func() (time.Time, []deps.ActionResult) {
 					actionHistoryDrains.Add(1)
 
-					return nil
+					return time.Now(), nil
 				},
 			})
 			Expect(collector.Start(context.Background())).To(Succeed())

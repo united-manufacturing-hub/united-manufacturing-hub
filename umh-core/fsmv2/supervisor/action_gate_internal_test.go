@@ -60,12 +60,12 @@ var _ = Describe("The action gate's record of a finished action", func() {
 		s, workerCtx := newInternalGateWorker()
 
 		s.armActionGate(workerCtx, "second-action")
-		workerCtx.recordActionFinished(deps.ActionResult{ActionType: "first-action", Timestamp: time.Now(), Success: true})
+		workerCtx.recordActionResult(deps.ActionResult{ActionType: "first-action", Timestamp: time.Now(), Success: true})
 
 		Expect(s.actionGateBlocks(workerCtx, time.Now().Add(time.Second), false)).To(BeTrue(),
 			"the result of another action opened the gate")
 
-		workerCtx.recordActionFinished(deps.ActionResult{ActionType: "second-action", Timestamp: time.Now(), Success: true})
+		workerCtx.recordActionResult(deps.ActionResult{ActionType: "second-action", Timestamp: time.Now(), Success: true})
 
 		Expect(s.actionGateBlocks(workerCtx, time.Now().Add(time.Second), false)).To(BeFalse())
 	})
@@ -117,7 +117,7 @@ var _ = Describe("The action gate during umh-core's exit", func() {
 		s.armActionGate(workerCtx, "first-stop-action")
 		Expect(s.actionGateBlocks(workerCtx, time.Now(), true)).To(BeTrue())
 
-		workerCtx.recordActionFinished(deps.ActionResult{ActionType: "first-stop-action", Timestamp: time.Now(), Success: true})
+		workerCtx.recordActionResult(deps.ActionResult{ActionType: "first-stop-action", Timestamp: time.Now(), Success: true})
 		time.Sleep(time.Millisecond)
 		Expect(s.actionGateBlocks(workerCtx, time.Now(), true)).To(BeFalse())
 

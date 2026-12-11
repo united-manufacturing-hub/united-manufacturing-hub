@@ -82,17 +82,17 @@ type CollectorConfig[TObserved any] struct {
 	// injection, which uses the same collector local. Invoked only when the
 	// Provider is also set.
 	FrameworkMetricsSetter func(*deps.FrameworkMetrics)
-	// ActionHistoryProvider returns buffered action results from supervisor's
-	// workerCtx. Called before collection; the value is captured into a collector
-	// local and injected onto the Observation in wrapNewObservation, so this must
-	// be set for any worker that needs action history on its Observation. The
-	// supervisor auto-records action results via ActionExecutor callback.
-	ActionHistoryProvider func() []deps.ActionResult
+	// CollectionStartProvider returns the collection's start time and the action
+	// results recorded before it, taken in one step so that no result is recorded
+	// between them. The results are injected onto the Observation in
+	// wrapNewObservation, so this must be set for any worker that needs action
+	// history on its Observation. Without it the start time is time.Now().
+	CollectionStartProvider func() (startedAt time.Time, actionHistory []deps.ActionResult)
 	// ActionHistorySetter writes the captured action history into worker
 	// dependencies before CollectObservedState, so a worker can read
 	// deps.GetActionHistory() during collection. It does not feed the Observation
-	// injection, which uses the same collector local. Invoked only when the
-	// Provider is also set.
+	// injection, which uses the same collector local. Invoked only when
+	// CollectionStartProvider is also set.
 	ActionHistorySetter func([]deps.ActionResult)
 	// DesiredStateProvider returns the current desired state from the CSE store.
 	// Called BEFORE CollectObservedState so workers can access configuration
@@ -446,6 +446,12 @@ func (c *Collector[TObserved]) collectAndSaveObservedState(ctx context.Context) 
 	}()
 
 	collectionStartTime := time.Now()
+
+	var actionHistory []deps.ActionResult
+	if c.config.CollectionStartProvider != nil {
+		collectionStartTime, actionHistory = c.config.CollectionStartProvider()
+	}
+
 	c.logTrace("observation_collection_starting",
 		deps.String("collection_start_time", collectionStartTime.Format(time.RFC3339Nano)))
 
@@ -464,16 +470,10 @@ func (c *Collector[TObserved]) collectAndSaveObservedState(ctx context.Context) 
 		}
 	}
 
-	// Fetch action history into a local for the same reason and with the same
-	// split guard.
-	var actionHistory []deps.ActionResult
-	if c.config.ActionHistoryProvider != nil {
-		actionHistory = c.config.ActionHistoryProvider()
-		if c.config.ActionHistorySetter != nil {
-			// Preserved for workers that read deps.GetActionHistory() during
-			// CollectObservedState.
-			c.config.ActionHistorySetter(actionHistory)
-		}
+	if c.config.CollectionStartProvider != nil && c.config.ActionHistorySetter != nil {
+		// Preserved for workers that read deps.GetActionHistory() during
+		// CollectObservedState.
+		c.config.ActionHistorySetter(actionHistory)
 	}
 
 	// Load desired state to pass to CollectObservedState.
