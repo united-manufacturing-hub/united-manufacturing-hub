@@ -16,11 +16,15 @@ package supervisor_test
 
 import (
 	"context"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/config"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor"
 )
 
 var _ = Describe("A parent stops its child while the child's worker restarts", func() {
@@ -122,5 +126,64 @@ var _ = Describe("A supervisor whose parent stops it while its worker restarts",
 		Expect(cfg.stopsOfInstance("parent", 2)).NotTo(BeEmpty(), "the second parent worker saw the parent's stop")
 		Expect(cfg.instancesWithoutStop(treeChildName)).To(BeEmpty(),
 			"a child worker ran on without a stop while the parent's worker stopped on a config error")
+	})
+})
+
+type parentStopObservedStatus struct {
+	ID string `json:"id"`
+}
+
+type parentStopObservedWorker struct{}
+
+func (w *parentStopObservedWorker) CollectObservedState(context.Context, fsmv2.DesiredState) (fsmv2.ObservedState, error) {
+	return fsmv2.NewObservation(parentStopObservedStatus{ID: "parent-stop-observed"}), nil
+}
+
+func (w *parentStopObservedWorker) DeriveDesiredState(any) (fsmv2.DesiredState, error) {
+	return &config.DesiredState{State: "running"}, nil
+}
+
+func (w *parentStopObservedWorker) GetInitialState() fsmv2.State[any, any] {
+	return &supervisor.TestState{}
+}
+
+var _ = Describe("The observation of a worker whose parent stopped its supervisor", func() {
+	It("carries the parent's stop although the stored desired state lacks it", func() {
+		const (
+			workerType = "parentstopobserved"
+			workerID   = "parent-stop-observed"
+		)
+
+		fsmv2.RegisterObservationInterval(workerType, 20*time.Millisecond)
+
+		ctx := context.Background()
+		store := supervisor.CreateTestTriangularStoreForWorkerType(workerType)
+		sup := supervisor.NewSupervisor[fsmv2.Observation[parentStopObservedStatus], *config.DesiredState](supervisor.Config{
+			WorkerType: workerType,
+			Store:      store,
+			Logger:     deps.NewNopFSMLogger(),
+		})
+
+		Expect(sup.RequestShutdown(ctx, "removed_from_specs")).To(Succeed())
+
+		identity := deps.Identity{ID: workerID, Name: "Parent Stop Observed", WorkerType: workerType}
+		Expect(sup.AddWorker(identity, &parentStopObservedWorker{})).To(Succeed())
+		sup.TestMarkAsStarted()
+		DeferCleanup(func() {
+			_ = sup.RemoveWorkerForRestart(context.Background(), workerID)
+		})
+
+		var stored config.DesiredState
+		Expect(store.LoadDesiredTyped(ctx, workerType, workerID, &stored)).To(Succeed())
+		Expect(stored.IsShutdownRequested()).To(BeFalse(), "the worker was added after the parent's stop")
+
+		addedAt := time.Now()
+
+		Eventually(func(g Gomega) {
+			var observed fsmv2.Observation[parentStopObservedStatus]
+			g.Expect(store.LoadObservedTyped(ctx, workerType, workerID, &observed)).To(Succeed())
+			g.Expect(observed.CollectedAt).To(BeTemporally(">", addedAt))
+			g.Expect(observed.ShutdownRequested).To(BeTrue(), "the observation omits the parent's stop")
+		}, 3*time.Second, 25*time.Millisecond).Should(Succeed())
 	})
 })
