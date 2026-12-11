@@ -28,3 +28,5 @@ Keep the passphrase somewhere you can find it again, such as your password manag
 Every sign-in method asks for the passphrase, whichever way you proved your identity. Proving who you are and unlocking your access to your instances are two separate steps. Signing in covers the first. The passphrase covers the second.
 
 An email code involves no password at all. It still prompts for the passphrase to unlock your access to your instances.
+
+The passphrase is also what signs and encrypts the messages between your browser and your instances. Because it never leaves your browser, we cannot unlock your permission grant, and therefore cannot read those messages or send one ourselves. See [End-to-End Encryption and Authenticity](../security/end-to-end-encryption.md).
