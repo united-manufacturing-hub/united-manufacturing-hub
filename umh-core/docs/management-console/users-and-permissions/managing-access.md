@@ -33,4 +33,4 @@ Both halves are needed on purpose. The link proves the person controls the email
 
 To take access away straight away, remove the user rather than lowering their role, then invite them again with the permissions you want. What they built stays: their bridges, data models and the users they invited belong to the company, not to them.
 
-Sessions cannot be ended individually yet, so removing the user is the only way to end a session you do not control.
+Sessions cannot be ended individually yet, so removing the user is the only way to end another user's session.
