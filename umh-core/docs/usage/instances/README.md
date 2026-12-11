@@ -10,7 +10,7 @@ Instances are a [product feature](../../product-features-and-supported-paths.md)
 
 ![The instance list with one UMH Core instance](./images/instance-list.png)
 
-The Management Console receives data only from the instances in the **instance filter**. Open it with the **Filter instances** button in the top bar. The button shows the name of the selected instance, or how many instances are selected. Select instances one by one, or select all. The **All** menu next to the search field is a different control: it only hides rows of the list.
+The Management Console receives data only from the instances in the **instance filter**. Open it with the **Filter instances** button in the header. The button shows the name of the selected instance, or how many instances are selected. Select instances one by one, or select all. The **All** menu next to the search field is a different control: it only hides rows of the list.
 
 | Column | Shows |
 |---|---|
@@ -52,6 +52,22 @@ Each card is explained on the page of its component:
 | Topic Browser | [Topic Browser](../unified-namespace/topic-browser.md#the-topic-browser-card) |
 
 **View Instance Config** opens the instance's `config.yaml`. It appears when the instance's UMH Core version supports it. See [Edit the Config File](edit-the-config-file.md).
+
+## The connection status in the header
+
+{% hint style="info" %}
+**Early access.** The connection status in the header is off by default. Switch it on under **Settings**, **Early Access Features**, with **Header Connection Status**. The setting is stored per browser.
+{% endhint %}
+
+With the feature on, the header of every page shows how long your browser's requests to the Management Console take, including the time your browser takes to process each answer.
+
+![The top right of the header, with the connection status between the instance filter and the search](../../generated/instances-header-connection-status.png)
+
+Select the indicator for the details: the state of the connection, from Good to Unreachable, and the latencies behind it.
+
+![The header of the Management Console, with the details of the connection status open below the indicator](../../generated/instances-header-connection-status-details.png)
+
+To see the quality of the connection from an instance to the Management Console, go to [Communicator](communicator/README.md).
 
 ## Reference
 
