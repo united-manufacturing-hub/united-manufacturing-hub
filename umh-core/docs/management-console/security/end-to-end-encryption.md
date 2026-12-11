@@ -1,12 +1,12 @@
-# End-to-End Encryption
+# End-to-End Encryption and Authenticity
 
 In most cloud software the backend holds your data. The server stores it, reads it to answer requests, and sends your browser a view of it. The Management Console does not work that way, and almost everything else on this page follows from that.
 
-Your instances run on your own hardware. They hold your configuration and your process data. The Console relays messages between your browser and those instances: it routes them, and it does not read them.
+Your instances run on your own hardware. They hold your configuration and your process data. The Console relays messages between your browser and those instances: it routes them, it does not read them, and it cannot write one your instances will act on.
 
 ## What UMH can and cannot do to your instances
 
-An instance acts on a command only when that command carries a signature it can verify against your company's trust anchor. The trust anchor is created in the browser of the person who registers the company, and UMH never holds the key to it. So UMH cannot produce a command your instances will accept, and neither can anyone who takes over UMH's servers.
+An instance acts on a command only when that command carries a signature it can verify against your company's trust anchor. That second property is authenticity: your instance can tell who a message came from, not just that it arrived unaltered. The trust anchor is created in the browser of the person who registers the company, and UMH never holds the key to it. So UMH cannot produce a command your instances will accept, and neither can anyone who takes over UMH's servers.
 
 UMH uses an outbound-only connection model: instances connect outwards to UMH, and UMH does not connect inwards. No service on an instance is designed to listen for connections from the internet. See [Network and Connections](../../production/security/umh-core/network-configuration.md).
 
