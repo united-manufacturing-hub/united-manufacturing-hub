@@ -1,75 +1,63 @@
 # Cryptography
 
-Version 1.0, effective 2026-12-08.
+For security teams assessing UMH, this page lists the cryptographic algorithms UMH approves and the standard each one rests on. The requirements bind the algorithms UMH sets: in the systems UMH operates, the software UMH builds, and what a UMH engineer installs, including on customer hardware. Certificates a customer's IT issues, and the operation of a customer's deployment, such as renewal and rotation, belong to the customer. To ask what a particular deployment runs, see [Get Help](../get-help.md).
 
-This page lists the cryptographic algorithms UMH approves and names the standard each one rests on. The requirements bind UMH-operated systems, UMH-built software, and anything a UMH engineer configures, including on customer hardware. To ask what a particular deployment runs, see [Get Help](../get-help.md).
+UMH **sets both ends** of a connection when it chooses the software at each end and nothing in between terminates the connection, as an inspecting firewall or proxy does.
 
-The Authority column names the document each requirement is drawn from. **UMH** in that column marks a requirement UMH sets on its own authority.
+The Authority column names the document each requirement is drawn from, and **UMH** marks a requirement none of them makes. UMH claims conformance with none of these documents. A citation supports only the row that makes it.
 
 ## Approved mechanisms
 
 A **post-quantum** algorithm is one assumed to resist attack by a quantum computer. A **classical** algorithm is one of the elliptic-curve or RSA algorithms in wide use today. A **hybrid** mechanism combines a post-quantum algorithm with a classical one.
 
-| Purpose | Required | Acceptable where the required one is not available | Authority |
+| Purpose | Required | Acceptable where the required one is not implemented | Authority |
 | --- | --- | --- | --- |
-| Key establishment | Hybrid ML-KEM-1024 with ECDH P-384 | Hybrid ML-KEM-768 with ECDH P-384 or X25519 | BSI TR-02102-1 §2.1 and Table 2.7 recommend the hybrid, UMH requires it; FIPS 203; CNSA 2.0 for ML-KEM-1024; X25519 and the hybrid pairing are UMH's |
-| Digital signature | Hybrid ML-DSA-87 with ECDSA P-384 | Hybrid ML-DSA-87 with RSA-3072 PSS or stronger | BSI TR-02102-1 §5.3.4 and Table 5.7 recommend the hybrid, UMH requires it; FIPS 204; CNSA 2.0 for ML-DSA-87; CNSA 2.0 FAQ for the RSA-3072 floor; PSS is **UMH**'s |
-| Elliptic curve, used without a hybrid | P-384 | — | NSA, CNSA 2.0 FAQ, in the interim; **UMH** |
-| Symmetric encryption | AES-256-GCM | — | BSI TR-02102-1 recommends AES, and GCM as a mode with data authentication; CNSA 2.0 for AES-256 |
-| Hash function | SHA-384 or SHA-512 | — | BSI TR-02102-1 Table 4.1 for SHA-384; CNSA 2.0 for both |
-| Password-based key derivation | Argon2id, m = 47104 KiB (46 MiB), t = 1, p = 1, 128-bit salt, 256-bit output | — | BSI TR-02102-1 §B.1.2; RFC 9106 defines Argon2; OWASP Password Storage Cheat Sheet for the parameters, its first listed minimum configuration. p = 1 is **UMH**'s, because the browser runtime is single-threaded |
+| Key establishment | Hybrid ML-KEM-1024 with ECDH P-384 | Hybrid ML-KEM-768 with ECDH P-384 or X25519 | BSI TR-02102-1 §2.1 and Table 2.7; FIPS 203; CNSA 2.0 for ML-KEM-1024; **UMH** for requiring a hybrid now, for the pairings and for X25519 |
+| Digital signature | Hybrid ML-DSA-87 with ECDSA P-384 | Hybrid ML-DSA-87 with RSA-3072 PSS or stronger | BSI TR-02102-1 §5.3.4 and Table 5.7, and Table 5.4 for PSS; FIPS 204; RFC 10073 for the composite; CNSA 2.0 for ML-DSA-87; CNSA 2.0 FAQ for RSA-3072; **UMH** for requiring a hybrid now |
+| Symmetric encryption | AES-256-GCM | — | BSI TR-02102-1 Tables 3.1 and 3.2; CNSA 2.0 for AES-256 |
+| Hash function | SHA-2 or SHA-3 with at least 256-bit output | — | BSI TR-02102-1 Table 4.1 |
+| Password-based key derivation | Argon2id, m = 47104 KiB (46 MiB), t = 1, p = 1, 256-bit output | — | BSI TR-02102-1 §B.1.2; OWASP Password Storage Cheat Sheet for m, t and p; RFC 9106 §4 for the output |
 
-This table governs outside the TLS handshake. The codepoints below govern inside it. The acceptable column applies where the far side cannot support the required mechanism, and carries no end date of its own. A claim that a required mechanism is unavailable carries the record required by [Fallback where no hybrid is available](#fallback-where-no-hybrid-is-available).
-
-UMH does not claim CNSA 2.0 compliance for these hybrids. Each CNSA 2.0 citation covers only a parameter set.
+Inside a TLS connection, the table below governs instead.
 
 ## Transport (TLS)
 
-| TLS element | Required | Not approved after | Authority |
-| --- | --- | --- | --- |
-| Protocol version | **TLS 1.3** where both ends run software UMH builds or selects, and nothing in between terminates the connection. At least TLS 1.2 everywhere else. No version below TLS 1.2 is approved. | TLS 1.2: end of 2031 | BSI TR-02102-2 (2026-01) Table 2 and §3.2; RFC 9151 §5; the two-tier split is **UMH**'s |
-| Key establishment | A hybrid ML-KEM group, offered first and alone where UMH chooses both ends: `SecP384r1MLKEM1024`, or `SecP256r1MLKEM768` or `X25519MLKEM768` where the other side offers no stronger one. TLS 1.3 only | — | RFC 10024 defines the groups; **UMH** requires them, as TR-02102-2 Table 10 recommends none |
-| Cipher suite | Forward secrecy on every connection: at TLS 1.2, ECDHE key agreement and no static RSA key transport. At TLS 1.3 every registered suite is AEAD with forward secrecy, so UMH does not restrict the choice | — | BSI TR-02102-2 Table 13 lists the TLS 1.3 suites; not restricting among them, and the TLS 1.2 requirement, are **UMH**'s |
-| Signature algorithm | As in [Approved mechanisms](#approved-mechanisms), bound to the certificate rather than to a codepoint. The hybrid is a concatenation of both signatures and is valid only where both verify. Key material for each is generated for that purpose alone | — | BSI TR-02102-1 §5.3.4 and Table 5.7 |
+| TLS element | Required | Authority |
+| --- | --- | --- |
+| Protocol version | TLS 1.3 where UMH sets both ends. Elsewhere TLS 1.2 or later, and TLS 1.2 only until the end of 2031 | BSI TR-02102-2 (2026-01) Table 2 and §3.2; RFC 9151 §5; **UMH** for requiring TLS 1.3 |
+| Key establishment | A hybrid group, offered first: `SecP384r1MLKEM1024`, `SecP256r1MLKEM768` or `X25519MLKEM768`. Where UMH sets both ends and each implements `SecP384r1MLKEM1024`, no other group | RFC 10024; the note under BSI TR-02102-2 Table 10 for `SecP256r1MLKEM768` and `SecP384r1MLKEM1024`; **UMH** for `X25519MLKEM768` and for requiring a hybrid now |
+| Cipher suite | At TLS 1.3, a suite from BSI TR-02102-2 Table 13 or `TLS_CHACHA20_POLY1305_SHA256`, with `psk_dhe_ke` for any pre-shared key and no 0-RTT data. At TLS 1.2, ECDHE key agreement | BSI TR-02102-2 Table 13, and §3.4.1 and Table 9 for the handshake modes; **UMH** for ChaCha20-Poly1305, as Go's TLS 1.3 suites are not configurable, and for ECDHE at TLS 1.2 |
+| Signature algorithm | A classical signature from [Classical algorithms used alone](#classical-algorithms-used-alone), as TLS registers no hybrid signature | IANA TLS SignatureScheme registry |
 
-A TLS 1.2 connection carries no hybrid group and falls under the fallback below. The requirements apply to each segment UMH controls. An inspecting firewall or proxy terminates the connection and opens its own.
+## Classical algorithms used alone
 
-## Transitional mechanisms, until 2027-03-15
+Where UMH sets both ends, they use a classical algorithm alone only in a TLS signature, or where UMH's risk register records what was tried and why no hybrid is shared.
 
-Used alone, the mechanisms below are acceptable until 2027-03-15 and not approved after it. Where the fallback section below also applies, it governs. A hybrid group is not among them, so `X25519MLKEM768` and `SecP256r1MLKEM768` are unaffected. The date is **UMH**'s, taken from Chrome's deadline for distrusting certificate authority keys that use ECDSA P-256, which Chrome may move earlier.
-
-| Mechanism used alone | Authority for retiring it |
-| --- | --- |
-| ECDH or ECDSA with NIST P-256 | NSA advisory PP-26-4956, which lists as not approved any elliptic curve other than P-384 and P-521 |
-| X25519 or Ed25519 | The same, and BSI TR-02102-1 lists neither curve |
-| RSA below 3072 bits | CNSA 2.0 FAQ (PP-26-3194), which gives RSA-3072 as the minimum modulus in the interim |
-
-The cited authorities give later dates. UMH adopts them for the classical half of any hybrid, and for the fallback. BSI gives the end of 2031 for key agreement and 2035 for signatures, and the end of 2030 where protection requirements are very high.
-
-An exception with no fixed end date is recorded against the cryptography risks in UMH's risk register, with an approver and a closing condition.
-
-## Fallback where no hybrid is available
-
-Where neither side offers any hybrid, UMH uses classical ECDH or ECDSA with P-384, or RSA-3072 PSS or stronger. P-384 and RSA-3072 used alone are approved in this fallback case only. The same risk register records the configurations attempted and the failure observed in each, and is available on request.
+| Algorithm used alone | Until | Authority |
+| --- | --- | --- |
+| ECDH or ECDSA P-384; RSA-3072 or stronger, with PSS for signatures | Key establishment: the end of 2031, or of 2030 where protection requirements are very high. Signatures: the end of 2035 | BSI TR-02102-1 §2.1 for the dates and Table 5.4 for PSS; RFC 9151 and the CNSA 2.0 FAQ for P-384 and RSA-3072 |
+| ECDH or ECDSA P-256; X25519 or Ed25519; RSA-2048 | 2027-03-15 | NSA advisory PP-26-4956, which lists as not approved any elliptic curve other than P-384 and P-521; BSI TR-02102-2 §3.6.2, which omits Curve25519; CNSA 2.0 FAQ, which gives RSA-3072 as the minimum modulus; **UMH** for the date, from Chrome's plan to block certificate chains with a P-256 CA key, which Chrome may move earlier |
 
 ## Sources
 
 | Document | Edition |
 | --- | --- |
-| BSI TR-02102-1, Cryptographic Mechanisms: Recommendations and Key Lengths | version 2026-01, 23 January 2026 |
-| BSI TR-02102-2, Part 2: Use of Transport Layer Security (TLS) | version 2026-01, 27 January 2026 |
-| NIST FIPS 203, Module-Lattice-Based Key-Encapsulation Mechanism Standard | 13 August 2024 |
-| NIST FIPS 204, Module-Lattice-Based Digital Signature Standard | 13 August 2024 |
+| [BSI TR-02102-1, Cryptographic Mechanisms: Recommendations and Key Lengths](https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Publications/TechGuidelines/TG02102/BSI-TR-02102-1.pdf?__blob=publicationFile) | version 2026-01, 23 January 2026 |
+| [BSI TR-02102-2, Part 2: Use of Transport Layer Security (TLS)](https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Publications/TechGuidelines/TG02102/BSI-TR-02102-2.pdf?__blob=publicationFile) | version 2026-01, 27 January 2026 |
+| [NIST FIPS 203, Module-Lattice-Based Key-Encapsulation Mechanism Standard](https://csrc.nist.gov/pubs/fips/203/final) | 13 August 2024 |
+| [NIST FIPS 204, Module-Lattice-Based Digital Signature Standard](https://csrc.nist.gov/pubs/fips/204/final) | 13 August 2024 |
 | NSA, Commercial National Security Algorithm Suite 2.0 | PP-22-1338, September 2022 |
 | NSA, CNSA 2.0 FAQ | PP-26-3194, version 2.2, October 2026 |
 | NSA, Immediate Actions to Push Toward Post-Quantum | PP-26-4956, December 2026 |
-| RFC 10024, hybrid key agreement mechanisms for TLS 1.3 | Standards Track, August 2026 |
-| RFC 9151, CNSA 1.0 profile for TLS and DTLS 1.2 and 1.3 | Informational, April 2022 |
-| RFC 9106, Argon2 Memory-Hard Function for Password Hashing and Proof-of-Work Applications | Informational, IRTF stream, September 2021 |
-| OWASP, Password Storage Cheat Sheet | read 2026-12-09 |
-| Chrome Security Team, ["Keeping HTTPS Connections Safe in Chrome"](https://blog.google/security/keeping-https-connections-safe-in-chrome/) | 3 December 2026 |
-| Chrome Root Program, "Chrome will soon block certificate chains that include P-256 CA keys", CCADB public list | 4 December 2026 |
+| [RFC 10024, hybrid key agreement mechanisms for TLS 1.3](https://www.rfc-editor.org/rfc/rfc10024) | Standards Track, August 2026 |
+| [RFC 10073, composite ML-DSA for X.509](https://www.rfc-editor.org/rfc/rfc10073) | Standards Track, November 2026 |
+| [RFC 9151, CNSA 1.0 profile for TLS and DTLS 1.2 and 1.3](https://www.rfc-editor.org/rfc/rfc9151) | Informational, April 2022 |
+| [RFC 9106, Argon2 Memory-Hard Function for Password Hashing and Proof-of-Work Applications](https://www.rfc-editor.org/rfc/rfc9106) | Informational, IRTF stream, September 2021 |
+| [OWASP, Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) | read 2026-12-09 |
+| [IANA, TLS SignatureScheme registry](https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml#tls-signaturescheme) | read 2026-12-11 |
+| [Chrome Security Team, "Keeping HTTPS Connections Safe in Chrome"](https://blog.google/security/keeping-https-connections-safe-in-chrome/) | 3 December 2026 |
+| [Chrome Root Program, "Chrome will soon block certificate chains that include P-256 CA keys", CCADB public list](https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o) | 4 December 2026 |
 
 ## Changes to this page
 
-Changes require approval by the CTO. The page is kept in version control, and UMH makes its change history available on request.
+Each change is a pull request that the CTO writes or approves, and that someone other than its author approves. The [change history](https://github.com/united-manufacturing-hub/united-manufacturing-hub/commits/staging/umh-core/docs/reference/cryptography.md) is public.
