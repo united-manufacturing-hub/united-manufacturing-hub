@@ -69,7 +69,7 @@ Select the indicator to open the details, headed "Connection of your browser to 
 
 ![The header of the Management Console, with the details of the connection status open below the indicator](../../generated/instances-header-connection-status-details.png)
 
-The indicator measures the connection from your browser to the Management Console. The instances in the list connect the other way around, from the instance to the Management Console, and the Communicator watches that leg: see [Communicator](communicator/README.md). A green header while an instance shows **Offline** means the browser reaches the Management Console and the instance does not.
+The indicator measures the connection from your browser to the Management Console. The instances in the list connect the other way around, from the instance to the Management Console, and the Communicator watches that leg: see [Communicator](communicator/README.md). A green header with a number while an instance shows **Offline** means the browser reaches the Management Console and the instance does not; before the first measurement, the bars are green without one.
 
 ## Reference
 
