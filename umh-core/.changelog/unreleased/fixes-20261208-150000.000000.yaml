@@ -1,3 +1,0 @@
-kind: fixes
-body: For users testing the FSMv2 memory monitor (`USE_FSMV2_MEMORY_MONITOR=true`) or Benthos metrics (`USE_FSMV2_BENTHOS_METRICS=true`), the Memory card and data flows no longer briefly show stale or degraded after a single slow check
-time: 2026-12-08T15:00:00.000000+01:00

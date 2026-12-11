@@ -1,3 +1,0 @@
-kind: fixes
-body: 'EtherNet/IP input (ethernetip): a `bool` tag that addresses a bit past the end of its tag, such as `MyInt.20`, was published as `false` on every read. Such a read now fails with `bit 20 is out of range for 0xC3 - INT`. A bridge whose only configured tags are such tags reconnects on every poll until the tags are changed.'
-time: 2026-12-04T18:40:27.333345422Z
