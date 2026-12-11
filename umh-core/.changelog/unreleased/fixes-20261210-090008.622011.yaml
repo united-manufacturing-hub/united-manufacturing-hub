@@ -1,0 +1,3 @@
+kind: fixes
+body: The Hardware ID on the Container card shows N/A when umh-core cannot create the ID, instead of hwid-12345, a value that every instance with the same failure shared
+time: 2026-12-10T09:00:08.622011+01:00

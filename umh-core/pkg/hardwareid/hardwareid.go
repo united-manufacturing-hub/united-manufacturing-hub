@@ -24,57 +24,46 @@ import (
 	"errors"
 	"fmt"
 
-	"go.uber.org/zap"
-
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/filesystem"
 )
 
 // ErrCollection indicates a failure in reading or creating the hardware ID.
 var ErrCollection = errors.New("failed to retrieve hardware ID")
 
-const fallbackHWID = "hwid-12345"
-
 // Read returns the hardware ID stored in dataPath/hwid and creates the file
 // with a random ID when it does not exist.
-func Read(ctx context.Context, fs filesystem.Service, dataPath string, logger *zap.SugaredLogger) (string, error) {
+func Read(ctx context.Context, fs filesystem.Service, dataPath string) (string, error) {
 	hwidPath := dataPath + "/hwid"
 
 	exists, err := fs.FileExists(ctx, hwidPath)
 	if err != nil {
-		return "", fmt.Errorf("error checking if HWID file exists: %w", ErrCollection)
+		return "", fmt.Errorf("error checking if HWID file exists: %w: %w", ErrCollection, err)
 	}
 
 	if exists {
 		data, err := fs.ReadFile(ctx, hwidPath)
 		if err != nil {
-			return "", fmt.Errorf("error reading HWID file: %w", ErrCollection)
+			return "", fmt.Errorf("error reading HWID file: %w: %w", ErrCollection, err)
 		}
 
 		return string(data), nil
 	}
 
-	hwid, err := create(ctx, fs, dataPath)
-	if err != nil {
-		logger.Error("Failed to generate new HWID", zap.Error(err))
-
-		return fallbackHWID, nil
-	}
-
-	return hwid, nil
+	return create(ctx, fs, dataPath)
 }
 
 // create writes a new hardware ID file with a random hash.
 func create(ctx context.Context, fs filesystem.Service, dataPath string) (string, error) {
 	err := fs.EnsureDirectory(ctx, dataPath)
 	if err != nil {
-		return "", fmt.Errorf("error ensuring data directory exists: %w", ErrCollection)
+		return "", fmt.Errorf("error ensuring data directory exists: %w: %w", ErrCollection, err)
 	}
 
 	buffer := make([]byte, 1024)
 
 	_, err = rand.Read(buffer)
 	if err != nil {
-		return "", fmt.Errorf("error generating random data: %w", ErrCollection)
+		return "", fmt.Errorf("error generating random data: %w: %w", ErrCollection, err)
 	}
 
 	hash := sha3.New256()
@@ -83,7 +72,7 @@ func create(ctx context.Context, fs filesystem.Service, dataPath string) (string
 
 	err = fs.WriteFile(ctx, dataPath+"/hwid", []byte(hwid), 0644)
 	if err != nil {
-		return "", fmt.Errorf("error writing HWID file: %w", ErrCollection)
+		return "", fmt.Errorf("error writing HWID file: %w: %w", ErrCollection, err)
 	}
 
 	return hwid, nil

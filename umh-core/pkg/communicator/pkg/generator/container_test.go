@@ -139,4 +139,10 @@ var _ = Describe("ContainerFromSnapshot's hardware ID", func() {
 
 		Expect(out.Hwid).To(Equal(hardwareID))
 	})
+
+	It("should send no hardware ID before the container has a snapshot", func() {
+		out := ContainerFromSnapshot(nil, hardwareID, nil)
+
+		Expect(out.Hwid).To(BeEmpty())
+	})
 })
