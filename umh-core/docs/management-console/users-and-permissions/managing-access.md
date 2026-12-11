@@ -27,7 +27,7 @@ Both halves are needed on purpose. The link proves the person controls the email
 | What you do | What happens |
 | --- | --- |
 | Remove a user | They can no longer sign in. A browser they already have open loses access at its next request to the console, because every request is checked against the account |
-| Change a user's permissions | Applied at the browser's next check while they are signed in. A user who is signed out gets the change at their next sign-in. |
+| Change a user's permissions | Applied when their browser next checks for changes, while they are signed in. A user who is signed out gets the change at their next sign-in |
 | Remove an instance | The instance can no longer communicate with the console |
 | Delete a pending invite | The invite link stops working. If the identity provider cannot revoke the invite, the console shows "The invite could not be deleted" and keeps the invite in the list. Nobody can join through that invite; delete it again to finish |
 
