@@ -61,18 +61,33 @@ umh-core trusts only public certificate authorities. It rejects the certificate 
    sudo chmod 644 /opt/umh/certs/corporate-ca.pem
    ```
 
-3. Check where the container keeps its `/data` volume, then stop and remove the container. `docker restart` is not enough, because it keeps the flags the container was created with.
+3. Check where the container keeps its `/data` volume, then stop and remove the container. `docker restart` is not enough, because it keeps the flags the container was created with. Step 4 needs your original `docker run` command. If you do not have it, note the image, environment variables, published ports and mounts that `docker inspect <container name>` shows. They are gone once you remove the container.
 
-   If your original command mounted `/data` with `-v <path or volume name>:/data`, the data stays there and you can go on. If it did not, Docker created an anonymous volume. A new container would get a new, empty volume without your configuration and data. Print the name of the volume before you remove the container, and write it down:
+   If your original command mounted `/data` with `-v <path or volume name>:/data`, the data stays there and you can go on. If it did not, Docker created an anonymous volume, whose name is a long random ID. A new container would get a new, empty volume without your configuration and data. Print the name of the volume before you remove the container, and write it down:
 
    ```bash
    docker inspect -f '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}' <container name>
    ```
 
-   If you started the container with `--rm`, removing it also deletes an anonymous volume. Copy the data out first with `sudo mkdir -p /opt/umh` and `sudo docker cp <container name>:/data/. /opt/umh/data-backup`. The `/.` copies the contents of `/data` into the folder, also when the folder exists already. The copy holds the `AUTH_TOKEN` of the instance, so make it readable for user ID 1000 and no other user with `sudo chown -R 1000:1000 /opt/umh/data-backup` and `sudo chmod 700 /opt/umh/data-backup`. With `--rm`, `docker stop` also removes the container, so skip `docker rm` below.
+   Docker deletes the anonymous volume of a container started with `--rm` when the container stops. This command prints `true` for such a container:
+
+   ```bash
+   docker inspect -f '{{.HostConfig.AutoRemove}}' <container name>
+   ```
+
+   If it prints `true` and `/data` is an anonymous volume, copy the data out first. The copy holds the `AUTH_TOKEN` of the instance, so the last two commands make it readable for user ID 1000 and no other user:
+
+   ```bash
+   sudo mkdir -p /opt/umh
+   sudo docker cp <container name>:/data/. /opt/umh/data-backup
+   sudo chown -R 1000:1000 /opt/umh/data-backup
+   sudo chmod 700 /opt/umh/data-backup
+   ```
+
+   The `/.` copies the contents of `/data` into the folder, also when the folder exists already. With `--rm`, `docker stop` also removes the container, so skip `docker rm` below.
 
    {% hint style="warning" %}
-   Removing the container stops umh-core and every bridge in it until you start it again in the next step. A bridge reads from an external system, such as a PLC, and can write to one. Values the bridges would read during this time are not collected, and nothing is written. Unless the container was started with `--rm`, the configuration and data in the `/data` volume stay. Plan this for a maintenance window.
+   Removing the container stops umh-core and every bridge in it until you start it again in the next step. A bridge reads from an external system, such as a PLC, and can write to one. Values the bridges would read during this time are not collected, and nothing is written. Unless the container was started with `--rm` and `/data` is an anonymous volume, the configuration and data in `/data` stay. Plan this for a maintenance window.
    {% endhint %}
 
    ```bash
@@ -80,7 +95,7 @@ umh-core trusts only public certificate authorities. It rejects the certificate 
    docker rm <container name>
    ```
 
-4. Start the container again with the same `docker run` command as before, and add two flags. The first mounts the directory. The second tells umh-core to load certificates from it. If you wrote down an anonymous volume in the previous step, also add `-v <volume name>:/data` so the new container uses it. If you copied `/data` out because of `--rm`, add `-v /opt/umh/data-backup:/data:z` instead, because that volume is gone. The `z` in `:ro,z` lets Docker relabel the directory on hosts with enforcing SELinux, such as RHEL and Rocky. Without it, the container cannot read the file there. Other hosts ignore it. In the example, `<your original flags>` stands for the flags of your original command. Replace it with those flags, one per line and each line ending in `\`, or delete the line if there are none.
+4. Start the container again with the same `docker run` command as before, and add two flags. The first mounts the directory. The second tells umh-core to load certificates from it. If you wrote down an anonymous volume in the previous step, also add `-v <volume name>:/data` so the new container uses it. If you copied `/data` out because of `--rm`, add `-v /opt/umh/data-backup:/data:z` instead, because that volume is gone. The `z` in `:ro,z` lets Docker relabel the directory on hosts with enforcing SELinux, such as RHEL and Rocky. Without it, the container cannot read the file there. Other hosts ignore it. In the example, `<your original flags>` stands for the flags of your original command. Replace it with those flags, one per line and each line ending in `\`, or delete the line if there are none. Replace `<VERSION>` with the version the old container ran, so that this step changes nothing else.
 
    ```bash
    docker run \

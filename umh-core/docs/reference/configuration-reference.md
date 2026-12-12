@@ -54,7 +54,7 @@ UMH Core supports both **direct YAML editing** and **Management Console UI** for
 | `location`                      | map `int → string` | –                   | Hierarchical location path (level0-4+) that identifies this instance. **Level 0 (enterprise) is mandatory**. Can follow ISA-95, KKS, or any organizational naming standard. |
 | `communicator.apiUrl`           | `string`           | – (console-managed) | HTTPS endpoint of the Management Console.                                                      |
 | `communicator.authToken`        | `string`           | –                   | API Key issued by the console. When the `AUTH_TOKEN` environment variable is set and not empty on the `docker run` command, umh-core writes it into this key at every start. umh-core does not expand environment variables in `config.yaml`: `${AUTH_TOKEN}` stays literal text. |
-| `communicator.allowInsecureTLS` | `bool`             | `false`             | Accepted and ignored. Certificate verification is always enforced. Leaving this key in place is harmless.                            |
+| `communicator.allowInsecureTLS` | `bool`             | `false`             | From v0.44.44, no longer turns off certificate validation: umh-core always validates the certificate of `management.umh.app`. umh-core stores `true` here when `ALLOW_INSECURE_TLS=true` is set. Remove the key, because v0.44.43 and earlier read it again after a downgrade. See [ALLOW_INSECURE_TLS](../production/security/umh-core/network-configuration.md#allow_insecure_tls) |
 | `enableResourceLimitBlocking`   | `bool`             | `true`, also when config.yaml does not contain the setting | Whether bridge admission is on. While it is `true`, a new bridge waits when a resource is degraded, when resource health is not proven yet, or when the bridge limit is reached. `false` is the emergency setting *Turn off bridge admission*: new bridges start anyway, and the instance shows as degraded while it is `false`. See [Bridges Do Not Start](../usage/data-flows/bridges-do-not-start.md). Takes effect without a restart. |
 
 **Location levels**
@@ -70,7 +70,7 @@ UMH Core supports both **direct YAML editing** and **Management Console UI** for
 agent:
   metricsPort: 8080
   communicator:
-    apiUrl: "https://api.management.umh.app"
+    apiUrl: "https://management.umh.app/api"
     authToken: "<your-auth-token>"
   location:
     0: acme-inc
