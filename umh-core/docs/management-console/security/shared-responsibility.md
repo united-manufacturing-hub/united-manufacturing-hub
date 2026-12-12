@@ -14,7 +14,7 @@ Securing the account layer is split between UMH and you. The instance has its ow
 | UMH staff accounts | Identity, authentication and offboarding of the `@umh.app` accounts you invite. UMH staff reach your company only through an invitation you issue |
 
 {% hint style="info" %}
-What the audit log records, and who can read or export it, is on [Compliance](compliance.md#audit). Retention settings you control, and forwarding into a SIEM, are planned and not built. If you need either, see [Get Help](../../get-help.md).
+[Compliance](compliance.md#audit) lists what the audit log records and who can read or export it. Retention settings you control, and forwarding into a SIEM, are planned and not built. If you need either, see [Get Help](../../get-help.md).
 {% endhint %}
 
 ## Yours
@@ -26,7 +26,8 @@ What the audit log records, and who can read or export it, is on [Compliance](co
 | Invitations | Send invite keys through a channel other than the invitation email |
 | Joiners and leavers | Remove people when they leave your organization |
 | Access reviews | Check periodically who holds what, and where |
-| Your identity provider | Configure and secure the single sign-on you connect |
+| Your identity provider | Configure and secure the single sign-on you connect, and monitor it for suspicious sign-ins |
+| Devices | Secure the computers your users sign in from, with your own device management and endpoint security |
 | UMH staff | Decide which UMH people to invite, and remove them when the work is done |
 
 ## Both

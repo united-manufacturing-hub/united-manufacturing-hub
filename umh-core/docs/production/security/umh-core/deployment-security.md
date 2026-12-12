@@ -75,7 +75,7 @@ This section documents umh-core's security features across container security, a
 
 **Applicable Standards**: NIST SP 800-82 (defense in depth for OT/ICS environments and network segmentation), IEC 62443-3-3 SR 5.1 (zone and conduit architecture for edge gateway deployment), IEC 62443-4-2 CR 5.1 (network segmentation support)
 
-**Implementation**: umh-core follows an edge-only architecture designed for deployment at the OT/IT boundary (Purdue Level 3 (DMZ between OT and IT networks)), with outbound HTTPS connections only to management.umh.app for configuration synchronization. Typical deployment: umh-core in DMZ, outbound connections to cloud, inbound connections from OT networks only. No direct internet exposure. By default, no services listen for inbound internet connections. However, customers can configure data flows with HTTP server inputs that expose ports within the container. Network isolation is enforced through separate network namespaces unless explicitly configured otherwise.
+**Implementation**: umh-core follows an edge-only architecture designed for deployment at the OT/IT boundary (Purdue Level 3 (DMZ between OT and IT networks)). It makes outbound HTTPS connections only to management.umh.app for configuration synchronization and, if you allow it, to UMH's Sentry host for error reports. See [Hosts to allowlist](./network-configuration.md#hosts-to-allowlist). Typical deployment: umh-core in DMZ, outbound connections to cloud, inbound connections from OT networks only. No direct internet exposure. By default, no services listen for inbound internet connections. However, customers can configure data flows with HTTP server inputs that expose ports within the container. Network isolation is enforced through separate network namespaces unless explicitly configured otherwise.
 
 Deploy umh-core in a DMZ with firewalls on both OT and IT boundaries. See IEC 62443-3-3 for zone architecture.
 
@@ -174,7 +174,7 @@ sudo chown -R 1000:1000 /path/to/data
 
 **Required outbound**: HTTPS to `management.umh.app` for configuration sync and status reporting.
 
-See [Network Configuration](./network-configuration.md) for details on proxy settings and TLS inspection.
+See [Network and Connections](./network-configuration.md) for details on proxy settings and TLS inspection.
 
 **External system connections**: Customer-defined bridge connections to PLCs, MES and other external systems.
 
