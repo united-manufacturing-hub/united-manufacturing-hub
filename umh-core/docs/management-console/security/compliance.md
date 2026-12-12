@@ -1,6 +1,6 @@
 # Compliance
 
-How the Management Console's access controls map to the standards a security review will ask about, which choices we made on purpose, and what is on the roadmap.
+This page shows how the Management Console's access controls map to the standards a security review will ask about, which choices we made on purpose, and what is on the roadmap.
 
 UMH is a product supplier, so the Management Console is assessed as a component under IEC 62443-4-2 (software application). IEC 62443-3-3 applies to the system you build with it, and is yours or your integrator's to assess. Component Requirements (CR) in 4-2 mirror the System Requirements (SR) in 3-3 by number, so CR 1.1 corresponds to SR 1.1.
 
@@ -39,10 +39,10 @@ Relevant standards: NIST SP 800-53 AC-3 and AC-6, IEC 62443-4-2 CR 2.1, OWASP Au
 
 | Standard | Requirement | How it is met |
 | -- | -- | -- |
-| OWASP Authorization | Least privilege, deny by default, validate permissions on every request | Access is granted per location and inherits downward from there. Nothing is granted outside a location you were given. Every request is checked server-side |
-| NIST SP 800-53 AC-3 | Enforce approved authorizations for logical access | The console enforces permissions server-side on every request |
-| NIST SP 800-53 AC-6 | Least privilege | Viewer, Editor and Admin, granted at the narrowest location that works |
-| IEC 62443-4-2 CR 2.1 RE 1 (SL2) | Authorization enforcement for all users | Met. The console enforces per user on every request |
+| OWASP Authorization | Least privilege, deny by default, validate permissions on every request | Access is granted per location and inherits downward from there. Every request to the console is checked server-side. For actions sent to an instance, see [Where these roles apply](<../users-and-permissions/README.md#where-these-roles-apply>) |
+| NIST SP 800-53 AC-3 | Enforce approved authorizations for logical access | The console enforces permissions server-side on every request to it. For actions sent to an instance, see [Where these roles apply](<../users-and-permissions/README.md#where-these-roles-apply>) |
+| NIST SP 800-53 AC-6 | Least privilege | Viewer, Editor and Admin, granted at the narrowest location that works. For actions sent to an instance, see [Where these roles apply](<../users-and-permissions/README.md#where-these-roles-apply>) |
+| IEC 62443-4-2 CR 2.1 RE 1 (SL2) | Authorization enforcement for all users | The console enforces permissions per user on every request to it. For actions sent to an instance, see [Where these roles apply](<../users-and-permissions/README.md#where-these-roles-apply>) |
 
 ## Sessions
 
@@ -86,7 +86,7 @@ Some requirements in the tables above are met differently from the letter of the
 
 ## Target security level
 
-The Management Console targets **IEC 62443-4-2 Security Level 2** as a software application component. SL2 covers intentional attacks using simple means, by attackers with generic skills, low motivation and few resources, which is the profile that fits standard manufacturing operations. The console meets CR 1.1 RE 1 and CR 2.1 RE 1, the SL2 enhancements in the two areas above.
+The Management Console targets **IEC 62443-4-2 Security Level 2** as a software application component. SL2 covers intentional attacks using simple means, by attackers with generic skills, low motivation and few resources, which is the profile that fits standard manufacturing operations. The console meets CR 1.1 RE 1, the SL2 enhancement for authentication.
 
 For critical infrastructure that has to meet SL3 or above, talk to UMH about what is possible.
 

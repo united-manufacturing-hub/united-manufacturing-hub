@@ -4,7 +4,7 @@ Roles are not the same in every account. Work out which setup you have in [Users
 
 ## Roles per location
 
-Three roles apply at the locations a user or instance is assigned to.
+Three roles apply at the locations a user or instance is assigned to. The Account Owner applies at every location.
 
 | Role | What it allows |
 | --- | --- |
