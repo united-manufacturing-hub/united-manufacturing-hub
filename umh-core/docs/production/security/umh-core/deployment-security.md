@@ -67,7 +67,7 @@ This section documents umh-core's security features across container security, a
 
 **Implementation**: Each umh-core instance authenticates to the ManagementConsole using a unique AUTH_TOKEN shared secret combined with a per-instance InstanceUUID. The AUTH_TOKEN is user-configured with no default values, and ManagementConsole provides the user authentication layer for operator access. TLS encryption protects authentication tokens during transmission to management.umh.app.
 
-**Deployment Considerations**: The current AUTH_TOKEN is instance-level and shared across all components within the container. Future releases will implement per-message authentication to enable fine-grained access control and authorization.
+**Deployment Considerations**: The current AUTH_TOKEN is instance-level and shared across all components within the container.
 
 ---
 
@@ -224,11 +224,11 @@ See [Container Security](#container-security) above for details on non-root exec
 
 **What this means**: All bridges (protocol converters, data flows, stream processors) run as the same Linux user (UID 1000, umhuser). There is no user-level or process-level isolation between different bridges within the container.
 
-### No Per-User Access Control Within Instance
+### No Role Check in the Management Console for Instance Actions
 
-**Category**: Deployment Consideration (planned for future releases)
+**Category**: Deployment Consideration
 
-**Issue**: AUTH_TOKEN authorizes the umh-core instance to communicate with ManagementConsole. Once authorized, any user within that organization can perform all actions on this instance through the ManagementConsole UI. Per-user and per-action access restrictions at the instance level are not currently implemented but are planned for future releases.
+**Issue**: AUTH_TOKEN authorizes the umh-core instance to communicate with the Management Console. The Management Console does not check a user's role before it passes the user's action on to the instance, see [Where these roles apply](../../../management-console/users-and-permissions/README.md#where-these-roles-apply).
 
 ### Logs Accessible to All Processes
 
