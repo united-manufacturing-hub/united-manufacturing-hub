@@ -4,11 +4,6 @@ This page names who could attack the Management Console, what stops common attac
 
 Some measures are ours to run and some are yours. Each table below names which side a measure is on. [Shared Responsibility](shared-responsibility.md) has the full split. [Compliance](compliance.md) maps the measures to the standards they follow.
 
-- [How each connection is secured](#how-each-connection-is-secured) covers encryption and authentication between the browser, the identity provider and your instances
-- [Threat actors](#who-could-attack-the-management-console) lists who might attack and what they could attempt
-- [Attack scenarios](#how-to-stop-or-prevent-common-attack-patterns) lists attack patterns and what stops them
-- [Threats outside the Management Console](#threats-outside-the-management-console) lists what we cannot prevent
-
 ## How each connection is secured
 
 The Management Console has three network connections: to your browser, to our identity provider, and to your instances. The table below shows how our network connections are secured.
@@ -21,15 +16,11 @@ The Management Console has three network connections: to your browser, to our id
 
 ## Who could attack the Management Console
 
-Attackers can be various actors, from outside your company or from inside it. The table below shows what each of them could attempt, how far the Management Console protects you, and what you have to do yourself.
-
 | Attacker | What they can attempt | Where you stand | What you do |
 | --- | --- | --- | --- |
 | The Account Owner | Taking over the company | **Accepted risk.** The Account Owner cannot be demoted, so that one account keeps full control when every other admin is locked out. Not every company has one | Register the Account Owner on an address your company owns and monitors, not on an employee's personal account. Use it only when no other admin can act, see [Emergency Access](../users-and-permissions/fallback-access.md) |
 
 ## How to stop or prevent common attack patterns
-
-Attackers can try different ways to get into an account or a company. The table below lists common attack patterns and what stops or prevents them.
 
 | Attack | What stops it |
 | --- | --- |
