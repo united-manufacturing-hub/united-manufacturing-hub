@@ -18,7 +18,7 @@ An invite key works once.
 
 {% hint style="info" %}
 The invite key that is displayed to you in the Management Console is generated in your web browser and only accessible to you. We do not generate or store invite keys on our servers. This is by design, so that we can never gain access to your instances or Management Console account.
-{% /endhint %}
+{% endhint %}
 
 Both halves are needed on purpose. The link proves the person controls the email address. The key, sent another way, proves the admin meant to invite this particular person, so a forwarded invitation email is not enough to join your company.
 
@@ -26,8 +26,8 @@ Both halves are needed on purpose. The link proves the person controls the email
 
 | What you do | What happens |
 | --- | --- |
-| Remove a user | Their session ends immediately and they can no longer sign in |
-| Change a user's permissions | Applied while they are signed in, within a few seconds. A user who is offline keeps their previous permissions until they sign in again |
+| Remove a user | They can no longer sign in. A browser they already have open loses access at its next request to the console, because every request is checked against the account |
+| Change a user's permissions | Applied when their browser next checks for changes, while they are signed in. A user who is signed out gets the change at their next sign-in |
 | Remove an instance | The instance can no longer communicate with the console |
 | Delete a pending invite | The invite link stops working. If the identity provider cannot revoke the invite, the console shows "The invite could not be deleted" and keeps the invite in the list. Nobody can join through that invite; delete it again to finish |
 

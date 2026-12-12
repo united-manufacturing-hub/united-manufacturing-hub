@@ -102,58 +102,6 @@ Each failed request to the Management Console counts once, under its cause. [Com
 | `umh_fsmv2_worker_backend_rate_limit_errors_total` | counter | The start of the counter name | Requests the Management Console rejected with status 429, because the instance sent too many in a short time. |
 | `umh_fsmv2_worker_cloudflare_errors_total` | counter | `cloudflare_challenge` | Answers with status 429 that carry a Cloudflare challenge page. |
 
-#### Message checks
-
-umh-core checks every message it receives from the Management Console, and every message it sends to a user, before it acts on it or sends it: the encryption, the sender's signature and certificate chain, and the sender's permissions. Each refused or dropped message counts once, under its reason. All series in this table are counters.
-
-| Name | Counts messages refused or dropped because |
-|---|---|
-| `umh_fsmv2_worker_gatekeeper_refused_not_configured_total` | the check was not set up for this instance. |
-| `umh_fsmv2_worker_gatekeeper_refused_unencrypted_after_pin_total` | the message was not encrypted, although the instance accepts only encrypted messages. |
-| `umh_fsmv2_worker_gatekeeper_refused_sealed_before_pin_total` | the message was encrypted before the instance accepts encrypted messages. |
-| `umh_fsmv2_worker_gatekeeper_refused_unknown_envelope_version_total` | the message has a format version umh-core does not know. |
-| `umh_fsmv2_worker_gatekeeper_refused_unknown_class_total` | the message has a message class umh-core does not know. |
-| `umh_fsmv2_worker_gatekeeper_refused_open_failed_total` | the message could not be decrypted. |
-| `umh_fsmv2_worker_gatekeeper_refused_bad_chain_total` | the sender's certificate chain is not valid. |
-| `umh_fsmv2_worker_gatekeeper_refused_bad_signature_total` | the sender's signature is not valid. |
-| `umh_fsmv2_worker_gatekeeper_refused_not_verified_total` | the decrypted message could not be verified. |
-| `umh_fsmv2_worker_gatekeeper_refused_wrong_instance_total` | the message is addressed to another instance. |
-| `umh_fsmv2_worker_gatekeeper_refused_relay_instance_mismatch_total` | the Management Console delivered the message for another instance. |
-| `umh_fsmv2_worker_gatekeeper_refused_class_mismatch_total` | the message class does not match its type. |
-| `umh_fsmv2_worker_gatekeeper_refused_type_not_permitted_total` | the message type is not allowed in its message class. |
-| `umh_fsmv2_worker_gatekeeper_refused_malformed_content_total` | the content of the message is not valid. |
-| `umh_fsmv2_worker_gatekeeper_refused_content_not_decodable_total` | the content of an encrypted message could not be decoded. |
-| `umh_fsmv2_worker_gatekeeper_refused_plaintext_refused_total` | the message was not encrypted. |
-| `umh_fsmv2_worker_gatekeeper_refused_unknown_operation_total` | the message asks for an operation umh-core does not know. |
-| `umh_fsmv2_worker_gatekeeper_refused_no_location_role_extension_total` | the sender's permission grant names no role at a location. |
-| `umh_fsmv2_worker_gatekeeper_refused_issuer_location_total` | the permission grant gives a role at a location its issuer has no access to. |
-| `umh_fsmv2_worker_gatekeeper_refused_no_role_at_location_total` | the sender has no role at the instance's location. |
-| `umh_fsmv2_worker_gatekeeper_refused_operation_not_permitted_total` | the sender's role does not permit the operation. |
-| `umh_fsmv2_worker_gatekeeper_refused_role_check_failed_total` | the sender's role could not be checked. |
-| `umh_fsmv2_worker_gatekeeper_refused_no_sender_total` | an unencrypted message names no sender. |
-| `umh_fsmv2_worker_gatekeeper_refused_too_many_waiting_signers_total` | the sender's certificate chain is missing, and messages of too many other senders already wait for theirs. |
-| `umh_fsmv2_worker_gatekeeper_refused_too_many_waiting_for_signer_total` | too many messages of the same sender already wait for its certificate chain. |
-| `umh_fsmv2_worker_gatekeeper_refused_router_content_failed_total` | umh-core accepted the message but could not pass it on inside umh-core. |
-| `umh_fsmv2_worker_gatekeeper_refused_no_reason_total` | the check refused the message without a reason. |
-| `umh_fsmv2_worker_gatekeeper_refused_unmapped_reason_total` | the check refused the message for a reason that has no counter of its own. |
-| `umh_fsmv2_worker_gatekeeper_refused_refusal_reply_not_sent_total` | umh-core could not send the user the reply that an action was refused. |
-| `umh_fsmv2_worker_gatekeeper_refused_outbound_no_sender_total` | a message to a user names no sender. |
-| `umh_fsmv2_worker_gatekeeper_refused_outbound_content_not_decodable_total` | the content of a message to a user could not be decoded. |
-| `umh_fsmv2_worker_gatekeeper_refused_outbound_too_many_waiting_signers_total` | a message to a user waits for a certificate chain, and messages of too many other users already wait for theirs. |
-| `umh_fsmv2_worker_gatekeeper_refused_outbound_too_many_waiting_for_signer_total` | too many messages to the same user already wait for its certificate chain. |
-| `umh_fsmv2_worker_gatekeeper_refused_outbound_seal_failed_total` | a message to a user could not be encrypted. |
-| `umh_fsmv2_worker_gatekeeper_refused_outbound_type_not_permitted_total` | the message type may not be sent to the user. |
-| `umh_fsmv2_worker_gatekeeper_refused_outbound_no_recipient_chain_total` | the user's certificate chain is not known. |
-| `umh_fsmv2_worker_gatekeeper_refused_outbound_no_location_role_extension_total` | the user's permission grant names no role at a location. |
-| `umh_fsmv2_worker_gatekeeper_refused_outbound_issuer_location_total` | the user's permission grant gives a role at a location its issuer has no access to. |
-| `umh_fsmv2_worker_gatekeeper_refused_outbound_no_role_at_location_total` | the user has no role at the instance's location. |
-| `umh_fsmv2_worker_gatekeeper_refused_outbound_role_check_failed_total` | the user's role could not be checked. |
-| `umh_fsmv2_worker_gatekeeper_dropped_buffer_full_total` | the buffer of messages that wait for a certificate chain was full. |
-| `umh_fsmv2_worker_gatekeeper_dropped_not_ready_total` | the check was not ready yet. |
-| `umh_fsmv2_worker_gatekeeper_dropped_shutdown_total` | umh-core was shutting down. |
-| `umh_fsmv2_worker_gatekeeper_dropped_chain_missing_total` | the certificate chain the message waited for did not arrive. |
-| `umh_fsmv2_worker_gatekeeper_dropped_unmapped_reason_total` | of a reason that has no counter of its own. |
-
 #### Alert queries
 
 A counter series appears with its first count, so it starts at 1, and `increase()` does not count that first step. To alert on failed requests of one cause, add a second part that matches a series that was not there 5 minutes ago. This example covers `umh_fsmv2_worker_network_errors_total`, and the same form works for every counter on this page:
@@ -166,4 +114,4 @@ sum without (hierarchy_path) (umh_fsmv2_worker_network_errors_total unless umh_f
 
 The `offset 5m` part also fires without a new error after a failed scrape, a short scrape outage, or the first scrape of an instance whose counters are already above zero.
 
-The names are defined in [`fsmv2/deps/metrics.go`](https://github.com/united-manufacturing-hub/united-manufacturing-hub/blob/staging/umh-core/fsmv2/deps/metrics.go). The message check counters are defined in the Management Console connection module that umh-core includes, which is not in this repository.
+The names are defined in [`fsmv2/deps/metrics.go`](https://github.com/united-manufacturing-hub/united-manufacturing-hub/blob/staging/umh-core/fsmv2/deps/metrics.go).
