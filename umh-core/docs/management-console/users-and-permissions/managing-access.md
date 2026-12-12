@@ -2,25 +2,19 @@
 
 ## Managing users
 
-With roles per location, any Admin and Account Owner is able to manage users. However, an admin can grant permissions only for locations where they are an admin themselves, which stops anyone from inviting their way to more access than they have.
+With roles per location, any Admin and Account Owner is able to manage users.
 
 With one role for the whole company, only the Account Owner can manage users, see [One role for the whole company](roles-reference.md#one-role-for-the-whole-company).
 
 ### Inviting a user
 
 1. The admin enters the email address, the role, and the locations it applies to.
-2. The console produces an invite link and, separately, an invite key that only the admin sees.
+2. The console produces an invite link and an invite key.
 3. Our identity provider emails the invitation to the address.
 4. The admin sends the invite key to the person through another channel.
 5. The person opens the link, signs in, and enters the invite key.
 
 An invite key works once.
-
-{% hint style="info" %}
-The invite key that is displayed to you in the Management Console is generated in your web browser and only accessible to you. We do not generate or store invite keys on our servers. This is by design, so that we can never gain access to your instances or Management Console account.
-{% /endhint %}
-
-Both halves are needed on purpose. The link proves the person controls the email address. The key, sent another way, proves the admin meant to invite this particular person, so a forwarded invitation email is not enough to join your company.
 
 ## Removing access
 
