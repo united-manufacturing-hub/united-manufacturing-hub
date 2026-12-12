@@ -102,7 +102,7 @@ Aggressive polling can overwhelm PLCs and cause CPU overload or crashes. Each PL
 
 ## Deployment Model: Edge-Only Architecture
 
-umh-core is designed for edge-only deployment with a specific network architecture. The system requires outbound HTTPS connections to management.umh.app for configuration synchronization and supports outbound connections to external systems such as MQTT brokers, OPC UA servers, Modbus devices and APIs. No services are designed for inbound internet connections.
+umh-core is designed for edge-only deployment with a specific network architecture. The system requires outbound HTTPS connections to management.umh.app for configuration synchronization and, if you allow it, to UMH's Sentry host for error reports, see [Hosts to allowlist](network-configuration.md#hosts-to-allowlist). It supports outbound connections to external systems such as MQTT brokers, OPC UA servers, Modbus devices and APIs. No services are designed for inbound internet connections.
 
 The deployment position is the boundary between the OT and IT networks, on-premises at customer sites, with a firewall on each side. [Network Placement](hardening.md#network-placement) gives the steps. No service listens for inbound connections from the internet. The Management Console queues configuration changes, and instances pull them on their own schedule. umh-core sits between the OT network and IT infrastructure, at the boundary.
 
@@ -132,7 +132,7 @@ The `/data` directory must be writable by UID 1000 (umhuser). See [Volume Permis
 
 **Required outbound**: HTTPS to `management.umh.app` for configuration sync and status reporting.
 
-See [Network Configuration](./network-configuration.md) for details on proxy settings and TLS inspection.
+See [Network and Connections](./network-configuration.md) for details on proxy settings and TLS inspection.
 
 **External system connections**: Customer-defined bridge connections to PLCs, MES and other external systems.
 

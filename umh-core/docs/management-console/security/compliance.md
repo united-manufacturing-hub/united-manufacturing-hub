@@ -6,19 +6,16 @@ UMH is a product supplier, so the Management Console is assessed as a component 
 
 ## Threat coverage
 
-Every control below answers something an actor could do, from the [Threat Model](threat-model.md).
-This table says which section holds the controls for each actor. A control that answers nothing an
-actor could do should not be here, and an actor with no control here is one the Management Console
-cannot protect against.
+The table below shows which section of this page holds the controls against each [actor](threat-model.md#actors) in the threat model. Where an actor has no control on this page, its row says why.
 
 | Actor | Where its controls are |
 | -- | -- |
-| 1 Anyone on the internet | [Authentication](#authentication), [Sessions](#sessions) |
+| 1 Anyone on the internet | [Authentication](#authentication), [Sessions](#sessions), and [Audit](#audit) for a taken-over account |
 | 2 User of another company | [Authorization](#authorization) |
-| 3 User of the same company | [Authorization](#authorization). The Account Owner keeps full control on purpose, see [By design](#by-design) |
-| 4 Someone with UMH's access | No control in this table. The passphrase gates access to your instances, and the threat model's assumptions state what it covers |
-| 5 UMH as a whole | The one exclusion. The threat model's actor list states it |
-| 6 Someone in the customer network | No control here. The host an instance runs on is outside what the Management Console can prevent |
+| 3 User of the same company | [Authorization](#authorization), [Audit](#audit). The Account Owner keeps full control on purpose, see [Emergency Access](../users-and-permissions/fallback-access.md) |
+| 4 Someone with UMH's access | No control on this page. The passphrase gates access to your instances, and [the threat model](threat-model.md#what-happens-when-an-actor-misbehaves) states what it covers |
+| 5 UMH as a whole | The one exclusion, see [the threat model's actor list](threat-model.md#actors) |
+| 6 Someone in the customer network | No control on this page. The host an instance runs on is outside what the Management Console can prevent |
 
 The instance's own security controls are listed separately, see
 [umh-core Security Controls](../../production/security/umh-core/security-controls.md).
@@ -64,7 +61,7 @@ Relevant standards: NIST SP 800-53 AU-2 and AU-12, IEC 62443-4-2 CR 2.8, OWASP A
 
 | Standard | Requirement | How it is met |
 | -- | -- | -- |
-| IEC 62443-4-2 CR 2.8 | Auditable events for access control and account management | The console records sign-in, sign-up, session invalidation, invitations created, deleted and redeemed, users removed, instances registered, updated and deleted, and permission grant changes |
+| IEC 62443-4-2 CR 2.8 | Auditable events for access control and account management | The console records sign-in, sign-up, session invalidation, invitations created, deleted and redeemed, users removed, instances registered, updated and deleted, and permission grant changes. It does not record actions sent to an instance, see [Logging and Audit Trail](<../../production/security/umh-core/security-controls.md#c2-logging-and-audit-trail>) |
 | NIST SP 800-53 AU-12 | Audit record generation, readable by authorized users | With [roles per location](<../users-and-permissions/roles-reference.md#roles-per-location>), the Account Owner and Admins read the log under User Management and export it as CSV. With [one role for the whole company](<../users-and-permissions/roles-reference.md#one-role-for-the-whole-company>), only the Account Owner reads and exports it. Records are kept; nothing deletes them |
 
 ## Decisions and roadmap
@@ -78,7 +75,7 @@ Some requirements in the tables above are met differently from the letter of the
 | NIST SP 800-63B AAL2 | Two factors at every sign-in | Community accounts sign in with a one-time email code, and our identity provider adds risk-based challenges when a sign-in looks unusual. Enforced multi-factor is part of the Enterprise plan, where it follows your own identity provider's policy or is switched on by UMH for you |
 | NIST SP 800-63B AAL2, OWASP Session | Reauthentication within 24 hours, idle timeout of 1 hour or less | A session lasts 14 days from its last renewal and 30 days at most. In return, each account holds exactly one session: signing in elsewhere ends the previous one. Sign out when you leave your workstation. See [Sessions](<../authentication/sessions.md>) |
 | NIST SP 800-53 AC-2(3) | Disable inactive accounts automatically | Last sign-in is recorded and visible to you. Whether an account is dormant is your call, not a timer's: removing people who leave is your side of the [Shared Responsibility](<shared-responsibility.md>) split |
-| NIST SP 800-53 AC-3 | Authorization changes take effect at once | A role change is made centrally, in the console. The browser applies it at its next check, or at the next sign-in if the user is signed out. An instance enforces the role carried in the user's permission grant. A removed user loses access at their next request to the console, because every request is checked against the account. This approach ensures the secret that defines the user's access never leaves their device. |
+| NIST SP 800-53 AC-3 | Authorization changes take effect at once | A role change is made centrally, in the console. The user's browser applies it at its next check for changes, or at their next sign-in if they are signed out. A removed user loses access at their next request to the console, because every request is checked against the account |
 | IEC 62443-4-2 CR 1.1 RE 2 (SL3) | Multi-factor on all interfaces | Available to Enterprise companies, see [Authentication](<#authentication>). Our target is SL2, see [Target security level](<#target-security-level>) |
 
 ### On the roadmap

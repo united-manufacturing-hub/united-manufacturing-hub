@@ -23,6 +23,6 @@ Not every company is on the same setup, and moving between them is something we 
 
 ### Where these roles apply
 
-Your role governs what you can do in the Management Console, where permissions are managed centrally for your account and for the instances your company connects.
+Your role governs what you can do in the Management Console itself, such as removing instances. The Management Console does not check your role before it passes an action on to an instance.
 
 `umh-core` connects to the Management Console through its `AUTH_TOKEN`, and can also run locally. For how instances connect and authenticate, see [Access Control and Authentication](../../production/security/umh-core/security-controls.md#c3-access-control-and-authentication).
