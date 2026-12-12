@@ -48,7 +48,7 @@ Each queue figure that rose above its mark must fall below its own lower mark be
 
 ### Configuration
 
-The communicator logs in with an `AUTH_TOKEN`, not with a user account. You create an instance with **Add instance** on the **Instances** page, as [Step 1: Install](../../../getting-started/README.md) shows. The token is then generated in your browser and shown once. UMH's servers receive only a hash of a hash of it, so nobody at UMH can read it back. Copy it and pass it to the container as the `AUTH_TOKEN` environment variable on the first start. The token proves the instance's identity: the Management Console accepts the instance's status and hands it the configuration meant for it. Keep the token somewhere you can find it again, such as your password manager. For storage and rotation on the instance, see [AUTH_TOKEN in Environment Variable](../../../production/security/umh-core/hardening.md#the-auth_token).
+The communicator logs in with an `AUTH_TOKEN`, not with a user account. You create an instance with **Add instance** on the **Instances** page, as [Step 1: Install](../../../getting-started/README.md) shows. The token is then generated in your browser and shown once. Copy it and pass it to the container as the `AUTH_TOKEN` environment variable on the first start. The token proves the instance's identity: the Management Console accepts the instance's status and hands it the configuration meant for it. Keep the token somewhere you can find it again, such as your password manager. For storage and rotation on the instance, see [The AUTH_TOKEN](../../../production/security/umh-core/hardening.md#the-auth_token).
 
 | Environment variable | `config.yaml` key | Default | Sets |
 |---|---|---|---|

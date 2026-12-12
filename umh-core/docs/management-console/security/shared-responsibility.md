@@ -1,6 +1,6 @@
 # Shared Responsibility
 
-Securing the account layer is split between UMH and you. The instance has its own split, see [Shared Responsibility](../../production/security/umh-core/shared-responsibility.md).
+Securing the account layer is split between UMH and you. The instance has its own split, see [umh-core Shared Responsibility](../../production/security/umh-core/shared-responsibility.md).
 
 ## Ours
 

@@ -1,31 +1,37 @@
 # Harden the Deployment
 
-These steps harden a umh-core deployment on the Docker host. They need access to the Docker host and to the instance in the Management Console. [Security Controls](security-controls.md) names the risks each step addresses.
+These steps harden a umh-core deployment on the Docker host. They need access to the Docker host, and Token Rotation needs a Management Console role that may add and remove instances. See [Residual Risks](security-controls.md#residual-risks) for the risks these steps reduce.
 
 ## The AUTH_TOKEN
 
-The AUTH_TOKEN is provided as an environment variable (`AUTH_TOKEN=xxx`) during the first container start and written to `/data/config.yaml` automatically. Subsequent starts read it from config.yaml; the environment variable is no longer required. This ensures configuration persists across container restarts without requiring environment variables every time.
+The `AUTH_TOKEN` is the instance's credential, so treat it like a password. Every process in the container can read it, see [R3 Shared AUTH_TOKEN inside the container](security-controls.md#r3-shared-auth_token-inside-the-container).
 
-Both storage locations are readable by all processes running as umhuser with UID 1000. Monitor network connections for unexpected outbound traffic, which can indicate exfiltration attempts. [Shared AUTH_TOKEN inside the container](security-controls.md#r3-shared-auth_token-inside-the-container) explains the risk. If the token may have been compromised, rotate it as in [Token Rotation](#token-rotation).
+- Keep a copy in your password manager or secret store, not in scripts or tickets.
+- Limit who can read `/data` on the host, and who can run `docker inspect` on the container, which shows its environment variables.
+- Watch the container's outbound connections. A connection you did not configure can mean that a bridge or data flow configuration sends the token out.
+- If the token may have leaked, replace it, see [Token Rotation](#token-rotation).
 
 ## Token Rotation
 
-1. Create a new instance in Management Console.
-2. Copy the new AUTH_TOKEN to the deployment configuration.
-3. Update the container environment variable or config.yaml.
-4. Remove the old instance from Management Console.
+1. In the Management Console, add a new instance and copy its `AUTH_TOKEN`. Adding and removing instances needs a role that may create and delete instances, see [Roles Reference](../../../management-console/users-and-permissions/roles-reference.md).
+2. Remove the container and start a new one with the new token in `AUTH_TOKEN` and the same volume at `/data`, as [Updating](../../deployment/docker/updating.md) shows. The configuration stays in `/data`, so the new container keeps it.
+3. Once the new instance shows as online in the Management Console, remove the old instance.
+
+Editing the token in `config.yaml` is not enough: a container that still has the old `AUTH_TOKEN` set writes it back into `config.yaml` at its next start.
 
 ## Volume Permissions
 
-The `/data` directory must be writable by UID 1000 (umhuser). Set ownership before starting:
+`/data` must be writable by UID 1000 (umhuser), the user every process in the container runs as. A named Docker volume, as in [Setup](../../deployment/docker/setup.md), needs nothing. If you mount a host directory at `/data` instead, give UID 1000 ownership before the first start:
 
 ```bash
 sudo chown -R 1000:1000 /path/to/data
 ```
 
+On hosts with SELinux, add `:z` to the mount, see [Custom Data Location](../../../reference/container-layout.md#advanced-custom-data-location).
+
 ## Mounts
 
-`/data` is the required mount for persistent storage. It holds the configuration files (config.yaml with AUTH_TOKEN), the logs (rolling logs for all services), and the Redpanda data (message broker storage). See [Access](security-controls.md#access) for the full access description.
+`/data` is the required mount for persistent storage. See [Filesystem Access](security-controls.md#filesystem-access) for what it holds.
 
 Common additional mounts:
 
@@ -41,13 +47,16 @@ Never mount:
 
 ## Network Placement
 
-Deploy umh-core in a DMZ at Purdue Level 3, with firewalls on both OT and IT boundaries, per IEC 62443-3-3 zone architecture. Isolate OT zones from IT and internet networks, and restrict protocol access by IP address with firewall rules. umh-core needs outbound HTTPS to `management.umh.app`. A bridge also reaches whatever external system it is configured for, so allow those addresses and nothing else. See [Network Configuration](network-configuration.md) for proxy settings and TLS inspection.
+Deploy umh-core in a DMZ at Purdue Level 3, with firewalls on both OT and IT boundaries, per IEC 62443-3-3 zone architecture. Isolate OT zones from IT and internet networks, and restrict protocol access by IP address with firewall rules. To be managed from the Management Console, umh-core needs to reach `management.umh.app`. [Hosts to allowlist](network-configuration.md#hosts-to-allowlist) lists it with the other hosts, and says how to stop umh-core's error reports. Each bridge also connects to the external systems it is configured for. Allow these connections and block all others. See [Network and Connections](network-configuration.md) for proxy settings and TLS inspection.
 
 For Modbus TCP and S7, which lack native encryption, these firewall rules are the compensating controls mapped in [Industrial Protocol Security](security-controls.md#c7-industrial-protocol-security).
 
 ## Exposed HTTP Inputs
 
-A data flow with an HTTP server input exposes a port within the container. Opening that port requires two teams: the application team configures the bridge via Management Console, and the security/infrastructure team explicitly exposes the container port. umh-core does not provide built-in authentication for HTTP inputs; deploy behind your standard reverse proxy (nginx, HAProxy) for authentication and TLS.
+umh-core has no built-in authentication for HTTP inputs. When a data flow's HTTP server input becomes reachable depends on the container's network, see [C4 Network Security](security-controls.md#c4-network-security).
+
+1. Put a reverse proxy, such as nginx or HAProxy, in front of the input for authentication and TLS.
+2. Let only the reverse proxy reach the input. With Docker's default bridge network, publish the input's port only on an address that the reverse proxy reaches. With host networking, or in Kubernetes, block the port in the host firewall or with a NetworkPolicy.
 
 ## Redpanda Ports
 
@@ -59,8 +68,8 @@ Start with conservative polling rates. Consult your device manual for each PLC m
 
 ## Log Forwarding
 
-Customers requiring tamper-proof logs should forward logs to external SIEM systems with append-only storage. Every process running as umhuser (UID 1000) can read and potentially modify the log files in /data/logs/; see [Container Security](security-controls.md#c1-container-security) for why.
+To keep logs that no process in the container can change, forward them to a SIEM or another system with append-only storage. See [R8 Logs writable by every process](security-controls.md#r8-logs-writable-by-every-process) for why.
 
 ## Corporate CA
 
-If a firewall on your network inspects TLS, it replaces the certificate of `management.umh.app` with one that your corporate CA signs, and the container needs your corporate CA to connect. The steps are in [Network Configuration](network-configuration.md#corporate-tls-inspection).
+If a firewall on your network inspects TLS, it replaces the certificate of `management.umh.app` with one that your corporate CA signs, and the container needs your corporate CA to connect. The steps are in [Corporate TLS inspection](network-configuration.md#corporate-tls-inspection).

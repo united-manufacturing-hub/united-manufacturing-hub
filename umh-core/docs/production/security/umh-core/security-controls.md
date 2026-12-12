@@ -1,8 +1,8 @@
 # umh-core Security Controls
 
-umh-core protects external industrial systems from compromise caused by vulnerabilities in the software. It does not protect against a malicious operator, a misconfiguration, or a compromised host. This page lists the controls that do the protecting, and the limits they leave standing. [Shared Responsibility](shared-responsibility.md) names who runs each control. For who could attack and what they could do, see the [Threat Model](../../../management-console/security/threat-model.md).
+umh-core protects external industrial systems from compromise caused by vulnerabilities in the software. It does not protect against a malicious operator, a misconfiguration, or a compromised host. This page lists the controls the software enforces and the residual risks they leave. It is written for the IT and security staff who assess a umh-core deployment. For which parts of securing a deployment are UMH's and which are yours, see [umh-core Shared Responsibility](shared-responsibility.md). For who could attack through the Management Console, and what they could do, see the [Management Console Threat Model](../../../management-console/security/threat-model.md). The steps on the Docker host are in [Harden the Deployment](hardening.md).
 
-Each control and limit below carries an identifier. An identifier is never reused and never renumbered: when something is withdrawn it is marked withdrawn and kept, so a requirement cited in an assessment still means the same thing later.
+A control's identifier starts with C, a residual risk's with R. An identifier is never reused or renumbered, and a withdrawn item stays on the page, marked withdrawn, so an identifier cited in an assessment keeps its meaning.
 
 ## Controls
 
@@ -12,13 +12,13 @@ umh-core's security controls span container security, logging and audit, access 
 
 **Applicable Standards**: OWASP Docker Security Cheat Sheet requirement 2 (non-root user), NIST SP 800-190 (least privilege principle for containers), IEC 62443-4-2 CR 2.1 (authorization enforcement and least privilege at Security Level 2)
 
-**Implementation**: All umh-core processes run as non-root user umhuser with UID 1000, preventing privilege escalation attacks. Each component operates in a separate process namespace isolated from the host, with limited filesystem access restricted to explicitly mounted paths only. The minimal Alpine Linux base image reduces the attack surface by excluding unnecessary system utilities and libraries.
+**Implementation**: All umh-core processes run as non-root user umhuser with UID 1000, preventing privilege escalation attacks. The container's processes run in their own process namespace, isolated from the host, with limited filesystem access restricted to explicitly mounted paths only. The minimal Alpine Linux base image reduces the attack surface by excluding unnecessary system utilities and libraries.
 
-**Deployment Considerations**: All bridges and [data flows](../../../usage/data-flows/) run as the same Linux user within the container, with no per-component user isolation. This design prioritizes non-root security over internal process isolation, as user switching requires root capabilities unavailable in non-root containers.
+**Deployment Considerations**: All processes in the container run as the same Linux user, see [R7 One Linux user for all processes](#r7-one-linux-user-for-all-processes).
 
 The container boundary remains enforced despite shared user access. Bridges cannot access the host filesystem except through explicitly mounted paths, cannot see host processes, and network isolation applies unless explicitly disabled with host networking mode.
 
-The container cannot escalate to root privileges even if a bridge is compromised. It runs in Kubernetes environments that do not permit privileged containers or special permissions.
+The container cannot escalate to root privileges even if a bridge is compromised. The design is compatible with restricted Kubernetes environments that do not permit privileged containers or special permissions.
 
 **Note**: Mounted volumes must be writable by UID 1000. See [Volume Permissions](hardening.md#volume-permissions).
 
@@ -28,31 +28,31 @@ The container cannot escalate to root privileges even if a bridge is compromised
 
 **Implementation**: All services write structured logs to /data/logs/ with S6 supervision, with an ISO 8601 timestamp on every line. FSM state transitions are tracked for all components, with rolling log rotation to manage storage. Logs capture configuration changes, component lifecycle events, and connection status for all industrial protocols and data flows.
 
-**Deployment Considerations**: Logging tracks system events and component states but does not capture individual user actions performed through the Management Console interface.
+**Deployment Considerations**: Logging tracks system events and component states but does not capture individual user actions performed through the Management Console interface. Every process in the container can modify the logs, see [R8 Logs writable by every process](#r8-logs-writable-by-every-process).
 
 ### C3 Access Control and Authentication
 
 **Applicable Standards**: NIST SP 800-53 AC-6 (least privilege access control), IEC 62443-4-2 CR 1.2 (software process and device identification and authentication), NIST SP 800-171 IA-2 (identification and authentication of organizational users)
 
-**Implementation**: Each umh-core instance authenticates to the Management Console using a unique AUTH_TOKEN shared secret combined with a per-instance InstanceUUID. The AUTH_TOKEN is generated in your browser when you add the instance, from 32 bytes of cryptographically secure randomness, and it has no default value. UMH's servers receive and store only a hash of a hash of it, so the Management Console cannot read the token back. You pass it to the container yourself and keep the only copy. The Management Console provides the user authentication layer for operator access. TLS encryption protects authentication tokens during transmission to management.umh.app.
+**Implementation**: Each umh-core instance authenticates to the Management Console with its `AUTH_TOKEN`. The token is generated in your browser when you add the instance in the Management Console, from 32 bytes of cryptographically secure randomness, and has no default value. It is the instance's credential: anyone who holds it can log in to the Management Console as that instance. Users sign in to the Management Console, not to the instance, see [Management Console Security](../../../management-console/security/README.md). TLS protects the connection to `management.umh.app`, see [C5 Cryptography and TLS](#c5-cryptography-and-tls).
 
-**Deployment Considerations**: The AUTH_TOKEN is instance-level and shared across all components within the container.
+**Deployment Considerations**: The `AUTH_TOKEN` is one secret for the whole instance, and every process in the container can read it, see [R3 Shared AUTH_TOKEN inside the container](#r3-shared-auth_token-inside-the-container).
 
 ### C4 Network Security
 
 **Applicable Standards**: NIST SP 800-82 (defense in depth for OT/ICS environments and network segmentation), IEC 62443-3-3 SR 5.1 (zone and conduit architecture for edge gateway deployment), IEC 62443-4-2 CR 5.1 (network segmentation support)
 
-**Implementation**: umh-core runs at the edge only; see [Deployment Model: Edge-Only Architecture](#deployment-model-edge-only-architecture) for the network architecture. By default, no services listen for inbound internet connections. However, customers can configure data flows with HTTP server inputs that expose ports within the container. umh-core does not provide built-in authentication for HTTP inputs. The input listens inside the container, and it is reachable from outside only if the container publishes that port, which is set when the container starts. A data flow configuration alone does not publish a port. Network isolation is enforced through separate network namespaces unless explicitly configured otherwise.
+**Implementation**: umh-core runs at the edge only. See [Deployment Model: Edge-Only Architecture](#deployment-model-edge-only-architecture) for the network architecture. Network isolation is enforced through separate network namespaces unless explicitly configured otherwise. A data flow can have an HTTP server input that listens inside the container. umh-core does not provide built-in authentication for HTTP inputs. With Docker's default bridge network, the input is reachable from outside the container only if the container publishes its port when it starts, and a data flow configuration alone publishes nothing. With host networking, or in Kubernetes without a NetworkPolicy, it is reachable at the host's or the pod's address as soon as the data flow runs. The steps are in [Exposed HTTP Inputs](hardening.md#exposed-http-inputs). The broker's ports behave the same way, see [Redpanda Ports](hardening.md#redpanda-ports). For inbound connections, see [Network Access](#network-access).
 
-**Deployment Considerations**: An air-gapped site runs umh-core without the Management Console and is configured through `config.yaml`; see [Deployment Model: Edge-Only Architecture](#deployment-model-edge-only-architecture). Network segmentation and firewall rules must be configured properly by the customer to achieve defense in depth. The steps are in [Network Placement](hardening.md#network-placement).
+**Deployment Considerations**: An air-gapped site runs umh-core without the Management Console, see [Deployment Model: Edge-Only Architecture](#deployment-model-edge-only-architecture). Network segmentation and firewall rules must be configured properly by the customer to achieve defense in depth. The steps are in [Network Placement](hardening.md#network-placement).
 
 ### C5 Cryptography and TLS
 
 **Applicable Standards**: NIST SP 800-52 (TLS 1.2+ configuration with modern cipher suites), NIST SP 800-53 SC-8 (transmission confidentiality and integrity), IEC 62443-4-2 CR 4.3 (use of cryptography conforming to applicable standards and regulations)
 
-**Implementation**: All connections to management.umh.app use TLS, with certificate validation always on from v0.44.42, using Go's standard library crypto packages. TLS 1.3 is used where both ends support it, and TLS 1.2 is the floor: a corporate proxy or inspecting firewall terminates the connection and opens its own, and that segment can be limited to TLS 1.2. For the algorithms UMH approves, see [Cryptography](../../../reference/cryptography.md).
+**Implementation**: Connections to `management.umh.app` use TLS. TLS 1.3 is used where both ends support it, and TLS 1.2 is the floor: a corporate proxy or inspecting firewall terminates the connection and opens its own, and that segment can be limited to TLS 1.2. For the algorithms UMH approves, see [Cryptography](../../../reference/cryptography.md).
 
-**Deployment Considerations**: From v0.44.42 no configuration option disables certificate validation, and the minimum TLS version cannot be lowered. On v0.44.41 and earlier, `ALLOW_INSECURE_TLS` turns validation off for the connection to the Management Console, so a deployment on those versions does not have this property until it is upgraded, see [ALLOW_INSECURE_TLS](network-configuration.md#allow_insecure_tls). Corporate environments with TLS inspection should add their corporate CA certificate to the container's trusted certificates instead. See [Instance Stays Offline Behind a Corporate Firewall](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#add-your-corporate-ca-to-the-container) for the steps.
+**Deployment Considerations**: From v0.44.44, no configuration option turns off certificate validation, and the minimum TLS version cannot be lowered. On earlier versions, `ALLOW_INSECURE_TLS` could turn validation off, see [ALLOW_INSECURE_TLS](network-configuration.md#allow_insecure_tls). Corporate environments with TLS inspection should add their corporate CA certificate to the container's trusted certificates instead. See [Instance Stays Offline Behind a Corporate Firewall](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#add-your-corporate-ca-to-the-container) for the steps.
 
 ### C6 Supply Chain Security
 
@@ -70,9 +70,9 @@ The container cannot escalate to root privileges even if a bridge is compromised
 
 **Deployment Considerations**: Modbus TCP and S7 protocols lack native encryption capabilities due to inherent protocol design limitations. Compensating controls include network segmentation to isolate OT zones from IT and internet networks, physical security requirements for deployment locations, and firewall rules to restrict protocol access by IP address. These compensating controls must be implemented by the customer as part of their overall IEC 62443-3-3 zone architecture.
 
-## Limits
+## Residual Risks
 
-The controls above leave the following standing. Each item says what is not covered, and why.
+The controls above leave the following risks. Where a step on your side reduces a risk, the risk links to it.
 
 ### R1 Malicious operator or misconfiguration
 
@@ -84,11 +84,11 @@ umh-core cannot protect against compromise of the underlying container runtime, 
 
 ### R3 Shared AUTH_TOKEN inside the container
 
-The AUTH_TOKEN is provided as an environment variable during the first container start and written to `/data/config.yaml`, where it persists across restarts. Both storage locations are readable by all processes running as umhuser with UID 1000: all bridges handling protocol converters, data flows, and stream processors, any process started within the container, and any code executed via bridge configurations. A malicious bridge configuration could exfiltrate the AUTH_TOKEN via outbound network requests. See [Token Rotation](hardening.md#token-rotation) for the rotation steps.
+The AUTH_TOKEN is passed as an environment variable at the first container start and stored in `/data/config.yaml`. Both are readable by every process in the container, including any code that a bridge or data flow configuration runs, so a bridge or data flow configuration can send the token out of the container. See [The AUTH_TOKEN](hardening.md#the-auth_token) and [Token Rotation](hardening.md#token-rotation).
 
-### R4 No per-user enforcement on the instance
+### R4 No role check in the Management Console for instance actions
 
-AUTH_TOKEN authorizes the umh-core instance to communicate with Management Console. Once authorized, any user within that organization can perform all actions on this instance through the Management Console UI. The instance does not enforce per-user permissions; the Management Console's decision is final.
+`AUTH_TOKEN` authorizes the umh-core instance to communicate with the Management Console. The Management Console does not check a user's role before it passes the user's action on to the instance, see [Where these roles apply](../../../management-console/users-and-permissions/README.md#where-these-roles-apply).
 
 ### R5 Not for safety-instrumented systems
 
@@ -98,17 +98,21 @@ umh-core is NOT SIL-rated and must not be used in safety-instrumented systems. R
 
 ### R6 PLC overload
 
-Aggressive polling can overwhelm PLCs and cause CPU overload or crashes. Each PLC model has different limits for concurrent connections, polling rates, and tag counts. S7 protocol is particularly sensitive to connection overload. See [PLC Polling](hardening.md#plc-polling) for the steps to take before deployment.
+Aggressive polling can overwhelm PLCs and cause CPU overload or crashes. Each PLC model has different limits for concurrent connections, polling rates, and tag counts. S7 protocol is particularly sensitive to connection overload. See [PLC Polling](hardening.md#plc-polling) for the steps.
+
+### R7 One Linux user for all processes
+
+Every process in the container runs as umhuser, UID 1000. There is no user per process. Each process can read `/data/config.yaml`, which holds the AUTH_TOKEN, access the same mounted directories, and read the other processes' environment variables and configuration files. Separate users per process would need CAP_SETUID and CAP_SETGID, which only root has. umh-core runs as non-root so that a compromised bridge cannot gain root, see [C1 Container Security](#c1-container-security). Mount only what bridges need, see [Mounts](hardening.md#mounts).
+
+### R8 Logs writable by every process
+
+Every process in the container can read and modify the logs in `/data/logs/`, so the logs on the instance are not tamper-proof. See [Log Forwarding](hardening.md#log-forwarding).
 
 ## Deployment Model: Edge-Only Architecture
 
-umh-core is designed for edge-only deployment with a specific network architecture. The system requires outbound HTTPS connections to management.umh.app for configuration synchronization and, if you allow it, to UMH's Sentry host for error reports, see [Hosts to allowlist](network-configuration.md#hosts-to-allowlist). It supports outbound connections to external systems such as MQTT brokers, OPC UA servers, Modbus devices and APIs. No services are designed for inbound internet connections.
+umh-core is built for deployment at the edge, on-premises at customer sites, at the boundary between the OT and IT networks, with a firewall on each side. [Network Placement](hardening.md#network-placement) gives the steps. It opens connections outward only, see [Network Access](#network-access) for the list. The Management Console queues configuration changes, and instances pull them on their own schedule. umh-core runs with or without the Management Console, so an air-gapped site runs it without the Management Console and configures it through `config.yaml` on the host.
 
-The deployment position is the boundary between the OT and IT networks, on-premises at customer sites, with a firewall on each side. [Network Placement](hardening.md#network-placement) gives the steps. No service listens for inbound connections from the internet. The Management Console queues configuration changes, and instances pull them on their own schedule. umh-core sits between the OT network and IT infrastructure, at the boundary.
-
-umh-core runs with or without a connection to the Management Console. When `API_URL` or `AUTH_TOKEN` is unset it starts and supervises its flows as usual and records that it is running without the Console. An air-gapped site therefore runs umh-core, and gives up the Console: configuration happens through `config.yaml` on the host.
-
-## Access
+## What umh-core Accesses and Why
 
 ### Filesystem Access
 
@@ -130,16 +134,16 @@ The `/data` directory must be writable by UID 1000 (umhuser). See [Volume Permis
 
 ### Network Access
 
-**Required outbound**: HTTPS to `management.umh.app` for configuration sync and status reporting.
+**Outbound**:
 
-See [Network and Connections](./network-configuration.md) for details on proxy settings and TLS inspection.
+- HTTPS to `management.umh.app`, while the instance is managed from the Management Console
+- Error reports to UMH's Sentry host, if you allow them
+- The connections each bridge makes to the external systems it is configured for
 
-**External system connections**: Customer-defined bridge connections to PLCs, MES and other external systems.
+For the hosts to allowlist, proxies and TLS inspection, see [Network and Connections](network-configuration.md).
 
-**Inbound**: No services designed for internet exposure; see [Deployment Model: Edge-Only Architecture](#deployment-model-edge-only-architecture).
+**Inbound**: No service is designed for connections from the internet. See [Exposed HTTP Inputs](hardening.md#exposed-http-inputs) and [Redpanda Ports](hardening.md#redpanda-ports).
 
 ### Process Model
 
-All components run as the same Linux user: the main umh-core agent, all bridges implemented as benthos-umh instances, all data flows, the Redpanda broker, and internal services. See [Container Security](#c1-container-security) for the non-root execution model, process isolation, and filesystem access restrictions.
-
-Bridges do not interfere with each other's data processing, as Redpanda isolates message flows by topic. Bridges are not resource-limited together; each bridge can have separate CPU and memory limits configured via s6-softlimit. Data is not shared between bridges, as each benthos instance maintains separate configuration and state.
+Every component runs as the same Linux user, see [R7 One Linux user for all processes](#r7-one-linux-user-for-all-processes). The components are the agent, each bridge and data flow as its own benthos-umh process with its own configuration, and the Redpanda broker. They share that one broker: every bridge writes to the same topic, `umh.messages`, so Redpanda does not keep one bridge's data apart from another's. umh-core sets no CPU or memory limit per bridge or data flow, so one busy bridge can slow down the others.
