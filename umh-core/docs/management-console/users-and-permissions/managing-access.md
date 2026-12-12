@@ -17,8 +17,8 @@ With one role for the whole company, only the Account Owner can manage users, se
 
 | What you do | What happens |
 | --- | --- |
-| Remove a user | Their session ends immediately and they can no longer sign in |
-| Change a user's permissions | Applied while they are signed in, within a few seconds. A user who is offline keeps their previous permissions until they sign in again |
+| Remove a user | They can no longer sign in. A browser they already have open loses access at its next request to the console, because every request is checked against the account |
+| Change a user's permissions | Applied when their browser next checks for changes, while they are signed in. A user who is signed out gets the change at their next sign-in |
 | Remove an instance | The instance can no longer communicate with the console |
 | Delete a pending invite | The invite link stops working. If the identity provider cannot revoke the invite, the console shows "The invite could not be deleted" and keeps the invite in the list. Nobody can join through that invite; delete it again to finish |
 
