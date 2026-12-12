@@ -32,7 +32,7 @@ Inside a TLS connection, the table below governs instead.
 
 Where UMH sets both ends, they use a classical algorithm alone only in a TLS signature, or where UMH's risk register records what was tried and why no hybrid is shared. The dates below bind the long-term keys UMH generates and the connections where UMH sets both ends.
 
-The Management Console's certificates, and the end-to-end encryption that uses their keys, keep their classical algorithms until they are replaced. UMH's risk register records this.
+The Management Console's permission grants and their keys keep their classical algorithms until they are replaced. UMH's risk register records this.
 
 | Algorithm used alone | Until | Authority |
 | --- | --- | --- |
