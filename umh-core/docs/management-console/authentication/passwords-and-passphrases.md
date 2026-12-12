@@ -27,4 +27,4 @@ Keep the passphrase somewhere you can find it again, such as your password manag
 
 Proving who you are and unlocking your access to your instances are two separate steps. Signing in covers the first. The passphrase covers the second.
 
-The passphrase is separate from the way you sign in. An email code involves no password at all, and it does not replace the passphrase.
+An email code involves no password at all, and it does not replace the passphrase.
