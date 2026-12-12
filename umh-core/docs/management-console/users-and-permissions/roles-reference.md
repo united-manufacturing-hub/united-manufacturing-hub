@@ -9,7 +9,7 @@ Three roles apply at the locations a user or instance is assigned to. The Accoun
 | Role | What it allows |
 | --- | --- |
 | Account Owner | Everything Admin allows, at every location. The Account Owner cannot be demoted, see [Emergency Access](fallback-access.md) |
-| Admin | Everything Editor allows, plus creating, updating and deleting instances, and inviting users. In a company with [one role for the whole company](#one-role-for-the-whole-company), only the Account Owner can invite and manage users. See [Managing users](managing-access.md#managing-users) |
+| Admin | Everything Editor allows, plus creating and deleting instances, and inviting users. In a company with [one role for the whole company](#one-role-for-the-whole-company), only the Account Owner can invite and manage users. See [Managing users](managing-access.md#managing-users) |
 | Editor | Create and modify resources, such as bridges and data models |
 | Viewer | See resources and their state |
 
