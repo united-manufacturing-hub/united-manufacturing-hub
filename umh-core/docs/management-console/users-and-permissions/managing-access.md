@@ -2,19 +2,16 @@
 
 ## Managing users
 
-With roles per location, any Admin and Account Owner is able to manage users.
+With roles per location, Admins and the Account Owner can manage users.
 
 With one role for the whole company, only the Account Owner can manage users, see [One role for the whole company](roles-reference.md#one-role-for-the-whole-company).
 
 ### Inviting a user
 
 1. The admin enters the email address, the role, and the locations it applies to.
-2. The console produces an invite link and an invite key.
-3. Our identity provider emails the invitation to the address.
-4. The admin sends the invite key to the person through another channel.
-5. The person opens the link, signs in, and enters the invite key.
-
-An invite key works once.
+2. The console creates the invitation. What happens next depends on whether the company is linked to its own organization with our identity provider, see [Which company you sign in to](../authentication/README.md#which-company-you-sign-in-to).
+   - In a linked company, our identity provider emails the sign-in instructions to the address. The console shows an invite key, labeled **One-time passphrase**. The admin sends it to the person through another channel, and the person enters it during sign-up.
+   - In a company that is not linked, the console shows an invite link. The admin sends it to the person, who opens it to finish their sign-up.
 
 ## Removing access
 
