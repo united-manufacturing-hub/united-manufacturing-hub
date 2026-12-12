@@ -13,12 +13,12 @@ The method your account uses decides how you sign in. Sign-ins with an email cod
 | --- | --- |
 | An email code | The default for all Community users |
 | Community username and password | Accounts that were set up with a password in the past |
-| Enterprise username and password | The default for Enterprise accounts without the SSO add-on|
+| Enterprise username and password | The default for Enterprise accounts without the SSO add-on |
 | Single sign-on through your company's own identity provider | Enterprise, as an add-on that is paid for separately |
 
 The sign-in screen also offers **Continue with Google** and **Continue with LinkedIn**, which sign you in with the address held by that provider.
 
-As an Enterprise Plan customer, your account executive will help you get with started with the SSO package. By default, your account's login method will be username and password. Our [Enterprise Single-Sign On](enterprise-sso.md) page explains this in detail. 
+As an Enterprise Plan customer, your account executive will help you get started with the SSO package. By default, your account's login method will be username and password. Our [Enterprise Single-Sign On](enterprise-sso.md) page explains this in detail. 
 
 Depending on your account, the Management Console can ask you for two different secrets: a password and a passphrase. They do different jobs, and only the password can be reset. See [Passwords and Passphrases](passwords-and-passphrases.md).
 
@@ -31,9 +31,3 @@ A company can be linked to its own organization with our identity provider. Wher
 An organization accepts sign-ins through one or more **connections**. A connection is an identity source: your corporate SAML or OIDC provider, a social login, or an email code.
 
 On an Enterprise plan you pick a **default connection** for your team, and invitations go through it too. Point it at your own identity provider, and your usual single sign-on, multi-factor and offboarding rules apply to the sign-ins that go through it. Pointing a default connection at your own identity provider is the single sign-on add-on, which is paid for on top of the Enterprise plan. Contact your account executive to enable it.
-
-## What the identity provider handles
-
-Sign-ins that go through our identity provider are the email code, the social logins, and the Enterprise username and password.
-
-Enterprise customers who connect their own identity provider configure sign-in controls there, through their usual single sign-on, multi-factor and offboarding policies.
