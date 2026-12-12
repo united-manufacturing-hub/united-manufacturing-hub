@@ -31,4 +31,4 @@ Onboarding is a managed, white-glove process. Our team partners with your stakeh
 
 When you federate access through your own identity provider, multi-factor authentication (MFA) remains fully under your control, governed by your corporate security policies. We do not layer additional MFA on top of your custom IdP integration, so your organization retains a single, authoritative point of enforcement and a consistent audit trail across every system your identity provider protects.
 
-MFA should not be confused with passphrases, which serve a distinct purpose: unlocking your access to your instances. For how sign-in and the passphrase work together, see [Why every sign-in asks for the passphrase](passwords-and-passphrases.md#why-every-sign-in-asks-for-the-passphrase).
+MFA should not be confused with passphrases, which serve a distinct purpose: unlocking your access to your instances. For how sign-in and the passphrase work together, see [Sign-in and the passphrase](passwords-and-passphrases.md#sign-in-and-the-passphrase).

@@ -9,7 +9,7 @@ With one role for the whole company, only the Account Owner can manage users, se
 ### Inviting a user
 
 1. The admin enters the email address, the role, and the locations it applies to.
-2. The console produces an invite link and, separately, an invite key that only the admin sees.
+2. The console produces an invite link and an invite key.
 3. Our identity provider emails the invitation to the address.
 4. The admin sends the invite key to the person through another channel.
 5. The person opens the link, signs in, and enters the invite key.
