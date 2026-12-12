@@ -1,12 +1,12 @@
-# Shared Responsibility
+# umh-core Shared Responsibility
 
-umh-core's security splits at the container boundary: UMH secures the software inside the image; you secure everything it runs on and everything it connects to. [Security Controls](security-controls.md) explains why the split falls this way.
+This page says which parts of securing a umh-core deployment are UMH's and which are yours. It is for whoever runs the instance, and for the IT staff who run its host and network. umh-core's security splits at the container boundary: UMH secures the software inside the image, and you secure everything it runs on and everything it connects to. For what the software enforces and the residual risks it leaves, see [umh-core Security Controls](security-controls.md). For the steps on your side, see [Harden the Deployment](hardening.md).
 
 ## Ours
 
 | Area | What UMH does |
 |---|---|
-| **Software supply chain** | Container images, SBOM, vulnerability scanning. The tools and the standards mapping are on [Supply Chain Security](security-controls.md#c6-supply-chain-security). |
+| **Software supply chain** | Container images, SBOM, vulnerability scanning. The tools and the standards mapping are on [C6 Supply Chain Security](security-controls.md#c6-supply-chain-security). |
 | **Secure defaults** | Non-root execution, TLS enabled by default, no default passwords. |
 | **Clear documentation** | Of protocol limitations and security considerations. |
 | **Regular security updates** | Via our Docker registry and documented release process. |
@@ -18,15 +18,14 @@ umh-core's security splits at the container boundary: UMH secures the software i
 | **Infrastructure and runtime** | Docker/Kubernetes configuration, host OS security, network architecture |
 | **Secrets lifecycle** | AUTH_TOKEN storage, rotation, access controls. See [The AUTH_TOKEN](hardening.md#the-auth_token) |
 | **Volume permissions** | `/data` must be writable by UID 1000. See [Volume Permissions](hardening.md#volume-permissions) |
-| **Monitoring and incident response** | Log aggregation, security monitoring, forensics |
+| **Monitoring** | Log aggregation, security monitoring, SIEM integration if required, intrusion detection and forensics. See [Log Forwarding](hardening.md#log-forwarding) |
 | **Deployment security** | Capabilities, AppArmor/SELinux, resource limits, network policies |
 | **Network segmentation and zone placement** | Deploy at Purdue Level 3 per IEC 62443-3-3 zone architecture, firewall rules for OT/IT boundaries. See [Network Placement](hardening.md#network-placement) |
 | **PLC polling rate configuration** | Configure polling intervals per device specifications to prevent overload. See [PLC Polling](hardening.md#plc-polling) |
 | **Physical security** | Secure deployment locations and restrict physical access per IEC 62443-3-3 SR 5.1 |
-| **OT safety systems** | umh-core must not be integrated into safety-instrumented systems; see IEC 61508/61511. [Security Controls](security-controls.md#r5-not-for-safety-instrumented-systems) states it as a limit. |
+| **OT safety systems** | umh-core must not be integrated into safety-instrumented systems, see IEC 61508/61511. [umh-core Security Controls](security-controls.md#r5-not-for-safety-instrumented-systems) states it as residual risk R5. |
 | **Backup and disaster recovery** | Configuration backups, persistent volume snapshots, tested restore procedures per business continuity requirements |
 | **High availability** | Use storage accessible from multiple nodes. See [High Availability](../../high-availability.md) |
-| **Security event monitoring** | SIEM integration if required, intrusion detection systems. See [Log Forwarding](hardening.md#log-forwarding) |
 | **Corporate CA certificate management** | Adding certificates for TLS inspection scenarios. See [Corporate CA](hardening.md#corporate-ca) |
 
 ## Both
@@ -34,7 +33,7 @@ umh-core's security splits at the container boundary: UMH secures the software i
 | Area | UMH | You |
 |---|---|---|
 | **Incident response** | UMH ships fixes and security updates for the software. | You watch your network and rotate credentials. |
-| **Compliance** | UMH maps each control to the standards it applies to, on the [Security Controls](security-controls.md) page. | You decide whether your deployment satisfies your obligations. |
+| **Compliance** | UMH maps each control to the standards it applies to, on the [umh-core Security Controls](security-controls.md) page. | You decide whether your deployment satisfies your obligations. |
 
 ## Enterprise
 

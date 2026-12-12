@@ -23,7 +23,7 @@ An instance registers itself once, using a token you generate in the console. Af
 - You edit a bridge in the console, the console queues the change, and the instance picks it up on its own schedule.
 - The instance reports health, logs, metrics, and the topic data behind the [Topic Browser](../usage/unified-namespace/topic-browser.md).
 
-The instance opens outbound HTTPS to `management.umh.app`, and by default nothing listens for connections from the internet, see [Deployment Model](../production/security/umh-core/security-controls.md#deployment-model-edge-only-architecture). UMH Core itself runs without that connection; what needs it is the Management Console, so an air-gapped instance is configured through `config.yaml` instead.
+The instance opens outbound HTTPS to `management.umh.app`, and by default nothing listens for connections from the internet, see [Deployment Model](../production/security/umh-core/security-controls.md#deployment-model-edge-only-architecture). UMH Core itself runs without that connection. Only the Management Console needs it. An air-gapped instance is configured through `config.yaml` on the host instead.
 
 ## Signing in
 
