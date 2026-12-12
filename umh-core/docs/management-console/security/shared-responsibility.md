@@ -11,7 +11,7 @@ Securing the account layer is split between UMH and you. The instance has its ow
 | Secure defaults | The password policy we configure with our identity provider, invitations that need two separate pieces, credential storage the console itself cannot decrypt |
 | Platform | Security of the Management Console application and its API |
 | Audit logging | Record sign-ins and permission changes |
-| UMH staff accounts | Identity, authentication and offboarding of the `@umh.app` accounts you invite. UMH staff reach your company only through an invitation you issue |
+| UMH staff accounts | Identity, authentication and offboarding of the `@umh.app` accounts you invite |
 
 {% hint style="info" %}
 [Compliance](compliance.md#audit) lists what the audit log records and who can read or export it. Retention settings you control, and forwarding into a SIEM, are planned and not built. If you need either, see [Get Help](../../get-help.md).
