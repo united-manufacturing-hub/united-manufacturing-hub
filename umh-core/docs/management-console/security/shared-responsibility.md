@@ -8,7 +8,7 @@ Securing the account layer is split between UMH and you. The instance has its ow
 | --- | --- |
 | Authentication | Run the identity-provider integration, issue sessions, store instance credentials so that we cannot read them |
 | Authorization | Provide the role system, permission inheritance and location-based access |
-| Secure defaults | The password policy we configure with our identity provider, invitations that need two separate pieces, credential storage the console itself cannot decrypt |
+| Secure defaults | The password policy we configure with our identity provider, credential storage the console itself cannot decrypt |
 | Platform | Security of the Management Console application and its API |
 | Audit logging | Record sign-ins and permission changes |
 | UMH staff accounts | Identity, authentication and offboarding of the `@umh.app` accounts you invite. UMH staff reach your company only through an invitation you issue |
