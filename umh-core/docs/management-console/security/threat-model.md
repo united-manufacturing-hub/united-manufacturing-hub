@@ -1,6 +1,6 @@
 # Threat Model
 
-Attackers may try to guess credentials, steal a session, reach another company's data, or grant themselves more permissions. Some risks are accepted, and some threats are outside what the Management Console can prevent.
+This page names who could attack the Management Console, what stops common attacks, which risks we accept, and which threats are outside what the Management Console can prevent.
 
 Some measures are ours to run and some are yours. Each table below names which side a measure is on. [Shared Responsibility](shared-responsibility.md) has the full split. [Compliance](compliance.md) maps the measures to the standards they follow.
 
@@ -25,9 +25,6 @@ Attackers can be various actors, from outside your company or from inside it. Th
 
 | Attacker | What they can attempt | Where you stand | What you do |
 | --- | --- | --- | --- |
-| Outside attacker | Credential stuffing, phishing, brute force | | Use a unique, strong password. With the [single sign-on](../authentication/enterprise-sso.md) add-on, sign-ins through your own identity provider follow its multi-factor and password rotation policies |
-| A user whose account is taken over | Everything that user could do in the Management Console, including on the instances their company connects | **Partly protected.** The backend checks the user's permissions on every request, and removing the user ends their session at once. The instance itself does not check per-user permissions and trusts the Management Console's decision, see [Where these roles apply](../users-and-permissions/README.md#where-these-roles-apply) | Remove the user as soon as you suspect a takeover, see [Removing access](../users-and-permissions/managing-access.md#removing-access). Invite them again once the account is secured. If you need an audit trail, see [Get Help](../../get-help.md) |
-| A user acting in bad faith from inside | Granting themselves more permissions, intercepting an invitation | | Send invite keys through a channel other than the invitation email. Review roles and location access periodically, and remove people who leave your company |
 | The Account Owner | Taking over the company | **Accepted risk.** The Account Owner cannot be demoted, so that one account keeps full control when every other admin is locked out. Not every company has one | Register the Account Owner on an address your company owns and monitors, not on an employee's personal account. Use it only when no other admin can act, see [Emergency Access](../users-and-permissions/fallback-access.md) |
 
 ## How to stop or prevent common attack patterns
@@ -36,8 +33,7 @@ Attackers can try different ways to get into an account or a company. The table 
 
 | Attack | What stops it |
 | --- | --- |
-| Stealing a session | JavaScript cannot read the session cookie, so a cross-site scripting bug cannot pass the session to an attacker. All traffic is encrypted with TLS. Optionally, see [One session per account](../authentication/sessions.md#one-session-per-account) for context on how we handle sessions. |
-| Reaching another company's data | A sign-in belongs to one company at a time |
+| Reading or changing another company's users, permission grants, audit logs or instances by naming them in a request | A sign-in belongs to one company at a time, and the console looks these up in the company of the signed-in user |
 
 ## Threats outside the Management Console
 
