@@ -1,0 +1,3 @@
+kind: security
+body: 'github.com/dvsekhvalnov/jose2go, now v1.13.0 — reachable only in the macOS and Windows binaries, through the Snowflake driver''s credential cache: the Snowflake output (snowflake_put) and Snowflake connections (`driver: snowflake`) in the SQL inputs, outputs and processors (sql_select, sql_insert, sql_raw, and the deprecated sql) and the SQL cache (sql) ([GHSA-q88m-9w28-3cc4](https://github.com/dvsekhvalnov/jose2go/security/advisories/GHSA-q88m-9w28-3cc4), [GHSA-43qx-4w4f-26x2](https://github.com/dvsekhvalnov/jose2go/security/advisories/GHSA-43qx-4w4f-26x2), [GHSA-84m4-fx54-2xwf](https://github.com/dvsekhvalnov/jose2go/security/advisories/GHSA-84m4-fx54-2xwf)). The Linux binaries and the Docker image do not contain it'
+time: 2026-12-08T14:39:05Z

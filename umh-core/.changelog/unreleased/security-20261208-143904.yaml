@@ -1,0 +1,3 @@
+kind: security
+body: 'Goja (github.com/dop251/goja), the JavaScript engine, now v0.0.0-20261122185237-35fdc4b88e39 — not reachable in earlier releases: the flaw needs a script to detach an ArrayBuffer, which their Goja version cannot do. A script in the Node-RED JavaScript Processor (nodered_js), the Tag Processor (tag_processor), the Stream Processor (stream_processor) or the JavaScript processor (javascript) therefore cannot trigger it ([GHSA-943p-h5rg-xv8p](https://github.com/dop251/goja/security/advisories/GHSA-943p-h5rg-xv8p))'
+time: 2026-12-08T14:39:04Z
