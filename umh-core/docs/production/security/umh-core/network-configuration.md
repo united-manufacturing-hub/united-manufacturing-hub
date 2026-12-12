@@ -87,7 +87,7 @@ From v0.44.44, `ALLOW_INSECURE_TLS` and `agent.communicator.allowInsecureTLS` no
 
 umh-core stores the value `true` in `config.yaml`. If you ever go back to v0.44.43 or earlier, that version reads it again. Remove the variable from your `docker run` command and `agent.communicator.allowInsecureTLS` from [the config file](../../../usage/instances/edit-the-config-file.md).
 
-On v0.44.41 and earlier, the value `true` turns off certificate validation for the connections to `management.umh.app`. On v0.44.42 and v0.44.43, it does so only together with `USE_GATEKEEPER`, and only when umh-core downloads permission grants. Anyone who can intercept that traffic can then read and change it.
+On v0.44.41 and earlier, the value `true` turns off certificate validation for the connections to `management.umh.app`. Anyone who can intercept that traffic can then read and change it.
 
 To upgrade from v0.44.43 or earlier, first find out whether a firewall inspects TLS, with the command in [Find the cause](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#find-the-cause). If one does, do steps 1 and 2 of [Add your corporate CA to the container](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#add-your-corporate-ca-to-the-container) before you upgrade. Without your corporate CA, umh-core cannot connect after the upgrade.
 
