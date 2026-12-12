@@ -10,12 +10,12 @@ Relevant standards: NIST SP 800-63B, IEC 62443-4-2 CR 1.1, OWASP Authentication 
 
 | Standard | Requirement | How it is met |
 | -- | -- | -- |
-| OWASP Authentication | Multi-factor, brute force protection, secure session management | Multi-factor as described below. Session management is ours, see [Sessions](<#sessions>) |
-| NIST SP 800-63B AAL2 | Two authentication factors at every sign-in | Enterprise companies that connect their own identity provider enforce multi-factor for the sign-ins that go through it. Community accounts use one factor by design, see [Decisions and roadmap](<#decisions-and-roadmap>) |
+| OWASP Authentication | Multi-factor, secure session management | Multi-factor as described below. Session management is ours, see [Sessions](<#sessions>) |
+| NIST SP 800-63B AAL2 | Two authentication factors at every sign-in | Enterprise companies that connect their own identity provider can enforce multi-factor for the sign-ins that go through it, following that provider's policy, see [Enterprise SSO](<../authentication/enterprise-sso.md>). Community accounts use one factor by design, see [Decisions and roadmap](<#decisions-and-roadmap>) |
 | NIST SP 800-63B AAL2 | Reauthentication at most every 24 hours | We chose longer sessions, see [Decisions and roadmap](<#decisions-and-roadmap>) |
 | IEC 62443-4-2 CR 1.1 | Identify and authenticate human users on all interfaces | Each user has their own identity, and every request to the console carries it |
-| IEC 62443-4-2 CR 1.1 RE 1 (SL2) | Unique identification and authentication | Met. No shared accounts; each user is a separate identity |
-| IEC 62443-4-2 CR 1.1 RE 2 (SL3) | Multi-factor authentication on all interfaces | An Enterprise capability. Enterprise companies enforce it through their own identity provider. Community accounts use a one-time email code |
+| IEC 62443-4-2 CR 1.1 RE 1 (SL2) | Unique identification and authentication | Met. Each user is a separate identity |
+| IEC 62443-4-2 CR 1.1 RE 2 (SL3) | Multi-factor authentication on all interfaces | An Enterprise capability that follows your own identity provider's policy, see [Enterprise SSO](<../authentication/enterprise-sso.md>). Community accounts use one factor, see [Decisions and roadmap](<#decisions-and-roadmap>) |
 
 ## Authorization
 
@@ -34,7 +34,7 @@ Relevant standards: OWASP Session Management Cheat Sheet, NIST SP 800-63B reauth
 
 | Standard | Requirement | How it is met |
 | -- | -- | -- |
-| OWASP Session | Secure cookies, server-side sign-out, absolute and idle timeouts | Sessions are held in cookies JavaScript cannot read and sent only over HTTPS. Signing in again ends the previous session server-side, see [Sessions](<../authentication/sessions.md>). Session length is a deliberate choice, see [Decisions and roadmap](<#decisions-and-roadmap>) |
+| OWASP Session | Secure cookies, absolute and idle timeouts | Sessions are held in cookies JavaScript cannot read and sent only over HTTPS. Each account holds one session: signing in again ends the previous one, see [Sessions](<../authentication/sessions.md>). Session length is a deliberate choice, see [Decisions and roadmap](<#decisions-and-roadmap>) |
 | NIST SP 800-63B AAL2 | Idle timeout of 1 hour or less | We chose no idle timeout, see [Decisions and roadmap](<#decisions-and-roadmap>) |
 
 The Management Console manages the session itself, including the session rules above, independently of how you signed in. See [Sessions](<../authentication/sessions.md>).
@@ -56,8 +56,8 @@ Some requirements in the tables above are met differently from the letter of the
 
 | Standard | Requirement | What we do, and why |
 | -- | -- | -- |
-| NIST SP 800-63B AAL2 | Two factors at every sign-in | Community accounts sign in with a one-time email code. Enforced multi-factor is an Enterprise capability, where it follows your own identity provider's policy |
-| NIST SP 800-63B AAL2, OWASP Session | Reauthentication within 24 hours, idle timeout of 1 hour or less | A session lasts 14 days. In return, each account holds exactly one session: signing in elsewhere ends the previous one. Sign out when you leave your workstation. See [Sessions](<../authentication/sessions.md>) |
+| NIST SP 800-63B AAL2 | Two factors at every sign-in | Community accounts sign in with a one-time email code, or with a password on accounts created with one. Enforced multi-factor is an Enterprise capability, where it follows your own identity provider's policy |
+| NIST SP 800-63B AAL2, OWASP Session | Reauthentication within 24 hours, idle timeout of 1 hour or less | A session lasts 14 days from when the console last issued it. In return, each account holds exactly one session: signing in elsewhere ends the previous one. Sign out when you leave your workstation. See [Sessions](<../authentication/sessions.md>) |
 | NIST SP 800-53 AC-2(3) | Disable inactive accounts automatically | Last sign-in is recorded and visible to you. Whether an account is dormant is your call, not a timer's: removing people who leave is your side of the [Shared Responsibility](<shared-responsibility.md>) split |
 | NIST SP 800-53 AC-3 | Authorization changes take effect at once | The browser checks for role changes every 10 seconds. A change applies at the next check, or at the next sign-in if the user is signed out. Instances follow within one minute. A removed user is signed out at their next CRUD action. This approach ensures the secret that defines the user's access never leaves their device. |
 | IEC 62443-4-2 CR 1.1 RE 2 (SL3) | Multi-factor on all interfaces | Available to Enterprise companies, see [Authentication](<#authentication>). Our target is SL2, see [Target security level](<#target-security-level>) |
