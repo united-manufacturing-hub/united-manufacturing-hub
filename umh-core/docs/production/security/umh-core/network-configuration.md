@@ -1,50 +1,98 @@
-# Network Configuration
+# Network and Connections
 
-Network requirements and configuration for umh-core edge deployments.
+This page explains which hosts your firewall must let umh-core, your browser and the Docker host reach, and which certificates those hosts present. It also explains what to set when a corporate firewall or proxy keeps the instance from showing as online in the Management Console. The steps need access to the Docker host and to the firewall and proxy settings, so you may need your IT department.
 
-## Outbound Connections
+If an instance already shows as offline, start with [Instance Stays Offline Behind a Corporate Firewall](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md). This page does not cover access to your instances. Your passphrase unlocks that access, and behind it is a permission grant, which does not depend on the certificates on this page. See [Passwords and Passphrases](../../../management-console/authentication/passwords-and-passphrases.md).
 
-umh-core requires outbound connectivity to the Management Console:
+## Hosts to allowlist
 
-| Destination | Protocol | Port | Purpose |
-|-------------|----------|------|---------|
-| `management.umh.app` | HTTPS | 443 | Configuration sync, status reporting, action retrieval |
-| `management.umh.app` | HTTPS | 443 | Container image pulls by the Docker host |
+Your firewall must let umh-core, your browser and the Docker host connect to these hosts.
 
-No inbound connections are required from the internet.
+| Host | Who connects | Protocol | Port |
+| --- | --- | --- | --- |
+| `management.umh.app` | umh-core for the Management Console API, your browser for the console, and the Docker host for image pulls | TCP (HTTPS) | 443 |
+| `auth.management.umh.app` | Your browser during sign-in | TCP (HTTPS) | 443 |
 
-Allowlist the hostname in your firewall. Do not allowlist IP addresses or certificate fingerprints, because both can change without notice. See [TLS and Certificates](../../../reference/tls-and-certificates.md#hosts-and-certificates) for the certificates and TLS versions.
+Sign-in with Google, LinkedIn or single sign-on also sends your browser to that provider. The sign-in pages also contact other hosts for analytics, error reports and images, and work when your firewall blocks them.
 
-## Corporate Firewall Configuration
+umh-core needs no inbound connections from the internet. If you publish a port with `-p`, bind it to an address on a trusted network. The [metrics](../../../usage/instances/agent/metrics.md) endpoint on port 8080, for example, has no login.
 
-### TLS Inspection (MITM)
+Allowlist the hostnames, not IP addresses or certificate fingerprints. Both can change without notice. The leaf certificate changes at every renewal, and the intermediate certificate can change with it.
 
-A firewall that inspects TLS replaces the certificate of `management.umh.app` with one that your corporate certificate authority (CA) signs. Until you add your corporate CA to the container, umh-core rejects that certificate and the instance stays offline in the Management Console. [Instance Stays Offline Behind a Corporate Firewall](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md) shows how to confirm this and gives the steps.
+umh-core also reports errors and warnings to UMH through Sentry, an error-tracking service, at `o4507265932394496.ingest.de.sentry.io` on TCP port 443 (HTTPS). Sentry stores the reports in Frankfurt, Germany. A report has the message and the fields logged with it, such as the name of the component. It also has the stack traces, the version of umh-core, the instance ID and the hostname of the container. When a bridge that uses Beckhoff ADS fails, its report also has up to 500 recent log lines of that bridge. Messages, fields and log lines can contain names, addresses and values from the configuration.
 
-## Proxy Configuration
+Allowlist this host to send the reports to UMH, or block it to stop them. umh-core works either way.
 
-If your network requires a proxy, add the proxy variables to the `docker run` command. An existing container must be removed and started again with the new flags, as in [step 4](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#add-your-corporate-ca-to-the-container) of the corporate CA steps. The container's bridges stop until it is back up.
+## Certificate authorities
+
+`management.umh.app` and `auth.management.umh.app` present certificates from a publicly trusted certificate authority (CA). UMH renews them automatically. They chain to public roots that browsers and operating systems ship with. Without TLS inspection, there is nothing to install and nothing to pin.
+
+In the umh-core container, trust comes from the `ca-certificates` package in the image. The container does not use the trust store of the Docker host, so it ignores a CA you add there. Follow [Add your corporate CA to the container](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#add-your-corporate-ca-to-the-container) instead.
+
+umh-core reads the trust store when it first connects, so it uses a CA you add to a running container only after the container restarts.
+
+For the TLS versions and algorithms that UMH approves, see [Cryptography](../../../reference/cryptography.md).
+
+## Corporate TLS inspection
+
+A firewall that inspects TLS decrypts HTTPS traffic. It replaces the certificate of each server with one that your company's own certificate authority signs, the corporate CA. The firewall can then read the credential that umh-core logs in with. That credential does not expire: whoever reads it can log in to the Management Console as this instance until you replace the instance.
+
+Where your firewall policy allows it, exclude `management.umh.app` from TLS inspection. The firewall then cannot read that connection, and umh-core can connect without your corporate CA. This does not apply to an `https://` proxy whose own certificate your corporate CA signed. umh-core checks that certificate too, so it still needs your corporate CA.
+
+For every connection that the firewall inspects, the client must trust your corporate CA:
+
+- **Browser.** Sign-in on `auth.management.umh.app` and the console on `management.umh.app` work if your corporate CA is in the trust store of the operating system. Your IT department often manages that store.
+- **umh-core.** It trusts only public certificate authorities and rejects the corporate certificate. The error counter `umh_fsmv2_worker_network_errors_total` rises, and the instance stays offline in the Management Console. Follow [Instance Stays Offline Behind a Corporate Firewall](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md) to check this and add your corporate CA.
+- **Docker host.** `docker pull` fails with an x509 error until the Docker daemon trusts your corporate CA. See [Image pulls fail with an x509 error](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#image-pulls-fail-with-an-x509-error).
+
+## Proxy configuration
+
+A network that needs a proxy often inspects TLS too. The container then needs both the proxy variables and your corporate CA.
+
+umh-core connects to `management.umh.app` over HTTPS, so it uses `HTTPS_PROXY`. With only `HTTP_PROXY` set, it connects without the proxy. The lowercase variants work too, and the proxy can be an HTTP or an HTTPS proxy (`http://` or `https://`).
+
+Bridges run in the same container and use the same variables: `HTTPS_PROXY` for HTTPS and `HTTP_PROXY` for plain HTTP. A bridge that connects to an external system over HTTPS goes through the proxy, unless that system is in `NO_PROXY`. Over plain HTTP, it goes through the proxy only if `HTTP_PROXY` is set. Set `HTTP_PROXY` only if a bridge must reach a system over plain HTTP through the proxy. Add the systems on your own network to `NO_PROXY`, by the name or address that the bridge uses, such as `.plant.local` or `10.0.0.0/8`. An IP range matches only a bridge that connects by IP address, not by name.
+
+These variables apply only inside the container. The Docker daemon pulls the image with its own proxy settings (see [Image pulls fail with an x509 error](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#image-pulls-fail-with-an-x509-error)).
+
+For a proxy that needs a login, put the user name and password in the proxy URL, as in `http://username:password@proxy.company.com:8080`. Percent-encode special characters in them, for example `%40` for `@`. umh-core and the bridges support only basic authentication with the proxy, not NTLM or Kerberos.
+
+{% hint style="warning" %}
+With an `http://` proxy, the user name and password cross your network unencrypted, so prefer an `https://` proxy. Anyone who can run `docker inspect` on the Docker host can read them. So can anyone who can edit a bridge or a stand-alone flow. Both run with the environment variables of the container and can read them. Use a proxy account that is used for nothing else and that can reach only the hosts that umh-core and your bridges need.
+{% endhint %}
+
+Remove and recreate the container for the variables to apply, because `docker restart` keeps the old environment. Before you remove it, check where it keeps its `/data` volume. A new container without your volume or directory at `/data` starts without your configuration and data.
+
+{% hint style="warning" %}
+Removing the container stops umh-core and every bridge in it until you start it again. A bridge reads from an external system, such as a PLC, and can write to one. Values the bridges would read during this time are not collected, and nothing is written. If the container was started with `--rm` and `/data` is an anonymous volume, removing it also deletes your configuration and data. Copy them out first. Plan this for a maintenance window.
+{% endhint %}
+
+If the firewall also inspects TLS, first do steps 1 and 2 of [Add your corporate CA to the container](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#add-your-corporate-ca-to-the-container). Then follow step 3 of that section to check `/data`, copy it out if needed, and remove the container.
+
+Start the container again with the proxy variables, as in the example, and mount `/data` as step 4 of that section describes. If you did steps 1 and 2, also add the two flags of step 4. Replace `<your plant systems>` with the names and address ranges from above. Replace `<your original flags>` with the flags of your original command, one per line and each line ending in `\`. Replace `<VERSION>` with the version the old container ran.
 
 ```bash
 docker run \
-  -e HTTP_PROXY=http://proxy.company.com:8080 \
   -e HTTPS_PROXY=http://proxy.company.com:8080 \
-  -e NO_PROXY=localhost,127.0.0.1,.local \
+  -e NO_PROXY=localhost,127.0.0.1,<your plant systems> \
+  <your original flags> \
   management.umh.app/oci/united-manufacturing-hub/umh-core:<VERSION>
 ```
 
-Supported environment variables: `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` (and their lowercase variants).
+Wait a minute. The instance shows as online in the Management Console, and `umh_fsmv2_worker_network_errors_total` stops rising.
 
-### Authenticated Proxies
+## ALLOW_INSECURE_TLS
 
-Include credentials in the proxy URL:
+From v0.44.44, `ALLOW_INSECURE_TLS` and `agent.communicator.allowInsecureTLS` no longer turn off certificate validation. umh-core always validates the certificate of `management.umh.app`. To trust a firewall that inspects TLS, follow [Add your corporate CA to the container](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#add-your-corporate-ca-to-the-container).
 
-```bash
--e HTTP_PROXY=http://username:password@proxy.company.com:8080
-```
+umh-core stores the value `true` in `config.yaml`. If you ever go back to v0.44.43 or earlier, that version reads it again. Remove the variable from your `docker run` command and `agent.communicator.allowInsecureTLS` from [the config file](../../../usage/instances/edit-the-config-file.md).
 
-Supported proxy types: HTTP and HTTPS.
+On v0.44.41 and earlier, the value `true` turns off certificate validation for the connections to `management.umh.app`. Anyone who can intercept that traffic can then read and change it.
 
-## Common Configuration
+To upgrade from v0.44.43 or earlier, first find out whether a firewall inspects TLS, with the command in [Find the cause](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#find-the-cause). If one does, do steps 1 and 2 of [Add your corporate CA to the container](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#add-your-corporate-ca-to-the-container) before you upgrade. Without your corporate CA, umh-core cannot connect after the upgrade.
 
-In most corporate environments, a proxy and TLS inspection go together. In that case the container needs both the proxy variables above and your corporate CA. [Instance Stays Offline Behind a Corporate Firewall](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#add-your-corporate-ca-to-the-container) gives the steps for the CA.
+{% hint style="warning" %}
+The update stops every bridge and flow of this instance until the new container has started them again. Values your devices send in that time may be lost. Plan a maintenance window.
+{% endhint %}
+
+Follow [Updating](../../deployment/docker/updating.md) to upgrade to v0.44.44 or later. If you did steps 1 and 2, add the two flags of step 4 to its `docker run` command.

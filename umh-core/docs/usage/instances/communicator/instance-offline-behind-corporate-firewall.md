@@ -37,15 +37,15 @@ curl -sv -k --proxy-insecure -o /dev/null --proxy https://<proxy host>:<port> ht
 
 | What you see | Cause | What to do |
 |---|---|---|
-| A public certificate authority, for example `issuer=C=US, O=Let's Encrypt, …` | Nothing on the path replaces the certificate | Check that the instance uses the same proxy as the host. See [Network Configuration](../../../production/security/umh-core/network-configuration.md#proxy-configuration) |
+| A public certificate authority, for example `issuer=C=US, O=Let's Encrypt, …` | Nothing on the path replaces the certificate | Check that the instance uses the same proxy as the host. See [Network and Connections](../../../production/security/umh-core/network-configuration.md#proxy-configuration) |
 | An issuer that names your company or your firewall product | The firewall inspects TLS | [Add your corporate CA to the container](#add-your-corporate-ca-to-the-container) |
-| No output | The connection failed. The firewall blocks `management.umh.app`, or the network requires a proxy | Ask your IT department which one applies. Then allow the connections in [Network Configuration](../../../production/security/umh-core/network-configuration.md#outbound-connections), or set the proxy variables in [Network Configuration](../../../production/security/umh-core/network-configuration.md#proxy-configuration) |
+| No output | The connection failed. The firewall blocks `management.umh.app`, or the network requires a proxy | Ask your IT department which one applies. Then allow the connections in [Hosts to allowlist](../../../production/security/umh-core/network-configuration.md#hosts-to-allowlist), or set the proxy variables in [Proxy configuration](../../../production/security/umh-core/network-configuration.md#proxy-configuration) |
 
 A network that needs a proxy often inspects TLS too. Set the proxy first, then check the counters again.
 
 ## Add your corporate CA to the container
 
-umh-core trusts only public certificate authorities. It rejects the certificate that the firewall puts in place, and `umh_fsmv2_worker_network_errors_total` rises. It always checks the certificate when it logs in to the Management Console. From v0.44.42, `ALLOW_INSECURE_TLS` does not turn this check off (see [TLS and Certificates](../../../reference/tls-and-certificates.md#allow_insecure_tls)).
+umh-core trusts only public certificate authorities. It rejects the certificate that the firewall puts in place, and `umh_fsmv2_worker_network_errors_total` rises. It always checks the certificate when it logs in to the Management Console. From v0.44.42, `ALLOW_INSECURE_TLS` does not turn this check off (see [Network and Connections](../../../production/security/umh-core/network-configuration.md#allow_insecure_tls)).
 
 1. Get the corporate CA certificate file from your IT department in PEM format. A PEM file is text and starts with `-----BEGIN CERTIFICATE-----`. If you get a binary `.cer` or `.der` file instead, convert it:
 
@@ -61,25 +61,41 @@ umh-core trusts only public certificate authorities. It rejects the certificate 
    sudo chmod 644 /opt/umh/certs/corporate-ca.pem
    ```
 
-3. Check where the container keeps its `/data` volume, then stop and remove the container. `docker restart` is not enough, because it keeps the flags the container was created with.
+3. Check where the container keeps its `/data` volume, then stop and remove the container. `docker restart` is not enough, because it keeps the flags the container was created with. Step 4 needs your original `docker run` command. If you do not have it, note the image, environment variables, published ports and mounts that `docker inspect <container name>` shows. They are gone once you remove the container.
 
-   If your original command mounted `/data` with `-v <path or volume name>:/data`, the data stays there and you can go on. If it did not, Docker created an anonymous volume. A new container would get a new, empty volume without your configuration and data. Print the name of the volume before you remove the container, and write it down:
+   If your original command mounted `/data` with `-v <path or volume name>:/data`, the data stays there and you can go on. If it did not, Docker created an anonymous volume, whose name is a long random ID. A new container would get a new, empty volume without your configuration and data. Print the name of the volume before you remove the container, and write it down:
 
    ```bash
    docker inspect -f '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}' <container name>
    ```
 
-   If you started the container with `--rm`, removing it also deletes an anonymous volume. Copy the data out first with `docker cp <container name>:/data /opt/umh/data-backup`. Make the copy readable for user ID 1000 with `sudo chown -R 1000:1000 /opt/umh/data-backup`, then mount that directory at `/data` in the next step (`-v /opt/umh/data-backup:/data:z`).
+   Docker deletes the anonymous volume of a container started with `--rm` when the container stops. This command prints `true` for such a container:
+
+   ```bash
+   docker inspect -f '{{.HostConfig.AutoRemove}}' <container name>
+   ```
+
+   If it prints `true` and `/data` is an anonymous volume, copy the data out first. The copy holds the `AUTH_TOKEN` of the instance, so the last two commands make it readable for user ID 1000 and no other user:
+
+   ```bash
+   sudo mkdir -p /opt/umh
+   sudo docker cp <container name>:/data/. /opt/umh/data-backup
+   sudo chown -R 1000:1000 /opt/umh/data-backup
+   sudo chmod 700 /opt/umh/data-backup
+   ```
+
+   The `/.` copies the contents of `/data` into the folder, also when the folder exists already. With `--rm`, `docker stop` also removes the container, so skip `docker rm` below.
 
    {% hint style="warning" %}
-   Removing the container stops umh-core and every bridge in it until you start it again in the next step. A bridge reads from an external system, such as a PLC, and can write to one. Values the bridges would read during this time are not collected, and nothing is written. The configuration and data in the `/data` volume stay. Plan this for a maintenance window.
+   Removing the container stops umh-core and every bridge in it until you start it again in the next step. A bridge reads from an external system, such as a PLC, and can write to one. Values the bridges would read during this time are not collected, and nothing is written. Unless the container was started with `--rm` and `/data` is an anonymous volume, the configuration and data in `/data` stay. Plan this for a maintenance window.
    {% endhint %}
 
    ```bash
-   docker rm -f <container name>
+   docker stop <container name>
+   docker rm <container name>
    ```
 
-4. Start the container again with the same `docker run` command as before, and add two flags. The first mounts the directory. The second tells umh-core to load certificates from it. If you wrote down an anonymous volume in the previous step, also add `-v <volume name>:/data` so the new container uses it. The `z` in `:ro,z` lets Docker relabel the directory on hosts with enforcing SELinux, such as RHEL and Rocky. Without it, the container cannot read the file there. Other hosts ignore it. In the example, `<your original flags>` stands for the flags of your original command. Replace it with those flags, one per line and each line ending in `\`, or delete the line if there are none.
+4. Start the container again with the same `docker run` command as before, and add two flags. The first mounts the directory. The second tells umh-core to load certificates from it. If you wrote down an anonymous volume in the previous step, also add `-v <volume name>:/data` so the new container uses it. If you copied `/data` out because of `--rm`, add `-v /opt/umh/data-backup:/data:z` instead, because that volume is gone. The `z` in `:ro,z` lets Docker relabel the directory on hosts with enforcing SELinux, such as RHEL and Rocky. Without it, the container cannot read the file there. Other hosts ignore it. In the example, `<your original flags>` stands for the flags of your original command. Replace it with those flags, one per line and each line ending in `\`, or delete the line if there are none. Replace `<VERSION>` with the version the old container ran, so that this step changes nothing else.
 
    ```bash
    docker run \

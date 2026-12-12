@@ -60,15 +60,9 @@ Then re-run the `docker run` command.
 For advanced users needing bind mounts (custom data locations), see the [Container Layout reference](../reference/container-layout.md#advanced-custom-data-location).
 
 **Corporate firewall/proxy issues**
-If your corporate network intercepts TLS traffic, see [Network Configuration](../production/security/umh-core/network-configuration.md#tls-inspection-mitm) to add your CA certificate.
+If `docker run` fails with an x509 error while it pulls the image, see [Image pulls fail with an x509 error](../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#image-pulls-fail-with-an-x509-error). If the container runs but the instance stays offline and your corporate network inspects TLS, follow [Add your corporate CA to the container](../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#add-your-corporate-ca-to-the-container).
 
-For proxy configuration, see [Network Configuration](../production/security/umh-core/network-configuration.md#proxy-configuration) or add these arguments to your docker run:
-
-```bash
--e HTTP_PROXY=http://proxy.company.com:8080 \
--e HTTPS_PROXY=https://proxy.company.com:8080 \
--e NO_PROXY=localhost,127.0.0.1,.local
-```
+If your network requires a proxy, see [Proxy configuration](../production/security/umh-core/network-configuration.md#proxy-configuration) for the variables to add to your `docker run` command.
 
 ---
 
