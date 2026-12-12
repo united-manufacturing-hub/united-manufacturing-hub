@@ -19,14 +19,14 @@ Relevant standards: NIST SP 800-63B, IEC 62443-4-2 CR 1.1, OWASP Authentication 
 
 ## Authorization
 
-Relevant standards: NIST SP 800-53 AC-3 and AC-6, IEC 62443-4-2 CR 2.1, OWASP Authorization Cheat Sheet.
+Relevant standards: NIST SP 800-53 AC-6, OWASP Authorization Cheat Sheet.
 
 | Standard | Requirement | How it is met |
 | -- | -- | -- |
-| OWASP Authorization | Least privilege, deny by default, validate permissions on every request | Access is granted per location and inherits downward from there. Every request to the console is checked server-side. For actions sent to an instance, see [Where these roles apply](<../users-and-permissions/README.md#where-these-roles-apply>) |
-| NIST SP 800-53 AC-3 | Enforce approved authorizations for logical access | The console enforces permissions server-side on every request to it. For actions sent to an instance, see [Where these roles apply](<../users-and-permissions/README.md#where-these-roles-apply>) |
-| NIST SP 800-53 AC-6 | Least privilege | Viewer, Editor and Admin, granted at the narrowest location that works. For actions sent to an instance, see [Where these roles apply](<../users-and-permissions/README.md#where-these-roles-apply>) |
-| IEC 62443-4-2 CR 2.1 RE 1 (SL2) | Authorization enforcement for all users | The console enforces permissions per user on every request to it. For actions sent to an instance, see [Where these roles apply](<../users-and-permissions/README.md#where-these-roles-apply>) |
+| OWASP Authorization | Least privilege | With roles per location, access is granted per location and inherits downward from there. Every request to the console is checked against the signed-in account, and a sign-in belongs to one company at a time |
+| NIST SP 800-53 AC-6 | Least privilege | Viewer, Editor and Admin, granted at the narrowest location that works |
+
+For actions sent to an instance, see [Where these roles apply](<../users-and-permissions/README.md#where-these-roles-apply>).
 
 ## Sessions
 
