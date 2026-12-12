@@ -17,7 +17,7 @@ The table below shows which section of this page holds the controls against each
 | 5 UMH as a whole | The one exclusion, see [the threat model's actor list](threat-model.md#actors) |
 | 6 Someone in the customer network | No control on this page. The host an instance runs on is outside what the Management Console can prevent |
 
-The instance's own security controls are listed separately, see [umh-core Security](../../production/security/umh-core/deployment-security.md).
+The instance's own security controls are listed separately, see [umh-core Security Controls](../../production/security/umh-core/security-controls.md).
 
 ## Authentication
 
@@ -60,7 +60,7 @@ Relevant standards: NIST SP 800-53 AU-2 and AU-12, IEC 62443-4-2 CR 2.8, OWASP A
 
 | Standard | Requirement | How it is met |
 | -- | -- | -- |
-| IEC 62443-4-2 CR 2.8 | Auditable events for access control and account management | The console records sign-in, sign-up, session invalidation, invitations created, deleted and redeemed, users removed, instances registered, updated and deleted, and permission grant changes. It does not record actions sent to an instance, see [Logging and Audit Trail](<../../production/security/umh-core/deployment-security.md#logging-and-audit-trail>) |
+| IEC 62443-4-2 CR 2.8 | Auditable events for access control and account management | The console records sign-in, sign-up, session invalidation, invitations created, deleted and redeemed, users removed, instances registered, updated and deleted, and permission grant changes. It does not record actions sent to an instance, see [Logging and Audit Trail](<../../production/security/umh-core/security-controls.md#c2-logging-and-audit-trail>) |
 | NIST SP 800-53 AU-12 | Audit record generation, readable by authorized users | With [roles per location](<../users-and-permissions/roles-reference.md#roles-per-location>), the Account Owner and Admins read the log under User Management and export it as CSV. With [one role for the whole company](<../users-and-permissions/roles-reference.md#one-role-for-the-whole-company>), only the Account Owner reads and exports it. Records are kept; nothing deletes them |
 
 ## Decisions and roadmap

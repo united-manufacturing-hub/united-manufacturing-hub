@@ -36,4 +36,7 @@ redirects:
   usage/historian/save-to-historian: usage/historian/use-the-historian.md
   usage/historian/querying: usage/historian/database-schema.md
   reference/tls-and-certificates: production/security/umh-core/network-configuration.md
-  production/security/umh-core: production/security/umh-core/deployment-security.md
+  production/security/umh-core: production/security/umh-core/security-controls.md
+  production/security/umh-core/deployment-security: production/security/umh-core/security-controls.md
+  production/security/deployment-security: production/security/umh-core/security-controls.md
+  production/security/deployment-security/network-configuration: production/security/umh-core/network-configuration.md
