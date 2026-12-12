@@ -21,10 +21,7 @@ The first time you sign in with an email address that has no account yet, the co
 
 ## Why we use email codes as our default
 
-- **Only the latest code counts.** Requesting a new code invalidates every earlier one, and a code stops working the moment it has been used. A code copied from an old email is worthless.
-- **Codes are short-lived.** A code is valid for a few minutes. If yours has expired, request a new one.
-- **Guessing is cut off.** After three wrong entries the code is rejected and a fresh one has to be requested, so a code cannot be brute-forced.
 - **The inbox is the credential.** The code goes to the address you entered and nowhere else, so access to the Management Console follows access to your mailbox. If you cannot read that inbox, use another sign-in method.
-- **No password to protect.** No password is stored for this method, so there is none to reset and none to leak. If you receive a code you did not request, reply to that email so we can look into it.
-- **Your passphrase stays yours.** The email code proves who you are; the passphrase separately unlocks your access to your instances. See [Passwords and Passphrases](passwords-and-passphrases.md).
+- **No password to protect.** No password is stored for this method, so there is none to reset and none to leak. If you receive a code you did not request, see [Get Help](../../get-help.md).
+- **The passphrase is separate.** The email code proves who you are; the passphrase separately unlocks your access to your instances. See [Passwords and Passphrases](passwords-and-passphrases.md).
 - **One session per account.** Signing in on another device signs you out everywhere else, so a stale session cannot linger on a machine you left. See [Sessions](sessions.md).
