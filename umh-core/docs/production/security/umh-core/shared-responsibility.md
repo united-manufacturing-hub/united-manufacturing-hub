@@ -17,16 +17,16 @@ This page says which parts of securing a umh-core deployment are UMH's and which
 |---|---|
 | **Infrastructure and runtime** | Docker/Kubernetes configuration, host OS security, network architecture |
 | **Secrets lifecycle** | AUTH_TOKEN storage, rotation, access controls. See [The AUTH_TOKEN](hardening.md#the-auth_token) |
-| **Volume permissions** | `/data` must be writable by UID 1000. See [Volume Permissions](hardening.md#volume-permissions) |
+| **Volume permissions** | Making `/data` writable for the user the container runs as. See [Volume Permissions](hardening.md#volume-permissions) |
 | **Monitoring** | Log aggregation, security monitoring, SIEM integration if required, intrusion detection and forensics. See [Log Forwarding](hardening.md#log-forwarding) |
 | **Deployment security** | Capabilities, AppArmor/SELinux, resource limits, network policies |
 | **Network segmentation and zone placement** | Deploy at Purdue Level 3 per IEC 62443-3-3 zone architecture, firewall rules for OT/IT boundaries. See [Network Placement](hardening.md#network-placement) |
 | **PLC polling rate configuration** | Configure polling intervals per device specifications to prevent overload. See [PLC Polling](hardening.md#plc-polling) |
 | **Physical security** | Secure deployment locations and restrict physical access per IEC 62443-3-3 SR 5.1 |
-| **OT safety systems** | umh-core must not be integrated into safety-instrumented systems, see IEC 61508/61511. [umh-core Security Controls](security-controls.md#r5-not-for-safety-instrumented-systems) states it as residual risk R5. |
+| **OT safety systems** | Keeping umh-core out of safety-instrumented systems. See [R5 Not for safety-instrumented systems](security-controls.md#r5-not-for-safety-instrumented-systems) |
 | **Backup and disaster recovery** | Configuration backups, persistent volume snapshots, tested restore procedures per business continuity requirements |
 | **High availability** | Use storage accessible from multiple nodes. See [High Availability](../../high-availability.md) |
-| **Corporate CA certificate management** | Adding certificates for TLS inspection scenarios. See [Corporate CA](hardening.md#corporate-ca) |
+| **TLS inspection** | Excluding `management.umh.app` from TLS inspection, or adding your corporate CA to the container. See [Corporate CA](hardening.md#corporate-ca) |
 
 ## Both
 
@@ -46,7 +46,7 @@ The following security capabilities and documentation require an enterprise lice
 - Service Level Agreements (SLAs) for security patch response times
 - Compliance attestations and audit support documentation
 
-Enterprise license provides compliance documentation and SLA-backed support, not additional security features.
+An enterprise license provides compliance documentation and SLA-backed support, not additional security features.
 
 For enterprise licensing information, see [Commercial and account requests](../../../get-help.md#commercial-and-account-requests) on Get Help.
 
