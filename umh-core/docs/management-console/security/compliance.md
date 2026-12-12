@@ -24,7 +24,7 @@ Relevant standards: NIST SP 800-53 AC-6, OWASP Authorization Cheat Sheet.
 | Standard | Requirement | How it is met |
 | -- | -- | -- |
 | OWASP Authorization | Least privilege | With roles per location, access is granted per location and inherits downward from there. Every request to the console is checked against the signed-in account, and a sign-in belongs to one company at a time |
-| NIST SP 800-53 AC-6 | Least privilege | Viewer, Editor and Admin, granted at the narrowest location that works |
+| NIST SP 800-53 AC-6 | Least privilege | With roles per location, Viewer, Editor and Admin can be granted at the narrowest location that works |
 
 For actions sent to an instance, see [Where these roles apply](<../users-and-permissions/README.md#where-these-roles-apply>).
 
@@ -46,11 +46,11 @@ Relevant standards: NIST SP 800-53 AU-2 and AU-12, IEC 62443-4-2 CR 2.8, OWASP A
 | Standard | Requirement | How it is met |
 | -- | -- | -- |
 | IEC 62443-4-2 CR 2.8 | Auditable events for access control and account management | The console records sign-in, sign-up, session invalidation, invitations created, deleted and redeemed, users removed, instances registered, updated and deleted, and permission grant changes. It does not record actions sent to an instance, see [Logging and Audit Trail](<../../production/security/umh-core/deployment-security.md#logging-and-audit-trail>) |
-| NIST SP 800-53 AU-12 | Audit record generation, readable by authorized users | With [roles per location](<../users-and-permissions/roles-reference.md#roles-per-location>), the Account Owner and Admins read the log under User Management and export it as CSV. With [one role for the whole company](<../users-and-permissions/roles-reference.md#one-role-for-the-whole-company>), only the Account Owner reads and exports it. Records are kept; nothing deletes them |
+| NIST SP 800-53 AU-12 | Audit record generation, readable by authorized users | With [roles per location](<../users-and-permissions/roles-reference.md#roles-per-location>), the Account Owner and Admins read the log under User Management and export it as CSV. With [one role for the whole company](<../users-and-permissions/roles-reference.md#one-role-for-the-whole-company>), only the Account Owner reads and exports it. Records are kept |
 
 ## Decisions and roadmap
 
-Some requirements in the tables above are met differently from the letter of the standard. Each is either a choice we made on purpose, or work that is planned. Both are listed here so a reviewer sees them in one place.
+Some requirements are met differently from the letter of the standard. Each is either a choice we made on purpose, or work that is planned. Both are listed here so a reviewer sees them in one place.
 
 ### By design
 
