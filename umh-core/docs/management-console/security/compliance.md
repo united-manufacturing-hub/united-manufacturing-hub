@@ -1,8 +1,23 @@
 # Compliance
 
-How the Management Console's access controls map to the standards a security review will ask about, which choices we made on purpose, and what is on the roadmap.
+This page shows how the Management Console's access controls map to the standards a security review will ask about, which choices we made on purpose, and what is on the roadmap.
 
 UMH is a product supplier, so the Management Console is assessed as a component under IEC 62443-4-2 (software application). IEC 62443-3-3 applies to the system you build with it, and is yours or your integrator's to assess. Component Requirements (CR) in 4-2 mirror the System Requirements (SR) in 3-3 by number, so CR 1.1 corresponds to SR 1.1.
+
+## Threat coverage
+
+The table below shows which section of this page holds the controls against each [actor](threat-model.md#actors) in the threat model. Where an actor has no control on this page, its row says so.
+
+| Actor | Where its controls are |
+| -- | -- |
+| 1 Anyone on the internet | [Authentication](#authentication), [Sessions](#sessions) |
+| 2 User of another company | [Authorization](#authorization) |
+| 3 User of the same company | [Authorization](#authorization), [Audit](#audit). The Account Owner keeps full control on purpose, see [Emergency Access](../users-and-permissions/fallback-access.md) |
+| 4 Someone with UMH's access | No control on this page |
+| 5 UMH as a whole | The one exclusion, see [the threat model's actor list](threat-model.md#actors) |
+| 6 Someone in the customer network | No control on this page. The host an instance runs on is outside what the Management Console can prevent |
+
+The instance's own security controls are listed separately, see [umh-core Security](../../production/security/umh-core/deployment-security.md).
 
 ## Authentication
 
@@ -10,34 +25,34 @@ Relevant standards: NIST SP 800-63B, IEC 62443-4-2 CR 1.1, OWASP Authentication 
 
 | Standard | Requirement | How it is met |
 | -- | -- | -- |
-| OWASP Authentication | Multi-factor, brute force protection, secure session management | Our identity provider provides brute force protection, and multi-factor as described below. Session management is ours, see [Sessions](<#sessions>) |
-| NIST SP 800-63B AAL2 | Two authentication factors at every sign-in | Met for Enterprise companies that connect their own identity provider with multi-factor enforced, or that ask UMH to enforce multi-factor for them. Community accounts use one factor by design, see [Decisions and roadmap](<#decisions-and-roadmap>) |
+| OWASP Authentication | Multi-factor, secure session management | Multi-factor as described below. Session management is ours, see [Sessions](<#sessions>) |
+| NIST SP 800-63B AAL2 | Two authentication factors at every sign-in | Enterprise companies that connect their own identity provider can enforce multi-factor for the sign-ins that go through it, following that provider's policy, see [Enterprise SSO](<../authentication/enterprise-sso.md>). Community accounts use one factor by design, see [Decisions and roadmap](<#decisions-and-roadmap>) |
 | NIST SP 800-63B AAL2 | Reauthentication at most every 24 hours | We chose longer sessions, see [Decisions and roadmap](<#decisions-and-roadmap>) |
-| IEC 62443-4-2 CR 1.1 | Identify and authenticate human users on all interfaces | Our identity provider issues a unique identity per user, and every request to the console carries it |
-| IEC 62443-4-2 CR 1.1 RE 1 (SL2) | Unique identification and authentication | Met. No shared accounts; each user is a separate identity |
-| IEC 62443-4-2 CR 1.1 RE 2 (SL3) | Multi-factor authentication on all interfaces | An Enterprise capability. Enterprise companies enforce it through their own identity provider or ask UMH to enforce it. Community accounts use a one-time email code with risk-based challenges from our identity provider |
+| IEC 62443-4-2 CR 1.1 | Identify and authenticate human users on all interfaces | Each user has their own identity, and every request to the console carries it |
+| IEC 62443-4-2 CR 1.1 RE 1 (SL2) | Unique identification and authentication | Met. Each user is a separate identity |
+| IEC 62443-4-2 CR 1.1 RE 2 (SL3) | Multi-factor authentication on all interfaces | An Enterprise capability that follows your own identity provider's policy, see [Enterprise SSO](<../authentication/enterprise-sso.md>). Community accounts use one factor, see [Decisions and roadmap](<#decisions-and-roadmap>) |
 
 ## Authorization
 
-Relevant standards: NIST SP 800-53 AC-3 and AC-6, IEC 62443-4-2 CR 2.1, OWASP Authorization Cheat Sheet.
+Relevant standards: NIST SP 800-53 AC-6, OWASP Authorization Cheat Sheet.
 
 | Standard | Requirement | How it is met |
 | -- | -- | -- |
-| OWASP Authorization | Least privilege, deny by default, validate permissions on every request | Access is granted per location and inherits downward from there. Nothing is granted outside a location you were given. Every request is checked server-side |
-| NIST SP 800-53 AC-3 | Enforce approved authorizations for logical access | The console enforces permissions server-side on every request. Permission data is cached for up to 10 minutes by design, see [Decisions and roadmap](<#decisions-and-roadmap>) |
+| OWASP Authorization | Least privilege | With roles per location, access is granted per location and inherits downward from there. Every request to the console is checked against the signed-in account, and a sign-in belongs to one company at a time |
 | NIST SP 800-53 AC-6 | Least privilege | Viewer, Editor and Admin, granted at the narrowest location that works |
-| IEC 62443-4-2 CR 2.1 RE 1 (SL2) | Authorization enforcement for all users | Met. The console enforces per user on every request |
+
+For actions sent to an instance, see [Where these roles apply](<../users-and-permissions/README.md#where-these-roles-apply>).
 
 ## Sessions
 
 Relevant standards: OWASP Session Management Cheat Sheet, NIST SP 800-63B reauthentication.
 
-| Standard | Requirement | How it is met |  |
-| -- | -- | -- | -- |
-| OWASP Session | Secure cookies, server-side sign-out, absolute and idle timeouts | Sessions are held in cookies JavaScript cannot read, sent only over HTTPS, and invalidated server-side on sign-out. Session length is a deliberate choice, see [Decisions and roadmap](<#decisions-and-roadmap>) |  |
-| NIST SP 800-63B AAL2 | Idle timeout of 1 hour or less | We chose no idle timeout, see [Decisions and roadmap](<#decisions-and-roadmap>) |  |
+| Standard | Requirement | How it is met |
+| -- | -- | -- |
+| OWASP Session | Secure cookies, absolute and idle timeouts | Sessions are held in cookies JavaScript cannot read and sent only over HTTPS. Each account holds one session: signing in again ends the previous one, see [Sessions](<../authentication/sessions.md>). Session length is a deliberate choice, see [Decisions and roadmap](<#decisions-and-roadmap>) |
+| NIST SP 800-63B AAL2 | Idle timeout of 1 hour or less | We chose no idle timeout, see [Decisions and roadmap](<#decisions-and-roadmap>) |
 
-Our identity provider authenticates. Everything after that, including the session rules above, is managed by the Management Console itself. See [Sessions](<../authentication/sessions.md>).
+The Management Console manages the session itself, including the session rules above, independently of how you signed in. See [Sessions](<../authentication/sessions.md>).
 
 ## Audit
 
@@ -45,7 +60,7 @@ Relevant standards: NIST SP 800-53 AU-2 and AU-12, IEC 62443-4-2 CR 2.8, OWASP A
 
 | Standard | Requirement | How it is met |
 | -- | -- | -- |
-| IEC 62443-4-2 CR 2.8 | Auditable events for access control and account management | The console records sign-in, sign-up, session invalidation, invitations created, deleted and redeemed, users removed, instances registered, updated and deleted, and permission grant changes |
+| IEC 62443-4-2 CR 2.8 | Auditable events for access control and account management | The console records sign-in, sign-up, session invalidation, invitations created, deleted and redeemed, users removed, instances registered, updated and deleted, and permission grant changes. It does not record actions sent to an instance, see [Logging and Audit Trail](<../../production/security/umh-core/deployment-security.md#logging-and-audit-trail>) |
 | NIST SP 800-53 AU-12 | Audit record generation, readable by authorized users | With [roles per location](<../users-and-permissions/roles-reference.md#roles-per-location>), the Account Owner and Admins read the log under User Management and export it as CSV. With [one role for the whole company](<../users-and-permissions/roles-reference.md#one-role-for-the-whole-company>), only the Account Owner reads and exports it. Records are kept; nothing deletes them |
 
 ## Decisions and roadmap
@@ -56,10 +71,10 @@ Some requirements in the tables above are met differently from the letter of the
 
 | Standard | Requirement | What we do, and why |
 | -- | -- | -- |
-| NIST SP 800-63B AAL2 | Two factors at every sign-in | Community accounts sign in with a one-time email code, and our identity provider adds risk-based challenges when a sign-in looks unusual. Enforced multi-factor is part of the Enterprise plan, where it follows your own identity provider's policy or is switched on by UMH for you |
-| NIST SP 800-63B AAL2, OWASP Session | Reauthentication within 24 hours, idle timeout of 1 hour or less | A session lasts 14 days from its last renewal and 30 days at most. In return, each account holds exactly one session: signing in elsewhere ends the previous one. Sign out when you leave your workstation. See [Sessions](<../authentication/sessions.md>) |
+| NIST SP 800-63B AAL2 | Two factors at every sign-in | Community accounts sign in with a one-time email code, or with a password on accounts created with one. Enforced multi-factor is an Enterprise capability, where it follows your own identity provider's policy |
+| NIST SP 800-63B AAL2, OWASP Session | Reauthentication within 24 hours, idle timeout of 1 hour or less | A session lasts 14 days from when the console last issued it. In return, each account holds exactly one session: signing in elsewhere ends the previous one. Sign out when you leave your workstation. See [Sessions](<../authentication/sessions.md>) |
 | NIST SP 800-53 AC-2(3) | Disable inactive accounts automatically | Last sign-in is recorded and visible to you. Whether an account is dormant is your call, not a timer's: removing people who leave is your side of the [Shared Responsibility](<shared-responsibility.md>) split |
-| NIST SP 800-53 AC-3 | Authorization changes take effect at once | The browser checks for role changes every 10 seconds. A change applies at the next check, or at the next sign-in if the user is signed out. Instances follow within one minute. A removed user is signed out at their next CRUD action. This approach ensures the secret that defines the user's access never leaves their device. |
+| NIST SP 800-53 AC-3 | Authorization changes take effect at once | A role change is made centrally, in the console. The user's browser applies it at its next check for changes, or at their next sign-in if they are signed out. A removed user loses access at their next request to the console, because every request is checked against the account |
 | IEC 62443-4-2 CR 1.1 RE 2 (SL3) | Multi-factor on all interfaces | Available to Enterprise companies, see [Authentication](<#authentication>). Our target is SL2, see [Target security level](<#target-security-level>) |
 
 ### On the roadmap
@@ -70,7 +85,7 @@ Some requirements in the tables above are met differently from the letter of the
 
 ## Target security level
 
-The Management Console targets **IEC 62443-4-2 Security Level 2** as a software application component. SL2 covers intentional attacks using simple means, by attackers with generic skills, low motivation and few resources, which is the profile that fits standard manufacturing operations. The console meets CR 1.1 RE 1 and CR 2.1 RE 1, the SL2 enhancements in the two areas above.
+The Management Console targets **IEC 62443-4-2 Security Level 2** as a software application component. SL2 covers intentional attacks using simple means, by attackers with generic skills, low motivation and few resources, which is the profile that fits standard manufacturing operations. The console meets CR 1.1 RE 1, the SL2 enhancement for authentication.
 
 For critical infrastructure that has to meet SL3 or above, talk to UMH about what is possible.
 
