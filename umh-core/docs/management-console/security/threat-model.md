@@ -2,7 +2,7 @@
 
 This page names who could attack the Management Console, what stops common attacks, which risks we accept, and which threats are outside what the Management Console can prevent.
 
-Some measures are ours to run and some are yours. Each table below names which side a measure is on. [Shared Responsibility](shared-responsibility.md) has the full split. [Compliance](compliance.md) maps the measures to the standards they follow.
+Some measures are ours to run and some are yours. [Shared Responsibility](shared-responsibility.md) has the full split. [Compliance](compliance.md) maps the measures to the standards they follow.
 
 ## How each connection is secured
 
