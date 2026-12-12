@@ -7,7 +7,7 @@ Access to the Management Console works in two layers:
 
 ## How you sign in
 
-Sign-in runs through our IdP. The provider stores any passwords, verifies each method below, and adds the protections in [What the identity provider protects against](#what-the-identity-provider-protects-against). It also lets us tailor access per company: each company can be linked to its own organization with a default connection, and Enterprise customers can connect their own identity provider through [single sign-on](enterprise-sso.md).
+The method your account uses decides how you sign in. Sign-ins with an email code, a social login, or an Enterprise username and password go through our identity provider. Community accounts created with a password use an older password login instead, see [Username and Password](username-and-password.md). The identity provider also lets us tailor access per company: each company can be linked to its own organization with a default connection, and Enterprise customers can connect their own identity provider through [single sign-on](enterprise-sso.md).
 
 | Method | Who it applies to |
 | --- | --- |
@@ -26,19 +26,14 @@ Depending on your account, the Management Console can ask you for two different 
 
 Companies are separated at sign-in, and one email address can belong to more than one company.
 
-A company can be linked to its own organization with our identity provider. Where that link exists, you can only join the company through that organization, which is checked when your account is created and every time you accept an invitation. A company that is not linked yet, which happens for a while after an upgrade from Community, is not separated this way.
+A company can be linked to its own organization with our identity provider. Where that link exists, the organization holds the company's connections, and sign-ins through them belong to that company. A company that is not linked yet, which happens for a while after an upgrade from Community, is not separated this way.
 
 An organization accepts sign-ins through one or more **connections**. A connection is an identity source: your corporate SAML or OIDC provider, a social login, or an email code.
 
-On an Enterprise plan you pick a **default connection** for your team. Everyone signs in through it, and invitations go through it too. Point it at your own identity provider and your usual single sign-on, multi-factor and offboarding rules decide who gets in. Pointing a default connection at your own identity provider is the single sign-on add-on, which is paid for on top of the Enterprise plan. Contact your account executive to enable it.
+On an Enterprise plan you pick a **default connection** for your team, and invitations go through it too. Point it at your own identity provider, and your usual single sign-on, multi-factor and offboarding rules apply to the sign-ins that go through it. Pointing a default connection at your own identity provider is the single sign-on add-on, which is paid for on top of the Enterprise plan. Contact your account executive to enable it.
 
-## What the identity provider protects against
+## What the identity provider handles
 
-Sign-in itself is handled by our identity provider, which provides:
+Sign-ins that go through our identity provider are the email code, the social logins, and the Enterprise username and password.
 
-- Rate limiting and account lockout after repeated failed attempts
-- Detection of automated credential stuffing
-- Risk-based multi-factor challenges. To require multi-factor from every user, configure it in your own identity provider and connect it with single sign-on
-- Storage of passwords, for the accounts that use one
-
-Enterprise customers who connect their own identity provider can configure further controls there, through their usual single sign-on, multi-factor and offboarding policies.
+Enterprise customers who connect their own identity provider configure sign-in controls there, through their usual single sign-on, multi-factor and offboarding policies.

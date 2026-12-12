@@ -15,7 +15,7 @@ Some older Community accounts still use a username and password. When you enter 
 1. Open the Management Console and enter your email address.
 2. Choose to receive a code by email. Our identity provider sends an email containing your verification code.
 3. Enter the code in the sign-in screen that is still open in your browser.
-4. Enter your passphrase. Signing in proves who you are; the passphrase unlocks your access to your instances, and the email code does not replace it. See [Passwords and Passphrases](passwords-and-passphrases.md#why-every-sign-in-asks-for-the-passphrase).
+4. Enter your passphrase. Signing in proves who you are; the passphrase unlocks your access to your instances, and the email code does not replace it. See [Sign-in and the passphrase](passwords-and-passphrases.md#sign-in-and-the-passphrase).
 
 The first time you sign in with an email address that has no account yet, the console asks you to complete your profile before it asks for a passphrase.
 
@@ -26,5 +26,5 @@ The first time you sign in with an email address that has no account yet, the co
 - **Guessing is cut off.** After three wrong entries the code is rejected and a fresh one has to be requested, so a code cannot be brute-forced.
 - **The inbox is the credential.** The code goes to the address you entered and nowhere else, so access to the Management Console follows access to your mailbox. If you cannot read that inbox, use another sign-in method.
 - **No password to protect.** No password is stored for this method, so there is none to reset and none to leak. If you receive a code you did not request, reply to that email so we can look into it.
-- **Your passphrase stays yours.** The email code proves who you are; the passphrase separately unlocks your access to your instances and never leaves your device. See [Passwords and Passphrases](passwords-and-passphrases.md).
+- **Your passphrase stays yours.** The email code proves who you are; the passphrase separately unlocks your access to your instances. See [Passwords and Passphrases](passwords-and-passphrases.md).
 - **One session per account.** Signing in on another device signs you out everywhere else, so a stale session cannot linger on a machine you left. See [Sessions](sessions.md).
