@@ -23,4 +23,4 @@ The Account Owner cannot be recovered either, so decide before you register whic
 
 ## Reviewing it
 
-Check your fallback access when you review permissions. Two things drift: the address on the Account Owner stops being monitored. Decide each time whether the access should stay.
+Check your fallback access when you review permissions. Make sure someone still monitors the address on the Account Owner, and decide who should still hold its credentials.
