@@ -64,6 +64,22 @@ Relevant standards: NIST SP 800-53 AU-2 and AU-12, IEC 62443-4-2 CR 2.8, OWASP A
 | IEC 62443-4-2 CR 2.8 | Auditable events for access control and account management | The console records sign-in, sign-up, session invalidation, invitations created, deleted and redeemed, users removed, instances registered, updated and deleted, and permission grant changes. It does not record actions sent to an instance, see [Logging and Audit Trail](<../../production/security/umh-core/deployment-security.md#logging-and-audit-trail>) |
 | NIST SP 800-53 AU-12 | Audit record generation, readable by authorized users | With [roles per location](<../users-and-permissions/roles-reference.md#roles-per-location>), the Account Owner and Admins read the log under User Management and export it as CSV. With [one role for the whole company](<../users-and-permissions/roles-reference.md#one-role-for-the-whole-company>), only the Account Owner reads and exports it. Records are kept; nothing deletes them |
 
+## Network and connection direction
+
+Relevant standards: BSI IT-Grundschutz IND.3.2.A8 and BSI-CS 154, NCSC OT guidance, IEC 62443-3-3 SR 1.13 and SR 5.1, NIST SP 800-53 AC-17(10).
+
+Security guidance for plants does not ask for a network with no internet connection. It asks that control components are not reachable from the internet, and that the connections which remain are segmented and controlled. Disconnecting a plant entirely does not remove those obligations. It moves them: patching, monitoring and the evidence an auditor asks for still have to come from somewhere, and the operator then provides all three.
+
+OT security guidance does not tell a plant to have no internet connection. It tells a plant that its control components must not be reachable from the internet, and that the connections which remain must be segmented and controlled. BSI's IT-Grundschutz goes further and states a preference for the direction UMH uses: external remote maintenance should be established from the inside outwards (IND.3.2.A8). The UK's National Cyber Security Centre states it as a rule rather than a preference: all connections with the OT environment should be initiated as outbound connections from within that environment. BSI-CS 154 gives, as an example of a connection worth permitting, a device whose only outbound connection goes to "einen Cloud-Endpunkt bzw. einen Rendezvous-Server, über den der Fernwartungszugriff vermittelt wird": a cloud endpoint or rendezvous server that brokers remote access.
+
+The same document names the risk that comes with such a channel. Outbound connections, it says, are often permitted wholesale, and it is precisely through them that compromised systems can be remotely controlled. That is the risk this page is about, and the signature check is the answer to it.
+
+IEC 62443-3-3 takes the same position for control systems generally. Its SR 1.13 asks for the capability to monitor and control access over untrusted networks rather than to forbid it, and SR 5.1 asks for logical segmentation; outright isolation of critical networks appears only in that requirement's third enhancement, at the highest of the four security levels.
+
+Outside Germany the property has a name. NIST's control catalogue carries AC-17(10), "Authenticate Remote Commands", which SP 800-82 adds to the moderate and high baselines for operational technology. It asks for mechanisms that let a system "execute only authorized commands, and reject unauthorized commands", and names cryptographic mechanisms as one way to meet it. That is the property a signature check provides.
+
+Two things this does not claim. Guidance on remote maintenance also asks that sessions be opened on demand, authorised internally and confirmed by the operator, with logs kept on the operator's side; UMH's connection is continuous and does not work that way. And the guidance is addressed to plant operators, not to vendors: meeting your obligations is your assessment to make, not ours to assert.
+
 ## Decisions and roadmap
 
 Some requirements in the tables above are met differently from the letter of the standard. Each is either a choice we made on purpose, or work that is planned. Both are listed here so a reviewer sees them in one place.

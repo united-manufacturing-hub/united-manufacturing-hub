@@ -19,7 +19,7 @@ Community accounts created with a password use that password as their passphrase
 
 The passphrase unlocks your access to your instances. Behind that access is a permission grant, which the Management Console issues to your account. It is stored locked on our servers, and your passphrase is the only thing that unlocks it.
 
-You create the passphrase. It never leaves your device. We never see it, so we cannot unlock your access for you, and no one can reset it.
+You create the passphrase when you set up your account, and it must be at least 12 characters. It never leaves your device. We never see it, so we cannot unlock your access for you, and no one can reset it.
 
 Keep the passphrase somewhere you can find it again, such as your password manager. If you lose it, no one can unlock your access again, including us.
 
@@ -28,3 +28,5 @@ Keep the passphrase somewhere you can find it again, such as your password manag
 Every sign-in method asks for the passphrase, whichever way you proved your identity. Proving who you are and unlocking your access to your instances are two separate steps. Signing in covers the first. The passphrase covers the second.
 
 An email code involves no password at all. It still prompts for the passphrase to unlock your access to your instances.
+
+The passphrase is also what signs and encrypts the messages between your browser and your instances. Because it never leaves your browser, we cannot unlock your permission grant, and therefore cannot read those messages or send one ourselves. See [End-to-End Encryption and Authenticity](../security/end-to-end-encryption.md).
