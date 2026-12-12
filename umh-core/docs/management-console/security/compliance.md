@@ -6,14 +6,14 @@ UMH is a product supplier, so the Management Console is assessed as a component 
 
 ## Threat coverage
 
-The table below shows which section of this page holds the controls against each [actor](threat-model.md#actors) in the threat model. Where an actor has no control on this page, its row says why.
+The table below shows which section of this page holds the controls against each [actor](threat-model.md#actors) in the threat model. Where an actor has no control on this page, its row says so.
 
 | Actor | Where its controls are |
 | -- | -- |
-| 1 Anyone on the internet | [Authentication](#authentication), [Sessions](#sessions), and [Audit](#audit) for a taken-over account |
+| 1 Anyone on the internet | [Authentication](#authentication), [Sessions](#sessions) |
 | 2 User of another company | [Authorization](#authorization) |
 | 3 User of the same company | [Authorization](#authorization), [Audit](#audit). The Account Owner keeps full control on purpose, see [Emergency Access](../users-and-permissions/fallback-access.md) |
-| 4 Someone with UMH's access | No control on this page. The passphrase gates access to your instances, and [the threat model](threat-model.md#what-happens-when-an-actor-misbehaves) states what it covers |
+| 4 Someone with UMH's access | No control on this page. |
 | 5 UMH as a whole | The one exclusion, see [the threat model's actor list](threat-model.md#actors) |
 | 6 Someone in the customer network | No control on this page. The host an instance runs on is outside what the Management Console can prevent |
 
