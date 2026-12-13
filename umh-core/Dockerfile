@@ -184,13 +184,9 @@ COPY --from=build /go/bin/umh-core /usr/local/bin/umh-core
 # Install coreutils (this allows date resolution beyond seconds)
 RUN apk add --no-cache coreutils
 
-# Security floors, added manually for Aikido findings on the Alpine 3.24.4
-# base: it shipped openssl 3.5.9-r0, zlib 1.3.2-r1 (CVE-2026-4738) and busybox
-# 1.37.0-r31 (CVE-2026-140044; the fix was 1.37.0-r32 on the same Alpine
-# branch). The Alpine 3.25.0 base already ships versions above every floor
-# (openssl 3.5.10-r0, zlib 1.4-r0, busybox 1.38.0-r9), so the floors now
-# guard against a future base bump regressing below a fixed version: they
-# fail the build rather than ship an older version.
+# Security floors: fail the build rather than ship a package older than a
+# version that fixed a known CVE. They guard a future base bump against
+# regressing below a fixed version.
 # Only the busybox packages the base already installs get a floor; busybox-extras and the
 # busybox OpenRC subpackages stay uninstalled.
 # Must stay after the COPY --from=downloader, which replaces this stage's root.
