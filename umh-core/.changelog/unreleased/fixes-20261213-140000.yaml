@@ -1,6 +1,0 @@
-kind: fixes
-body: |-
-  Temporary fragment proving the make-target lint accepts a valid multi-paragraph entry body. Delete before merge.
-
-  This second paragraph carries no markdown heading, so the linter has something to pass rather than only something to reject.
-time: 2026-12-13T14:00:00.000000+01:00
