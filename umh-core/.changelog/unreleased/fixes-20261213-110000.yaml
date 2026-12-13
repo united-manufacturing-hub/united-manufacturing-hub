@@ -1,6 +1,6 @@
 kind: fixes
 body: |-
-  Temporary fragment proving the lint-fragments step rejects a forged release heading. Delete before merge.
+  Temporary fragment proving the lint-fragments step accepts a valid multi-paragraph entry body. Delete before merge.
 
-  ## 2099-01-01
+  This second paragraph carries no markdown heading, so the linter has something to pass rather than only something to reject.
 time: 2026-12-13T11:00:00.000000+01:00
