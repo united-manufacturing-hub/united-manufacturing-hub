@@ -40,6 +40,7 @@ help: ## Display available make targets and usage information
 	@echo "   make changelog                          # Add a changelog fragment for your PR"
 	@echo "   make release-changelog VERSION=X.Y.Z    # Batch the fragments into a release (release PRs only)"
 	@echo "   make rebuild-changelog                  # Regenerate CHANGELOG.md after editing .changelog/X.Y.Z.md"
+	@echo "   make lint-changelog-fragments           # Reject headings in fragment bodies (needs ../changelog-scripts)"
 	@echo ""
 	@echo "📖 DOCS COMMANDS:"
 	@echo "   make docs-lint      # Check the docs terminology with Vale (in Docker)"
@@ -120,7 +121,7 @@ CHANGIE := $(TOOLS_BIN_DIR)/changie
 $(CHANGIE):
 	@GOBIN=$(TOOLS_BIN_DIR) go install github.com/miniscruff/changie@$(CHANGIE_VERSION)
 
-.PHONY: changelog release-changelog rebuild-changelog
+.PHONY: changelog release-changelog rebuild-changelog lint-changelog-fragments
 
 # Prompts for kind and body and writes a fragment to .changelog/unreleased/.
 changelog: $(CHANGIE)
@@ -139,6 +140,15 @@ endif
 # Regenerates CHANGELOG.md from .changelog/ after a released .changelog/<version>.md was edited.
 rebuild-changelog: $(CHANGIE)
 	@$(CHANGIE) merge
+
+# Rejects a markdown heading inside a fragment's entry body: after `changie batch` such
+# a heading is a real one, forges a release or a section, and nothing downstream can
+# tell it from a legitimate one. Needs the changelog.umh.app checkout at
+# ../changelog-scripts, which the validate-changelog CI job provides; locally, clone
+# changelog.umh.app next to umh-core/. Its `yaml` import is a devDependency, so the
+# plain `npm ci` below is required rather than `--omit=dev`.
+lint-changelog-fragments:
+	@cd ../changelog-scripts && npm ci && npx tsx .github/scripts/lint-fragments.ts --fragments-dir ../umh-core/.changelog/unreleased
 
 # Checks the docs terminology with the Vale rules in docs/.vale/. Runs Vale in
 # Docker, so it needs no local install.
