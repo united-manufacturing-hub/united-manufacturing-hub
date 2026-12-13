@@ -1,0 +1,6 @@
+kind: fixes
+body: |-
+  Temporary fragment proving the make-target lint still fails on a forged release heading in its final form. Delete before merge.
+
+  ## 2099-01-01
+time: 2026-12-13T16:00:00.000000+01:00
