@@ -52,6 +52,7 @@ Every PR with user-visible changes adds a changelog fragment with `make changelo
 - **Do not edit `umh-core/CHANGELOG.md`**: changie generates it from one `.changelog/<version>.md` per release, and CI fails if they differ.
 - **Releases**: a bot keeps a release PR ("Release umh-core vX.Y.Z") open against `staging`. Approving and merging it releases. `umh-core/RELEASING.md` describes the process.
 - **Fixing a released entry**: edit `umh-core/.changelog/<version>.md`, run `make rebuild-changelog`, commit both files and add the `skip-changelog-guard` label.
+- **Fragment lint**: the `validate-changelog` CI job also lints `umh-core/.changelog/unreleased/` and rejects a markdown heading inside an entry body (after `changie batch` it would become a real heading). `make lint-changelog-fragments` in `umh-core/` runs the same lint locally.
 - **Images and multi-line entries**: indent continuation lines by two spaces, e.g. `--body $'Text\n  ![alt](./changelog-images/name.png)'`.
 
 PRs that change code under `umh-core/` must add a fragment or edit a `.changelog/<version>.md`, or CI fails. The `skip-changelog-guard` label bypasses the check (for CI/CD, refactoring, or test-only changes). The check reads labels from the event that started the run, so after adding the label, push a commit to re-run it.

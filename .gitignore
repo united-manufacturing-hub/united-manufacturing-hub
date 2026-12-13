@@ -23,3 +23,6 @@ finalization/
 .self-review/
 vsdd/
 /umh-core/compose.yaml
+
+# changelog.umh.app, cloned by 'make lint-changelog-fragments'
+changelog-scripts/

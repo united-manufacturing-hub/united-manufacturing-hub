@@ -40,7 +40,7 @@ help: ## Display available make targets and usage information
 	@echo "   make changelog                          # Add a changelog fragment for your PR"
 	@echo "   make release-changelog VERSION=X.Y.Z    # Batch the fragments into a release (release PRs only)"
 	@echo "   make rebuild-changelog                  # Regenerate CHANGELOG.md after editing .changelog/X.Y.Z.md"
-	@echo "   make lint-changelog-fragments           # Reject headings in fragment bodies (needs ../changelog-scripts)"
+	@echo "   make lint-changelog-fragments           # Lint .changelog/unreleased like CI does (clones changelog.umh.app on first run)"
 	@echo ""
 	@echo "📖 DOCS COMMANDS:"
 	@echo "   make docs-lint      # Check the docs terminology with Vale (in Docker)"
@@ -118,6 +118,11 @@ install:
 TOOLS_BIN_DIR := $(CURDIR)/.tools
 CHANGIE := $(TOOLS_BIN_DIR)/changie
 
+# changelog.umh.app holds the changelog scripts; cloned by lint-changelog-fragments on
+# first use. The validate-changelog CI job checks it out at ../changelog-scripts, so
+# the clone never runs there.
+CHANGELOG_SCRIPTS_DIR ?= ../changelog-scripts
+
 $(CHANGIE):
 	@GOBIN=$(TOOLS_BIN_DIR) go install github.com/miniscruff/changie@$(CHANGIE_VERSION)
 
@@ -141,14 +146,18 @@ endif
 rebuild-changelog: $(CHANGIE)
 	@$(CHANGIE) merge
 
-# Rejects a markdown heading inside a fragment's entry body: after `changie batch` such
-# a heading is a real one, forges a release or a section, and nothing downstream can
-# tell it from a legitimate one. Needs the changelog.umh.app checkout at
-# ../changelog-scripts, which the validate-changelog CI job provides; locally, clone
-# changelog.umh.app next to umh-core/. Its `yaml` import is a devDependency, so the
-# plain `npm ci` below is required rather than `--omit=dev`.
+# Lints .changelog/unreleased the way the validate-changelog CI job does. Rejects a
+# markdown heading inside an entry body: changie writes the body's lines as they are,
+# so the heading would become a real one in the released changelog, where nothing can
+# tell it from a legitimate heading. lint-fragments.ts lives in changelog.umh.app and
+# imports its `yaml` devDependency, so the target installs that repository's
+# dependencies before running it.
 lint-changelog-fragments:
-	@cd ../changelog-scripts && npm ci && npx tsx .github/scripts/lint-fragments.ts --fragments-dir ../umh-core/.changelog/unreleased
+	@test -d $(CHANGELOG_SCRIPTS_DIR) || \
+		git clone --depth 1 git@github.com:united-manufacturing-hub/changelog.umh.app.git $(CHANGELOG_SCRIPTS_DIR)
+	@npm ci --prefix $(CHANGELOG_SCRIPTS_DIR)
+	@$(CHANGELOG_SCRIPTS_DIR)/node_modules/.bin/tsx \
+		$(CHANGELOG_SCRIPTS_DIR)/.github/scripts/lint-fragments.ts --fragments-dir $(CURDIR)/.changelog/unreleased
 
 # Checks the docs terminology with the Vale rules in docs/.vale/. Runs Vale in
 # Docker, so it needs no local install.
