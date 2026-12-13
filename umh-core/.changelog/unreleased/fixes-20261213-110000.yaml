@@ -1,0 +1,6 @@
+kind: fixes
+body: |-
+  Temporary fragment proving the lint-fragments step rejects a forged release heading. Delete before merge.
+
+  ## 2099-01-01
+time: 2026-12-13T11:00:00.000000+01:00
