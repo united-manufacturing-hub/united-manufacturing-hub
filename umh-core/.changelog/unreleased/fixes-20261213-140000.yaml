@@ -1,0 +1,6 @@
+kind: fixes
+body: |-
+  Temporary fragment proving the lint step still fails on a forged release heading through the make target. Delete before merge.
+
+  ## 2099-01-01
+time: 2026-12-13T14:00:00.000000+01:00
