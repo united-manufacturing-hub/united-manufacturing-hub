@@ -7,7 +7,7 @@ This page says which parts of securing a umh-core deployment are UMH's and which
 | Area | What UMH does |
 |---|---|
 | **Software supply chain** | Container images, SBOM, vulnerability scanning. The tools and the standards mapping are on [C6 Supply Chain Security](security-controls.md#c6-supply-chain-security). |
-| **Secure defaults** | Non-root execution, TLS enabled by default, no default passwords. |
+| **Secure defaults** | Non-root execution, TLS enabled by default, a random `AUTH_TOKEN` per instance in place of a default password. |
 | **Clear documentation** | Of protocol limitations and security considerations. |
 | **Regular security updates** | Via our Docker registry and documented release process. |
 
@@ -46,7 +46,7 @@ The following security capabilities and documentation require an enterprise lice
 - Service Level Agreements (SLAs) for security patch response times
 - Compliance attestations and audit support documentation
 
-An enterprise license provides compliance documentation and SLA-backed support, not additional security features.
+An enterprise license adds compliance documentation and SLA-backed support to the same software.
 
 For enterprise licensing information, see [Commercial and account requests](../../../get-help.md#commercial-and-account-requests) on Get Help.
 
