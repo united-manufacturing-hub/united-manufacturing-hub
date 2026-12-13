@@ -25,12 +25,4 @@ The kind travels unsealed, because our servers queue the two separately. It is a
 
 ## Signing and verification
 
-An instance acts on a command only when that command carries a signature it can verify against your company's trust anchor. It takes the sender from inside the sealed part, not from the routing fields around it, so changing those fields does not change who the message is from. The signature shows the message arrived unaltered. Verifying it against the trust anchor shows who sent it, which is what authenticity means. So UMH cannot produce a command your instances will accept, and neither can anyone who takes over UMH's servers.
-
-## TLS and end-to-end encryption
-
-Every connection to UMH uses TLS, the encryption behind HTTPS. It protects a message while it travels, so nobody on the network in between can read it.
-
-TLS ends where the connection ends. Your traffic reaches our servers and is decrypted there, because a server has to read a request to answer it.
-
-End-to-end encryption is applied before that. A message is encrypted at one end, in your browser or on your instance, and decrypted only at the other. Our servers forward it still encrypted.
+An instance acts on a command only when that command carries a signature it can verify against your company's trust anchor. It takes the sender from inside the sealed part, not from the routing fields around it, so changing those fields does not change who the message is from. The signature shows the message arrived unaltered. Verifying it against the trust anchor shows who sent it, which is what authenticity means.

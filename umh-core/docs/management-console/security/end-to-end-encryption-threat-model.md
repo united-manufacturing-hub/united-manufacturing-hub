@@ -10,8 +10,8 @@ The rows below name actors by number. The six standard actors, and the conventio
 
 ## What we assume
 
-- Every connection uses TLS, and TLS ends at our servers. End-to-end encryption exists because of that, not in spite of it.
-- Your company has a trust anchor: the top-level permission grant that every other permission grant in your company is issued under. It is created in the browser of whoever registers the company. The trust anchor itself is not secret. What protects you is that each browser and each instance keeps the first one it accepts and refuses a different one later.
+- Every connection uses TLS, and TLS ends at our servers.
+- Each browser and each instance pins your company's [trust anchor](end-to-end-encryption-protocol.md#permission-grants-and-the-trust-anchor) the first time it accepts one.
 - Your passphrase never leaves your device, and no one can reset it, see [Passwords and Passphrases](../authentication/passwords-and-passphrases.md).
 - Browsers and instances run the code UMH released. The rows below say what protects that and where it stops.
 - You secure your own devices, hosts and networks, see [Shared Responsibility](shared-responsibility.md).
