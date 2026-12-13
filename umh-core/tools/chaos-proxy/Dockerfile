@@ -20,6 +20,6 @@ RUN CGO_ENABLED=0 go build -ldflags "-s -w" -o chaos-proxy .
 
 FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS runner
 RUN adduser -D -u 1000 -s /bin/sh umhuser
-COPY --from=builder /app/chaos-proxy /usr/local/bin/chaos-proxy
+COPY --from=build /app/chaos-proxy /usr/local/bin/chaos-proxy
 USER umhuser
 ENTRYPOINT ["chaos-proxy"]
