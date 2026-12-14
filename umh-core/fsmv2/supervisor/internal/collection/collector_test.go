@@ -426,6 +426,9 @@ var _ = Describe("Collector", func() {
 				close(restartDone)
 			}()
 
+			Eventually(func() bool {
+				return logger.logged("collector_restart_starting")
+			}).Should(BeTrue())
 			Consistently(restartDone, 200*time.Millisecond).ShouldNot(BeClosed())
 
 			close(logger.release)
@@ -879,15 +882,19 @@ func containsFields(fields []deps.Field, wanted []deps.Field) bool {
 	return true
 }
 
-// pausingLogger blocks the first Debug call with pauseMessage until release is closed.
+// pausingLogger records like recordingLogger and blocks the first Debug call with pauseMessage until release is closed.
 type pausingLogger struct {
+	recordingLogger
+
 	pauseMessage string
 	reached      chan struct{}
 	release      chan struct{}
 	reachedOnce  sync.Once
 }
 
-func (l *pausingLogger) Debug(msg string, _ ...deps.Field) {
+func (l *pausingLogger) Debug(msg string, fields ...deps.Field) {
+	l.record(msg, fields)
+
 	if msg != l.pauseMessage {
 		return
 	}
@@ -897,11 +904,5 @@ func (l *pausingLogger) Debug(msg string, _ ...deps.Field) {
 		<-l.release
 	})
 }
-
-func (l *pausingLogger) Info(_ string, _ ...deps.Field) {}
-
-func (l *pausingLogger) SentryWarn(_ deps.Feature, _ string, _ string, _ ...deps.Field) {}
-
-func (l *pausingLogger) SentryError(_ deps.Feature, _ string, _ error, _ string, _ ...deps.Field) {}
 
 func (l *pausingLogger) With(_ ...deps.Field) deps.FSMLogger { return l }
