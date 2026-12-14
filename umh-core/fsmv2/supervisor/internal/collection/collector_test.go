@@ -17,6 +17,7 @@ package collection_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -272,6 +273,7 @@ var _ = Describe("Collector", func() {
 		})
 
 		It("keeps the loop Restart started running and stoppable after the outlived loop exits", func() {
+			logger := &recordingLogger{}
 			collectionStarted := make(chan struct{})
 			releaseCollection := make(chan struct{})
 
@@ -290,7 +292,7 @@ var _ = Describe("Collector", func() {
 				Identity:            supervisor.TestIdentity(),
 				WorkerMetrics:       metrics.ClaimWorkerMetrics(supervisor.TestIdentity().HierarchyPath),
 				Store:               supervisor.CreateTestTriangularStore(),
-				Logger:              deps.NewNopFSMLogger(),
+				Logger:              logger,
 				ObservationInterval: time.Hour,
 				ObservationTimeout:  5 * time.Second,
 				DesiredStateProvider: func() (fsmv2.DesiredState, error) {
@@ -305,11 +307,17 @@ var _ = Describe("Collector", func() {
 			collector.Restart()
 			close(releaseCollection)
 
-			Consistently(collector.IsRunning, 200*time.Millisecond).Should(BeTrue())
+			Eventually(func() bool {
+				return logger.logged("collector_loop_stopped", deps.Bool("superseded_by_restart", true))
+			}).Should(BeTrue(), "the outlived loop did not exit")
+			Expect(collector.IsRunning()).To(BeTrue())
 
 			collector.Stop(context.Background())
 
 			Expect(collector.IsRunning()).To(BeFalse())
+			Eventually(func() bool {
+				return logger.logged("collector_loop_stopped", deps.Bool("superseded_by_restart", false))
+			}).Should(BeTrue(), "the loop Restart started did not exit")
 		})
 
 		It("keeps the action results for a loop that waited behind the outlived loop longer than the observation timeout", func() {
@@ -813,6 +821,62 @@ func (w *cosTrackingWorker) DeriveDesiredState(_ interface{}) (fsmv2.DesiredStat
 
 func (w *cosTrackingWorker) GetInitialState() fsmv2.State[any, any] {
 	return &supervisor.TestState{}
+}
+
+type loggedMessage struct {
+	msg    string
+	fields []deps.Field
+}
+
+// recordingLogger keeps every Debug and Info message with its fields.
+type recordingLogger struct {
+	mu       sync.Mutex
+	messages []loggedMessage
+}
+
+func (l *recordingLogger) Debug(msg string, fields ...deps.Field) {
+	l.record(msg, fields)
+}
+
+func (l *recordingLogger) Info(msg string, fields ...deps.Field) {
+	l.record(msg, fields)
+}
+
+func (l *recordingLogger) SentryWarn(_ deps.Feature, _ string, _ string, _ ...deps.Field) {}
+
+func (l *recordingLogger) SentryError(_ deps.Feature, _ string, _ error, _ string, _ ...deps.Field) {}
+
+func (l *recordingLogger) With(_ ...deps.Field) deps.FSMLogger { return l }
+
+func (l *recordingLogger) record(msg string, fields []deps.Field) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	l.messages = append(l.messages, loggedMessage{msg: msg, fields: fields})
+}
+
+// logged reports whether msg was logged with every field in wanted.
+func (l *recordingLogger) logged(msg string, wanted ...deps.Field) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	for _, message := range l.messages {
+		if message.msg == msg && containsFields(message.fields, wanted) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func containsFields(fields []deps.Field, wanted []deps.Field) bool {
+	for _, want := range wanted {
+		if !slices.Contains(fields, want) {
+			return false
+		}
+	}
+
+	return true
 }
 
 // pausingLogger blocks the first Debug call with pauseMessage until release is closed.
