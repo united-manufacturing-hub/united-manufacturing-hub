@@ -31,4 +31,4 @@ Proving who you are and unlocking your access to your instances are two separate
 
 An email code involves no password at all, and it does not replace the passphrase.
 
-Your permission grant also signs and encrypts the messages between your browser and your instances. See [End-to-End Encryption and Authenticity](../security/end-to-end-encryption.md).
+When end-to-end encryption is on for your company, your permission grant also signs and encrypts the messages between your browser and your instances, see [End-to-End Encryption and Authenticity](../security/end-to-end-encryption.md).
