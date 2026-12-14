@@ -54,14 +54,13 @@ var _ = Describe("The action gate and the action history", func() {
 	It("keeps the gate closed for an observation whose collection read the action history before the finished action was recorded", func() {
 		s, workerCtx := newInternalGateWorker()
 
-		s.armActionGate(workerCtx, "history-action")
+		workerCtx.actionGate.arm("history-action")
 
 		executorResultTimestamp := time.Now()
 
 		time.Sleep(time.Millisecond)
 
-		collectionStartedAt := time.Now()
-		historyReadByCollection := workerCtx.actionHistory.Drain()
+		collectionStartedAt, historyReadByCollection := workerCtx.actionGate.startCollection()
 
 		workerCtx.executor.TestRunCompletionCallback(deps.ActionResult{
 			Timestamp:  executorResultTimestamp,

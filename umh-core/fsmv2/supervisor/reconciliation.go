@@ -476,10 +476,10 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 		s.logger.Debug("action_enqueued",
 			deps.String("action_id", actionID))
 
-		s.armActionGate(workerCtx, actionID)
+		workerCtx.actionGate.arm(actionID)
 
 		if err := workerCtx.executor.EnqueueAction(actionID, result.Action, workerDeps); err != nil {
-			s.releaseActionGate(workerCtx)
+			workerCtx.actionGate.release()
 
 			s.logger.SentryError(deps.FeatureForWorker(s.workerType), workerCtx.identity.HierarchyPath, err, "action_enqueue_failed",
 				deps.String("action_id", actionID))

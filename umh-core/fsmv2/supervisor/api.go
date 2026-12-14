@@ -454,7 +454,7 @@ func (s *Supervisor[TObserved, TDesired]) newCollector(worker fsmv2.Worker, iden
 				}
 			}
 		},
-		CollectionStartProvider: workerCtx.startCollection,
+		CollectionStartProvider: workerCtx.actionGate.startCollection,
 		ActionHistorySetter: func(history []deps.ActionResult) {
 			type depsGetter interface {
 				GetDependenciesAny() any
@@ -502,8 +502,6 @@ func (s *Supervisor[TObserved, TDesired]) newCollector(worker fsmv2.Worker, iden
 func (s *Supervisor[TObserved, TDesired]) newWorkerContext(worker fsmv2.Worker, identity deps.Identity, workerLogger deps.FSMLogger, startupCount int64) *WorkerContext[TObserved, TDesired] {
 	executor := execution.NewActionExecutor(10, s.workerType, identity, workerLogger)
 
-	actionHistoryBuffer := deps.NewInMemoryActionHistoryRecorder()
-
 	initialState := worker.GetInitialState()
 
 	// lastLifecyclePhase starts at the worker's initial phase so
@@ -522,7 +520,7 @@ func (s *Supervisor[TObserved, TDesired]) newWorkerContext(worker fsmv2.Worker, 
 		currentStateReason: "initial",
 		lastLifecyclePhase: initialPhase,
 		executor:           executor,
-		actionHistory:      actionHistoryBuffer,
+		actionGate:         newActionGate(deps.NewInMemoryActionHistoryRecorder()),
 		workerMetrics:      metrics.ClaimWorkerMetrics(identity.HierarchyPath),
 		stateEnteredAt:     time.Now(),
 		stateTransitions:   make(map[string]int64),
@@ -533,7 +531,7 @@ func (s *Supervisor[TObserved, TDesired]) newWorkerContext(worker fsmv2.Worker, 
 	}
 
 	executor.SetOnActionComplete(func(result deps.ActionResult) {
-		workerCtx.recordActionResult(result)
+		workerCtx.actionGate.recordResult(result)
 
 		if workerCtx.collector.IsRunning() {
 			workerCtx.collector.TriggerNow()
@@ -996,7 +994,7 @@ func (s *Supervisor[TObserved, TDesired]) GetDebugInfo() interface{} {
 			TotalTransitions:    workerCtx.totalTransitions,
 			CollectorRestarts:   workerCtx.collectorRestarts,
 			StartupCount:        workerCtx.startupCount,
-			ActionPending:       workerCtx.pendingActionID != "",
+			ActionPending:       workerCtx.actionGate.hasPending(),
 		}
 
 		if workerCtx.currentState != nil {

@@ -283,11 +283,12 @@
 //
 // workerCtx.mu (RWMutex) protects:
 //   - currentState (FSM state)
-//   - actionPending flag (action-observation gating)
-//   - lastActionObsTime (gating timestamp)
 //
 // Read lock: Reading state for logging/queries
-// Write lock: State transitions, setting action gating
+// Write lock: State transitions
+//
+// The action gate (action_gate.go) has its own mutex. It covers the pending
+// action and the action history, and no other lock is taken while it is held.
 //
 // ## Lock-free operations
 //
@@ -438,10 +439,11 @@
 //   - Result: Two concurrent connect attempts
 //
 // With gating (correct):
-//   - Tick 1: Enqueue ConnectAction, set actionPending, lastActionObsTime 10:00:00
-//   - Tick 2: actionPending blocks, skip state.Next()
-//   - Tick 3: Observation arrives (10:00:01 > 10:00:00), clear actionPending
-//   - Tick 4: state.Next() re-evaluated with fresh observation
+//   - Tick 1: Enqueue ConnectAction (it takes 2s), the gate records it as pending
+//   - Ticks 2-n: observations collected from 10:00:00.5 to 10:00:02 arrive, gate blocks
+//   - 10:00:02: ConnectAction finishes, the gate records 10:00:02 as its finish, collector triggered
+//   - Next tick: observation collected from 10:00:02.01 opens the gate
+//   - state.Next() re-evaluated on an observation that shows the connection
 //
 // Action effects are observed before re-evaluation.
 //

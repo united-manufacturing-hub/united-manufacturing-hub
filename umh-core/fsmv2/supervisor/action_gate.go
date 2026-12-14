@@ -15,58 +15,109 @@
 package supervisor
 
 import (
+	"sync"
 	"time"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
 )
 
-// armActionGate runs before the enqueue, so a completion that arrives at once still finds the action pending.
-func (s *Supervisor[TObserved, TDesired]) armActionGate(workerCtx *WorkerContext[TObserved, TDesired], actionID string) {
-	workerCtx.mu.Lock()
-	defer workerCtx.mu.Unlock()
-
-	workerCtx.pendingActionID = actionID
-	workerCtx.actionFinishedAt = time.Time{}
+// pendingAction is the action the gate waits for. It exists only while an action is pending.
+type pendingAction struct {
+	finishedAt   time.Time
+	name         string
+	blockedTicks int64
 }
 
-func (s *Supervisor[TObserved, TDesired]) releaseActionGate(workerCtx *WorkerContext[TObserved, TDesired]) (blockedTicks int64) {
-	workerCtx.mu.Lock()
-	defer workerCtx.mu.Unlock()
+// actionGate holds the pending action and the worker's action history. One
+// mutex covers both, so recordResult and startCollection each take one
+// consistent step.
+type actionGate struct {
+	pending *pendingAction
+	history *deps.InMemoryActionHistoryRecorder
+	mu      sync.Mutex
+}
 
-	blockedTicks = workerCtx.gatingBlockedCount
+func newActionGate(history *deps.InMemoryActionHistoryRecorder) *actionGate {
+	return &actionGate{history: history}
+}
 
-	workerCtx.pendingActionID = ""
-	workerCtx.actionFinishedAt = time.Time{}
-	workerCtx.gatingExplainedOnce = false
-	workerCtx.gatingBlockedCount = 0
+// arm runs before the enqueue, so a completion that arrives at once still finds the action pending.
+func (g *actionGate) arm(actionName string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	g.pending = &pendingAction{name: actionName}
+}
+
+func (g *actionGate) release() (blockedTicks int64) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	if g.pending == nil {
+		return 0
+	}
+
+	blockedTicks = g.pending.blockedTicks
+	g.pending = nil
 
 	return blockedTicks
 }
 
-// recordActionResult records the result and its finish time in one step under
-// w.mu, and startCollection takes a collection's start time and the recorded
-// results in one step under the same lock. A result then appears exactly once,
-// in the first observation that started after the action finished.
-func (w *WorkerContext[TObserved, TDesired]) recordActionResult(result deps.ActionResult) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
+// recordResult records the result and its finish time in one step, and
+// startCollection takes a collection's start time and the recorded results in
+// one step under the same lock. A result then appears exactly once, in the
+// first observation that started after the action finished.
+func (g *actionGate) recordResult(result deps.ActionResult) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
 
-	w.actionHistory.Record(result)
+	g.history.Record(result)
 
-	if w.pendingActionID == "" {
+	if g.pending == nil {
 		return
 	}
 
 	// result.Timestamp is taken before the result is recorded, so a collection between them would miss it.
-	w.actionFinishedAt = time.Now()
+	g.pending.finishedAt = time.Now()
 }
 
-func (w *WorkerContext[TObserved, TDesired]) startCollection() (startedAt time.Time, actionHistory []deps.ActionResult) {
-	w.mu.RLock()
-	defer w.mu.RUnlock()
+func (g *actionGate) startCollection() (startedAt time.Time, actionHistory []deps.ActionResult) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
 
-	return time.Now(), w.actionHistory.Drain()
+	return time.Now(), g.history.Drain()
+}
+
+func (g *actionGate) pendingSnapshot() (pendingAction, bool) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	if g.pending == nil {
+		return pendingAction{}, false
+	}
+
+	return *g.pending, true
+}
+
+func (g *actionGate) hasPending() bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	return g.pending != nil
+}
+
+func (g *actionGate) recordBlocked() (blockedTicks int64) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	if g.pending == nil {
+		return 0
+	}
+
+	g.pending.blockedTicks++
+
+	return g.pending.blockedTicks
 }
 
 // collectionStartedAt falls back to the end of the collection for an observed state that does not record its start, which only test types not built on fsmv2.NewObservation do.
@@ -85,42 +136,35 @@ func collectionStartedAt(observed fsmv2.ObservedState) time.Time {
 }
 
 func (s *Supervisor[TObserved, TDesired]) actionGateBlocks(workerCtx *WorkerContext[TObserved, TDesired], collectionStartedAt time.Time) bool {
-	workerCtx.mu.RLock()
-	pendingActionID := workerCtx.pendingActionID
-	actionFinishedAt := workerCtx.actionFinishedAt
-	workerCtx.mu.RUnlock()
+	gate := workerCtx.actionGate
 
-	if pendingActionID == "" {
+	pending, isPending := gate.pendingSnapshot()
+	if !isPending {
 		return false
 	}
 
-	actionFinished := !actionFinishedAt.IsZero()
-	if actionFinished && collectionStartedAt.After(actionFinishedAt) {
-		blockedTicks := s.releaseActionGate(workerCtx)
+	actionFinished := !pending.finishedAt.IsZero()
+	if actionFinished && collectionStartedAt.After(pending.finishedAt) {
+		blockedTicks := gate.release()
 
 		s.logger.Debug("action_gating_cleared",
-			deps.String("action_id", pendingActionID),
+			deps.String("action_id", pending.name),
 			deps.Int64("waited_ticks", blockedTicks),
-			deps.String("action_finished_at", actionFinishedAt.Format(time.RFC3339Nano)),
+			deps.String("action_finished_at", pending.finishedAt.Format(time.RFC3339Nano)),
 			deps.String("new_observation_collection_started_at", collectionStartedAt.Format(time.RFC3339Nano)))
 
 		return false
 	}
 
-	s.recordActionGateBlocked(workerCtx, pendingActionID, actionFinishedAt, collectionStartedAt)
+	s.recordActionGateBlocked(gate, pending, collectionStartedAt)
 
 	return true
 }
 
-func (s *Supervisor[TObserved, TDesired]) recordActionGateBlocked(workerCtx *WorkerContext[TObserved, TDesired], pendingActionID string, actionFinishedAt, collectionStartedAt time.Time) {
-	workerCtx.mu.Lock()
-	explained := workerCtx.gatingExplainedOnce
-	workerCtx.gatingExplainedOnce = true
-	workerCtx.gatingBlockedCount++
-	blockedCount := workerCtx.gatingBlockedCount
-	workerCtx.mu.Unlock()
+func (s *Supervisor[TObserved, TDesired]) recordActionGateBlocked(gate *actionGate, pending pendingAction, collectionStartedAt time.Time) {
+	blockedTicks := gate.recordBlocked()
 
-	if !explained {
+	if blockedTicks == 1 {
 		s.logger.Debug("fsm_progression_paused",
 			deps.Reason("waiting_for_fresh_observation"),
 			deps.String("explanation", "FSM waits for an observation collected after the last action finished. "+
@@ -128,9 +172,9 @@ func (s *Supervisor[TObserved, TDesired]) recordActionGateBlocked(workerCtx *Wor
 	}
 
 	s.logTrace("action_gating_blocked",
-		deps.String("action_id", pendingActionID),
-		deps.Int64("blocked_count", blockedCount),
-		deps.Bool("action_finished", !actionFinishedAt.IsZero()),
-		deps.String("action_finished_at", actionFinishedAt.Format(time.RFC3339Nano)),
+		deps.String("action_id", pending.name),
+		deps.Int64("blocked_count", blockedTicks),
+		deps.Bool("action_finished", !pending.finishedAt.IsZero()),
+		deps.String("action_finished_at", pending.finishedAt.Format(time.RFC3339Nano)),
 		deps.String("current_observation_collection_started_at", collectionStartedAt.Format(time.RFC3339Nano)))
 }

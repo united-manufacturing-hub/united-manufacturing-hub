@@ -43,18 +43,18 @@ func (c actionResultOnceCollection) holdsResult() bool {
 var _ = Describe("An action's result and the observations around its finish", func() {
 	It("appears exactly once, in the observation the gate opens on, when a collection starts while the result is recorded", func() {
 		s, workerCtx := newInternalGateWorker()
-		s.armActionGate(workerCtx, actionResultOnceType)
+		workerCtx.actionGate.arm(actionResultOnceType)
 
 		result := deps.ActionResult{Timestamp: time.Now(), ActionType: actionResultOnceType, Success: true}
 
-		workerCtx.mu.Lock()
+		workerCtx.actionGate.mu.Lock()
 
 		recorded := make(chan struct{})
 
 		go func() {
 			defer GinkgoRecover()
 
-			workerCtx.recordActionResult(result)
+			workerCtx.actionGate.recordResult(result)
 			close(recorded)
 		}()
 
@@ -65,12 +65,12 @@ var _ = Describe("An action's result and the observations around its finish", fu
 		go func() {
 			defer GinkgoRecover()
 
-			startedAt, history := workerCtx.startCollection()
+			startedAt, history := workerCtx.actionGate.startCollection()
 			concurrent <- actionResultOnceCollection{startedAt: startedAt, history: history}
 		}()
 
 		time.Sleep(20 * time.Millisecond)
-		workerCtx.mu.Unlock()
+		workerCtx.actionGate.mu.Unlock()
 
 		Eventually(recorded).Should(BeClosed())
 
@@ -79,7 +79,7 @@ var _ = Describe("An action's result and the observations around its finish", fu
 		for range 3 {
 			time.Sleep(time.Millisecond)
 
-			startedAt, history := workerCtx.startCollection()
+			startedAt, history := workerCtx.actionGate.startCollection()
 			collections = append(collections, actionResultOnceCollection{startedAt: startedAt, history: history})
 		}
 
