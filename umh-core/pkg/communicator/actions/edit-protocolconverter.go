@@ -52,7 +52,6 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config/protocolconverterserviceconfig"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/constants"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm"
-	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/dataflowcomponent"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/protocolconverter"
 	fsmv2nmap "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsmv2/nmap"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
@@ -548,10 +547,11 @@ func (a *EditProtocolConverterAction) awaitRollout(
 		currentStateReason string
 
 		// what the last tick saw, for deciding at timeout who must fix the bridge
-		lastState                string
-		lastWriteFlowConfigError bool
-		notScanned               bool
-		deviceUnreachable        bool
+		lastState                    string
+		lastWriteFlowConfigErrorOnly bool
+		notScanned                   bool
+		deviceUnreachable            bool
+		connectionErr                error
 	)
 
 	const maxIdenticalRenderFails = 3
@@ -585,7 +585,7 @@ func (a *EditProtocolConverterAction) awaitRollout(
 
 			timeoutErr := errors.New(stateMessage)
 
-			event := rolloutTimeoutSentryEvent("edit_protocol_converter", lastState, deviceUnreachable, notScanned, lastWriteFlowConfigError)
+			event := rolloutTimeoutSentryEvent("edit_protocol_converter", lastState, connectionErr, deviceUnreachable, notScanned, lastWriteFlowConfigErrorOnly)
 			if event != "" {
 				a.fsmLogger.SentryError(deps.FeatureDisableReadFlows, "", timeoutErr, event,
 					deps.String("old pcConfig", rollbackConfig.String()),
@@ -641,12 +641,7 @@ func (a *EditProtocolConverterAction) awaitRollout(
 
 				found = true
 				lastState = instance.CurrentState
-				// a failing read flow is not explained by the write flow's config
-				readFlowState := pcSnapshot.ServiceInfo.DataflowComponentReadFSMState
-				readFlowRunsOrIsOff := readFlowState == "" ||
-					readFlowState == dataflowcomponent.OperationalStateStopped ||
-					isDFCHealthy(readFlowState)
-				lastWriteFlowConfigError = pcSnapshot.ServiceInfo.WriteFlowConfigError && readFlowRunsOrIsOff
+				lastWriteFlowConfigErrorOnly = onlyWriteFlowConfigFails(rolloutConfig.ProtocolConverterServiceConfig, pcSnapshot)
 				currentStateReason = "current state: " + instance.CurrentState
 
 				// Runs before the DFC config comparison below, so a bridge whose target
@@ -670,7 +665,7 @@ func (a *EditProtocolConverterAction) awaitRollout(
 				} else {
 					var wait string
 
-					wait, notScanned, deviceUnreachable = a.connectionCheckWait(rolloutConfig, pcSnapshot)
+					wait, notScanned, deviceUnreachable, connectionErr = a.connectionCheckWait(rolloutConfig, pcSnapshot)
 					if wait != "" {
 						currentStateReason = wait
 						SendActionReply(
@@ -810,25 +805,24 @@ func (a *EditProtocolConverterAction) awaitRollout(
 									deps.String("protocolConverterUUID", a.protocolConverterUUID.String()),
 									deps.String("renderErr", renderErr.Error()))
 
-								flowName := a.lastFailedDFCType.flowName()
-								detail := renderErrUserDetail(renderErr)
-
 								return models.ErrRetryRollbackTimeout, fmt.Errorf(
-									"bridge '%s' couldn't be updated and the automatic rollback also failed, so it may need manual recovery. The new %s isn't valid YAML. Fix the highlighted line and try again.\n\n%s",
-									a.name, flowName, detail,
+									"bridge '%s' couldn't be updated and the automatic rollback also failed, so it may need manual recovery: %s",
+									a.name, renderFailureCause(renderErr, a.lastFailedDFCType),
 								)
 							}
 
-							if errors.Is(renderErr, errConfigRead) {
+							switch {
+							case invalidUserYAML(renderErr):
+								// the reply shows the user the line to fix
+							case errors.Is(renderErr, errConfigRead):
 								a.fsmLogger.SentryError(deps.FeatureDisableReadFlows, "", renderErr, "edit_protocol_converter_read_config_failed")
+							default:
+								a.fsmLogger.SentryError(deps.FeatureDisableReadFlows, "", renderErr, "edit_protocol_converter_render_failed")
 							}
 
-							flowName := a.lastFailedDFCType.flowName()
-							detail := renderErrUserDetail(renderErr)
-
 							return models.ErrConfigFileInvalid, fmt.Errorf(
-								"bridge '%s' was restored to its previous working configuration because the new %s isn't valid YAML. Fix the highlighted line and try again.\n\n%s",
-								a.name, flowName, detail,
+								"bridge '%s' was restored to its previous working configuration because %s",
+								a.name, renderFailureCause(renderErr, a.lastFailedDFCType),
 							)
 						}
 					}
@@ -939,6 +933,12 @@ func (a *EditProtocolConverterAction) awaitRollout(
 
 						return models.ErrConfigFileInvalid, fmt.Errorf("bridge '%s' has an invalid configuration (%s) but could not be rolled back: %w. Please check your logs and consider manually restoring the previous configuration", a.name, configError.message, err)
 					}
+
+					// umh-core generates part of the config that benthos lints, so a
+					// config error may be UMH's to fix.
+					a.fsmLogger.SentryWarn(deps.FeatureDisableReadFlows, "", "edit_protocol_converter_config_error",
+						deps.String("protocolConverter", a.name),
+						deps.String("configError", configError.message))
 
 					return models.ErrConfigFileInvalid, fmt.Errorf("bridge '%s' was rolled back to its previous configuration because of a configuration error: %s", a.name, configError.message)
 				}
@@ -1171,7 +1171,8 @@ func formatEndpoint(target string, port uint16) string {
 
 // connectionCheckWait reports what the connection check is still waiting for,
 // or "" when the check reached the endpoint this edit persisted. notScanned means
-// no scan of that endpoint arrived yet; unreachable means one found it closed.
+// no scan of that endpoint arrived yet; unreachable means one found it closed;
+// err is why the endpoint could not be rendered.
 //
 // The endpoint is rendered from the persisted spec, never taken from the action
 // payload: get-protocolconverter hands back the raw connection template when
@@ -1180,19 +1181,19 @@ func formatEndpoint(target string, port uint16) string {
 func (a *EditProtocolConverterAction) connectionCheckWait(
 	pcConfig config.ProtocolConverterConfig,
 	pcSnapshot *protocolconverter.ProtocolConverterObservedStateSnapshot,
-) (wait string, notScanned, unreachable bool) {
-	resolved, renderErr := a.resolvedConnectionEndpoint(pcConfig.ProtocolConverterServiceConfig)
-	if renderErr != nil {
-		a.lastRenderErr = renderErr
+) (wait string, notScanned, unreachable bool, err error) {
+	resolved, err := a.resolvedConnectionEndpoint(pcConfig.ProtocolConverterServiceConfig)
+	if err != nil {
+		a.lastRenderErr = err
 
-		return "reading the bridge's connection details", false, false
+		return "reading the bridge's connection details", false, false, err
 	}
 
 	wantEndpoint := formatEndpoint(resolved.Target, resolved.Port)
 
 	lastScan := pcSnapshot.ServiceInfo.ConnectionObservedState.ServiceInfo.NmapObservedState.ServiceInfo.NmapStatus.LastScan
 	if lastScan == nil || !lastScan.Timestamp.After(a.persistedAt) {
-		return "checking " + wantEndpoint, true, false
+		return "checking " + wantEndpoint, true, false, nil
 	}
 
 	// Compare the endpoint the scan itself recorded: together with the
@@ -1200,14 +1201,14 @@ func (a *EditProtocolConverterAction) connectionCheckWait(
 	// endpoint. Comparing the port alone would accept a move to a different
 	// host on the same port.
 	if formatEndpoint(lastScan.Target, lastScan.PortResult.Port) != wantEndpoint {
-		return "checking " + wantEndpoint, true, false
+		return "checking " + wantEndpoint, true, false, nil
 	}
 
 	if lastScan.PortResult.State != string(fsmv2nmap.PortStateOpen) {
-		return "cannot reach " + wantEndpoint + " (port " + lastScan.PortResult.State + ")", false, true
+		return "cannot reach " + wantEndpoint + " (port " + lastScan.PortResult.State + ")", false, true, nil
 	}
 
-	return "", false, false
+	return "", false, false, nil
 }
 
 // resolvedConnectionEndpoint renders the just-persisted spec's connection
@@ -1226,7 +1227,7 @@ func (a *EditProtocolConverterAction) resolvedConnectionEndpoint(newSpec protoco
 
 	currentConfig, err := a.configManager.GetConfig(ctx, 0)
 	if err != nil {
-		return nmapserviceconfig.NmapServiceConfig{}, fmt.Errorf("failed to read current config for historian variables: %w", err)
+		return nmapserviceconfig.NmapServiceConfig{}, fmt.Errorf("%w for historian variables: %w", errConfigRead, err)
 	}
 
 	runtimeConfig, err := runtime_config.BuildRuntimeConfig(
@@ -1531,6 +1532,16 @@ func (a *EditProtocolConverterAction) GetDFCType() string {
 // GetDesiredWriteDFCConfig returns the raw write DFC input config - exposed for testing purposes.
 func (a *EditProtocolConverterAction) GetDesiredWriteDFCConfig() *dataflowcomponentserviceconfig.DataflowComponentWriteConfigInput {
 	return a.writeDFCInput
+}
+
+// renderFailureCause says, for a user-facing message, why the new flow config of
+// dfcType could not be rendered.
+func renderFailureCause(err error, dfcType DFCType) string {
+	if invalidUserYAML(err) {
+		return fmt.Sprintf("the new %s isn't valid YAML. Fix the highlighted line and try again.\n\n%s", dfcType.flowName(), renderErrUserDetail(err))
+	}
+
+	return fmt.Sprintf("the new %s couldn't be rendered: %v", dfcType.flowName(), err)
 }
 
 // renderErrUserDetail returns the clean detail lines to embed in a

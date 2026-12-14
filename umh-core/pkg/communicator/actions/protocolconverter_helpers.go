@@ -23,6 +23,7 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config/benthosserviceconfig"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config/connectionserviceconfig"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config/dataflowcomponentserviceconfig"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config/protocolconverterserviceconfig"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/protocolconverter"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/protocolconverter/runtime_config"
@@ -294,20 +295,57 @@ func dfcTypeFromPresence(read, write bool) DFCType {
 }
 
 // rolloutTimeoutSentryEvent names the Sentry event for a bridge rollout that timed
-// out, or returns "" when the user must fix the cause: a scan found the device
-// unreachable, or an invalid write flow config degrades the bridge while its read
-// flow runs or is off. Otherwise each missing scan or last FSM state gets its own event.
-func rolloutTimeoutSentryEvent(eventPrefix, lastState string, deviceUnreachable, notScanned, writeFlowConfigError bool) string {
+// out, or returns "" when the user must fix the cause: their templates render to
+// invalid YAML, a scan found the device unreachable while the bridge waited for its
+// connection, or an invalid write flow config is all that degrades the bridge.
+// connectionErr is why the last check could not render the bridge's connection;
+// the bridge's state cannot explain it. A config umh-core failed to read, any other
+// render failure, a missing scan and each last FSM state get their own event.
+//
+// Only the connection states wait for a scan of the device. In any other state, an
+// unreachable device does not explain the timeout, and a missing scan is expected:
+// admission, for example, holds a bridge back before it is ever scanned.
+func rolloutTimeoutSentryEvent(eventPrefix, lastState string, connectionErr error, deviceUnreachable, notScanned, writeFlowConfigErrorOnly bool) string {
+	waitingForScan := lastState == protocolconverter.OperationalStateStartingConnection ||
+		lastState == protocolconverter.OperationalStateDegradedConnection
+
 	switch {
-	case deviceUnreachable:
+	case errors.Is(connectionErr, errConfigRead):
+		return eventPrefix + "_read_config_failed"
+	case invalidUserYAML(connectionErr):
 		return ""
-	case notScanned:
+	case connectionErr != nil:
+		return eventPrefix + "_render_failed"
+	case waitingForScan && deviceUnreachable:
+		return ""
+	case waitingForScan && notScanned:
 		return eventPrefix + "_timeout_connection_not_scanned"
-	case writeFlowConfigError && lastState == protocolconverter.OperationalStateDegradedDFC:
+	case writeFlowConfigErrorOnly && lastState == protocolconverter.OperationalStateDegradedDFC:
 		return ""
 	case lastState == "":
 		return eventPrefix + "_timeout_not_observed"
 	}
 
 	return eventPrefix + "_timeout_in_" + lastState
+}
+
+// invalidUserYAML reports whether err is the user's templates rendering to invalid
+// YAML. It is the only render failure proven to be the user's to fix: the others
+// come from a config umh-core failed to read, or from umh-core itself.
+func invalidUserYAML(err error) bool {
+	var tre *config.TemplateRenderError
+
+	return errors.As(err, &tre)
+}
+
+// onlyWriteFlowConfigFails reports whether an invalid write flow config is all that
+// keeps the bridge from running: its read flow runs, the user stopped it, or it has
+// no config. A read flow that should run but does not is not explained by the write
+// flow's config.
+func onlyWriteFlowConfigFails(spec protocolconverterserviceconfig.ProtocolConverterServiceConfigSpec, pcSnapshot *protocolconverter.ProtocolConverterObservedStateSnapshot) bool {
+	readRuns := isDFCHealthy(pcSnapshot.ServiceInfo.DataflowComponentReadFSMState)
+	readStoppedByUser := spec.ReadDFCDesiredState == protocolconverterserviceconfig.DFCDesiredStateStopped
+	readHasConfig := len(spec.Config.DataflowComponentReadServiceConfig.BenthosConfig.Input) > 0
+
+	return pcSnapshot.ServiceInfo.WriteFlowConfigError && (readRuns || readStoppedByUser || !readHasConfig)
 }

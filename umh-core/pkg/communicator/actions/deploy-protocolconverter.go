@@ -104,6 +104,9 @@ func (a *DeployProtocolConverterAction) Parse(payload interface{}) error {
 	// Parse the payload to get the protocol converter configuration
 	parsedPayload, err := ParseActionPayload[models.ProtocolConverter](payload)
 	if err != nil {
+		// The Management Console builds the payload's shape, so a shape this cannot read is its bug.
+		a.fsmLogger.SentryError(deps.FeatureDeploymentSaveConfig, "", err, "deploy_protocol_converter_parse_failed")
+
 		return fmt.Errorf("failed to parse payload: %w", err)
 	}
 
@@ -128,17 +131,23 @@ func (a *DeployProtocolConverterAction) Parse(payload interface{}) error {
 
 // Validate performs validation of the parsed payload.
 func (a *DeployProtocolConverterAction) Validate() error {
-	// Validate all required fields
-	if a.payload.Name == "" {
-		return errors.New("missing required field Name")
+	var missingField string
+
+	switch {
+	case a.payload.Name == "":
+		missingField = "Name"
+	case a.payload.Connection.IP == "":
+		missingField = "Connection.IP"
+	case a.payload.Connection.Port == 0:
+		missingField = "Connection.Port"
 	}
 
-	if a.payload.Connection.IP == "" {
-		return errors.New("missing required field Connection.IP")
-	}
+	if missingField != "" {
+		err := errors.New("missing required field " + missingField)
+		// The Management Console always sends these fields, so a missing one is its bug.
+		a.fsmLogger.SentryError(deps.FeatureDeploymentSaveConfig, "", err, "deploy_protocol_converter_missing_field")
 
-	if a.payload.Connection.Port == 0 {
-		return errors.New("missing required field Connection.Port")
+		return err
 	}
 
 	if err := config.ValidateComponentName(a.payload.Name); err != nil {
@@ -468,10 +477,10 @@ func (a *DeployProtocolConverterAction) waitForComponentToAppear(pcConfig config
 
 	// what the last tick saw, for deciding at timeout who must fix the bridge
 	var (
-		lastState                string
-		lastWriteFlowConfigError bool
-		scannedSinceStart        bool
-		deviceUnreachable        bool
+		lastState                    string
+		lastWriteFlowConfigErrorOnly bool
+		scannedSinceStart            bool
+		deviceUnreachable            bool
 	)
 
 	var sentReadLogs, sentWriteLogs []s6.LogEntry
@@ -497,15 +506,8 @@ func (a *DeployProtocolConverterAction) waitForComponentToAppear(pcConfig config
 			}
 
 			timeoutErr := errors.New(errorMsg)
-			// In the connection states the bridge waits for a scan of its device. No scan
-			// since the deploy started means the scan is stuck, which only UMH can fix.
-			// Other states don't wait for a scan: admission, for example, holds a bridge
-			// back before it is ever scanned.
-			waitingForScan := lastState == protocolconverter.OperationalStateStartingConnection ||
-				lastState == protocolconverter.OperationalStateDegradedConnection
-			notScanned := waitingForScan && !scannedSinceStart
 
-			event := rolloutTimeoutSentryEvent("deploy_protocol_converter", lastState, deviceUnreachable, notScanned, lastWriteFlowConfigError)
+			event := rolloutTimeoutSentryEvent("deploy_protocol_converter", lastState, nil, deviceUnreachable, !scannedSinceStart, lastWriteFlowConfigErrorOnly)
 			if event != "" {
 				a.fsmLogger.SentryError(deps.FeatureDeploymentSaveConfig, "", timeoutErr, event,
 					deps.String("name", a.payload.Name),
@@ -566,12 +568,7 @@ func (a *DeployProtocolConverterAction) waitForComponentToAppear(pcConfig config
 					pcSnapshot, ok := instance.LastObservedState.(*protocolconverter.ProtocolConverterObservedStateSnapshot)
 					if ok && pcSnapshot != nil {
 						lastSnapshot = pcSnapshot
-						// a failing read flow is not explained by the write flow's config
-						readFlowState := pcSnapshot.ServiceInfo.DataflowComponentReadFSMState
-						readFlowRunsOrIsOff := readFlowState == "" ||
-							readFlowState == dataflowcomponent.OperationalStateStopped ||
-							isDFCHealthy(readFlowState)
-						lastWriteFlowConfigError = pcSnapshot.ServiceInfo.WriteFlowConfigError && readFlowRunsOrIsOff
+						lastWriteFlowConfigErrorOnly = onlyWriteFlowConfigFails(pcConfig.ProtocolConverterServiceConfig, pcSnapshot)
 
 						connection := pcSnapshot.ServiceInfo.ConnectionObservedState.ServiceInfo
 						lastScan := connection.NmapObservedState.ServiceInfo.NmapStatus.LastScan
@@ -595,6 +592,14 @@ func (a *DeployProtocolConverterAction) waitForComponentToAppear(pcConfig config
 						sentWriteLogs = SendLimitedLogs(writeLogs, sentWriteLogs, a.instanceUUID, a.userEmail, a.actionUUID, a.outboundChannel, models.DeployProtocolConverter, remainingSeconds)
 
 						if failure, failed := terminalFailure(a.payload.Name, pcSnapshot.ServiceInfo.Admission, readLogs, writeLogs, startTime); failed {
+							// umh-core generates part of the config that benthos lints, so a
+							// config error may be UMH's to fix.
+							if failure.code == models.ErrConfigFileInvalid {
+								a.fsmLogger.SentryWarn(deps.FeatureDeploymentSaveConfig, "", "deploy_protocol_converter_config_error",
+									deps.String("name", a.payload.Name),
+									deps.String("configError", failure.message))
+							}
+
 							return failure.code, lastSnapshot, failure.flows, errors.New(failure.message)
 						}
 					}

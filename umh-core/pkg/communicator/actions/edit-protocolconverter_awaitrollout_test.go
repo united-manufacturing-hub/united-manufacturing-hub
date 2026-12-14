@@ -241,8 +241,7 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 	})
 
 	It("does not report a device the scan found unreachable to Sentry", func() {
-		// The FSM state does not blame the connection, so only the scan shows the cause.
-		stageSnapshot("dest.example.com", "dest.example.com", protocolconverter.OperationalStateStartingFailedDFCMissing, string(fsmv2nmap.PortStateClosed))
+		stageSnapshot("dest.example.com", "dest.example.com", protocolconverter.OperationalStateDegradedConnection, string(fsmv2nmap.PortStateClosed))
 
 		_, err := runAwaitRollout("dest.example.com")
 		Expect(err).To(MatchError(ContainSubstring("cannot reach dest.example.com:445")))
@@ -255,7 +254,7 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 		stageSnapshotScannedAt(
 			"dest.example.com",
 			"dest.example.com",
-			protocolconverter.OperationalStateStartingFailedDFCMissing,
+			protocolconverter.OperationalStateStartingConnection,
 			string(fsmv2nmap.PortStateOpen),
 			port,
 			time.Now().Add(-time.Hour),
@@ -511,6 +510,7 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 			"probe@example.com", uuid.New(), uuid.New(), outbound, mockCfg, snapMgr)
 		a.SetTickInterval(tickInterval)
 		a.SetAwaitTimeout(6 * time.Second)
+		a.SetFSMLogger(sentryRec)
 
 		payload := map[string]interface{}{
 			"name": probeName,
@@ -612,6 +612,8 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 		Expect(err).To(MatchError(ContainSubstring(lintErrorText)))
 		Expect(err).To(MatchError(ContainSubstring("because of a configuration error")))
 		Expect(elapsed).To(BeNumerically("<", 4*time.Second))
+		// umh-core generates part of the linted config
+		Expect(sentryRec.eventNames()).To(ConsistOf("edit_protocol_converter_config_error"))
 	})
 
 	It("does not roll back a starting read-DFC edit on a config error logged before the edit", func() {

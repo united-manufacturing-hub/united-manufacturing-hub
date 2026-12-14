@@ -146,6 +146,13 @@ func HandleActionMessage(instanceUUID uuid.UUID, payload models.ActionMessagePay
 		return
 	}
 
+	// The bridge actions send the failures that UMH must fix to Sentry themselves,
+	// so what reaches the log here is the user's to fix.
+	logFailure := log.Errorf
+	if payload.ActionType == models.DeployProtocolConverter || payload.ActionType == models.EditProtocolConverter {
+		logFailure = log.Infof
+	}
+
 	SendActionReply(instanceUUID, sender, payload.ActionUUID, models.ActionExecuting, "Parsing action payload", outboundChannel, payload.ActionType)
 	// Parse the action payload
 	err := action.Parse(payload.ActionPayload)
@@ -153,7 +160,7 @@ func HandleActionMessage(instanceUUID uuid.UUID, payload models.ActionMessagePay
 		// If parsing fails, send a structured error reply using SendActionReplyV2 with ErrRetryParseFailed
 		// this will allow the UI to retry the action
 		SendActionReplyV2(instanceUUID, sender, payload.ActionUUID, models.ActionFinishedWithFailure, "Failed to parse action payload: "+err.Error(), models.ErrParseFailed, nil, outboundChannel, payload.ActionType, nil)
-		log.Infof("Error parsing action payload: %s", err)
+		logFailure("Error parsing action payload: %s", err)
 
 		return
 	}
@@ -164,7 +171,7 @@ func HandleActionMessage(instanceUUID uuid.UUID, payload models.ActionMessagePay
 	if err != nil {
 		// If validation fails, send a structured error reply using SendActionReplyV2 with ErrEditValidationFailed
 		SendActionReplyV2(instanceUUID, sender, payload.ActionUUID, models.ActionFinishedWithFailure, "Failed to validate action payload: "+err.Error(), models.ErrValidationFailed, nil, outboundChannel, payload.ActionType, nil)
-		log.Infof("Error validating action payload: %s", err)
+		logFailure("Error validating action payload: %s", err)
 
 		return
 	}
@@ -173,7 +180,7 @@ func HandleActionMessage(instanceUUID uuid.UUID, payload models.ActionMessagePay
 	// Execute the action
 	result, metadata, err := action.Execute()
 	if err != nil {
-		log.Infof("Error executing action: %s", err)
+		logFailure("Error executing action: %s", err)
 
 		return
 	}

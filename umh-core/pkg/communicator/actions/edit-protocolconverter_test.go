@@ -2124,6 +2124,22 @@ var _ = Describe("EditProtocolConverter", func() {
 				Expect(sentryRec.eventNames()).To(BeEmpty(), "invalid YAML is the user's to fix")
 			})
 
+			It("reports a render failure that is not invalid YAML to Sentry", func() {
+				// a value that still holds a template marker after rendering
+				updateSnapshot(observedStateWithInject("{{ x"))
+				startCollector(nil)
+
+				_, execErr := runEdit(constants.DataflowComponentWaitForActiveTimeout / 2)
+
+				Expect(execErr).To(HaveOccurred())
+
+				final := finalFailureReply()
+				Expect(final.message).To(ContainSubstring("was restored to its previous working configuration"))
+				Expect(final.message).To(ContainSubstring("read flow config couldn't be rendered"))
+				Expect(final.message).NotTo(ContainSubstring("isn't valid YAML"))
+				Expect(sentryRec.eventNames()).To(ConsistOf("edit_protocol_converter_render_failed"))
+			})
+
 			It("keeps waiting while the render error keeps changing, aborting only after it stabilises", func() {
 				updateSnapshot(observedStateWithInject("x\nbroken0: ["))
 				startCollector(nil)

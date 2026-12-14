@@ -15,8 +15,9 @@
 package actions
 
 import (
+	"errors"
+	"fmt"
 	"reflect"
-	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -24,7 +25,9 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/logger"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config/connectionserviceconfig"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config/protocolconverterserviceconfig"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/dataflowcomponent"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/protocolconverter"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
 )
@@ -177,29 +180,80 @@ func allKnownActionTypes() []models.ActionType {
 
 func TestRolloutTimeoutSentryEvent(t *testing.T) {
 	const (
+		idle = protocolconverter.OperationalStateIdle
 		dfc  = protocolconverter.OperationalStateDegradedDFC
 		conn = protocolconverter.OperationalStateDegradedConnection
 	)
 
-	// An empty want means the timeout is the user's and is not reported.
+	configRead := fmt.Errorf("%w for historian variables: disk unreadable", errConfigRead)
+	invalidYAML := fmt.Errorf("failed to build runtime config: %w", &config.TemplateRenderError{YAMLErr: errors.New("yaml: line 3")})
+
+	// An empty want means the timeout is the user's and is not reported. Each case
+	// the user must fix is paired with a UMH cause in the same situation.
 	for _, c := range []struct {
 		lastState                                     string
+		connectionErr                                 error
 		deviceUnreachable, notScanned, writeFlowError bool
 		want                                          string
 	}{
-		{lastState: protocolconverter.OperationalStateIdle, deviceUnreachable: true},
 		{lastState: conn, deviceUnreachable: true},
+		{lastState: idle, deviceUnreachable: true, want: "edit_protocol_converter_timeout_in_idle"},
+		{lastState: dfc, deviceUnreachable: true, want: "edit_protocol_converter_timeout_in_degraded_dfc"},
 		{lastState: conn, notScanned: true, want: "edit_protocol_converter_timeout_connection_not_scanned"},
-		{lastState: conn, want: "edit_protocol_converter_timeout_in_degraded_connection"},
-		{lastState: protocolconverter.OperationalStateStartingConnection, want: "edit_protocol_converter_timeout_in_starting_connection"},
-		{lastState: dfc, writeFlowError: true},
-		{lastState: protocolconverter.OperationalStateDegradedRedpanda, writeFlowError: true, want: "edit_protocol_converter_timeout_in_degraded_redpanda"},
 		{lastState: protocolconverter.OperationalStateStartingConnection, notScanned: true, want: "edit_protocol_converter_timeout_connection_not_scanned"},
+		{lastState: idle, notScanned: true, want: "edit_protocol_converter_timeout_in_idle"},
+		{lastState: conn, want: "edit_protocol_converter_timeout_in_degraded_connection"},
+		{lastState: dfc, writeFlowError: true},
 		{lastState: dfc, want: "edit_protocol_converter_timeout_in_degraded_dfc"},
+		{lastState: protocolconverter.OperationalStateDegradedRedpanda, writeFlowError: true, want: "edit_protocol_converter_timeout_in_degraded_redpanda"},
+		{lastState: idle, connectionErr: invalidYAML},
+		{lastState: idle, connectionErr: errors.New("failed to parse template"), want: "edit_protocol_converter_render_failed"},
+		{lastState: dfc, connectionErr: configRead, writeFlowError: true, want: "edit_protocol_converter_read_config_failed"},
+		{lastState: conn, connectionErr: configRead, deviceUnreachable: true, want: "edit_protocol_converter_read_config_failed"},
 		{want: "edit_protocol_converter_timeout_not_observed"},
 	} {
-		if got := rolloutTimeoutSentryEvent("edit_protocol_converter", c.lastState, c.deviceUnreachable, c.notScanned, c.writeFlowError); got != c.want {
+		if got := rolloutTimeoutSentryEvent("edit_protocol_converter", c.lastState, c.connectionErr, c.deviceUnreachable, c.notScanned, c.writeFlowError); got != c.want {
 			t.Errorf("%+v: got %q", c, got)
+		}
+	}
+}
+
+func TestOnlyWriteFlowConfigFails(t *testing.T) {
+	const (
+		running = dataflowcomponent.OperationalStateActive
+		stopped = dataflowcomponent.OperationalStateStopped
+	)
+
+	readInput := map[string]any{"generate": map[string]any{}}
+
+	// A read flow that should run but does not is UMH's to explain, so only the
+	// last rows count the write flow's config as the whole cause.
+	for _, c := range []struct {
+		readDesiredState, readFSMState string
+		readInput                      map[string]any
+		writeFlowError                 bool
+		want                           bool
+	}{
+		{readInput: readInput, readFSMState: running},
+		{readInput: readInput, readFSMState: stopped, writeFlowError: true},
+		{readInput: readInput, readFSMState: "", writeFlowError: true},
+		{readInput: readInput, readDesiredState: "active", readFSMState: stopped, writeFlowError: true},
+		{readInput: readInput, readFSMState: running, writeFlowError: true, want: true},
+		{readInput: readInput, readDesiredState: protocolconverterserviceconfig.DFCDesiredStateStopped, readFSMState: stopped, writeFlowError: true, want: true},
+		{readFSMState: "", writeFlowError: true, want: true},
+	} {
+		var spec protocolconverterserviceconfig.ProtocolConverterServiceConfigSpec
+
+		spec.ReadDFCDesiredState = c.readDesiredState
+		spec.Config.DataflowComponentReadServiceConfig.BenthosConfig.Input = c.readInput
+
+		var pcSnapshot protocolconverter.ProtocolConverterObservedStateSnapshot
+
+		pcSnapshot.ServiceInfo.DataflowComponentReadFSMState = c.readFSMState
+		pcSnapshot.ServiceInfo.WriteFlowConfigError = c.writeFlowError
+
+		if got := onlyWriteFlowConfigFails(spec, &pcSnapshot); got != c.want {
+			t.Errorf("%+v: got %v", c, got)
 		}
 	}
 }
@@ -216,12 +270,25 @@ func TestConnectionCheckWaitRenderFailureIsNotScanned(t *testing.T) {
 
 	pcConfig.ProtocolConverterServiceConfig.Config.ConnectionServiceConfig.NmapTemplate = &connectionserviceconfig.NmapConfigTemplate{Target: "{{ .IP", Port: "502"}
 
-	wait, notScanned, unreachable := a.connectionCheckWait(pcConfig, &protocolconverter.ProtocolConverterObservedStateSnapshot{})
+	wait, notScanned, unreachable, err := a.connectionCheckWait(pcConfig, &protocolconverter.ProtocolConverterObservedStateSnapshot{})
 	if wait == "" || notScanned || unreachable {
 		t.Errorf("got (%q, notScanned %v, unreachable %v)", wait, notScanned, unreachable)
 	}
 
-	if a.lastRenderErr == nil || strings.Contains(a.lastRenderErr.Error(), "failed to read current config") {
-		t.Errorf("want a template render error, got %v", a.lastRenderErr)
+	if err == nil || errors.Is(err, errConfigRead) {
+		t.Errorf("want a template render error, got %v", err)
+	}
+}
+
+// A config umh-core cannot read is marked, so the timeout reports it as UMH's.
+func TestConnectionCheckWaitConfigReadFailure(t *testing.T) {
+	a := &EditProtocolConverterAction{
+		configManager:         config.NewMockConfigManager().WithConfigError(errors.New("disk unreadable")),
+		systemSnapshotManager: fsm.NewSnapshotManager(),
+	}
+
+	_, _, _, err := a.connectionCheckWait(config.ProtocolConverterConfig{}, &protocolconverter.ProtocolConverterObservedStateSnapshot{})
+	if !errors.Is(err, errConfigRead) {
+		t.Errorf("want a config read error, got %v", err)
 	}
 }

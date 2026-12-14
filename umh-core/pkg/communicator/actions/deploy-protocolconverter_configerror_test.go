@@ -279,12 +279,24 @@ var _ = Describe("DeployProtocolConverter with a benthos config error", func() {
 		Expect(err).To(MatchError(ContainSubstring(inferErrorText)))
 	})
 
-	It("does not report a rejected setting to Sentry", func() {
+	It("reports a config error once, as a warning, to Sentry", func() {
 		publishWriteFlowLogs(lintErrorLine)
 
 		_, _ = deploy()
 
-		Expect(sentryEvents.eventNames()).To(BeEmpty())
+		// umh-core generates part of the linted config
+		Expect(sentryEvents.eventNames()).To(ConsistOf("deploy_protocol_converter_config_error"))
+		Expect(sentryEvents.eventsNamed("deploy_protocol_converter_config_error")[0].warning).To(BeTrue())
+	})
+
+	It("reports a payload the Management Console built wrong to Sentry", func() {
+		action := actions.NewDeployProtocolConverterAction("probe@example.com", uuid.New(), uuid.New(), outbound, mockCfg, snapMgr)
+		action.SetFSMLogger(sentryEvents)
+
+		Expect(action.Parse(map[string]any{"name": 5})).NotTo(Succeed())
+		Expect(action.Parse(map[string]any{"name": bridgeName})).To(Succeed())
+		Expect(action.Validate()).To(MatchError("missing required field Connection.IP"))
+		Expect(sentryEvents.eventNames()).To(ConsistOf("deploy_protocol_converter_parse_failed", "deploy_protocol_converter_missing_field"))
 	})
 
 	It("waits for the timeout when the logs hold no config error", func() {
