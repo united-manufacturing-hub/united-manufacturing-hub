@@ -8,7 +8,7 @@ The `AUTH_TOKEN` is the instance's credential, so treat it like a password. Ever
 
 - Store a copy in your password manager or secret store, and keep it out of scripts and tickets.
 - Limit who can read `/data` on the host, and who can run `docker inspect` on the container, which shows its environment variables.
-- Watch the container's outbound connections, for example in the log of the connections your firewall blocks, see [Network Placement](#network-placement). Any connection other than the ones you configured can mean that a bridge or data flow configuration sends the token out.
+- Watch the container's outbound connections, for example in the log of the connections your firewall blocks, see [Network Placement](#network-placement).
 - If the token may have leaked, replace it, see [Token Rotation](#token-rotation).
 
 ## Token Rotation
