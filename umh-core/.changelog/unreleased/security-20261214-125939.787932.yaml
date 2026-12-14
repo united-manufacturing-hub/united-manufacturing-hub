@@ -1,5 +1,4 @@
 kind: security
 body: |-
-    Updated dependencies with known vulnerabilities:
-      - golang.org/x/net in the umh-core binary, now v0.64.0 (CVE-2026-97044, CVE-2026-97047)
+    golang.org/x/net in the umh-core binary, now v0.64.0 (CVE-2026-97044, CVE-2026-97047)
 time: 2026-12-14T12:59:39.787932819Z
