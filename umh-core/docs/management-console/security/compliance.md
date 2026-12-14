@@ -69,7 +69,7 @@ Relevant standards: BSI IT-Grundschutz IND.3.2.A8 and BSI-CS 154, NCSC OT guidan
 
 OT security guidance does not tell a plant to have no internet connection. It tells a plant that its control components must not be reachable from the internet, and that the connections which remain must be segmented and controlled. Disconnecting a plant entirely does not remove those obligations. It moves them: patching, monitoring and the evidence an auditor asks for still have to come from somewhere, and the operator then provides all three.
 
-BSI's IT-Grundschutz goes further and states a preference for the direction UMH uses: external remote maintenance should be established from the inside outwards (IND.3.2.A8). The UK's National Cyber Security Centre states it as a rule rather than a preference: all connections with the OT environment should be initiated as outbound connections from within that environment. BSI-CS 154 gives, as an example of a connection worth permitting, a device whose only outbound connection goes to "einen Cloud-Endpunkt bzw. einen Rendezvous-Server, über den der Fernwartungszugriff vermittelt wird": a cloud endpoint or rendezvous server that brokers remote access.
+BSI's IT-Grundschutz goes further and states a preference for the direction UMH uses: external remote maintenance should be established from the inside outwards (IND.3.2.A8). The UK's National Cyber Security Centre extends it to every connection: "All connections with the OT environment should be initiated as outbound connections from within the OT environment." BSI-CS 154 gives, as an example of a connection worth permitting, a device whose only outbound connection goes to "einen Cloud-Endpunkt bzw. einen Rendezvous-Server, über den der Fernwartungszugriff vermittelt wird": a cloud endpoint or rendezvous server that brokers remote access.
 
 The same document names the risk that comes with such a channel. Outbound connections, it says, are often permitted wholesale, and it is precisely through them that compromised systems can be remotely controlled. That is the risk this page is about, and the signature check is the answer to it.
 
@@ -114,3 +114,7 @@ For critical infrastructure that has to meet SL3 or above, talk to UMH about wha
 * [NIST SP 800-53 Revision 5](<https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final>)
 * [ISA/IEC 62443 Series of Standards](<https://www.isa.org/standards-and-publications/isa-standards/isa-iec-62443-series-of-standards>)
 * [IEC 62443-4-2:2019](<https://webstore.iec.ch/en/publication/34421>)
+* [BSI IT-Grundschutz-Kompendium, IND.3.2 Fernwartung im industriellen Umfeld (Edition 2023)](<https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Grundschutz/IT-GS-Kompendium_Einzel_PDFs_2023/08_IND_Industrielle_IT/IND_3_2_Fernwartung_im_industriellen_Umfeld_Edition_2023.pdf?__blob=publicationFile&v=3>)
+* [BSI-CS 154 Gefährdung durch internetverbundene OT-Systeme](<https://www.allianz-fuer-cybersicherheit.de/SharedDocs/Downloads/Webs/ACS/DE/BSI-CS/BSI-CS_154.pdf?__blob=publicationFile>)
+* [NCSC Secure connectivity principles for Operational Technology (OT)](<https://www.ncsc.gov.uk/collection/operational-technology/secure-connectivity>)
+* [NIST SP 800-82 Revision 3](<https://csrc.nist.gov/pubs/sp/800/82/r3/final>)
