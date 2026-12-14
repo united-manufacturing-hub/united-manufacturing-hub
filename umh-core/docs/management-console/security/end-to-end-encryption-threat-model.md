@@ -10,7 +10,6 @@ The rows below name actors by number. The six standard actors, and the conventio
 
 ## What we assume
 
-- Every connection uses TLS, and TLS ends at our servers.
 - If your passphrase is separate from your password, only your browser sees it. No one can reset a passphrase, see [Passwords and Passphrases](../authentication/passwords-and-passphrases.md).
 - Browsers and instances run the code UMH released. The rows below say what protects that and where it stops.
 - You secure your own devices, hosts and networks, see [Shared Responsibility](shared-responsibility.md).
