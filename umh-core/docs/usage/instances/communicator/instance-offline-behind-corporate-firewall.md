@@ -12,7 +12,7 @@ A firewall that inspects TLS decrypts HTTPS traffic. It replaces the certificate
 
 ## Which error the instance reports
 
-The Management Console does not show why the connection fails. The error counters of the communicator do. [Read the metrics](../agent/metrics.md#read-the-metrics) explains how to read them, and [Communicator Shows Degraded: Error counters](communicator-shows-degraded.md#error-counters) says what to do for each. Continue with [Find the cause](#find-the-cause) when `umh_fsmv2_worker_network_errors_total` rises. A firewall, a proxy or Cloudflare that answers with status 403 also raises `umh_fsmv2_worker_auth_failures_total`. If that counter rises and the `AUTH_TOKEN` is correct, find out who answers with 403. Run this on the Docker host. If the host uses a proxy, add `--proxy <proxy address>`:
+The Management Console does not show why the connection fails. The error counters of the communicator do. [Read the metrics](../agent/metrics.md#read-the-metrics) explains how to read them, and [Communicator Shows Degraded: Error counters](communicator-shows-degraded.md#error-counters) says what to do for each. Continue with [Find the cause](#find-the-cause) when `umh_fsmv2_worker_network_errors_total` rises. A proxy that refuses the connection raises this counter too. A firewall or proxy that answers with a block page raises `umh_fsmv2_worker_proxy_block_errors_total`. Any other status 403, from a firewall, a proxy or Cloudflare, raises `umh_fsmv2_worker_auth_failures_total`. If that counter rises and the `AUTH_TOKEN` is correct, find out who answers with 403. Run this on the Docker host. If the host uses a proxy, add `--proxy <proxy address>`:
 
 ```bash
 curl -sI https://management.umh.app
@@ -45,7 +45,7 @@ A network that needs a proxy often inspects TLS too. Set the proxy first, then c
 
 ## Add your corporate CA to the container
 
-umh-core trusts only public certificate authorities. It rejects the certificate that the firewall puts in place, and `umh_fsmv2_worker_network_errors_total` rises. It always checks the certificate when it logs in to the Management Console. From v0.44.42, `ALLOW_INSECURE_TLS` does not turn this check off (see [Network and Connections](../../../production/security/umh-core/network-configuration.md#allow_insecure_tls)).
+umh-core trusts only public certificate authorities. It rejects the certificate that the firewall puts in place, and `umh_fsmv2_worker_network_errors_total` rises. It always checks the certificate when it logs in to the Management Console. From v0.44.42, this check runs regardless of `ALLOW_INSECURE_TLS`, and from v0.44.44 every other certificate check does too (see [Network and Connections](../../../production/security/umh-core/network-configuration.md#allow_insecure_tls)).
 
 1. Get the corporate CA certificate file from your IT department in PEM format. A PEM file is text and starts with `-----BEGIN CERTIFICATE-----`. If you get a binary `.cer` or `.der` file instead, convert it:
 

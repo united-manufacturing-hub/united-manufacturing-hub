@@ -51,7 +51,7 @@ Bridges run in the same container and use the same variables: `HTTPS_PROXY` for 
 
 These variables apply only inside the container. The Docker daemon pulls the image with its own proxy settings (see [Image pulls fail with an x509 error](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#image-pulls-fail-with-an-x509-error)).
 
-For a proxy that needs a login, put the user name and password in the proxy URL, as in `http://username:password@proxy.company.com:8080`. Percent-encode special characters in them, for example `%40` for `@`. umh-core and the bridges support only basic authentication with the proxy, not NTLM or Kerberos.
+For a proxy that needs a login, put the user name and password in the proxy URL, as in `http://username:password@proxy.company.com:8080`. Percent-encode special characters in them, for example `%2F` for `/`. umh-core and the bridges support only basic authentication with the proxy, not NTLM or Kerberos.
 
 {% hint style="warning" %}
 With an `http://` proxy, the user name and password cross your network unencrypted, so prefer an `https://` proxy. Anyone who can run `docker inspect` on the Docker host can read them. So can anyone who can edit a bridge or a stand-alone flow. Both run with the environment variables of the container and can read them. Use a proxy account that is used for nothing else and that can reach only the hosts that umh-core and your bridges need.
@@ -83,7 +83,7 @@ From v0.44.44, `ALLOW_INSECURE_TLS` and `agent.communicator.allowInsecureTLS` no
 
 umh-core stores the value `true` in `config.yaml`. If you ever go back to v0.44.43 or earlier, that version reads it again. Remove the variable from your `docker run` command and `agent.communicator.allowInsecureTLS` from [the config file](../../../usage/instances/edit-the-config-file.md).
 
-On v0.44.41 and earlier, the value `true` turns off certificate validation for the connections to `management.umh.app`. Anyone who can intercept that traffic can then read and change it.
+On v0.44.17 and earlier, the value `true` turns off certificate validation for the connections to `management.umh.app`. On v0.44.18 to v0.44.41, it does so only with `USE_FSMV2_TRANSPORT=false`. Anyone who can intercept that traffic can then read and change it.
 
 To upgrade from v0.44.43 or earlier, first find out whether a firewall inspects TLS, with the command in [Find the cause](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#find-the-cause). If one does, do steps 1 and 2 of [Add your corporate CA to the container](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#add-your-corporate-ca-to-the-container) before you upgrade. Without your corporate CA, umh-core cannot connect after the upgrade.
 
