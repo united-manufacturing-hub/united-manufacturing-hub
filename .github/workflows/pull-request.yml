@@ -238,6 +238,7 @@ jobs:
     needs: changes
     if: ${{ needs.changes.outputs.changelog == 'true' }}
     runs-on: depot-ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -428,6 +429,12 @@ jobs:
         run: ./.tools/changie batch 0.0.0 --dry-run > /dev/null
       - name: Validate CHANGELOG.md
         run: npx tsx changelog-scripts/.github/scripts/validate-changelog.ts --format version --changelog-path umh-core/CHANGELOG.md
+      # A heading inside an entry body becomes a real heading once changie writes the
+      # version file, and nothing downstream can tell it from a real one: the fragment
+      # is the only place the distinction survives. Also covers the fragments the
+      # benthos-umh bump copies in, since that bump is a pull request here.
+      - name: Lint changelog fragments
+        run: make -C umh-core lint-changelog-fragments
 
   # Gather results from all required steps
   # Also marks them as "success", if they are "skipped" by paths-filter
