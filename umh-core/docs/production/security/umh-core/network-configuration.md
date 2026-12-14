@@ -15,7 +15,7 @@ Your firewall must let umh-core, your browser and the Docker host connect to the
 
 Sign-in with Google, LinkedIn or single sign-on also sends your browser to that provider. The sign-in pages also contact other hosts for analytics and images, and work when your firewall blocks them.
 
-umh-core needs no inbound connections from the internet. If you publish a port with `-p`, bind it to an address on a trusted network. The [metrics](../../../usage/instances/agent/metrics.md) endpoint on port 8080, for example, has no login.
+umh-core needs only outbound connections to the internet. If you publish a port with `-p`, bind it to an address on a trusted network. The [metrics](../../../usage/instances/agent/metrics.md) endpoint on port 8080, for example, accepts any client that reaches it.
 
 Allowlist the hostnames, not IP addresses or certificate fingerprints. Both can change without notice. The leaf certificate changes at every renewal, and the intermediate certificate can change with it.
 
@@ -23,7 +23,7 @@ Allowlist the hostnames, not IP addresses or certificate fingerprints. Both can 
 
 `management.umh.app` and `auth.management.umh.app` present certificates from a publicly trusted certificate authority (CA). UMH renews them automatically. They chain to public roots that browsers and operating systems ship with. Without TLS inspection, there is nothing to install and nothing to pin.
 
-In the umh-core container, trust comes from the `ca-certificates` package in the image. The container does not use the trust store of the Docker host, so it ignores a CA you add there. Follow [Add your corporate CA to the container](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#add-your-corporate-ca-to-the-container) instead.
+In the umh-core container, trust comes from the `ca-certificates` package in the image. The container ignores the trust store of the Docker host, including a CA you add there. Follow [Add your corporate CA to the container](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#add-your-corporate-ca-to-the-container) instead.
 
 umh-core reads the trust store when it first connects, so it uses a CA you add to a running container only after the container restarts.
 
@@ -83,9 +83,9 @@ From v0.44.44, `ALLOW_INSECURE_TLS` and `agent.communicator.allowInsecureTLS` no
 
 umh-core stores the value `true` in `config.yaml`. If you ever go back to v0.44.43 or earlier, that version reads it again. Remove the variable from your `docker run` command and `agent.communicator.allowInsecureTLS` from [the config file](../../../usage/instances/edit-the-config-file.md).
 
-On v0.44.17 and earlier, the value `true` turns off certificate validation for the connections to `management.umh.app`. On v0.44.18 to v0.44.41, it does so only with `USE_FSMV2_TRANSPORT=false`. Anyone who can intercept that traffic can then read and change it.
+On v0.44.41 and earlier, the value `true` turns off certificate validation in the communicator that `USE_FSMV2_TRANSPORT=true` replaces. That communicator runs by default up to v0.44.17. On v0.44.18 to v0.44.41, it runs only when `USE_FSMV2_TRANSPORT` is set to a false value, such as `false` or `0`. Anyone who can intercept its connections to `management.umh.app` can then read and change them.
 
-To upgrade from v0.44.43 or earlier, first find out whether a firewall inspects TLS, with the command in [Find the cause](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#find-the-cause). If one does, do steps 1 and 2 of [Add your corporate CA to the container](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#add-your-corporate-ca-to-the-container) before you upgrade. Without your corporate CA, umh-core cannot connect after the upgrade.
+To upgrade from v0.44.43 or earlier, first find out whether a firewall inspects TLS, with the command in [Find the cause](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#find-the-cause). If one does, do steps 1 and 2 of [Add your corporate CA to the container](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#add-your-corporate-ca-to-the-container) before you upgrade. Behind such a firewall, umh-core needs your corporate CA to connect after the upgrade.
 
 {% hint style="warning" %}
 The update stops every bridge and flow of this instance until the new container has started them again. Values your devices send in that time may be lost. Plan a maintenance window.
