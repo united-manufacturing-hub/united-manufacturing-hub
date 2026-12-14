@@ -62,7 +62,7 @@ type ContainerMonitorService struct {
 	fs           filesystem.Service
 	logger       *zap.SugaredLogger
 	instanceName string
-	dataPath     string // Path to check for disk metrics and HWID file
+	dataPath     string // Path to check for disk metrics
 
 	useFSMv2MemoryMonitor bool
 	memoryWorkerWarnOnce  sync.Once

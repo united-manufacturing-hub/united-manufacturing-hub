@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package hwid reads the ID of this umh-core installation from the data
+// Package hardwareid reads the ID of this umh-core installation from the data
 // volume and creates it on the first start.
 package hardwareid
 
