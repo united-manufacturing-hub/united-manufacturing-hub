@@ -8,9 +8,9 @@ Your company has a trust anchor: the top-level permission grant that every other
 
 ## What a message carries
 
-Each message has a sealed part and an unsealed part. The sealed part holds the content, and is encrypted with HPKE to the other end. The unsealed part holds what our servers need in order to route the message: which user and which instance it travels between, and which of two kinds it is. Next to those, it carries only the version of the message format and a trace ID.
+Each message has an encrypted part and an unencrypted part. The encrypted part holds the content and a header that names the sender, encrypted with HPKE to the other end. The unencrypted part holds what our servers need in order to route the message: which user and which instance it travels between, and which of two kinds it is. Next to those, it carries only the version of the message format and a trace ID.
 
-The sender signs the message with Ed25519. The signature covers the content and the message header, so neither can be altered without the signature failing.
+The sender signs the content and that header with Ed25519 before encrypting them, so neither can be altered without the signature failing. The unencrypted part is unsigned.
 
 ## The two kinds of message
 
@@ -21,8 +21,8 @@ Every message is either a subscription or a job.
 | Subscription | A request to watch the instance | The status it reports back |
 | Job | A change you send it | The reply to that change |
 
-The kind travels unsealed, because our servers queue the two separately. It is also bound into the encryption, so a message whose kind was relabeled fails to open at either end. The instance also compares it with the kind named inside the signed message and refuses a mismatch.
+The kind travels in the unencrypted part, because our servers queue the two separately. It is also bound into the encryption, so a message whose kind was relabeled fails to open at either end. The instance also compares it with the kind named inside the signed message and refuses a mismatch.
 
 ## Signing and verification
 
-An instance checks the signature on every sealed command against the trust anchor it accepted before it acts on the command. It takes the sender from inside the sealed part, not from the routing fields around it, so changing those fields does not change who the message is from. The signature shows the message arrived unaltered. Verifying it against the trust anchor shows who sent it, which is what authenticity means.
+An instance checks the signature on every encrypted command against the trust anchor it accepted before it acts on the command. It takes the sender from the header in the encrypted part, not from the unencrypted routing fields, so changing those fields does not change who the message is from. The signature shows the message arrived unaltered. Verifying it against the trust anchor shows who sent it, which is what authenticity means.
