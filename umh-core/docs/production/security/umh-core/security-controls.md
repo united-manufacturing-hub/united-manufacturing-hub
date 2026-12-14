@@ -112,7 +112,7 @@ The bridges and data flows of an instance share the container's CPU and memory, 
 
 ## Deployment Model: Edge-Only Architecture
 
-umh-core is built for deployment at the edge, on-premises at customer sites, at the boundary between the OT and IT networks, with a firewall on each side. [Network Placement](hardening.md#network-placement) gives the steps. Its connection to the Management Console is outbound only: the Management Console queues configuration changes, and instances pull them on their own schedule. [Network Access](#network-access) lists the connections umh-core makes and the ports it listens on. The Management Console is optional: an air-gapped site runs umh-core on its own and configures it through `config.yaml` on the host. To install it there, run the command in [Setup](../../deployment/docker/setup.md) and leave out `AUTH_TOKEN` and `API_URL`.
+umh-core is built for deployment at the edge, on-premises at customer sites, at the boundary between the OT and IT networks, with a firewall on each side. [Network Placement](hardening.md#network-placement) gives the steps. Its connection to the Management Console is outbound only: the Management Console queues configuration changes, and instances pull them on their own schedule. [Network Access](#network-access) lists the connections umh-core makes and the ports it listens on. The Management Console is optional: an air-gapped site runs umh-core on its own and configures it through `config.yaml` on the host. To install it there, copy the image to the host with `docker save` and `docker load`, then run the command in [Setup](../../deployment/docker/setup.md) and leave out `AUTH_TOKEN` and `API_URL`.
 
 ## What umh-core Accesses and Why
 

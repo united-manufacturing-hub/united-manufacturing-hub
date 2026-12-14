@@ -82,7 +82,7 @@ See also [configuration-reference.md](configuration-reference.md "mention")
 
 ### /logs
 
-Every process that S6 supervises writes to its own directory, `/data/logs/<service>/`. The agent writes to `/data/logs/umh-core/`. The read flow of a bridge writes to `/data/logs/benthos-dataflow-read-protocolconverter-<bridge name>/`. Each log line starts with an ISO 8601 timestamp in the container's local time.
+Every process that S6 supervises writes to its own directory, `/data/logs/<service>/`. The agent writes to `/data/logs/umh-core/`. The read flow of a bridge writes to `/data/logs/benthos-dataflow-read-protocolconverter-<bridge name>/`. Each log line starts with a date and time in the container's local time, such as `2026-12-14 10:15:55.365653137`.
 
 | File/dir                                 | What it is for                                                                                 | When it appears                                                                                                     |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
