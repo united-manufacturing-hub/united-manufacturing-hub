@@ -139,7 +139,6 @@ The `/data` directory must be writable by UID 1000 (umhuser). See [Volume Permis
 **Outbound**:
 
 - HTTPS to `management.umh.app`, while the instance is managed from the Management Console
-- Error reports to UMH's Sentry host, if your firewall allows them
 - The connections each bridge makes to the external systems it is configured for
 
 For the hosts to allowlist, proxies and TLS inspection, see [Network and Connections](network-configuration.md).
