@@ -1575,6 +1575,14 @@ var _ = Describe("EditProtocolConverter", func() {
 				Expect(err).NotTo(HaveOccurred())
 				// baudRate changed → both DFCs need redeploy even though DFC config text is identical.
 				Expect(action2.GetDFCType()).To(Equal("both"))
+
+				// The deployed write flow is rendered with the new baudRate too, even when the
+				// payload leaves it out.
+				delete(payload, "writeDFC")
+
+				action3 := actions.NewEditProtocolConverterAction(userEmail, uuid.New(), instanceUUID, outboundChannel, mockConfig, nil)
+				Expect(action3.Parse(payload)).To(Succeed())
+				Expect(action3.GetDFCType()).To(Equal("both"))
 			})
 		})
 

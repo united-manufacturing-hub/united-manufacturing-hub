@@ -698,3 +698,21 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 		Expect(elapsed).To(BeNumerically("<", 4*time.Second))
 	})
 })
+
+var _ = Describe("EditProtocolConverter on a bridge degraded by its write flow", func() {
+	DescribeTable("accepts only a read-flow edit whose read flow runs or is stopped by the edit",
+		func(dfcType actions.DFCType, readDFCState string, readFlowState string, accepted bool) {
+			snapshot := &protocolconverter.ProtocolConverterObservedStateSnapshot{
+				ServiceInfo: protocolconvertersvc.ServiceInfo{DataflowComponentReadFSMState: readFlowState},
+			}
+
+			Expect(actions.ReadEditOnBridgeDegradedByWriteFlow(
+				dfcType, readDFCState, protocolconverter.OperationalStateDegradedDFC, snapshot,
+			)).To(Equal(accepted))
+		},
+		Entry("a read edit whose read flow runs", actions.DFCTypeRead, "active", dfcfsm.OperationalStateActive, true),
+		Entry("a read edit that stops the read flow", actions.DFCTypeRead, "stopped", dfcfsm.OperationalStateStopped, true),
+		Entry("a read edit whose read flow is still starting", actions.DFCTypeRead, "active", dfcfsm.OperationalStateStarting, false),
+		Entry("an edit that also changes the write flow", actions.DFCTypeBoth, "active", dfcfsm.OperationalStateActive, false),
+	)
+})

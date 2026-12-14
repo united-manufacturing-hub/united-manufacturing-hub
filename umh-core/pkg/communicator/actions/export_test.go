@@ -80,6 +80,11 @@ func EditedFlowLogs(dfcType DFCType, snapshot *protocolconverter.ProtocolConvert
 	return editedFlowLogs(dfcType, snapshot)
 }
 
+// ReadEditOnBridgeDegradedByWriteFlow exposes readEditOnBridgeDegradedByWriteFlow to the specs.
+func ReadEditOnBridgeDegradedByWriteFlow(dfcType DFCType, readDFCState string, pcState string, snapshot *protocolconverter.ProtocolConverterObservedStateSnapshot) bool {
+	return readEditOnBridgeDegradedByWriteFlow(dfcType, readDFCState, pcState, snapshot)
+}
+
 // SetFSMLogger replaces the action's FSMLogger so specs can record which
 // Sentry events fire.
 func (a *DeployProtocolConverterAction) SetFSMLogger(l deps.FSMLogger) {

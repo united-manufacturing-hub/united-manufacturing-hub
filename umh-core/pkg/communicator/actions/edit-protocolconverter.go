@@ -680,14 +680,9 @@ func (a *EditProtocolConverterAction) checkRollout(
 	}
 
 	if !flowConfigApplied {
-		// In the original ENG-5103 incident the FSM status reason stayed
-		// empty for 30 seconds, so when this tick produced a render failure
-		// we append the first line of the render error to name the cause
-		// from the first failing tick. This append contributes only the
-		// first line, never the multi-line rendered-output snippet; the full
-		// snippet arrives once in the terminal message. The status reason
-		// itself may still carry the snippet when the FSM's own reconcile
-		// failure sets it (pkg/fsm/protocolconverter/actions.go).
+		// The FSM status reason can stay empty for many ticks, so the first
+		// line of a render error names the cause right away. The full error
+		// follows once, in the message that ends the edit.
 		notYetMsg := fmt.Sprintf(
 			"%s not yet applied. State: %s, Status reason: %s",
 			a.dfcType.flowName(),
@@ -708,7 +703,7 @@ func (a *EditProtocolConverterAction) checkRollout(
 		protocolconverter.OperationalStateIdle,
 	}, pcState)
 
-	if bridgeHealthy || readEditOnBridgeDegradedByWriteFlow(a.dfcType, pcState, pcSnapshot) {
+	if bridgeHealthy || readEditOnBridgeDegradedByWriteFlow(a.dfcType, a.readDFCState, pcState, pcSnapshot) {
 		return rolloutCheck{
 			isRolledOut: true,
 			progress: fmt.Sprintf(
@@ -864,12 +859,17 @@ func editedFlowLogs(dfcType DFCType, snapshot *protocolconverter.ProtocolConvert
 
 // readEditOnBridgeDegradedByWriteFlow reports whether a read-flow edit has rolled out
 // on a bridge that only its write flow keeps degraded, for example a write flow that
-// runs through BYPASS_WRITE_FLOW_VALIDATION. An edit that changes the write flow still
-// needs the whole bridge healthy, so on such a bridge it needs Save Anyway.
-func readEditOnBridgeDegradedByWriteFlow(dfcType DFCType, pcState string, snapshot *protocolconverter.ProtocolConverterObservedStateSnapshot) bool {
+// runs through BYPASS_WRITE_FLOW_VALIDATION. A read flow the edit stops counts as
+// rolled out: the flow config check has already seen it stop. An edit that changes
+// the write flow still needs the whole bridge healthy, so on such a bridge it needs
+// Save Anyway.
+func readEditOnBridgeDegradedByWriteFlow(dfcType DFCType, readDFCState string, pcState string, snapshot *protocolconverter.ProtocolConverterObservedStateSnapshot) bool {
+	readFlowSettled := isDFCHealthy(snapshot.ServiceInfo.DataflowComponentReadFSMState) ||
+		readDFCState == protocolconverterserviceconfig.DFCDesiredStateStopped
+
 	return dfcType == DFCTypeRead &&
 		pcState == protocolconverter.OperationalStateDegradedDFC &&
-		isDFCHealthy(snapshot.ServiceInfo.DataflowComponentReadFSMState)
+		readFlowSettled
 }
 
 // rollbackEdit restores the pre-edit configuration via the same
@@ -1278,8 +1278,9 @@ func (a *EditProtocolConverterAction) deriveDFCType() DFCType {
 		return dfcTypeFromPresence(hasRead, hasWrite)
 	}
 
-	// Any variable change (IP, PORT, or custom vars like baudRate) forces redeploy of all
-	// present DFCs because template rendering uses all variables. Keys absent in the deployed
+	// Any variable change (IP, PORT, or custom vars like baudRate) forces redeploy of every
+	// DFC in the payload and every deployed DFC that is not stopped, because template
+	// rendering uses all variables. Keys absent in the deployed
 	// config are skipped — treating nil as changed would cause spurious redeploys on PCs
 	// created before a variable was standard (fmt.Sprint(nil) → "<nil>" ≠ any real value).
 	deployedVars := currentPC.ProtocolConverterServiceConfig.Variables.User
@@ -1314,7 +1315,13 @@ func (a *EditProtocolConverterAction) deriveDFCType() DFCType {
 	}
 
 	if connectionChanged {
-		return dfcTypeFromPresence(hasRead, hasWrite)
+		deployed := currentPC.ProtocolConverterServiceConfig
+		readRuns := len(deployed.Config.DataflowComponentReadServiceConfig.BenthosConfig.Input) > 0 &&
+			deployed.ReadDFCDesiredState != protocolconverterserviceconfig.DFCDesiredStateStopped
+		writeRuns := deployed.Config.DataflowComponentWriteServiceConfig.HasOutput() &&
+			deployed.WriteDFCDesiredState != protocolconverterserviceconfig.DFCDesiredStateStopped
+
+		return dfcTypeFromPresence(hasRead || readRuns, hasWrite || writeRuns)
 	}
 
 	// Check if read or write payload is different from the deployed config.
