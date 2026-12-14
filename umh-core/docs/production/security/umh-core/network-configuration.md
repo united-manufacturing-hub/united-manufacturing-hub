@@ -19,10 +19,6 @@ umh-core needs no inbound connections from the internet. If you publish a port w
 
 Allowlist the hostnames, not IP addresses or certificate fingerprints. Both can change without notice. The leaf certificate changes at every renewal, and the intermediate certificate can change with it.
 
-umh-core also reports errors and warnings to UMH through Sentry, an error-tracking service, at `o4507265932394496.ingest.de.sentry.io` on TCP port 443 (HTTPS). Sentry stores the reports in Frankfurt, Germany. A report has the message and the fields logged with it, such as the name of the component. It also has the stack traces, the version of umh-core, the instance ID and the hostname of the container. When a bridge that uses Beckhoff ADS fails, its report also has up to 500 recent log lines of that bridge. Messages, fields and log lines can contain names, addresses and values from the configuration.
-
-Allowlist this host to send the reports to UMH, or block it to stop them. umh-core works either way.
-
 ## Certificate authorities
 
 `management.umh.app` and `auth.management.umh.app` present certificates from a publicly trusted certificate authority (CA). UMH renews them automatically. They chain to public roots that browsers and operating systems ship with. Without TLS inspection, there is nothing to install and nothing to pin.
