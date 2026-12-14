@@ -2,6 +2,8 @@
 
 The communicator connects your instance to the Management Console. It sends the instance's status and receives the changes you make in the Management Console.
 
+The communicator is a [product feature](../../../product-features-and-supported-paths.md).
+
 ## The Communicator card
 
 The Communicator card on the instance details page shows the health of the connection, how full the outbound queue is, and how many Management Console sessions watch the instance. Like every card, it shows the status that the instance sent last, also after the instance stops sending. After 15 seconds without a message, the Management Console shows a red alert, "Instance Offline", above the tabs. The card does not show why the connection failed. The [metrics](#metrics) show the cause.
@@ -14,6 +16,8 @@ The Communicator card on the instance details page shows the health of the conne
 | Active Viewers | The number of Management Console sessions that receive updates from this instance. A session stays counted for a few minutes after you close it. |
 
 The Usage and Peak Usage rows appear while the badge is Active or Degraded. Each viewer adds a copy of every status message to the queue, so many open tabs can fill it.
+
+The Management Console's header has its own connection status, an early access feature described under [Instances: The connection status in the header](../README.md#the-connection-status-in-the-header). It shows the browser's connection, not the instance's, which the Communicator reports.
 
 ## Communicator states
 

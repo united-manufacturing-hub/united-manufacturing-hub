@@ -24,6 +24,7 @@ import (
 
 	"github.com/benbjohnson/clock"
 
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/config"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/fsmv2client"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/scenariorunner"
@@ -84,7 +85,7 @@ func cpuMachineFromDeps(env scenariorunner.Env) (*cpuMachine, error) {
 // exact call: GetFresh under the shared staleness limit, so a scenario asserts
 // the same freshness the container monitor depends on.
 func cpuReading(ctx context.Context, env scenariorunner.Env) (simple.Status[fsmv2cpu.CPUStatus], fsmv2client.Freshness, error) {
-	obs, fresh, err := fsmv2client.GetFresh[simple.Status[fsmv2cpu.CPUStatus]](ctx, env.Client, fsmv2cpu.Ref, fsmv2cpu.MaxObservationAge)
+	obs, fresh, err := fsmv2client.GetFresh[simple.Status[fsmv2cpu.CPUStatus]](ctx, env.Client, fsmv2cpu.Ref, fsmv2.MaxObservationAge(fsmv2cpu.PollInterval))
 
 	return obs.Status, fresh, err
 }

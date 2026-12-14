@@ -24,6 +24,7 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/register"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/simple"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/memoryhealth"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/filesystem"
 )
 
@@ -69,7 +70,7 @@ var _ = Describe("the memory worker's poll", func() {
 	It("is healthy once the memory is measured below the degraded level", func() {
 		status, health := pollTimes(newTestDeps(fixtureFilesystem(cgroupAtPercent(50)), unreadableHostMemory), 2)
 
-		Expect(status.Verdict.State).To(Equal(memoryhealth.StateHealthy))
+		Expect(status.Verdict.State).To(Equal(resourcehealth.StateHealthy))
 		Expect(health.Degraded).To(BeFalse())
 		Expect(health.Reason).To(Equal(status.Message))
 	})
@@ -77,7 +78,7 @@ var _ = Describe("the memory worker's poll", func() {
 	It("is degraded while the verdict is degraded", func() {
 		status, health := pollTimes(newTestDeps(fixtureFilesystem(cgroupAtPercent(90)), unreadableHostMemory), 2)
 
-		Expect(status.Verdict.State).To(Equal(memoryhealth.StateDegraded))
+		Expect(status.Verdict.State).To(Equal(resourcehealth.StateDegraded))
 		Expect(health.Degraded).To(BeTrue())
 		Expect(health.Reason).To(Equal(status.Message))
 	})

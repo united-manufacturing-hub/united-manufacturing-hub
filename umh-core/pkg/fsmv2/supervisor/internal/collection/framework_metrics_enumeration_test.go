@@ -200,7 +200,7 @@ func probeFrameworkMetrics(workerType string, w fsmv2.Worker, sentinel int64) in
 	cfg := testutil.CollectorConfig[fsmv2.ObservedState]{
 		Worker:               w,
 		Identity:             id,
-		WorkerMetrics:        metrics.NewWorkerMetricsHandle(id.HierarchyPath),
+		WorkerMetrics:        metrics.ClaimWorkerMetrics(id.HierarchyPath),
 		Store:                store,
 		Logger:               deps.NewNopFSMLogger(),
 		ObservationInterval:  time.Hour, // No background ticks; exactly one synchronous tick below.

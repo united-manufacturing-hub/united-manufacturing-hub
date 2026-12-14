@@ -30,6 +30,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/diagnosis"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 // tableLines returns the Technical Details table's lines, in the order the
@@ -234,7 +235,7 @@ var _ = Describe("the healthy headline", func() {
 // firstTick drives one tick through a fresh engine and returns what a two-core
 // box under a two-core limit, with pressure statistics, reports one second
 // after it starts.
-func firstTick() (Verdict, Details) {
+func firstTick() (resourcehealth.Verdict, Details) {
 	engine, err := NewEngine(2, 2.0)
 	Expect(err).NotTo(HaveOccurred())
 
@@ -307,7 +308,7 @@ var _ = Describe("the healthy message reports only what it measured", func() {
 		// value on tick 0 while every window that has to average two readings
 		// has none. That asymmetry is the whole point of the per-rule slot.
 		verdict, details := firstTick()
-		Expect(verdict.State).To(Equal(StateHealthy), "a box that has measured nothing cannot have judged itself degraded")
+		Expect(verdict.State).To(Equal(resourcehealth.StateHealthy), "a box that has measured nothing cannot have judged itself degraded")
 		msg = ComposeMessage(verdict, details)
 		Expect(msg).To(HavePrefix(cpuStartingUp + technicalDetailsLabel))
 		Expect(tableRules(msg)).To(Equal(bothCeilingRules))
@@ -625,16 +626,16 @@ func degradedSig() Details {
 
 // degradedVerdict builds a one-cause degraded verdict. The instrument is what
 // the two capacity kinds dispatch on, so it is named at every call.
-func degradedVerdict(kind CauseKind, instrument string, value float64) Verdict {
-	return Verdict{State: StateDegraded, Attribution: AttributionHost, Causes: []Cause{{Kind: kind, Instrument: instrument, Attribution: AttributionHost, Value: value}}}
+func degradedVerdict(kind resourcehealth.CauseKind, instrument string, value float64) resourcehealth.Verdict {
+	return resourcehealth.Verdict{State: resourcehealth.StateDegraded, Attribution: resourcehealth.AttributionHost, Causes: []resourcehealth.Cause{{Kind: kind, Instrument: instrument, Attribution: resourcehealth.AttributionHost, Value: value}}}
 }
 
 // bothCapacityVerdict builds the degraded verdict of a tick on which the
 // machine is full and this container is also out of its own CPU limit.
-func bothCapacityVerdict(value float64) Verdict {
-	return Verdict{State: StateDegraded, Attribution: AttributionHost, Causes: []Cause{
-		{Kind: CauseKindHostCpuFull, Instrument: instrumentHostHeadroom, Attribution: AttributionHost, Value: value},
-		{Kind: CauseKindContainerLimitFull, Instrument: instrumentLimitHeadroom, Attribution: AttributionHost, Value: value},
+func bothCapacityVerdict(value float64) resourcehealth.Verdict {
+	return resourcehealth.Verdict{State: resourcehealth.StateDegraded, Attribution: resourcehealth.AttributionHost, Causes: []resourcehealth.Cause{
+		{Kind: CauseKindHostCpuFull, Instrument: instrumentHostHeadroom, Attribution: resourcehealth.AttributionHost, Value: value},
+		{Kind: CauseKindContainerLimitFull, Instrument: instrumentLimitHeadroom, Attribution: resourcehealth.AttributionHost, Value: value},
 	}}
 }
 
@@ -646,12 +647,12 @@ var _ = Describe("degraded copy", func() {
 		Expect(causeHeadline(CauseKindHostCpuFull)).To(Equal("CPU running near full"))
 		// headlineGeneric: the default arm, unreachable through today's five kinds but
 		// still written so the enum can grow.
-		Expect(causeHeadline(CauseKind("future-kind"))).To(Equal("CPU degraded"))
+		Expect(causeHeadline(resourcehealth.CauseKind("future-kind"))).To(Equal("CPU degraded"))
 	})
 
 	It("should state the steal figure as a plain share of the last minute, claiming no peak", func() {
 		// A steal cause can carry the mean of the last minute, not only the
-		// percentile: describeCause reports whichever arm the episode fired on, and
+		// percentile: the cause reports whichever arm the episode fired on, and
 		// the mean is the arm that fires in the first twenty seconds. "At peak"
 		// would be a claim about a percentile, so the sentence makes none.
 		// Asserted whole, because the wording is customer-visible copy.
@@ -674,7 +675,7 @@ var _ = Describe("degraded copy", func() {
 	})
 
 	It("should render the curated detail paragraph for each fired cause, dominant first", func() {
-		verdict := Verdict{State: StateDegraded, Attribution: AttributionHost, Causes: []Cause{
+		verdict := resourcehealth.Verdict{State: resourcehealth.StateDegraded, Attribution: resourcehealth.AttributionHost, Causes: []resourcehealth.Cause{
 			{Kind: CauseKindPressure, Value: 0.40},
 			{Kind: CauseKindThrottling},
 		}}
@@ -777,40 +778,69 @@ var _ = Describe("degraded copy", func() {
 	})
 
 	It("should render the generic degraded paragraph for an unknown cause kind", func() {
-		msg := ComposeMessage(degradedVerdict(CauseKind("future-kind"), "", 0.5), degradedSig())
+		msg := ComposeMessage(degradedVerdict(resourcehealth.CauseKind("future-kind"), "", 0.5), degradedSig())
 		Expect(msg).To(ContainSubstring("CPU is degraded."))
 	})
 })
 
 // oneCause wraps a single cause as the ranked list BlockReason reads.
-func oneCause(kind CauseKind, instrument string, attribution Attribution) []Cause {
-	return []Cause{{Kind: kind, Instrument: instrument, Attribution: attribution}}
+func oneCause(kind resourcehealth.CauseKind, instrument string, attribution resourcehealth.Attribution) []resourcehealth.Cause {
+	return []resourcehealth.Cause{{Kind: kind, Instrument: instrument, Attribution: attribution}}
 }
 
 var _ = Describe("block reasons", func() {
+	It("lists every cause that speaks, most important first", func() {
+		causes := []resourcehealth.Cause{
+			{Kind: CauseKindThrottling, Instrument: instrumentThrottleRatio, Attribution: resourcehealth.AttributionContainer},
+			{Kind: CauseKindPressure, Instrument: instrumentPressureAvg60, Attribution: resourcehealth.AttributionUnknown},
+		}
+
+		Expect(BlockReason(causes, degradedSig())).To(Equal(blockThrottling + blockJoin + blockPressure))
+	})
+
+	It("gives a full machine and a full limit one sentence, the machine's", func() {
+		causes := []resourcehealth.Cause{
+			{Kind: CauseKindPressure, Instrument: instrumentPressureAvg60, Attribution: resourcehealth.AttributionUnknown},
+			{Kind: CauseKindContainerLimitFull, Instrument: instrumentLimitHeadroom, Attribution: resourcehealth.AttributionContainer},
+			{Kind: CauseKindHostCpuFull, Instrument: instrumentHostHeadroom, Attribution: resourcehealth.AttributionHost},
+		}
+
+		Expect(BlockReason(causes, degradedSig())).To(Equal(blockPressure + blockJoin + blockHostFull))
+	})
+
+	It("shows a sentence two causes share once", func() {
+		causes := []resourcehealth.Cause{{Kind: resourcehealth.CauseKind("future-kind")}, {Kind: resourcehealth.CauseKind("other-kind")}}
+
+		Expect(BlockReason(causes, degradedSig())).To(Equal(blockGeneric))
+	})
+
+	It("gives the generic sentence when no cause is listed", func() {
+		Expect(BlockReason(nil, degradedSig())).To(Equal(blockGeneric))
+	})
+
 	It("should render one block reason per cause kind, dispatching the machine-full kind on the instrument that measured it", func() {
-		Expect(BlockReason(oneCause(CauseKindThrottling, instrumentThrottleRatio, AttributionContainer), degradedSig())).To(Equal("Can't add another bridge: this instance is already hitting its CPU limit. Raise the limit or reduce load first."))
-		Expect(BlockReason(oneCause(CauseKindPressure, instrumentPressureAvg60, AttributionUnknown), degradedSig())).To(Equal("Can't add another bridge: tasks on this instance are already waiting for a free CPU core. Reduce load, or give this instance more CPU, first."))
-		Expect(BlockReason(oneCause(CauseKindSteal, instrumentStealP95, AttributionHost), degradedSig())).To(Equal("Can't add another bridge: the server isn't giving this instance enough CPU (other VMs are using it). Free up CPU on the server first."))
+		Expect(BlockReason(oneCause(CauseKindThrottling, instrumentThrottleRatio, resourcehealth.AttributionContainer), degradedSig())).To(Equal("this instance is already hitting its CPU limit. Raise the limit or reduce load first."))
+		Expect(BlockReason(oneCause(CauseKindPressure, instrumentPressureAvg60, resourcehealth.AttributionUnknown), degradedSig())).To(Equal("tasks on this instance are already waiting for a free CPU core. Reduce load, or give this instance more CPU, first."))
+		Expect(BlockReason(oneCause(CauseKindSteal, instrumentStealP95, resourcehealth.AttributionHost), degradedSig())).To(Equal("the server isn't giving this instance enough CPU (other VMs are using it). Free up CPU on the server first."))
 		// blockGeneric: the default kind arm.
-		Expect(BlockReason(oneCause(CauseKind("future-kind"), "", AttributionUnknown), degradedSig())).To(Equal("Can't add another bridge: CPU is degraded."))
+		Expect(BlockReason(oneCause(resourcehealth.CauseKind("future-kind"), "", resourcehealth.AttributionUnknown), degradedSig())).To(Equal("CPU is degraded. Reduce the load, or give this instance more CPU, first."))
 
 		noLimit := degradedSig()
 		noLimit.LimitApplies = false
 
-		Expect(BlockReason(oneCause(CauseKindHostCpuFull, instrumentHostHeadroom, AttributionHost), degradedSig())).To(Equal("Can't add another bridge: the machine is full. Add CPU to the machine, or reduce other software running on it, first."))
-		Expect(BlockReason(oneCause(CauseKindContainerLimitFull, instrumentLimitHeadroom, AttributionContainer), degradedSig())).To(Equal("Can't add another bridge: this instance is at its CPU limit. Raise the limit, or reduce the load, first."))
-		Expect(BlockReason(oneCause(CauseKindHostCpuFull, instrumentUsageFraction, AttributionUnknown), degradedSig())).To(Equal("Can't add another bridge: CPU is running near full and host stats are unavailable. Add CPU capacity, or set a CPU limit, first."))
-		Expect(BlockReason(oneCause(CauseKindHostCpuFull, instrumentHostHeadroom, AttributionHost), noLimit)).To(Equal("Can't add another bridge: the machine is full. Add CPU to the machine, or reduce other software running on it, first."))
+		Expect(BlockReason(oneCause(CauseKindHostCpuFull, instrumentHostHeadroom, resourcehealth.AttributionHost), degradedSig())).To(Equal("the machine is full. Add CPU to the machine, or reduce other software running on it, first."))
+		Expect(BlockReason(oneCause(CauseKindContainerLimitFull, instrumentLimitHeadroom, resourcehealth.AttributionContainer), degradedSig())).To(Equal("this instance is at its CPU limit. Raise the limit, or reduce the load, first."))
+		Expect(BlockReason(oneCause(CauseKindHostCpuFull, instrumentUsageFraction, resourcehealth.AttributionUnknown), degradedSig())).To(Equal("CPU is running near full and host stats are unavailable. Add CPU capacity, or set a CPU limit, first."))
+		Expect(BlockReason(oneCause(CauseKindHostCpuFull, instrumentHostHeadroom, resourcehealth.AttributionHost), noLimit)).To(Equal("the machine is full. Add CPU to the machine, or reduce other software running on it, first."))
 		// The machine-full default arm (entry 46), reachable only from a cause
 		// whose instrument is none of the two that can measure the machine.
-		Expect(BlockReason(oneCause(CauseKindHostCpuFull, "", AttributionUnknown), degradedSig())).To(Equal("Can't add another bridge: CPU is running near full. Add CPU capacity, or set a CPU limit, first."))
+		Expect(BlockReason(oneCause(CauseKindHostCpuFull, "", resourcehealth.AttributionUnknown), degradedSig())).To(Equal("CPU is running near full. Add CPU capacity, or set a CPU limit, first."))
 
 		// blockHostFull and blockNoLimitHost are byte-identical and the collision is intentional
 		// and must survive (the remediation for a full machine is the same with
 		// or without a limit).
-		Expect(BlockReason(oneCause(CauseKindHostCpuFull, instrumentHostHeadroom, AttributionHost), degradedSig())).
-			To(Equal(BlockReason(oneCause(CauseKindHostCpuFull, instrumentHostHeadroom, AttributionHost), noLimit)))
+		Expect(BlockReason(oneCause(CauseKindHostCpuFull, instrumentHostHeadroom, resourcehealth.AttributionHost), degradedSig())).
+			To(Equal(BlockReason(oneCause(CauseKindHostCpuFull, instrumentHostHeadroom, resourcehealth.AttributionHost), noLimit)))
 	})
 
 	It("conformance: Decide names the host-headroom instrument on a full host in no-limit mode", func() {
@@ -857,7 +887,7 @@ var _ = Describe("block reasons", func() {
 		env := diagnosis.NewEnvironment(HasLimit)
 
 		base := time.Now()
-		var verdict Verdict
+		var verdict resourcehealth.Verdict
 		var details Details
 		for i := 0; i <= 5; i++ {
 			smp := Sample{
@@ -889,13 +919,13 @@ var _ = Describe("block reasons", func() {
 		// The third candidate is the machine measured by the estimate from our
 		// own usage instead. No box can produce it beside a limit, which is what
 		// makes it a clean distractor: it must not match either surface.
-		candidates := []Cause{
+		candidates := []resourcehealth.Cause{
 			causeOfKind(verdict.Causes, CauseKindHostCpuFull),
 			causeOfKind(verdict.Causes, CauseKindContainerLimitFull),
 			{Kind: CauseKindHostCpuFull, Instrument: instrumentUsageFraction},
 		}
-		name := func(c Cause) string { return string(c.Kind) + "/" + c.Instrument }
-		spokeWith := func(surface string, printed string, render func(Cause) string) string {
+		name := func(c resourcehealth.Cause) string { return string(c.Kind) + "/" + c.Instrument }
+		spokeWith := func(surface string, printed string, render func(resourcehealth.Cause) string) string {
 			var matched []string
 			for _, candidate := range candidates {
 				if render(candidate) == printed {
@@ -914,12 +944,23 @@ var _ = Describe("block reasons", func() {
 		// sentence, so it is handed the real cause list every time and only the
 		// speaker varies. BlockReason has no blended line, so a candidate on its
 		// own renders exactly what it would have said.
+		var speaker resourcehealth.Cause
+
+		for _, c := range verdict.Causes {
+			if isCapacityKind(c.Kind) && speaksForCapacity(c, verdict.Causes) {
+				speaker = c
+
+				break
+			}
+		}
 		detailsSpeaker := spokeWith("the technical details",
-			causeDetails(speakingCause(verdict.Causes), verdict.Causes, details),
-			func(speaker Cause) string { return causeDetails(speaker, verdict.Causes, details) })
+			causeDetails(speaker, verdict.Causes, details),
+			func(speaker resourcehealth.Cause) string { return causeDetails(speaker, verdict.Causes, details) })
 		blockSpeaker := spokeWith("the bridge-refusal reason",
 			BlockReason(verdict.Causes, details),
-			func(speaker Cause) string { return BlockReason([]Cause{speaker}, details) })
+			func(speaker resourcehealth.Cause) string {
+				return BlockReason([]resourcehealth.Cause{speaker}, details)
+			})
 
 		Expect(detailsSpeaker).To(Equal(blockSpeaker),
 			"the two surfaces disagree on one tick: the technical details blame %s while the bridge refusal blames %s, so a customer is given two contradictory remedies",

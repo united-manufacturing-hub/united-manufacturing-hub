@@ -28,13 +28,16 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config/connectionserviceconfig"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config/protocolconverterserviceconfig"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/constants"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/cpuhealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm"
 	connectionfsm "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/connection"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/container"
 	dfcfsm "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/dataflowcomponent"
 	redpandafsm "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/redpanda"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/memoryhealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/metrics"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/connection"
 	dfc "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/dataflowcomponent"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/filesystem"
@@ -1249,12 +1252,46 @@ func admissionResources(snapshot fsm.SystemSnapshot) resources {
 		diskHealth = serviceInfo.Disk.Health
 	}
 
+	cpu := classify(serviceInfo.CPUHealth, cpuHealth)
+	if refusal, measured := cpuRefusal(serviceInfo.CPU); measured {
+		cpu.Refusal = refusal
+	}
+
+	memory := classify(serviceInfo.MemoryHealth, memoryHealth)
+	if refusal, measured := memoryRefusal(serviceInfo.Memory); measured {
+		memory.Refusal = refusal
+	}
+
 	return resources{
-		CPU:    classify(serviceInfo.CPUHealth, cpuHealth),
-		Memory: classify(serviceInfo.MemoryHealth, memoryHealth),
+		CPU:    cpu,
+		Memory: memory,
 		Disk:   classify(serviceInfo.DiskHealth, diskHealth),
 		Cores:  containerCores(serviceInfo.CPU),
 	}
+}
+
+func cpuRefusal(cpu *models.CPU) (string, bool) {
+	if cpu == nil || cpu.CPUHealth == nil {
+		return "", false
+	}
+
+	if cpu.CPUHealth.Verdict.State != resourcehealth.StateDegraded {
+		return "", false
+	}
+
+	return cpuhealth.BlockReason(cpu.CPUHealth.Verdict.Causes, cpu.CPUHealth.Details), true
+}
+
+func memoryRefusal(memory *models.Memory) (string, bool) {
+	if memory == nil || memory.MemoryHealth == nil {
+		return "", false
+	}
+
+	if memory.MemoryHealth.Verdict.State != resourcehealth.StateDegraded {
+		return "", false
+	}
+
+	return memoryhealth.BlockReason(memory.MemoryHealth.Verdict.Causes), true
 }
 
 // containerCores reads how many cores the container may use from the CPU

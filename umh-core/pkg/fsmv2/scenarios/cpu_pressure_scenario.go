@@ -22,9 +22,9 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/scenariorunner"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/simple"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/constants"
-	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/cpuhealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/cpuhealth/fakebox"
 	fsmv2cpu "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsmv2/cpu"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 const (
@@ -80,7 +80,7 @@ var CPUPressureScenario = scenariorunner.Scenario{
 		// The pressure figure is a level the kernel reports directly, so this
 		// text holds while the machine stays at 0.19.
 		if err := waitCPUFirstReading(ctx, env, "first reading healthy with pressure at 19%", func(st simple.Status[fsmv2cpu.CPUStatus]) (bool, string) {
-			healthy := !st.Degraded && st.Result.Verdict.State == cpuhealth.StateHealthy
+			healthy := !st.Degraded && st.Result.Verdict.State == resourcehealth.StateHealthy
 			done := healthy && strings.Contains(st.Result.Message, "Pressure 19% (degrades above 20%)")
 
 			return done, cpuStatusSeen(st)
@@ -94,7 +94,7 @@ var CPUPressureScenario = scenariorunner.Scenario{
 		// PSI is a level, so the next reading fires, and the latch holds it while
 		// pressure stays over the 0.12 clear mark.
 		return waitCPUFresh(ctx, env, "degraded by pressure at 25%", func(st simple.Status[fsmv2cpu.CPUStatus]) (bool, string) {
-			degraded := st.Degraded && st.Result.Verdict.State == cpuhealth.StateDegraded
+			degraded := st.Degraded && st.Result.Verdict.State == resourcehealth.StateDegraded
 			done := degraded && strings.Contains(st.Result.Message, "spent 25% of the last minute waiting for a free CPU core")
 
 			return done, cpuStatusSeen(st)

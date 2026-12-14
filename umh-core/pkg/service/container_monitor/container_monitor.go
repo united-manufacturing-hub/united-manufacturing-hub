@@ -26,7 +26,6 @@ import (
 
 	"encoding/hex"
 
-	"github.com/shirou/gopsutil/v4/disk"
 	"github.com/shirou/gopsutil/v4/mem"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/logger"
@@ -241,35 +240,16 @@ func (c *ContainerMonitorService) getMemoryMetrics(ctx context.Context) (*models
 	return memStat, nil
 }
 
-// oneTB represents one terabyte in bytes.
-const oneTB uint64 = 1024 * 1024 * 1024 * 1024
-
-// getDiskMetrics collects disk usage metrics using gopsutil for the data path.
-// It applies a special handling for Docker Desktop on macOS, where the underlying
-// Linux VM (using LinuxKit) may report an unrealistic disk size (e.g. > 10TB) due to
-// block size translation issues.
+// getDiskMetrics reads the disk usage of the data path and judges it against the
+// disk thresholds.
 func (c *ContainerMonitorService) getDiskMetrics(ctx context.Context) (*models.Disk, error) {
-	// Start with gopsutil as the default approach for consistency.
-	usageStat, err := disk.UsageWithContext(ctx, c.dataPath)
+	usage, err := c.fs.DiskUsage(ctx, c.dataPath)
 	if err != nil {
 		return nil, err
 	}
 
-	usedBytes := usageStat.Used
-	totalBytes := usageStat.Total
-
-	// If the total reported size is greater than 10TB and we are on Docker Desktop on macOS,
-	// then it is likely we are observing the known block-size inflation issue.
-	if IsDockerDesktopMac() && totalBytes > 10*oneTB {
-		// Use the macOS-adjusted approach as a fallback.
-		correctedUsed, correctedTotal, err := c.getMacOSAdjustedDiskMetrics()
-		if err == nil {
-			usedBytes = correctedUsed
-			totalBytes = correctedTotal
-		} else {
-			return nil, fmt.Errorf("failed to get macOS-adjusted disk metrics: %w", err)
-		}
-	}
+	usedBytes := usage.UsedBytes
+	totalBytes := usage.TotalBytes
 
 	// Determine health status based on disk usage thresholds.
 	category := models.Active

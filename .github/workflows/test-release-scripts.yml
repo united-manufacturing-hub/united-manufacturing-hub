@@ -12,7 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Runs the tests of the release scripts in .github/scripts.
+# Runs the tests of the release and vendor-sync scripts in .github/scripts,
+# and of the download-docker-binaries target in umh-core/Makefile.
 
 name: Test Release Scripts
 
@@ -20,7 +21,11 @@ on:
   pull_request:
     paths:
       - ".github/scripts/**"
+      # The vendor-sync tests read these.
+      - "umh-core/.gitignore"
+      - "renovate.json5"
       - ".github/workflows/test-release-scripts.yml"
+      - "umh-core/Makefile"
 
 permissions:
   contents: read
@@ -28,6 +33,7 @@ permissions:
 jobs:
   test:
     name: Release script tests
+    # Shell tests that take seconds; ubuntu-latest starts faster than Depot.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -35,9 +41,17 @@ jobs:
         with:
           persist-credentials: false
 
+      # vendor-sync-check-manifests.test.sh runs go mod edit.
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        with:
+          go-version-file: umh-core/go.mod
+          cache: false
+
+      # Every test, so that a new one cannot be left out.
       - name: Run tests
         run: |
-          .github/scripts/resolve-release.test.sh
-          .github/scripts/next-release-version.test.sh
-          .github/scripts/release-notes.test.sh
-          .github/scripts/resolve-base-ref.test.sh
+          rc=0
+          for t in .github/scripts/*.test.sh; do
+            "$t" || rc=1
+          done
+          exit "$rc"

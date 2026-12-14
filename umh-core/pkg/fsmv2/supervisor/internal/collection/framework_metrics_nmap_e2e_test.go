@@ -87,7 +87,7 @@ var _ = Describe("End-to-end: real nmap worker gets framework metrics through a 
 		cfg := testutil.CollectorConfig[fsmv2.ObservedState]{
 			Worker:        worker,
 			Identity:      id,
-			WorkerMetrics: metrics.NewWorkerMetricsHandle(id.HierarchyPath),
+			WorkerMetrics: metrics.ClaimWorkerMetrics(id.HierarchyPath),
 			Store:         store,
 			Logger:        deps.NewNopFSMLogger(),
 			// No background ticks; exactly one synchronous tick below.

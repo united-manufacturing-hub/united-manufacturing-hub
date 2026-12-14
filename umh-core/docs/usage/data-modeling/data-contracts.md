@@ -4,6 +4,8 @@
 
 Data contracts are the enforcement mechanism that makes data models mandatory. Without a contract, models are just documentation - contracts make validation happen.
 
+Data contracts are a [product feature](../../product-features-and-supported-paths.md).
+
 ## Overview
 
 In the [component chain](README.md#the-component-chain), contracts sit between models and execution:
@@ -127,7 +129,7 @@ Time-series data holds one value per message, such as a temperature. Relational 
 
 Data contracts are supported for time-series data. Relational data models are deprecated, and the Management Console creates only time-series data models. Use the built-in `_raw` contract for relational data. It holds relational data but does not validate it.
 
-A data contract belongs to one of three categories:
+A data contract belongs to one of three categories. [Product Features and Supported Paths](../../product-features-and-supported-paths.md) explains what we promise for each:
 
 | Category | Contracts | Validated | Payloads |
 |---|---|---|---|
@@ -145,13 +147,13 @@ Which flows accept which category:
 
 ### Relational data in `_raw`
 
-The supported path for relational data is the built-in `_raw` contract. `_raw` accepts any payload and does not validate it. A read flow or a stand-alone flow publishes the records in `_raw`, for example at `umh.v1.acme.cologne.packaging._raw.mes.order`.
+The [supported path](../../product-features-and-supported-paths.md#supported-paths) for relational data is the built-in `_raw` contract. `_raw` accepts any payload and does not validate it. A read flow or a stand-alone flow publishes the records in `_raw`, for example at `umh.v1.acme.cologne.packaging._raw.mes.order`.
 
 Because nothing validates the data in `_raw`, every consumer checks the fields it needs. A [write flow](../data-flows/write-flow.md#relational-data) does this in **Processing**.
 
 ### Contracts that are not declared
 
-A stand-alone flow can publish relational data with a data contract that is not declared under `dataContracts:`, such as `_mes_order`. This is a provisional path. UMH Core publishes these messages without validation.
+A stand-alone flow can publish relational data with a data contract that is not declared under `dataContracts:`, such as `_mes_order`. This is a [provisional path](../../product-features-and-supported-paths.md#provisional-paths). UMH Core publishes these messages without validation.
 
 A write flow cannot subscribe to such a contract. The Management Console does not offer it on the **UMH Topics** card, and [topic validation](../data-flows/write-flow.md#topic-validation) rejects a topic pattern that names it. Move such setups to `_raw`.
 

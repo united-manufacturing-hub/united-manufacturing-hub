@@ -4,6 +4,8 @@
 
 Data flows move and transform industrial data in UMH Core. Each data flow runs its flows as Benthos processes, and umh-core checks the health of each process.
 
+Bridges and stream processors are [product features](../../product-features-and-supported-paths.md#product-features). Stand-alone flows are a [supported path](../../product-features-and-supported-paths.md#supported-paths), and the Management Console shows them only when **Advanced mode** is on.
+
 ## Flow Types
 
 ### [Bridges](bridges.md)

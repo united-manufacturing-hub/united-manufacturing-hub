@@ -4,6 +4,10 @@
 
 Stand-alone flows provide raw Benthos access for custom data processing when bridges or stream processors aren't sufficient.
 
+{% hint style="info" %}
+**Supported path.** We keep stand-alone flows working, and we do not build new capability on them. The Management Console shows them only when **Advanced mode** is on under **Settings**. See [Product Features and Supported Paths](../../product-features-and-supported-paths.md).
+{% endhint %}
+
 ## When to Use
 
 Use stand-alone flows for:
@@ -131,17 +135,19 @@ dataFlow:
 
 ## Migrating from Benthos
 
-Existing Benthos configurations work with minimal changes:
+Existing Benthos configurations work with minimal changes. This Benthos config:
 
 ```yaml
-# Original Benthos config
 input:
   mqtt:
     urls: ["tcp://broker:1883"]
 output:
   stdout: {}
+```
 
-# As UMH Core stand-alone flow
+becomes this stand-alone flow in `config.yaml`:
+
+```yaml
 dataFlow:
   - name: migrated-flow
     desiredState: active

@@ -14,9 +14,10 @@
 
 // The host-cpu-full signal answers one question through two instruments, its
 // two arms, and a verdict has to say which arm answered. diagnosis.Identity
-// names only the signal, so describeCause recovers the arm from Fired.Instrument and
-// reads the cause's value back from that arm's own reduction. The two specs
-// below drive each arm through Decide and check what the verdict then says.
+// names only the signal, so resourcehealth.BuildVerdict recovers the arm from
+// Fired.Instrument and reads the cause's value back from that arm's own
+// reduction. The two specs below drive each arm through Decide and check what
+// the verdict then says.
 
 package cpuhealth
 
@@ -28,6 +29,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/diagnosis"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 // declaresArm reports whether the table production builds its engine from hangs
@@ -54,9 +56,9 @@ func coupling(instrument, outcome string) string {
 	return fmt.Sprintf(
 		"%s\n\n"+
 			"This spec drove the %s arm of host-cpu-full. diagnosis.Identity names only the\n"+
-			"signal, so describeCause reads the arm that fired out of Fired.Instrument and takes the\n"+
+			"signal, so resourcehealth.BuildVerdict reads the arm that fired out of Fired.Instrument and takes the\n"+
 			"cause's value from that arm's reduction. The blame comes from whichever share\n"+
-			"refinement fired, never from the arm. Read describeCause in attribute.go and\n"+
+			"refinement fired, never from the arm. Read describeCause and declaredBlame in pkg/resourcehealth and\n"+
 			"shareRefinements in signal_saturation.go before changing what this expects.",
 		outcome, instrument)
 }
@@ -69,7 +71,7 @@ var _ = Describe("the host-cpu-full arms are told apart in the verdict", func() 
 		// 4 cores, no quota: host-headroom is 4 - 3.5 - 1.0 = -0.5 and fires,
 		// usage-fraction sits at 0.5/4 and does not. The split says host —
 		// 3.5 > 2 x 0.5 — so the only thing between here and AttributionHost is
-		// attribute.go recognising the arm that fired.
+		// the verdict recognising the arm that fired.
 		engine, err := NewEngine(4, 0)
 		Expect(err).NotTo(HaveOccurred())
 		env := diagnosis.NewEnvironment()
@@ -89,7 +91,7 @@ var _ = Describe("the host-cpu-full arms are told apart in the verdict", func() 
 			Expect(verdict.Causes).To(HaveLen(1))
 			Expect(verdict.Causes[0].Kind).To(Equal(CauseKindHostCpuFull))
 			Expect(verdict.Causes[0].Instrument).To(Equal(instrumentHostHeadroom), "host-headroom 4 - 3.5 - 1.0 = -0.5 fires")
-			Expect(verdict.Attribution).To(Equal(AttributionHost),
+			Expect(verdict.Attribution).To(Equal(resourcehealth.AttributionHost),
 				coupling(instrumentHostHeadroom, "Attribution changed: a full machine the split blames on the host now reports an unknown cause."))
 		}
 	})

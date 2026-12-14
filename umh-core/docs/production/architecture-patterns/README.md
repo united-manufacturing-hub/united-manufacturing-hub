@@ -7,3 +7,4 @@ These are not step-by-step guides. They describe architectures so you can choose
 ## Patterns
 
 - [Redundant Data Collection](redundant-data-collection.md) -- two umh-core instances reading from redundant PLCs for zero data loss
+- [Unified Namespace Across Several Sites](unified-namespace-across-several-sites.md) -- run UMH across several sites by connecting the UMH Core instances of each site to each other

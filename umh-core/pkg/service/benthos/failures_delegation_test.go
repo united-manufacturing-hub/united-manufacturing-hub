@@ -251,8 +251,8 @@ var _ = Describe("The lookup path of IsMetricsErrorFree", func() {
 	})
 
 	// With the flag on, when scrapes stop, the worker's last sample keeps
-	// answering for as long as the worker's freshness rule holds: three
-	// seconds, the same age at which the health check fails. Past that,
+	// answering for as long as the worker's freshness rule holds, the same
+	// age at which the health check fails. Past that,
 	// it gives "no fresh Benthos metrics", so an outage does not keep
 	// showing an old error.
 	It("answers from the last sample while the worker's freshness rule holds", func() {
@@ -265,17 +265,21 @@ var _ = Describe("The lookup path of IsMetricsErrorFree", func() {
 		}, collectedAt)
 		s := fsmv2BackendService(name)
 
-		ok, reason := s.IsMetricsErrorFree(benthos_monitor.BenthosMetrics{}, collectedAt.Add(3*time.Second))
-		Expect(ok).To(BeFalse(), "a three-second-old sample still answers with its entry")
+		maxAge := fsmv2.MaxObservationAge(benthosmetrics.ScrapeInterval)
+		freshAge := maxAge - benthosmetrics.ScrapeInterval
+		staleAge := maxAge + benthosmetrics.ScrapeInterval
+
+		ok, reason := s.IsMetricsErrorFree(benthos_monitor.BenthosMetrics{}, collectedAt.Add(freshAge))
+		Expect(ok).To(BeFalse(), "a sample inside the freshness rule still answers with its entry")
 		Expect(reason).To(Equal("benthos reported 1 output error in the last 10m, 4m ago"))
-		Expect(fsmv2benthosmetrics.IsFresh(collectedAt, collectedAt.Add(3*time.Second))).To(BeTrue(),
+		Expect(fsmv2benthosmetrics.IsFresh(collectedAt, collectedAt.Add(freshAge))).To(BeTrue(),
 			"the health check also still passes at this age")
 
-		ok, reason = s.IsMetricsErrorFree(benthos_monitor.BenthosMetrics{}, collectedAt.Add(4*time.Second))
+		ok, reason = s.IsMetricsErrorFree(benthos_monitor.BenthosMetrics{}, collectedAt.Add(staleAge))
 		Expect(ok).To(BeFalse(), "an old sample fails closed")
 		Expect(reason).To(Equal("no fresh Benthos metrics"),
 			"past the freshness rule the last error's reason is gone")
-		Expect(fsmv2benthosmetrics.IsFresh(collectedAt, collectedAt.Add(4*time.Second))).To(BeFalse(),
+		Expect(fsmv2benthosmetrics.IsFresh(collectedAt, collectedAt.Add(staleAge))).To(BeFalse(),
 			"the health check fails at the same age")
 	})
 

@@ -35,10 +35,12 @@ package cpuhealth
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/diagnosis"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 // ComposeMessage turns a Verdict and its derived Details into the message an
@@ -49,8 +51,8 @@ import (
 //
 // One paragraph per cause, except that the two capacity causes share one:
 // speaksForCapacity says which of the pair writes it.
-func ComposeMessage(verdict Verdict, details Details) string {
-	if verdict.State != StateDegraded || len(verdict.Causes) == 0 {
+func ComposeMessage(verdict resourcehealth.Verdict, details Details) string {
+	if verdict.State != resourcehealth.StateDegraded || len(verdict.Causes) == 0 {
 		return composeHealthy(details)
 	}
 
@@ -295,7 +297,7 @@ func markValue(m diagnosis.Mark, unit string) string {
 // A failed cgroup read (CapacityCores == 0) gets no table at all. On that tick
 // we do not know which rules apply, so a table would assert knowledge we do not
 // have.
-func technicalDetails(causes []Cause, details Details) string {
+func technicalDetails(causes []resourcehealth.Cause, details Details) string {
 	if details.CapacityCores == 0 {
 		return ""
 	}
@@ -316,7 +318,7 @@ func technicalDetails(causes []Cause, details Details) string {
 //
 // Latchedness is read per SIGNAL and the capability override per INSTRUMENT;
 // cpuRule's two fields say why.
-func cpuRules(causes []Cause, details Details) []cpuRule {
+func cpuRules(causes []resourcehealth.Cause, details Details) []cpuRule {
 	machineFull := hasKind(causes, CauseKindHostCpuFull)
 	limitFull := hasKind(causes, CauseKindContainerLimitFull)
 	_, hostHeadroomFired := firedCause(causes, CauseKindHostCpuFull, instrumentHostHeadroom)
@@ -468,7 +470,7 @@ func tableCeilings(details Details) (cores, quota float64) {
 // fire", which is not the same question as "is the signal latched": hasKind
 // answers that one, and a two-instrument signal holds a single latch its two
 // lines share.
-func firedCause(causes []Cause, kind CauseKind, instruments ...string) (Cause, bool) {
+func firedCause(causes []resourcehealth.Cause, kind resourcehealth.CauseKind, instruments ...string) (resourcehealth.Cause, bool) {
 	for _, c := range causes {
 		if c.Kind != kind {
 			continue
@@ -480,11 +482,11 @@ func firedCause(causes []Cause, kind CauseKind, instruments ...string) (Cause, b
 		}
 	}
 
-	return Cause{}, false
+	return resourcehealth.Cause{}, false
 }
 
 // causeHeadline returns the one-line headline naming a cause kind.
-func causeHeadline(kind CauseKind) string {
+func causeHeadline(kind resourcehealth.CauseKind) string {
 	switch kind {
 	case CauseKindThrottling:
 		return headlineThrottling
@@ -502,12 +504,12 @@ func causeHeadline(kind CauseKind) string {
 // isCapacityKind reports whether a cause kind is one of the two the capacity
 // signals produce: the machine is full, or this container is out of its own
 // CPU limit.
-func isCapacityKind(k CauseKind) bool {
+func isCapacityKind(k resourcehealth.CauseKind) bool {
 	return k == CauseKindHostCpuFull || k == CauseKindContainerLimitFull
 }
 
 // hasKind reports whether the ranked causes hold one of this kind.
-func hasKind(causes []Cause, kind CauseKind) bool {
+func hasKind(causes []resourcehealth.Cause, kind resourcehealth.CauseKind) bool {
 	for _, c := range causes {
 		if c.Kind == kind {
 			return true
@@ -520,7 +522,7 @@ func hasKind(causes []Cause, kind CauseKind) bool {
 // machineWasRead reports whether the machine's free cores were read from
 // /proc/stat, rather than estimated from this container's own usage. It reads
 // the arm the episode fired on, which a later handover does not move.
-func machineWasRead(causes []Cause) bool {
+func machineWasRead(causes []resourcehealth.Cause) bool {
 	for _, c := range causes {
 		if c.Kind == CauseKindHostCpuFull && c.Instrument == instrumentHostHeadroom {
 			return true
@@ -539,7 +541,7 @@ func machineWasRead(causes []Cause) bool {
 // Where /proc/stat answered, the machine's reading speaks and names the limit
 // in a trailing clause. Where the only reading is usage-fraction's estimate
 // from our own usage, the container's limit is the measured ceiling and speaks.
-func speaksForCapacity(c Cause, causes []Cause) bool {
+func speaksForCapacity(c resourcehealth.Cause, causes []resourcehealth.Cause) bool {
 	if !isCapacityKind(c.Kind) {
 		return true
 	}
@@ -553,23 +555,6 @@ func speaksForCapacity(c Cause, causes []Cause) bool {
 	return c.Kind == CauseKindContainerLimitFull
 }
 
-// speakingCause returns the cause a single-sentence surface renders. It is the
-// dominant one, unless the dominant one is the capacity cause that stays quiet,
-// in which case it is its pair.
-func speakingCause(causes []Cause) Cause {
-	dominant := causes[0]
-	if speaksForCapacity(dominant, causes) {
-		return dominant
-	}
-	for _, c := range causes {
-		if isCapacityKind(c.Kind) && speaksForCapacity(c, causes) {
-			return c
-		}
-	}
-
-	return dominant
-}
-
 // causeDetails returns the curated Technical-Details copy for one cause,
 // interpolating the live number from the cause's Value or from Details.
 //
@@ -577,7 +562,7 @@ func speakingCause(causes []Cause) Cause {
 // full then asks whether the container is at its limit too, because that case
 // blends two remedies into one sentence; failing that it asks whose load filled
 // the machine, which fullMachineDetail answers.
-func causeDetails(c Cause, causes []Cause, details Details) string {
+func causeDetails(c resourcehealth.Cause, causes []resourcehealth.Cause, details Details) string {
 	switch c.Kind {
 	case CauseKindThrottling:
 		return fmt.Sprintf(detailThrottling, toPercent(details.ThrottleRatio))
@@ -645,11 +630,11 @@ func causeDetails(c Cause, causes []Cause, details Details) string {
 //
 // fullMachineBlock answers the same question for the refusal line, and the two
 // must move together.
-func fullMachineDetail(attribution Attribution) string {
+func fullMachineDetail(attribution resourcehealth.Attribution) string {
 	switch attribution {
-	case AttributionHost:
+	case resourcehealth.AttributionHost:
 		return detailSatHostFull
-	case AttributionContainer:
+	case resourcehealth.AttributionContainer:
 		return detailSatHostFullContainer
 	default:
 		return detailSatHostFullUnknown
@@ -658,11 +643,11 @@ func fullMachineDetail(attribution Attribution) string {
 
 // fullMachineBlock returns the machine-full refusal line for one attribution,
 // fullMachineDetail's pair.
-func fullMachineBlock(attribution Attribution, details Details) string {
+func fullMachineBlock(attribution resourcehealth.Attribution, details Details) string {
 	switch attribution {
-	case AttributionContainer:
+	case resourcehealth.AttributionContainer:
 		return blockHostFullContainer
-	case AttributionHost:
+	case resourcehealth.AttributionHost:
 		if details.LimitApplies {
 			return blockHostFull
 		}
@@ -673,28 +658,45 @@ func fullMachineBlock(attribution Attribution, details Details) string {
 	}
 }
 
-// BlockReason returns the refusal message shown when a degraded CPU blocks
-// bridge creation. It picks its cause through speakingCause, reads the
-// attribution, and asks the same blend question, all as causeDetails does: the
-// two surfaces must not hand one customer contradictory remedies. An unknown
-// kind falls back to the generic degraded message.
-func BlockReason(causes []Cause, details Details) string {
-	if len(causes) == 0 {
-		return blockPrefix + blockGeneric
+// BlockReason returns the reason a degraded CPU gives for refusing a new
+// bridge: every cause that speaks, most important first, each with what to do.
+// The caller adds the opening that says what waits. It leaves out the capacity
+// cause that causeDetails leaves out, and shows a sentence two causes share
+// once, so the two surfaces never hand one customer contradictory remedies.
+func BlockReason(causes []resourcehealth.Cause, details Details) string {
+	var sentences []string
+
+	for _, c := range causes {
+		if !speaksForCapacity(c, causes) {
+			continue
+		}
+
+		sentence := blockSentence(c, causes, details)
+		if !slices.Contains(sentences, sentence) {
+			sentences = append(sentences, sentence)
+		}
 	}
 
-	c := speakingCause(causes)
+	if len(sentences) == 0 {
+		return blockGeneric
+	}
 
-	cause := blockGeneric
+	return strings.Join(sentences, blockJoin)
+}
+
+// blockSentence returns the refusal sentence for one cause. It reads the
+// attribution and asks the same blend question as causeDetails. An unknown
+// kind falls back to the generic degraded sentence.
+func blockSentence(c resourcehealth.Cause, causes []resourcehealth.Cause, details Details) string {
 	switch c.Kind {
 	case CauseKindThrottling:
-		cause = blockThrottling
+		return blockThrottling
 	case CauseKindPressure:
-		cause = blockPressure
+		return blockPressure
 	case CauseKindSteal:
-		cause = blockSteal
+		return blockSteal
 	case CauseKindContainerLimitFull:
-		cause = blockLimitSaturation
+		return blockLimitSaturation
 	case CauseKindHostCpuFull:
 		switch c.Instrument {
 		case instrumentHostHeadroom:
@@ -703,18 +705,18 @@ func BlockReason(causes []Cause, details Details) string {
 			// remedy, so the refusal shown beside it carries the host remedy
 			// too.
 			if hasKind(causes, CauseKindContainerLimitFull) {
-				cause = blockHostFull
-			} else {
-				cause = fullMachineBlock(c.Attribution, details)
+				return blockHostFull
 			}
+
+			return fullMachineBlock(c.Attribution, details)
 		case instrumentUsageFraction:
-			cause = blockNoHostStats
+			return blockNoHostStats
 		default:
-			cause = blockSaturationOther
+			return blockSaturationOther
 		}
 	}
 
-	return blockPrefix + cause
+	return blockGeneric
 }
 
 // round1 rounds a cores value to one decimal place (half away from zero).
@@ -859,9 +861,8 @@ const (
 	// The generic degraded paragraph.
 	detailGeneric = "CPU is degraded."
 
-	// The shared refusal-prefix, composed once at the point BlockReason returns.
-	// Each block constant below carries only its own per-cause remainder.
-	blockPrefix = "Can't add another bridge: "
+	// blockJoin goes between two refusal sentences.
+	blockJoin = " Also, "
 
 	// The bridge-refusal (block) reasons, one per cause kind. The machine-full
 	// kind is dispatched on the instrument that measured it, and its
@@ -881,5 +882,5 @@ const (
 	blockNoHostStats       = "CPU is running near full and host stats are unavailable. Add CPU capacity, or set a CPU limit, first."
 	blockNoLimitHost       = "the machine is full. Add CPU to the machine, or reduce other software running on it, first."
 	blockSaturationOther   = "CPU is running near full. Add CPU capacity, or set a CPU limit, first."
-	blockGeneric           = "CPU is degraded."
+	blockGeneric           = "CPU is degraded. Reduce the load, or give this instance more CPU, first."
 )

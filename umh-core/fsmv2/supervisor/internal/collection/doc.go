@@ -129,6 +129,9 @@
 //   - fsmv2_collection_success_total: Count of successful collections
 //   - fsmv2_observed_state_age_seconds: Current age of observed state
 //
+// It also exports the worker's own umh_fsmv2_worker_* series through the
+// metrics.WorkerMetricsHandle the supervisor passes in CollectorConfig.
+//
 // # Integration with health
 //
 // The health package uses collector timestamps to detect staleness:

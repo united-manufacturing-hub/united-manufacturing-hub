@@ -21,6 +21,7 @@ import (
 	"net"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
@@ -401,19 +402,43 @@ var _ = Describe("the summary cache", func() {
 	})
 
 	// reads answers with one summary and counts how often it was asked.
-	reads := func(tables []string, calls *int) func() (timescalemetrics.Summary, bool) {
-		return func() (timescalemetrics.Summary, bool) {
+	reads := func(tables []string, calls *int) func() (timescalemetrics.Summary, error) {
+		return func() (timescalemetrics.Summary, error) {
 			*calls++
 
-			return timescalemetrics.Summary{TableNames: tables}, true
+			return timescalemetrics.Summary{TableNames: tables}, nil
 		}
 	}
 
-	failsToRead := func(calls *int) func() (timescalemetrics.Summary, bool) {
-		return func() (timescalemetrics.Summary, bool) {
+	failsToRead := func(calls *int) func() (timescalemetrics.Summary, error) {
+		return func() (timescalemetrics.Summary, error) {
 			*calls++
 
-			return timescalemetrics.Summary{}, false
+			return timescalemetrics.Summary{}, errors.New("read failed")
+		}
+	}
+
+	deadlineExpires := func(calls *int) func() (timescalemetrics.Summary, error) {
+		return func() (timescalemetrics.Summary, error) {
+			*calls++
+
+			return timescalemetrics.Summary{}, context.DeadlineExceeded
+		}
+	}
+
+	cannotStart := func(calls *int) func() (timescalemetrics.Summary, error) {
+		return func() (timescalemetrics.Summary, error) {
+			*calls++
+
+			return timescalemetrics.Summary{}, errReadNotStarted
+		}
+	}
+
+	isCancelled := func(calls *int) func() (timescalemetrics.Summary, error) {
+		return func() (timescalemetrics.Summary, error) {
+			*calls++
+
+			return timescalemetrics.Summary{}, errReadCancelled
 		}
 	}
 
@@ -452,6 +477,52 @@ var _ = Describe("the summary cache", func() {
 		Expect(second).To(Equal(1), "the interval elapsed, so the cache read again")
 		Expect(summary).To(BeNil(),
 			"the summary read before the failed read may no longer hold, and the console would show it as current")
+	})
+
+	It("reports nothing and reads again on the next poll when a read is cancelled", func() {
+		cache := &readCache[timescalemetrics.Summary]{interval: time.Minute}
+		first, cancelled, third := 0, 0, 0
+
+		cache.refresh(readAt, dsnA, reads([]string{"value_bench"}, &first))
+		summary := cache.refresh(readAt.Add(2*time.Minute), dsnA, isCancelled(&cancelled))
+
+		Expect(cancelled).To(Equal(1))
+		Expect(summary).To(BeNil(), "the cached summary was due for a re-read, so it is not current")
+
+		cache.refresh(readAt.Add(2*time.Minute+time.Second), dsnA, reads([]string{"value_other"}, &third))
+
+		Expect(third).To(Equal(1), "a cancelled read observed nothing, so the next poll reads again")
+	})
+
+	It("drops its value and waits its turn when a read runs past the poll's deadline", func() {
+		cache := &readCache[timescalemetrics.Summary]{interval: time.Minute}
+		first, expired, third := 0, 0, 0
+
+		cache.refresh(readAt, dsnA, reads([]string{"value_bench"}, &first))
+		summary := cache.refresh(readAt.Add(2*time.Minute), dsnA, deadlineExpires(&expired))
+
+		Expect(expired).To(Equal(1))
+		Expect(summary).To(BeNil(), "a summary that keeps timing out must not be shown as current")
+
+		cache.refresh(readAt.Add(2*time.Minute+time.Second), dsnA, reads([]string{"value_other"}, &third))
+
+		Expect(third).To(BeZero(), "a slow read must not be repeated on every poll")
+	})
+
+	It("reports nothing and reads on the next poll when a read could not start", func() {
+		cache := &readCache[timescalemetrics.Summary]{interval: time.Minute}
+		first, notStarted, third := 0, 0, 0
+
+		cache.refresh(readAt, dsnA, reads([]string{"value_bench"}, &first))
+		summary := cache.refresh(readAt.Add(2*time.Minute), dsnA, cannotStart(&notStarted))
+
+		Expect(notStarted).To(Equal(1))
+		Expect(summary).To(BeNil())
+
+		summary = cache.refresh(readAt.Add(2*time.Minute+time.Second), dsnA, reads([]string{"value_other"}, &third))
+
+		Expect(third).To(Equal(1), "a read that never reached the database does not count as a read")
+		Expect(summary.TableNames).To(ConsistOf("value_other"))
 	})
 
 	It("reports nothing rather than the previous database when the first read of the new one fails", func() {
@@ -576,11 +647,49 @@ var _ = Describe("Sentry reporting", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 
-		_, read := summaryReader(ctx, d, pool, cfg.Timescale.Host)()
+		_, readErr := summaryReader(ctx, d, pool, cfg.Timescale.Host)()
 
-		Expect(read).To(BeFalse())
+		Expect(readErr).To(HaveOccurred())
 		Expect(events).To(HaveLen(1))
 		Expect(events[0].message).To(Equal(string(tagSummaryReadFailed)))
+	})
+
+	DescribeTable("a read cancelled during shutdown returns errReadCancelled, whatever the driver returned",
+		func(read func(context.Context, timescalemetrics.Database) error) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+
+			database := &cancelsAfterConnectionCheck{
+				cancel:    cancel,
+				driverErr: errors.New("conn closed"),
+			}
+
+			Expect(read(ctx, database)).To(MatchError(errReadCancelled))
+			Expect(events).To(BeEmpty())
+		},
+		Entry("summary", func(ctx context.Context, database timescalemetrics.Database) error {
+			_, readErr := summaryReader(ctx, d, database, "db")()
+
+			return readErr
+		}),
+		Entry("database size", func(ctx context.Context, database timescalemetrics.Database) error {
+			_, readErr := databaseSizeReader(ctx, d, database, "db")()
+
+			return readErr
+		}),
+	)
+
+	It("does not query the database for a read whose deadline passed before it started", func() {
+		ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+		defer cancel()
+
+		queried := false
+		database := &cancelsAfterConnectionCheck{cancel: func() { queried = true }, driverErr: errors.New("conn closed")}
+
+		_, readErr := databaseSizeReader(ctx, d, database, "db")()
+
+		Expect(readErr).To(MatchError(errReadNotStarted))
+		Expect(queried).To(BeFalse())
 	})
 
 	It("reports a failed database size read", func() {
@@ -591,10 +700,43 @@ var _ = Describe("Sentry reporting", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 
-		_, read := databaseSizeReader(ctx, d, pool, cfg.Timescale.Host)()
+		_, readErr := databaseSizeReader(ctx, d, pool, cfg.Timescale.Host)()
 
-		Expect(read).To(BeFalse())
+		Expect(readErr).To(HaveOccurred())
 		Expect(events).To(HaveLen(1))
 		Expect(events[0].message).To(Equal(string(tagDatabaseSizeReadFailed)))
 	})
 })
+
+// cancelsAfterConnectionCheck answers SELECT 1, then calls cancel and fails every later query.
+type cancelsAfterConnectionCheck struct {
+	timescalemetrics.Database
+	cancel    context.CancelFunc
+	driverErr error
+}
+
+func (c *cancelsAfterConnectionCheck) failure(ctx context.Context) error {
+	c.cancel()
+
+	if c.driverErr != nil {
+		return c.driverErr
+	}
+
+	return ctx.Err()
+}
+
+func (c *cancelsAfterConnectionCheck) Query(ctx context.Context, _ string, _ ...any) (pgx.Rows, error) {
+	return nil, c.failure(ctx)
+}
+
+func (c *cancelsAfterConnectionCheck) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
+	if sql == "SELECT 1" {
+		return c.Database.QueryRow(ctx, sql, args...)
+	}
+
+	return failedRow{err: c.failure(ctx)}
+}
+
+type failedRow struct{ err error }
+
+func (r failedRow) Scan(_ ...any) error { return r.err }

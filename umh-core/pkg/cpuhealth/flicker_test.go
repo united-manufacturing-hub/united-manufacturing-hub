@@ -27,17 +27,18 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/diagnosis"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 // stateSequence drives Decide for n ticks with the given throttle counters and
 // returns the health state at every tick, so a spec can count transitions.
-func stateSequence(n int, throttled func(i int) float64) []State {
+func stateSequence(n int, throttled func(i int) float64) []resourcehealth.State {
 	engine, err := NewEngine(4, 2.0)
 	Expect(err).NotTo(HaveOccurred())
 	env := diagnosis.NewEnvironment(HasLimit)
 	base := time.Now()
 
-	states := make([]State, n)
+	states := make([]resourcehealth.State, n)
 	for i := 0; i < n; i++ {
 		smp := Sample{
 			Timestamp:   base.Add(time.Duration(i) * time.Second),
@@ -56,7 +57,7 @@ func stateSequence(n int, throttled func(i int) float64) []State {
 }
 
 // transitions counts how many times the state changed between consecutive ticks.
-func transitions(states []State) int {
+func transitions(states []resourcehealth.State) int {
 	count := 0
 	for i := 1; i < len(states); i++ {
 		if states[i] != states[i-1] {
@@ -84,10 +85,10 @@ var _ = Describe("do not flicker", func() {
 		}
 		states := stateSequence(150, throttled)
 
-		Expect(states[0]).To(Equal(StateHealthy))
-		Expect(states[1]).To(Equal(StateDegraded), "a 0.20 ratio must degrade the verdict at the first windowed sample")
+		Expect(states[0]).To(Equal(resourcehealth.StateHealthy))
+		Expect(states[1]).To(Equal(resourcehealth.StateDegraded), "a 0.20 ratio must degrade the verdict at the first windowed sample")
 		Expect(transitions(states)).To(Equal(1), "a reading between the marks must not flicker")
-		Expect(states[149]).To(Equal(StateDegraded), "the degraded state holds through the in-band settlement")
+		Expect(states[149]).To(Equal(resourcehealth.StateDegraded), "the degraded state holds through the in-band settlement")
 	})
 
 	It("should not fire at all on a reading that enters the band from below, because the fire mark is strict", func() {
@@ -100,8 +101,8 @@ var _ = Describe("do not flicker", func() {
 		throttled := func(i int) float64 { return 4 * float64(i) }
 		states := stateSequence(150, throttled)
 
-		Expect(states[0]).To(Equal(StateHealthy))
+		Expect(states[0]).To(Equal(resourcehealth.StateHealthy))
 		Expect(transitions(states)).To(Equal(0), "a below-fire reading sitting in the band must stay healthy, never firing")
-		Expect(states[149]).To(Equal(StateHealthy))
+		Expect(states[149]).To(Equal(resourcehealth.StateHealthy))
 	})
 })

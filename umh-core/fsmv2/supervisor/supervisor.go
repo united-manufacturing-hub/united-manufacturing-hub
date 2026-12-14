@@ -241,7 +241,7 @@ func NewSupervisor[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState](c
 
 	observationTimeout := cfg.CollectorHealth.ObservationTimeout
 	if observationTimeout == 0 {
-		observationTimeout = DefaultObservationTimeout
+		observationTimeout = fsmv2.DefaultObservationTimeout
 	}
 
 	staleThreshold := cfg.CollectorHealth.StaleThreshold

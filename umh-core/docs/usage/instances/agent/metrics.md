@@ -42,7 +42,7 @@ A switch is an environment variable of the container. umh-core reads it once at 
 Components that run under FSMv2 report two kinds of series:
 
 - Standard series, named `umh_fsmv2_<name>`. Every FSMv2 component can report them.
-- Component series, named `umh_fsmv2_worker_<name>`. Only the component that records the value reports them. The component pages explain them.
+- Component series, named `umh_fsmv2_worker_<name>`. Only the component that records the value reports them. The component pages explain them. When umh-core removes the component, its component series disappear from `/metrics`. When it restarts the component, it deletes them, and the restarted component reports them again.
 
 Both kinds carry the label `hierarchy_path`. It names the component that reports the series. FSMv2 components form a tree. A component can start child components, and each child can start its own children. The path lists every component from the top of the tree down to the one that reports, separated by `/`. Each step is written as `<id>(<type>)`. For example, the part of the communicator that sends messages to the Management Console has this path:
 
@@ -121,7 +121,7 @@ Components that run under FSMv1 report series named `umh_core_<name>`. They carr
 | `component` value | Component |
 |---|---|
 | `protocol_converter_instance` | Bridge |
-| `dataflow_component_instance` | Stand-alone flow |
+| `dataflow_component_instance` | Stand-alone flow, the read flow and the write flow of a bridge, and the flow of a stream processor |
 | `stream_processor_instance` | Stream processor |
 | `topic_browser_instance` | Topic Browser |
 | `redpanda_instance` | Redpanda |
@@ -129,6 +129,15 @@ Components that run under FSMv1 report series named `umh_core_<name>`. They carr
 | `agent_monitor` | Agent |
 
 Other `component` values belong to internal layers of umh-core.
+
+Under `component="dataflow_component_instance"`, the `instance` label tells the flows apart:
+
+| `instance` value | Flow |
+|---|---|
+| The name you gave it | Stand-alone flow |
+| `read-protocolconverter-<bridge>` | Read flow of the bridge `<bridge>` |
+| `write-protocolconverter-<bridge>` | Write flow of the bridge `<bridge>` |
+| `dfc-streamprocessor-<name>` | Flow of the stream processor `<name>` |
 
 Each bridge, stand-alone flow and stream processor runs in Benthos, the engine that moves the data. A bridge runs two flows, a read flow and a write flow. A stand-alone flow and a stream processor run one each. By default, umh-core starts a separate monitoring service for each running flow to read the flow's Benthos metrics. Each of these services reports its own errors and reconcile time under `component="benthos_monitor"`.
 

@@ -2,6 +2,8 @@
 
 The container is the Docker container that UMH Core runs in. Its CPU, memory and disk are shared by every bridge, flow and Redpanda. When one of them crosses its threshold, the Container card shows Degraded, and new bridges wait to start.
 
+The container is a [product feature](../../../product-features-and-supported-paths.md).
+
 ## The Container card
 
 The Container card on the instance details page shows the CPU, memory and disk of the container, its CPU architecture and the Hardware ID of the installation.
@@ -105,7 +107,7 @@ With the [memory monitor](memory-health.md) on, the badge reason names why the m
 
 When several readings degrade the memory, the status names the most urgent one: **Memory ran out** first, then **Memory contention**, then the other two. Below the status, one paragraph per reading gives its value. When the container and the machine are both close to full, one paragraph covers both.
 
-Any other text after `Memory degraded:` means umh-core has had no memory reading for three seconds. New bridges wait until it has one.
+Any other text after `Memory degraded:` means umh-core has had no memory reading for 4.4 seconds. New bridges wait until it has one.
 
 ### Memory Technical Details
 

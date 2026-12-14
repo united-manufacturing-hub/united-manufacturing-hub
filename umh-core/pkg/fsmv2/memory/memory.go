@@ -28,6 +28,7 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/simple"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/constants"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/memoryhealth"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/filesystem"
 )
 
@@ -47,12 +48,12 @@ type MemoryConfig struct{}
 // MemoryStatus is one poll's sample, the 60-second average used memory and the
 // verdict judged from it.
 type MemoryStatus struct {
-	Source       memoryhealth.Source  `json:"source"`
-	AvgUsedBytes memoryhealth.Bytes   `json:"avgUsedBytes"`
-	TotalBytes   memoryhealth.Bytes   `json:"totalBytes"`
-	Verdict      memoryhealth.Verdict `json:"verdict"`
-	Details      memoryhealth.Details `json:"details"`
-	Message      string               `json:"message"`
+	Source       memoryhealth.Source    `json:"source"`
+	AvgUsedBytes memoryhealth.Bytes     `json:"avgUsedBytes"`
+	TotalBytes   memoryhealth.Bytes     `json:"totalBytes"`
+	Verdict      resourcehealth.Verdict `json:"verdict"`
+	Details      memoryhealth.Details   `json:"details"`
+	Message      string                 `json:"message"`
 }
 
 // MemoryDeps holds the sampler and the engine that keeps the memory windows.
@@ -137,7 +138,7 @@ func recordMetrics(recorder *deps.MetricsRecorder, sample memoryhealth.Sample, d
 }
 
 func healthFromStatus(_ MemoryConfig, status MemoryStatus) simple.Health {
-	if status.Verdict.State == memoryhealth.StateDegraded || !status.Details.Measured() {
+	if status.Verdict.State == resourcehealth.StateDegraded || !status.Details.Measured() {
 		return simple.Degraded(status.Message)
 	}
 

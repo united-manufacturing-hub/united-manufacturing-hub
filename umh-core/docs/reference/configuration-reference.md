@@ -53,7 +53,7 @@ UMH Core supports both **direct YAML editing** and **Management Console UI** for
 | `metricsPort`                   | `int`              | **8080**            | Port of the Prometheus metrics. Fixed at 8080: umh-core sets this value on every start, so a different value has no effect. See [Metrics](../usage/instances/agent/metrics.md). |
 | `location`                      | map `int → string` | –                   | Hierarchical location path (level0-4+) that identifies this instance. **Level 0 (enterprise) is mandatory**. Can follow ISA-95, KKS, or any organizational naming standard. |
 | `communicator.apiUrl`           | `string`           | – (console-managed) | HTTPS endpoint of the Management Console.                                                      |
-| `communicator.authToken`        | `string`           | –                   | API Key issued by the console. Can be set via `AUTH_TOKEN` env-var.                            |
+| `communicator.authToken`        | `string`           | –                   | API Key issued by the console. When the `AUTH_TOKEN` environment variable is set and not empty on the `docker run` command, umh-core writes it into this key at every start. umh-core does not expand environment variables in `config.yaml`: `${AUTH_TOKEN}` stays literal text. |
 | `communicator.allowInsecureTLS` | `bool`             | `false`             | Accepted and ignored. Certificate verification is always enforced. Leaving this key in place is harmless.                            |
 | `enableResourceLimitBlocking`   | `bool`             | `true`, also when config.yaml does not contain the setting | Whether bridge admission is on. While it is `true`, a new bridge waits when a resource is degraded, when resource health is not proven yet, or when the bridge limit is reached. `false` is the emergency setting *Turn off bridge admission*: new bridges start anyway, and the instance shows as degraded while it is `false`. See [Bridges Do Not Start](../usage/data-flows/bridges-do-not-start.md). Takes effect without a restart. |
 
@@ -71,7 +71,7 @@ agent:
   metricsPort: 8080
   communicator:
     apiUrl: "https://api.management.umh.app"
-    authToken: "${AUTH_TOKEN}"
+    authToken: "<your-auth-token>"
   location:
     0: acme-inc
     1: plant1

@@ -331,7 +331,7 @@ func (s *Supervisor[TObserved, TDesired]) saveInitialState(ctx context.Context, 
 func (s *Supervisor[TObserved, TDesired]) newCollector(worker fsmv2.Worker, identity deps.Identity, workerLogger deps.FSMLogger, workerCtx *WorkerContext[TObserved, TDesired]) *collection.Collector[TObserved] {
 	// A worker type may register a custom collection cadence (simple.MonitorSpec.Interval);
 	// fall back to the default when it did not.
-	observationInterval := DefaultObservationInterval
+	observationInterval := fsmv2.DefaultObservationInterval
 	if iv, ok := fsmv2.ObservationIntervalFor(s.workerType); ok {
 		observationInterval = iv
 	}
@@ -507,7 +507,7 @@ func (s *Supervisor[TObserved, TDesired]) newWorkerContext(worker fsmv2.Worker, 
 		lastLifecyclePhase: initialPhase,
 		executor:           executor,
 		actionHistory:      actionHistoryBuffer,
-		workerMetrics:      metrics.NewWorkerMetricsHandle(identity.HierarchyPath),
+		workerMetrics:      metrics.ClaimWorkerMetrics(identity.HierarchyPath),
 		stateEnteredAt:     time.Now(),
 		stateTransitions:   make(map[string]int64),
 		stateDurations:     make(map[string]time.Duration),
@@ -545,8 +545,7 @@ func (s *Supervisor[TObserved, TDesired]) registerWorker(workerCtx *WorkerContex
 	s.logger.Info("worker_added")
 }
 
-// stopWorker tears down a worker that just left the registry, deleting the
-// state-duration series of the worker's current state.
+// stopWorker stops the worker's collector and executor and deletes its state-duration and worker-metric series.
 func (s *Supervisor[TObserved, TDesired]) stopWorker(
 	ctx context.Context,
 	workerCtx *WorkerContext[TObserved, TDesired],
@@ -561,6 +560,10 @@ func (s *Supervisor[TObserved, TDesired]) stopWorker(
 	}
 
 	workerCtx.mu.RUnlock()
+
+	// The worker's series exist as long as the worker, so they are released here and not in
+	// Collector.Stop, which a collector restart also calls while the worker stays.
+	workerCtx.workerMetrics.Release()
 }
 
 // RemoveWorkerForRestart removes a worker from the registry without
@@ -704,7 +707,7 @@ func (s *Supervisor[TObserved, TDesired]) IsCircuitOpen() bool {
 }
 
 // IsObservationStale implements SupervisorInterface.
-// Returns true if the last observation is older than the stale threshold.
+// Returns true if the last observation is older than maxObservationAgeForParent.
 // Used by ChildInfo to report infrastructure status to parents.
 func (s *Supervisor[TObserved, TDesired]) IsObservationStale() bool {
 	s.mu.RLock()
@@ -725,10 +728,18 @@ func (s *Supervisor[TObserved, TDesired]) IsObservationStale() bool {
 
 		age := time.Since(lastCollectedAt)
 
-		return age > s.collectorHealth.staleThreshold
+		return age > s.maxObservationAgeForParent()
 	}
 
 	return true
+}
+
+// maxObservationAgeForParent returns how old a child's last observation may be
+// before its parent sees it as stale: fsmv2.MaxObservationAgeFor of the worker
+// type, capped at the stale threshold so the parent never sees the child stale
+// later than the child pauses itself.
+func (s *Supervisor[TObserved, TDesired]) maxObservationAgeForParent() time.Duration {
+	return min(fsmv2.MaxObservationAgeFor(s.workerType), s.collectorHealth.staleThreshold)
 }
 
 // updateUserSpec implements SupervisorInterface.

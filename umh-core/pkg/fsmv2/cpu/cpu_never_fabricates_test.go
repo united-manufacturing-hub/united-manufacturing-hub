@@ -24,6 +24,7 @@ import (
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/diagnosis"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/cpuhealth"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 var _ = Describe("the worker never fabricates", func() {
@@ -36,7 +37,7 @@ var _ = Describe("the worker never fabricates", func() {
 
 		status, err := Poll(context.Background(), d, CPUConfig{})
 		Expect(err).To(HaveOccurred(), "a whole-sample failure must surface as an error")
-		Expect(status.Verdict).To(Equal(cpuhealth.Verdict{}),
+		Expect(status.Verdict).To(Equal(resourcehealth.Verdict{}),
 			"no verdict is stored — a healthy zero would fabricate a measurement")
 		Expect(status.Message).To(BeEmpty())
 	})
@@ -61,7 +62,7 @@ var _ = Describe("the worker never fabricates", func() {
 
 		status, err := Poll(context.Background(), d, CPUConfig{})
 		Expect(err).NotTo(HaveOccurred())
-		Expect(status.Verdict.State).To(Equal(cpuhealth.StateHealthy),
+		Expect(status.Verdict.State).To(Equal(resourcehealth.StateHealthy),
 			"a nil error with one field absent judges normally, not as a failure")
 	})
 })
