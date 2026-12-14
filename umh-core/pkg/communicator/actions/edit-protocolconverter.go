@@ -262,7 +262,7 @@ func (a *EditProtocolConverterAction) Execute() (interface{}, map[string]interfa
 		confirmationMessage, a.outboundChannel, models.EditProtocolConverter)
 
 	// Apply mutations to create new spec
-	newSpec, atomicEditUUID, desiredPCState, err := a.applyMutation()
+	newSpec, atomicEditUUID, err := a.applyMutation()
 	if err != nil {
 		errorMsg := fmt.Sprintf("Failed to apply configuration mutation: %v", err)
 
@@ -323,7 +323,7 @@ func (a *EditProtocolConverterAction) Execute() (interface{}, map[string]interfa
 
 	// Await rollout and perform health checks
 	if a.systemSnapshotManager != nil && !a.ignoreHealthCheck {
-		errCode, err := a.awaitRollout(oldConfig, newSpec, desiredPCState)
+		errCode, err := a.awaitRollout(oldConfig, newSpec)
 		if err != nil {
 			errorMsg := fmt.Sprintf("Failed during rollout: %v", err)
 			SendActionReplyV2(a.instanceUUID, a.userEmail, a.actionUUID, models.ActionFinishedWithFailure,
@@ -376,16 +376,16 @@ func (a *EditProtocolConverterAction) editTopicViolation(newSpec config.Protocol
 // applyMutation analyzes the current configuration and applies the necessary mutations
 // to create the new protocol converter specification. It handles child/root relationships,
 // variable merging, and DFC configuration updates.
-// Returns the new spec, the atomic edit UUID, the derived PC desired state, and any error.
+// Returns the new spec, the atomic edit UUID, and any error.
 // Read/write DFC configs are read from a.readDFCSvcCfg and a.writeDFCInput respectively.
-func (a *EditProtocolConverterAction) applyMutation() (config.ProtocolConverterConfig, uuid.UUID, string, error) {
+func (a *EditProtocolConverterAction) applyMutation() (config.ProtocolConverterConfig, uuid.UUID, error) {
 	// Get current configuration
 	ctx, cancel := context.WithTimeout(context.Background(), constants.ActionTimeout)
 	defer cancel()
 
 	currentConfig, err := a.configManager.GetConfig(ctx, 0)
 	if err != nil {
-		return config.ProtocolConverterConfig{}, uuid.Nil, "", fmt.Errorf("failed to get current configuration: %w", err)
+		return config.ProtocolConverterConfig{}, uuid.Nil, fmt.Errorf("failed to get current configuration: %w", err)
 	}
 
 	// Find the protocol converter in the configuration
@@ -404,7 +404,7 @@ func (a *EditProtocolConverterAction) applyMutation() (config.ProtocolConverterC
 	}
 
 	if !found {
-		return config.ProtocolConverterConfig{}, uuid.Nil, "", fmt.Errorf("bridge with UUID %s %w", a.protocolConverterUUID, errBridgeNotFound)
+		return config.ProtocolConverterConfig{}, uuid.Nil, fmt.Errorf("bridge with UUID %s %w", a.protocolConverterUUID, errBridgeNotFound)
 	}
 
 	// Currently, we cannot reuse templates, so we need to create a new one
@@ -460,7 +460,7 @@ func (a *EditProtocolConverterAction) applyMutation() (config.ProtocolConverterC
 	// connection monitor) is only torn down when the bridge itself is removed.
 	instanceToModify.DesiredFSMState = protocolconverter.OperationalStateActive
 
-	return instanceToModify, atomicEditUUID, instanceToModify.DesiredFSMState, nil
+	return instanceToModify, atomicEditUUID, nil
 }
 
 // persistConfig performs the atomic configuration update operation.
@@ -495,32 +495,23 @@ func (a *EditProtocolConverterAction) persistConfig(atomicEditUUID uuid.UUID, ne
 	return oldConfig, nil
 }
 
-// awaitRollout waits for the protocol converter to reach the desired state and performs health checks.
-// Returns error code and error message for proper error handling in the caller.
+// awaitRollout waits until checkRollout reports that the edit has rolled out on
+// the bridge, and rolls the edit back when the timeout hits or checkRollout
+// finds a failure that waiting cannot fix.
 //
-// It polls live FSM state until the protocol converter reaches the desired state or the timeout hits.
 // Unlike deploy operations, this method does not remove the component on timeout since it's an edit operation.
-// The function returns the error code and the error message via an error object.
-// The error code is a string that is sent to the frontend to allow it to determine if the action can be retried or not.
+// The error code is sent to the frontend to allow it to determine if the action can be retried or not.
 // The error message is sent to the frontend to allow the user to see the error message.
 func (a *EditProtocolConverterAction) awaitRollout(
 	rollbackConfig config.ProtocolConverterConfig,
 	rolloutConfig config.ProtocolConverterConfig,
-	desiredPCState string,
 ) (string, error) {
-	SendActionReply(
-		a.instanceUUID,
-		a.userEmail,
-		a.actionUUID,
-		models.ActionExecuting,
-		fmt.Sprintf(
-			"Waiting for bridge %s to be %s...",
-			a.name,
-			desiredPCState,
-		),
-		a.outboundChannel,
-		models.EditProtocolConverter,
-	)
+	sendProgress := func(message string) {
+		SendActionReply(a.instanceUUID, a.userEmail, a.actionUUID, models.ActionExecuting,
+			message, a.outboundChannel, models.EditProtocolConverter)
+	}
+
+	sendProgress(fmt.Sprintf("Waiting for bridge %s to be %s...", a.name, protocolconverter.OperationalStateActive))
 
 	tickInterval := a.tickInterval
 	if tickInterval == 0 {
@@ -542,17 +533,9 @@ func (a *EditProtocolConverterAction) awaitRollout(
 	var (
 		lastReadLogs  []s6.LogEntry
 		lastWriteLogs []s6.LogEntry
-
-		// Fail-fast on persistent render failures (ENG-5103): a deterministic
-		// render error repeats identically every tick; abort after a few
-		// consecutive identical failures instead of burning the full timeout.
-		prevRenderErrMsg     string
-		identicalRenderFails int
-
-		currentStateReason string
+		renderFails   renderFailStreak
+		lastProgress  string
 	)
-
-	const maxIdenticalRenderFails = 3
 
 	for {
 		elapsed := time.Since(startTime)
@@ -561,32 +544,7 @@ func (a *EditProtocolConverterAction) awaitRollout(
 
 		select {
 		case <-timeout:
-			// rollback to previous configuration
-			rollbackErr := a.rollbackEdit(rollbackConfig)
-			if rollbackErr != nil {
-				a.actionLogger.Errorf("Failed to rollback to previous configuration: %v", rollbackErr)
-				stateMessage := fmt.Sprintf("Bridge '%s' edit timeout reached. It did not become %s in time. Rolling back to previous configuration failed: %v", a.name, desiredPCState, rollbackErr)
-				a.fsmLogger.SentryError(deps.FeatureDisableReadFlows, "", rollbackErr, "edit_protocol_converter_rollback_failed",
-					deps.String("rollbackConfig", rollbackConfig.String()))
-
-				return models.ErrRetryRollbackTimeout, fmt.Errorf("%s", stateMessage)
-			}
-
-			stateMessage := fmt.Sprintf("Bridge '%s' edit timeout reached. It did not become %s in time. Rolled back to previous configuration", a.name, desiredPCState)
-			if currentStateReason != "" {
-				stateMessage += fmt.Sprintf(" (last check: %s)", currentStateReason)
-			}
-
-			if a.lastRenderErr != nil {
-				stateMessage += fmt.Sprintf(" (root cause: %v)", a.lastRenderErr)
-			}
-
-			a.fsmLogger.SentryWarn(deps.FeatureDisableReadFlows, "", "edit_protocol_converter_rollback_on_timeout",
-				deps.String("rollbackConfig", rollbackConfig.String()),
-				deps.String("desiredPCState", desiredPCState),
-			)
-
-			return models.ErrRetryRollbackTimeout, fmt.Errorf("%s", stateMessage)
+			return a.rollBackOnTimeout(rollbackConfig, lastProgress)
 
 		case <-ticker.C:
 			// Get a deep copy of the system snapshot to prevent race conditions
@@ -594,360 +552,299 @@ func (a *EditProtocolConverterAction) awaitRollout(
 
 			protocolConverterManager, exists := systemSnapshot.Managers[constants.ProtocolConverterManagerName]
 			if !exists {
-				SendActionReply(
-					a.instanceUUID,
-					a.userEmail,
-					a.actionUUID,
-					models.ActionExecuting,
-					RemainingPrefixSec(remainingSeconds)+"waiting for bridge manager to initialise",
-					a.outboundChannel,
-					models.EditProtocolConverter,
-				)
+				sendProgress(RemainingPrefixSec(remainingSeconds) + "waiting for bridge manager to initialise")
 
 				continue
 			}
 
-			instances := protocolConverterManager.GetInstances()
 			found := false
 
-			for _, instance := range instances {
-				curName := instance.ID
-				if curName != a.name {
+			for _, instance := range protocolConverterManager.GetInstances() {
+				if instance.ID != a.name {
 					continue
 				}
 
-				// Cast the instance LastObservedState to a protocolconverter instance
 				pcSnapshot, ok := instance.LastObservedState.(*protocolconverter.ProtocolConverterObservedStateSnapshot)
 				if !ok {
-					SendActionReply(
-						a.instanceUUID,
-						a.userEmail,
-						a.actionUUID,
-						models.ActionExecuting,
-						RemainingPrefixSec(remainingSeconds)+"waiting for state info of bridge instance",
-						a.outboundChannel,
-						models.EditProtocolConverter,
-					)
+					sendProgress(RemainingPrefixSec(remainingSeconds) + "waiting for state info of bridge instance")
 
 					continue
 				}
 
 				found = true
-				currentStateReason = "current state: " + instance.CurrentState
 
-				// Runs before the DFC config comparison below, so a bridge whose target
-				// was never dialed is reported as a connection problem rather than a
-				// dataflow component one.
-				//
-				// An edit that carries no connection is exempt, so a bridge whose
-				// target is unreachable stays editable, including the edit that stops
-				// its flows. get-protocolconverter fills Connection.IP from the
-				// deployed spec, so a console edit may never hit that (ENG-5858).
-				if a.connectionIP != "" {
-					if waitingFor := a.connectionCheckWait(rolloutConfig, pcSnapshot); waitingFor != "" {
-						currentStateReason = waitingFor
-						SendActionReply(
-							a.instanceUUID,
-							a.userEmail,
-							a.actionUUID,
-							models.ActionExecuting,
-							RemainingPrefixSec(remainingSeconds)+currentStateReason,
-							a.outboundChannel,
-							models.EditProtocolConverter,
-						)
+				check := a.checkRollout(rolloutConfig, instance.CurrentState, pcSnapshot, startTime, &renderFails)
+				lastProgress = check.progress
 
-						continue
-					}
-				}
-
-				if a.dfcType == DFCTypeEmpty {
-					// Check if the protocol converter has reached the desired state
-					hasReachedDesiredState := false
-
-					switch desiredPCState {
-					case protocolconverter.OperationalStateActive:
-						hasReachedDesiredState = slices.Contains(
-							[]string{
-								protocolconverter.OperationalStateActive,
-								protocolconverter.OperationalStateIdle,
-								protocolconverter.OperationalStateStartingFailedDFCMissing,
-							},
-							instance.CurrentState,
-						)
-					case protocolconverter.OperationalStateStopped:
-						hasReachedDesiredState = instance.CurrentState == protocolconverter.OperationalStateStopped
-					}
-
-					if !hasReachedDesiredState {
-						currentStateReason = fmt.Sprintf(
-							"waiting for state to become %s (current: %s)",
-							desiredPCState,
-							instance.CurrentState,
-						)
-						SendActionReply(
-							a.instanceUUID,
-							a.userEmail,
-							a.actionUUID,
-							models.ActionExecuting,
-							RemainingPrefixSec(remainingSeconds)+currentStateReason,
-							a.outboundChannel,
-							models.EditProtocolConverter,
-						)
-
-						continue
+				if check.isRolledOut {
+					if check.progress != "" {
+						sendProgress(RemainingPrefixSec(remainingSeconds) + check.progress)
 					}
 
 					return "", nil
 				}
 
-				// When desired state is "stopped", the Benthos process is not running so
-				// compareProtocolConverterDFCConfig returns false (observed config not populated).
-				// Check the state first to avoid an infinite loop in this case.
-				if desiredPCState == protocolconverter.OperationalStateStopped {
-					if instance.CurrentState == protocolconverter.OperationalStateStopped {
-						SendActionReply(
-							a.instanceUUID,
-							a.userEmail,
-							a.actionUUID,
-							models.ActionExecuting,
-							RemainingPrefixSec(remainingSeconds)+"bridge successfully stopped",
-							a.outboundChannel,
-							models.EditProtocolConverter,
-						)
+				lastReadLogs = SendLimitedLogs(check.readLogs, lastReadLogs, a.instanceUUID, a.userEmail, a.actionUUID, a.outboundChannel, models.EditProtocolConverter, remainingSeconds)
+				lastWriteLogs = SendLimitedLogs(check.writeLogs, lastWriteLogs, a.instanceUUID, a.userEmail, a.actionUUID, a.outboundChannel, models.EditProtocolConverter, remainingSeconds)
 
-						return "", nil
-					}
-
-					SendActionReply(
-						a.instanceUUID,
-						a.userEmail,
-						a.actionUUID,
-						models.ActionExecuting,
-						RemainingPrefixSec(remainingSeconds)+fmt.Sprintf(
-							"waiting for state to become stopped (current: %s)",
-							instance.CurrentState,
-						),
-						a.outboundChannel,
-						models.EditProtocolConverter,
-					)
-
-					continue
+				if check.persistentRenderErr != nil {
+					return a.rollBackOnRenderFailure(rollbackConfig, check.persistentRenderErr)
 				}
 
-				// Verify that the protocol converter has applied the desired DFC configuration.
-				// We compare the desired DFC config with the observed DFC configuration
-				// in the protocol converter snapshot.
-				matched, renderErr := a.compareProtocolConverterDFCConfig(pcSnapshot)
-
-				// Any tick whose comparison runs without a render failure,
-				// because it succeeded or failed for a non-render reason such
-				// as Benthos still restarting, breaks the consecutive streak.
-				// Ticks that skip the comparison entirely (manager missing,
-				// instance missing, or the LastObservedState cast failing)
-				// leave the streak untouched, so identical failures spanning
-				// such gaps still count as consecutive. A comparison that
-				// reaches compareSingleDFCConfig without a render failure,
-				// including one where the observed Input or Output is nil
-				// because Benthos is stopped or restarting, resets the streak
-				// by design via the renderErr == nil branch below.
-				if renderErr == nil {
-					prevRenderErrMsg = ""
-					identicalRenderFails = 0
+				if check.flowConfigError != nil {
+					return a.rollBackOnFlowConfigError(rollbackConfig, *check.flowConfigError)
 				}
 
-				if !matched {
-					if renderErr != nil {
-						if renderErr.Error() == prevRenderErrMsg {
-							identicalRenderFails++
-						} else {
-							prevRenderErrMsg = renderErr.Error()
-							identicalRenderFails = 1
-						}
-
-						if identicalRenderFails >= maxIdenticalRenderFails {
-							SendActionReply(
-								a.instanceUUID,
-								a.userEmail,
-								a.actionUUID,
-								models.ActionExecuting,
-								Label("edit", a.name)+"persistent render failure detected. Rolling back...",
-								a.outboundChannel,
-								models.EditProtocolConverter,
-							)
-
-							rollbackErr := a.rollbackEdit(rollbackConfig)
-							if rollbackErr != nil {
-								a.actionLogger.Errorf("failed to roll back protocol converter %s: %v", a.name, rollbackErr)
-								a.fsmLogger.SentryError(deps.FeatureDisableReadFlows, "", rollbackErr, "edit_protocol_converter_render_failure_rollback_failed",
-									deps.String("protocolConverter", a.name),
-									deps.String("protocolConverterUUID", a.protocolConverterUUID.String()),
-									deps.String("renderErr", renderErr.Error()))
-
-								a.rolloutSentryReported = true
-
-								flowName := a.lastFailedDFCType.flowName()
-								detail := renderErrUserDetail(renderErr)
-
-								return models.ErrRetryRollbackTimeout, fmt.Errorf(
-									"bridge '%s' couldn't be updated and the automatic rollback also failed, so it may need manual recovery. The new %s isn't valid YAML. Fix the highlighted line and try again.\n\n%s",
-									a.name, flowName, detail,
-								)
-							}
-
-							a.fsmLogger.SentryWarn(deps.FeatureDisableReadFlows, "", "edit_protocol_converter_render_failure_rolled_back",
-								deps.String("protocolConverter", a.name),
-								deps.String("protocolConverterUUID", a.protocolConverterUUID.String()),
-								deps.String("renderErr", renderErr.Error()))
-
-							a.rolloutSentryReported = true
-
-							flowName := a.lastFailedDFCType.flowName()
-							detail := renderErrUserDetail(renderErr)
-
-							return models.ErrConfigFileInvalid, fmt.Errorf(
-								"bridge '%s' was restored to its previous working configuration because the new %s isn't valid YAML. Fix the highlighted line and try again.\n\n%s",
-								a.name, flowName, detail,
-							)
-						}
-					}
-
-					// Build the per-tick progress message. In the original ENG-5103
-					// incident the FSM status reason stayed empty for 30 seconds, so
-					// when this tick produced a render failure we append the first
-					// line of the render error to name the cause from the first
-					// failing tick. This append contributes only the first line,
-					// never the multi-line rendered-output snippet; the full snippet
-					// arrives once in the terminal message. The status reason itself
-					// may still carry the snippet when the FSM's own reconcile
-					// failure sets it (pkg/fsm/protocolconverter/actions.go).
-					notYetMsg := fmt.Sprintf(
-						"%s not yet applied. State: %s, Status reason: %s",
-						a.dfcType.flowName(),
-						instance.CurrentState,
-						pcSnapshot.ServiceInfo.StatusReason,
-					)
-
-					if renderErr != nil {
-						firstLine, _, _ := strings.Cut(renderErrUserDetail(renderErr), "\n")
-						notYetMsg += "; Render failed: " + firstLine
-					}
-
-					SendActionReply(
-						a.instanceUUID,
-						a.userEmail,
-						a.actionUUID,
-						models.ActionExecuting,
-						RemainingPrefixSec(remainingSeconds)+notYetMsg,
-						a.outboundChannel,
-						models.EditProtocolConverter,
-					)
-
-					continue
-				}
-
-				// Check if the protocol converter has reached the desired state
-				// For "active" state: accept "active" or "idle"
-				// For "stopped" state: accept only "stopped"
-				hasReachedDesiredState := false
-
-				switch desiredPCState {
-				case protocolconverter.OperationalStateActive:
-					hasReachedDesiredState = slices.Contains(
-						[]string{
-							protocolconverter.OperationalStateActive,
-							protocolconverter.OperationalStateIdle,
-						},
-						instance.CurrentState,
-					) || readEditOnBridgeDegradedByWriteFlow(a.dfcType, instance.CurrentState, pcSnapshot)
-				case protocolconverter.OperationalStateStopped:
-					hasReachedDesiredState = instance.CurrentState == protocolconverter.OperationalStateStopped
-				}
-
-				if hasReachedDesiredState {
-					terminal := map[string]string{
-						protocolconverter.OperationalStateActive:  "activated",
-						protocolconverter.OperationalStateStopped: "stopped",
-					}[desiredPCState]
-					SendActionReply(
-						a.instanceUUID,
-						a.userEmail,
-						a.actionUUID,
-						models.ActionExecuting,
-						RemainingPrefixSec(remainingSeconds)+fmt.Sprintf(
-							"bridge successfully %s with state '%s', %s DFC configuration verified",
-							terminal,
-							instance.CurrentState,
-							a.dfcType.String(),
-						),
-						a.outboundChannel,
-						models.EditProtocolConverter,
-					)
-
-					return "", nil
-				}
-
-				// Get the current state reason for more detailed information
-				if pcSnapshot != nil && pcSnapshot.ServiceInfo.StatusReason != "" {
-					currentStateReason = pcSnapshot.ServiceInfo.StatusReason
-				}
-
-				readLogs, writeLogs := editedFlowLogs(a.dfcType, pcSnapshot)
-				lastReadLogs = SendLimitedLogs(readLogs, lastReadLogs, a.instanceUUID, a.userEmail, a.actionUUID, a.outboundChannel, models.EditProtocolConverter, remainingSeconds)
-				lastWriteLogs = SendLimitedLogs(writeLogs, lastWriteLogs, a.instanceUUID, a.userEmail, a.actionUUID, a.outboundChannel, models.EditProtocolConverter, remainingSeconds)
-
-				configError, hasConfigError := findFlowConfigError(readLogs, writeLogs, startTime)
-				if hasConfigError {
-					SendActionReply(
-						a.instanceUUID,
-						a.userEmail,
-						a.actionUUID,
-						models.ActionExecuting,
-						Label("edit", a.name)+"configuration error detected. Rolling back...",
-						a.outboundChannel,
-						models.EditProtocolConverter,
-					)
-
-					a.actionLogger.Infof("rolling back to previous configuration with user variables: %v", rollbackConfig.ProtocolConverterServiceConfig.Variables.User)
-
-					err := a.rollbackEdit(rollbackConfig)
-					if err != nil {
-						a.actionLogger.Errorf("failed to roll back protocol converter %s: %v", a.name, err)
-						a.fsmLogger.SentryError(deps.FeatureDisableReadFlows, "", err, "edit_protocol_converter_config_error_rollback_failed",
-							deps.String("rollbackConfig", rollbackConfig.String()))
-
-						return models.ErrConfigFileInvalid, fmt.Errorf("bridge '%s' has an invalid configuration (%s) but could not be rolled back: %w. Please check your logs and consider manually restoring the previous configuration", a.name, configError.message, err)
-					}
-
-					a.fsmLogger.SentryWarn(deps.FeatureDisableReadFlows, "", "edit_protocol_converter_config_error_rolled_back",
-						deps.String("rollbackConfig", rollbackConfig.String()))
-
-					return models.ErrConfigFileInvalid, fmt.Errorf("bridge '%s' was rolled back to its previous configuration because of a configuration error: %s", a.name, configError.message)
-				}
-
-				SendActionReply(
-					a.instanceUUID,
-					a.userEmail,
-					a.actionUUID,
-					models.ActionExecuting,
-					RemainingPrefixSec(remainingSeconds)+currentStateReason,
-					a.outboundChannel,
-					models.EditProtocolConverter,
-				)
+				sendProgress(RemainingPrefixSec(remainingSeconds) + check.progress)
 			}
 
 			if !found {
-				SendActionReply(
-					a.instanceUUID,
-					a.userEmail,
-					a.actionUUID,
-					models.ActionExecuting,
-					RemainingPrefixSec(remainingSeconds)+"waiting for bridge to appear in the system",
-					a.outboundChannel,
-					models.EditProtocolConverter,
-				)
+				sendProgress(RemainingPrefixSec(remainingSeconds) + "waiting for bridge to appear in the system")
 			}
 		}
 	}
+}
+
+// maxIdenticalRenderFails is how many ticks in a row the flow config may fail
+// to render with the same error before the edit is rolled back. A deterministic
+// render error repeats identically every tick, so waiting for the timeout
+// cannot fix it (ENG-5103).
+const maxIdenticalRenderFails = 3
+
+// rolloutCheck is what checkRollout found on one tick.
+type rolloutCheck struct {
+	isRolledOut bool
+	// progress is the reply for this tick: what the edit waits for, or, once
+	// rolled out, an optional confirmation. The timeout message names the last
+	// one.
+	progress string
+	// readLogs and writeLogs are the edited flows' logs, read while the flow
+	// config is applied but the bridge is not healthy yet, to show the user.
+	readLogs  []s6.LogEntry
+	writeLogs []s6.LogEntry
+	// persistentRenderErr and flowConfigError are failures that waiting cannot
+	// fix: the edit is rolled back.
+	persistentRenderErr error
+	flowConfigError     *flowConfigError
+}
+
+// checkRollout reports whether the edit has rolled out on a bridge in state
+// pcState with the observed pcSnapshot. The edit has rolled out once these
+// checks pass, in this order:
+//
+//  1. The connection check reached the endpoint the edit persisted.
+//  2. A connection-only edit (DFCTypeEmpty) needs nothing more than a running bridge.
+//  3. The edited flows run the flow config the edit persisted.
+//  4. The bridge is active or idle, or the edit is a read-flow edit on a bridge
+//     that only its write flow keeps degraded.
+//
+// While the bridge is not healthy yet, an edited flow that logs a config error
+// fails the edit.
+func (a *EditProtocolConverterAction) checkRollout(
+	rolloutConfig config.ProtocolConverterConfig,
+	pcState string,
+	pcSnapshot *protocolconverter.ProtocolConverterObservedStateSnapshot,
+	startTime time.Time,
+	renderFails *renderFailStreak,
+) rolloutCheck {
+	// Runs before the flow config check, so a bridge whose target was never
+	// dialed is reported as a connection problem rather than a dataflow
+	// component one.
+	//
+	// An edit that carries no connection is exempt, so a bridge whose
+	// target is unreachable stays editable, including the edit that stops
+	// its flows. get-protocolconverter fills Connection.IP from the
+	// deployed spec, so a console edit may never hit that (ENG-5858).
+	if a.connectionIP != "" {
+		if reason := a.connectionCheckWait(rolloutConfig, pcSnapshot); reason != "" {
+			return rolloutCheck{progress: reason}
+		}
+	}
+
+	if a.dfcType == DFCTypeEmpty {
+		// starting_failed_dfc_missing counts: a bridge may have no flows yet.
+		if slices.Contains([]string{
+			protocolconverter.OperationalStateActive,
+			protocolconverter.OperationalStateIdle,
+			protocolconverter.OperationalStateStartingFailedDFCMissing,
+		}, pcState) {
+			return rolloutCheck{isRolledOut: true}
+		}
+
+		return rolloutCheck{progress: fmt.Sprintf("waiting for state to become %s (current: %s)", protocolconverter.OperationalStateActive, pcState)}
+	}
+
+	flowConfigApplied, renderErr := a.compareProtocolConverterDFCConfig(pcSnapshot)
+	if renderFails.record(renderErr) >= maxIdenticalRenderFails {
+		return rolloutCheck{persistentRenderErr: renderErr}
+	}
+
+	if !flowConfigApplied {
+		// In the original ENG-5103 incident the FSM status reason stayed
+		// empty for 30 seconds, so when this tick produced a render failure
+		// we append the first line of the render error to name the cause
+		// from the first failing tick. This append contributes only the
+		// first line, never the multi-line rendered-output snippet; the full
+		// snippet arrives once in the terminal message. The status reason
+		// itself may still carry the snippet when the FSM's own reconcile
+		// failure sets it (pkg/fsm/protocolconverter/actions.go).
+		notYetMsg := fmt.Sprintf(
+			"%s not yet applied. State: %s, Status reason: %s",
+			a.dfcType.flowName(),
+			pcState,
+			pcSnapshot.ServiceInfo.StatusReason,
+		)
+
+		if renderErr != nil {
+			firstLine, _, _ := strings.Cut(renderErrUserDetail(renderErr), "\n")
+			notYetMsg += "; Render failed: " + firstLine
+		}
+
+		return rolloutCheck{progress: notYetMsg}
+	}
+
+	bridgeHealthy := slices.Contains([]string{
+		protocolconverter.OperationalStateActive,
+		protocolconverter.OperationalStateIdle,
+	}, pcState)
+
+	if bridgeHealthy || readEditOnBridgeDegradedByWriteFlow(a.dfcType, pcState, pcSnapshot) {
+		return rolloutCheck{
+			isRolledOut: true,
+			progress: fmt.Sprintf(
+				"bridge successfully activated with state '%s', %s DFC configuration verified",
+				pcState,
+				a.dfcType.String(),
+			),
+		}
+	}
+
+	check := rolloutCheck{progress: "current state: " + pcState}
+	if pcSnapshot.ServiceInfo.StatusReason != "" {
+		check.progress = pcSnapshot.ServiceInfo.StatusReason
+	}
+
+	check.readLogs, check.writeLogs = editedFlowLogs(a.dfcType, pcSnapshot)
+	if configError, found := findFlowConfigError(check.readLogs, check.writeLogs, startTime); found {
+		check.flowConfigError = &configError
+	}
+
+	return check
+}
+
+// renderFailStreak counts the consecutive flow config comparisons that failed
+// to render with the same error. Any comparison without a render failure,
+// including one that skips the render because Benthos is stopped or
+// restarting, resets it. Ticks that skip the comparison entirely (manager
+// missing, instance missing, or no observed state) leave it untouched, so
+// identical failures spanning such gaps still count as consecutive.
+type renderFailStreak struct {
+	lastErrMsg string
+	count      int
+}
+
+// record adds the render error of one comparison, nil when it rendered, and
+// returns the length of the streak.
+func (s *renderFailStreak) record(renderErr error) int {
+	switch {
+	case renderErr == nil:
+		*s = renderFailStreak{}
+	case renderErr.Error() == s.lastErrMsg:
+		s.count++
+	default:
+		*s = renderFailStreak{lastErrMsg: renderErr.Error(), count: 1}
+	}
+
+	return s.count
+}
+
+// rollBackOnTimeout rolls the edit back because it did not roll out in time.
+func (a *EditProtocolConverterAction) rollBackOnTimeout(rollbackConfig config.ProtocolConverterConfig, lastProgress string) (string, error) {
+	rollbackErr := a.rollbackEdit(rollbackConfig)
+	if rollbackErr != nil {
+		a.actionLogger.Errorf("Failed to rollback to previous configuration: %v", rollbackErr)
+		stateMessage := fmt.Sprintf("Bridge '%s' edit timeout reached. It did not become %s in time. Rolling back to previous configuration failed: %v", a.name, protocolconverter.OperationalStateActive, rollbackErr)
+		a.fsmLogger.SentryError(deps.FeatureDisableReadFlows, "", rollbackErr, "edit_protocol_converter_rollback_failed",
+			deps.String("rollbackConfig", rollbackConfig.String()))
+
+		return models.ErrRetryRollbackTimeout, fmt.Errorf("%s", stateMessage)
+	}
+
+	stateMessage := fmt.Sprintf("Bridge '%s' edit timeout reached. It did not become %s in time. Rolled back to previous configuration", a.name, protocolconverter.OperationalStateActive)
+	if lastProgress != "" {
+		stateMessage += fmt.Sprintf(" (last check: %s)", lastProgress)
+	}
+
+	if a.lastRenderErr != nil {
+		stateMessage += fmt.Sprintf(" (root cause: %v)", a.lastRenderErr)
+	}
+
+	a.fsmLogger.SentryWarn(deps.FeatureDisableReadFlows, "", "edit_protocol_converter_rollback_on_timeout",
+		deps.String("rollbackConfig", rollbackConfig.String()),
+		deps.String("desiredPCState", protocolconverter.OperationalStateActive),
+	)
+
+	return models.ErrRetryRollbackTimeout, fmt.Errorf("%s", stateMessage)
+}
+
+// rollBackOnRenderFailure rolls the edit back because its flow config failed
+// to render the same way on maxIdenticalRenderFails ticks in a row.
+func (a *EditProtocolConverterAction) rollBackOnRenderFailure(rollbackConfig config.ProtocolConverterConfig, renderErr error) (string, error) {
+	SendActionReply(a.instanceUUID, a.userEmail, a.actionUUID, models.ActionExecuting,
+		Label("edit", a.name)+"persistent render failure detected. Rolling back...",
+		a.outboundChannel, models.EditProtocolConverter)
+
+	// Both outcomes fire a dedicated Sentry event, so Execute skips its generic one.
+	a.rolloutSentryReported = true
+	flowName := a.lastFailedDFCType.flowName()
+	detail := renderErrUserDetail(renderErr)
+	sentryFields := []deps.Field{
+		deps.String("protocolConverter", a.name),
+		deps.String("protocolConverterUUID", a.protocolConverterUUID.String()),
+		deps.String("renderErr", renderErr.Error()),
+	}
+
+	rollbackErr := a.rollbackEdit(rollbackConfig)
+	if rollbackErr != nil {
+		a.actionLogger.Errorf("failed to roll back protocol converter %s: %v", a.name, rollbackErr)
+		a.fsmLogger.SentryError(deps.FeatureDisableReadFlows, "", rollbackErr, "edit_protocol_converter_render_failure_rollback_failed", sentryFields...)
+
+		return models.ErrRetryRollbackTimeout, fmt.Errorf(
+			"bridge '%s' couldn't be updated and the automatic rollback also failed, so it may need manual recovery. The new %s isn't valid YAML. Fix the highlighted line and try again.\n\n%s",
+			a.name, flowName, detail,
+		)
+	}
+
+	a.fsmLogger.SentryWarn(deps.FeatureDisableReadFlows, "", "edit_protocol_converter_render_failure_rolled_back", sentryFields...)
+
+	return models.ErrConfigFileInvalid, fmt.Errorf(
+		"bridge '%s' was restored to its previous working configuration because the new %s isn't valid YAML. Fix the highlighted line and try again.\n\n%s",
+		a.name, flowName, detail,
+	)
+}
+
+// rollBackOnFlowConfigError rolls the edit back because an edited flow logged
+// a config error.
+func (a *EditProtocolConverterAction) rollBackOnFlowConfigError(rollbackConfig config.ProtocolConverterConfig, configError flowConfigError) (string, error) {
+	SendActionReply(a.instanceUUID, a.userEmail, a.actionUUID, models.ActionExecuting,
+		Label("edit", a.name)+"configuration error detected. Rolling back...",
+		a.outboundChannel, models.EditProtocolConverter)
+
+	a.actionLogger.Infof("rolling back to previous configuration with user variables: %v", rollbackConfig.ProtocolConverterServiceConfig.Variables.User)
+
+	err := a.rollbackEdit(rollbackConfig)
+	if err != nil {
+		a.actionLogger.Errorf("failed to roll back protocol converter %s: %v", a.name, err)
+		a.fsmLogger.SentryError(deps.FeatureDisableReadFlows, "", err, "edit_protocol_converter_config_error_rollback_failed",
+			deps.String("rollbackConfig", rollbackConfig.String()))
+
+		return models.ErrConfigFileInvalid, fmt.Errorf("bridge '%s' has an invalid configuration (%s) but could not be rolled back: %w. Please check your logs and consider manually restoring the previous configuration", a.name, configError.message, err)
+	}
+
+	a.fsmLogger.SentryWarn(deps.FeatureDisableReadFlows, "", "edit_protocol_converter_config_error_rolled_back",
+		deps.String("rollbackConfig", rollbackConfig.String()))
+
+	return models.ErrConfigFileInvalid, fmt.Errorf("bridge '%s' was rolled back to its previous configuration because of a configuration error: %s", a.name, configError.message)
 }
 
 // editedFlowLogs returns the benthos logs of the flows a read, write or both edit
