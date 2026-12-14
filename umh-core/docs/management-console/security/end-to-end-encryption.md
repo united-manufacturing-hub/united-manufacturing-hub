@@ -6,7 +6,7 @@ Your data infrastructure runs where you [deploy it](../../production/deployment/
 
 The Management Console lets you monitor, configure and update all of your UMH Core instances from your browser. It runs in our cloud, where it relays messages between your browser and your instances. When end-to-end encryption is on for your company, those messages are encrypted from end to end, for monitoring as well as for configuration. We turn it on per company. To find out whether it is on for yours, see [Get Help](../../get-help.md). Your browser signs each message and encrypts it to the instance, and our relay forwards it in that encrypted form. We do see who is talking to whom and when, see [What our servers see](#what-our-servers-see).
 
-Both the encryption and the authentication use your [permission grant](../authentication/passwords-and-passphrases.md). How that works is described further below. The permission grant is stored encrypted on our servers, and your [passphrase](../authentication/passwords-and-passphrases.md) decrypts it in your browser. If your passphrase is separate from your password, only your browser sees it.
+Both the encryption and the authentication use your [permission grant](../authentication/passwords-and-passphrases.md). The permission grant is stored encrypted on our servers, and your [passphrase](../authentication/passwords-and-passphrases.md) decrypts it in your browser. If your passphrase is separate from your password, only your browser sees it.
 
 This is why the Management Console asks you for a password and a passphrase. The password proves who you are at sign-in. Google, LinkedIn, single sign-on and email codes can replace it. The passphrase decrypts your permission grant.
 

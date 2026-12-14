@@ -10,7 +10,7 @@ The table below shows which section of this page holds the controls against each
 
 | Actor | Where its controls are |
 | -- | -- |
-| 1 Anyone on the internet | [Authentication](#authentication), [Sessions](#sessions) |
+| 1 Anyone on the internet | [Authentication](#authentication), [Sessions](#sessions), [Network and connection direction](#network-and-connection-direction) |
 | 2 User of another company | [Authorization](#authorization) |
 | 3 User of the same company | [Authorization](#authorization), [Audit](#audit). The Account Owner keeps full control on purpose, see [Emergency Access](../users-and-permissions/fallback-access.md) |
 | 4 Someone with UMH's access | No control on this page |
