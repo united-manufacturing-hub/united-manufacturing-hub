@@ -18,13 +18,13 @@ umh-core's security controls span container security, logging and audit, access 
 
 The container boundary remains enforced despite shared user access. Bridges reach the host filesystem only through explicitly mounted paths and see only the container's own processes. Network isolation applies by default, and host networking mode turns it off.
 
-The container's processes stay non-root even if a bridge is compromised. The design is compatible with restricted Kubernetes environments that forbid privileged containers and special permissions.
+The container's processes stay non-root even if a bridge is compromised. The container runs unprivileged with Docker's default Linux capabilities and needs some of them to start. In Kubernetes, it fits the baseline Pod Security Standard. The restricted standard requires dropping every capability, which stops the container at start. With a read-only root filesystem, give the container writable `/run` and `/tmp` that allow running programs, such as `--tmpfs /run:exec --tmpfs /tmp:exec` in Docker or an `emptyDir` volume at each in Kubernetes.
 
 ### C2 Logging and Audit Trail
 
 **Applicable Standards**: NIST SP 800-53 AU-2 and AU-3 (comprehensive audit logging with timestamps, event types, and outcomes), NIST SP 800-92 (log generation, storage, and protection), IEC 62443-4-2 CR 2.8 (auditable events for security-relevant actions)
 
-**Implementation**: All services write structured logs to `/data/logs/` with S6 supervision, with an ISO 8601 timestamp on every line, see [Container Layout](../../../reference/container-layout.md#logs). FSM state transitions are tracked for all components, with rolling log rotation to manage storage. Logs capture configuration changes, component lifecycle events, and connection status for all industrial protocols and data flows.
+**Implementation**: All services write structured logs to `/data/logs/` with S6 supervision, with a date and time on every line, such as `2026-12-14 10:15:55.365653137`, see [Container Layout](../../../reference/container-layout.md#logs). FSM state transitions are tracked for all components, with rolling log rotation to manage storage. Logs capture configuration changes, component lifecycle events, and connection status for all industrial protocols and data flows.
 
 **Deployment Considerations**: Logging tracks system events and component states and leaves out individual user actions performed through the Management Console interface. Every process in the container can modify the logs, see [R8 Logs writable by every process](#r8-logs-writable-by-every-process).
 
@@ -112,7 +112,7 @@ The bridges and data flows of an instance share the container's CPU and memory, 
 
 ## Deployment Model: Edge-Only Architecture
 
-umh-core is built for deployment at the edge, on-premises at customer sites, at the boundary between the OT and IT networks, with a firewall on each side. [Network Placement](hardening.md#network-placement) gives the steps. Its connection to the Management Console is outbound only: the Management Console queues configuration changes, and instances pull them on their own schedule. [Network Access](#network-access) lists the connections umh-core makes and the ports it listens on. The Management Console is optional: an air-gapped site runs umh-core on its own and configures it through `config.yaml` on the host.
+umh-core is built for deployment at the edge, on-premises at customer sites, at the boundary between the OT and IT networks, with a firewall on each side. [Network Placement](hardening.md#network-placement) gives the steps. Its connection to the Management Console is outbound only: the Management Console queues configuration changes, and instances pull them on their own schedule. [Network Access](#network-access) lists the connections umh-core makes and the ports it listens on. The Management Console is optional: an air-gapped site runs umh-core on its own and configures it through `config.yaml` on the host. To install it there, run the command in [Setup](../../deployment/docker/setup.md) and leave out `AUTH_TOKEN` and `API_URL`.
 
 ## What umh-core Accesses and Why
 

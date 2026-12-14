@@ -23,11 +23,12 @@ In a container that still has the old `AUTH_TOKEN` set, a token changed only in 
 
 ## Volume Permissions
 
-`/data` must be writable by UID 1000 (umhuser), the user every process in the container runs as. A named Docker volume, as in [Setup](../../deployment/docker/setup.md), works as it is. If you mount a host directory at `/data` instead, give UID 1000 ownership before the first start:
+`/data` must be writable by UID 1000 (umhuser), the user every process in the container runs as. A named Docker volume, as in [Setup](../../deployment/docker/setup.md), works as it is. If you mount a host directory at `/data` instead, give UID 1000 ownership before the first start, and close the directory to the other users on the host, because `config.yaml` in it holds the `AUTH_TOKEN`:
 
 ```bash
 sudo mkdir -p /path/to/data
 sudo chown -R 1000:1000 /path/to/data
+sudo chmod 700 /path/to/data
 ```
 
 On hosts with SELinux, add `:z` to the mount, see [Custom Data Location](../../../reference/container-layout.md#advanced-custom-data-location).
@@ -50,7 +51,7 @@ Keep these host paths out of the container:
 
 ## Network Placement
 
-Deploy umh-core in a DMZ at Purdue Level 3, with firewalls on both OT and IT boundaries, per IEC 62443-3-3 zone architecture. Isolate OT zones from IT and internet networks, and restrict protocol access by IP address with firewall rules. To be managed from the Management Console, umh-core needs to reach `management.umh.app`. [Hosts to allowlist](network-configuration.md#hosts-to-allowlist) lists it with the other hosts. Each bridge also connects to the external systems it is configured for. Allow these connections and block all others. Inbound, allow only the ports that other machines must reach, because every port umh-core listens on accepts any client that reaches it, see [Network Access](security-controls.md#network-access). See [Network and Connections](network-configuration.md) for proxy settings and TLS inspection.
+Deploy umh-core in a DMZ at Purdue Level 3, with firewalls on both OT and IT boundaries, per IEC 62443-3-3 zone architecture. Isolate OT zones from IT and internet networks, and restrict protocol access by IP address with firewall rules. To be managed from the Management Console, umh-core needs to reach `management.umh.app`. [Hosts to allowlist](network-configuration.md#hosts-to-allowlist) lists it with the other hosts. Each bridge also connects to the external systems it is configured for. A bridge's **IP Address** and **Port** settings name its external system, see [Bridges](../../../usage/data-flows/bridges.md#configuration). Allow these connections and block all others. Inbound, allow only the ports that other machines must reach, because every port umh-core listens on accepts any client that reaches it, see [Network Access](security-controls.md#network-access). See [Network and Connections](network-configuration.md) for proxy settings and TLS inspection.
 
 For Modbus TCP and S7, these firewall rules are the compensating controls mapped in [C7 Industrial Protocol Security](security-controls.md#c7-industrial-protocol-security).
 
@@ -59,11 +60,12 @@ For Modbus TCP and S7, these firewall rules are the compensating controls mapped
 A data flow's HTTP server input accepts any client that reaches it. When it becomes reachable depends on the container's network, see [C4 Network Security](security-controls.md#c4-network-security).
 
 1. Put a reverse proxy, such as nginx or HAProxy, in front of the input for authentication and TLS.
-2. Let only the reverse proxy reach the input. With a Docker bridge network, publish the input's port only on an address that the reverse proxy reaches. If the reverse proxy runs in a container on the same Docker network, it reaches the input directly, so leave the port unpublished. Every container on that network can reach the input, so share the network only with containers you trust. With host networking, block the port in the host firewall. In Kubernetes, use a NetworkPolicy.
+2. Give the input a fixed port for the reverse proxy: set `address` in its `http_server` configuration, such as `address: 0.0.0.0:4195`. Otherwise the input listens on a port that umh-core picks and that can change at every start.
+3. Let only the reverse proxy reach the input. With a Docker bridge network, publish the input's port only on an address that the reverse proxy reaches. If the reverse proxy runs in a container on the same Docker network, it reaches the input directly, so leave the port unpublished. Every container on that network can reach the input, so share the network only with containers you trust. With host networking, block the port in the host firewall. In Kubernetes, use a NetworkPolicy.
 
 ## Redpanda Ports
 
-The Redpanda broker inside the container serves only umh-core's own processes. Its Kafka API (port 9092), admin API (port 9644) and schema registry (port 8081) accept any client that reaches them, because they are meant for those processes alone. Anyone who can reach them can read, write and delete all Unified Namespace data, bypassing bridges. Leave these ports unpublished, and keep them off your network. With a Docker bridge network, the default, they stay out of reach of other machines, but every container on the same Docker network can reach them, such as the other services of a Docker Compose stack. Share that network only with containers you trust. With host networking (`--network host`), or in Kubernetes, they listen on the host's or the pod's address. If you run umh-core with host networking, block these ports in the host firewall. In Kubernetes, use a NetworkPolicy.
+The Redpanda broker inside the container serves only umh-core's own processes. Its Kafka API (port 9092), admin API (port 9644), schema registry (port 8081) and HTTP proxy (port 8082) accept any client that reaches them, because they are meant for those processes alone. Anyone who can reach them can read, write and delete all Unified Namespace data, bypassing bridges. The broker also listens on port 33145 for its internal RPC. Leave all five ports unpublished, and keep them off your network. With a Docker bridge network, the default, they stay out of reach of other machines, but every container on the same Docker network can reach them, such as the other services of a Docker Compose stack. Share that network only with containers you trust. With host networking (`--network host`), or in Kubernetes, they listen on the host's or the pod's address. If you run umh-core with host networking, block these ports in the host firewall. In Kubernetes, use a NetworkPolicy.
 
 ## PLC Polling
 
