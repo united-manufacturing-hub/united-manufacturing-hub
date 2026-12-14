@@ -415,9 +415,6 @@ func (c *Collector[TObserved]) observationLoop() {
 
 // collectUnlessCancelled runs one collection and returns false when ctx was cancelled before it could start.
 func (c *Collector[TObserved]) collectUnlessCancelled(ctx context.Context, timeout time.Duration, trigger string) bool {
-	collectCtx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-
 	c.collectionMu.Lock()
 	// checked after Lock: select picks a ready case at random (https://go.dev/ref/spec#Select_statements),
 	// and the loop can be cancelled while it waits here for a hung collection
@@ -426,6 +423,10 @@ func (c *Collector[TObserved]) collectUnlessCancelled(ctx context.Context, timeo
 
 		return false
 	}
+
+	// created after Lock, so a wait behind a hung collection does not spend the timeout
+	collectCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
 
 	err := c.collectAndSaveObservedState(collectCtx)
 	c.collectionMu.Unlock()

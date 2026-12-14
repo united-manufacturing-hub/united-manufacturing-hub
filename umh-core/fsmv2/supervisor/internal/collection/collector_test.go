@@ -312,6 +312,79 @@ var _ = Describe("Collector", func() {
 			Expect(collector.IsRunning()).To(BeFalse())
 		})
 
+		It("keeps the action results for a loop that waited behind the outlived loop longer than the observation timeout", func() {
+			const observationTimeout = 100 * time.Millisecond
+
+			collectionStarted := make(chan struct{})
+			releaseCollection := make(chan struct{})
+			historySeenByNextCollection := make(chan []deps.ActionResult, 1)
+
+			var (
+				collections          atomic.Int32
+				historyMu            sync.Mutex
+				recorded             []deps.ActionResult
+				historyGivenToWorker atomic.Pointer[[]deps.ActionResult]
+			)
+
+			worker := &supervisor.TestWorker{
+				CollectFunc: func(_ context.Context) (fsmv2.ObservedState, error) {
+					if collections.Add(1) == 1 {
+						close(collectionStarted)
+						<-releaseCollection
+					} else {
+						historySeenByNextCollection <- *historyGivenToWorker.Load()
+					}
+
+					return supervisor.CreateTestObservedStateWithID("test-worker"), nil
+				},
+			}
+			collector := collection.NewCollector[*supervisor.TestObservedState](collection.CollectorConfig[*supervisor.TestObservedState]{
+				Worker:              worker,
+				Identity:            supervisor.TestIdentity(),
+				WorkerMetrics:       metrics.ClaimWorkerMetrics(supervisor.TestIdentity().HierarchyPath),
+				Store:               supervisor.CreateTestTriangularStore(),
+				Logger:              deps.NewNopFSMLogger(),
+				ObservationInterval: time.Hour,
+				ObservationTimeout:  observationTimeout,
+				DesiredStateProvider: func() (fsmv2.DesiredState, error) {
+					return &supervisor.TestDesiredState{}, nil
+				},
+				ActionHistoryProvider: func() []deps.ActionResult {
+					historyMu.Lock()
+					defer historyMu.Unlock()
+
+					drained := recorded
+					recorded = nil
+
+					return drained
+				},
+				ActionHistorySetter: func(history []deps.ActionResult) {
+					historyGivenToWorker.Store(&history)
+				},
+			})
+
+			Expect(collector.Start(context.Background())).To(Succeed())
+			collector.TriggerNow()
+			Eventually(collectionStarted).Should(BeClosed())
+
+			collector.Restart()
+
+			actionResult := deps.ActionResult{ActionType: "finished-action", Timestamp: time.Now(), Success: true}
+
+			historyMu.Lock()
+			recorded = []deps.ActionResult{actionResult}
+			historyMu.Unlock()
+
+			collector.TriggerNow()
+			time.Sleep(3 * observationTimeout)
+			close(releaseCollection)
+
+			Eventually(historySeenByNextCollection).Should(Receive(ConsistOf(actionResult)),
+				"the loop Restart started dropped the action results it drained")
+
+			collector.Stop(context.Background())
+		})
+
 		It("does not complete while a TriggerNow that started before it is still sending", func() {
 			logger := &pausingLogger{
 				pauseMessage: "collector_trigger_now_requested",
