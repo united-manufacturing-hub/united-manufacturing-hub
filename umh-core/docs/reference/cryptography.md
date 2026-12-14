@@ -26,7 +26,7 @@ The Authority column names the document each requirement is drawn from. Cells co
 | Digital signature | Hybrid ML-DSA-87 with ECDSA P-384 | Hybrid ML-DSA-87 with RSA-3072 PSS or stronger | BSI TR-02102-1 §5.3.4 and Table 5.7, and Table 5.4 for PSS; FIPS 204; RFC 10073 for the composite; CNSA 2.0 for ML-DSA-87; CNSA 2.0 FAQ for RSA-3072; **UMH** for requiring a hybrid now |
 | Symmetric encryption | AES-256-GCM | AES-256-XTS, for disk encryption only | BSI TR-02102-1 Tables 3.1 and 3.2, and §1.6 for XTS; CNSA 2.0 for AES-256 |
 | Hash function | SHA-2 or SHA-3 with at least 384-bit output where collision resistance is required, otherwise at least 256-bit | SHA-256 | BSI TR-02102-1 Table 4.1, and §4, which advises 384-bit where collision resistance is required; CNSA 2.0, which requires SHA-384 or SHA-512 |
-| Password-based key derivation | Argon2id, at least m = 47104 KiB (46 MiB) and t = 1, with p = 1, 256-bit output | — | BSI TR-02102-1 §B.1.2, where no hardware token is available; OWASP Password Storage Cheat Sheet for m, t and p; RFC 9106 §4 for the output |
+| Password-based key derivation | Argon2id, at least m = 47104 KiB (46 MiB) and t = 1, with p = 1, 256-bit output | — | BSI TR-02102-1 §B.1.2, where no hardware token is available; OWASP Password Storage Cheat Sheet for m, t and p; **UMH** for 46 MiB; RFC 9106 §4 for the output |
 | Random number generation | A cryptographically secure generator, with at least 128 bits of entropy in any value that must be non-guessable | — | OWASP ASVS 5.0 requirement 11.5.1 |
 
 Inside a TLS connection, the table below governs instead.
@@ -37,7 +37,7 @@ Inside a TLS connection, the table below governs instead.
 | --- | --- | --- |
 | Protocol version | TLS 1.3 where UMH sets both ends. Elsewhere TLS 1.2 or later, and TLS 1.2 only until the end of 2031 | BSI TR-02102-2 (2026-01) Table 2 and §3.2; RFC 9151 §5; **UMH** for requiring TLS 1.3 |
 | Key establishment | A hybrid group, offered first: `SecP384r1MLKEM1024`, `SecP256r1MLKEM768` or `X25519MLKEM768`. Where UMH sets both ends and each implements `SecP384r1MLKEM1024`, only that group | RFC 10024; the note under BSI TR-02102-2 Table 10 for `SecP256r1MLKEM768` and `SecP384r1MLKEM1024`; **UMH** for `X25519MLKEM768` and for requiring a hybrid now |
-| Cipher suite | At TLS 1.3, a suite from BSI TR-02102-2 Table 13 or `TLS_CHACHA20_POLY1305_SHA256`, with `psk_dhe_ke` for any pre-shared key and with 0-RTT disabled. At TLS 1.2, ECDHE key agreement | BSI TR-02102-2 Table 13, and §3.4.1 and Table 9 for the handshake modes; **UMH** for ChaCha20-Poly1305, as Go's TLS 1.3 suites are not configurable, and for ECDHE at TLS 1.2 |
+| Cipher suite | At TLS 1.3, a suite from BSI TR-02102-2 Table 13 or `TLS_CHACHA20_POLY1305_SHA256`, with `psk_dhe_ke` for pre-shared keys and 0-RTT disabled. At TLS 1.2, ECDHE with AES-GCM or ChaCha20-Poly1305 | BSI TR-02102-2 Tables 3 and 13, and §3.4.1 and Table 9 for the handshake modes; **UMH** for ChaCha20-Poly1305 and for ECDHE with AES-GCM at TLS 1.2 |
 | Signature algorithm | For UMH's own certificates, a classical signature from [Classical algorithms used alone](#classical-algorithms-used-alone), as TLS lacks a registered hybrid signature | IANA TLS SignatureScheme registry |
 
 ## Classical algorithms used alone
