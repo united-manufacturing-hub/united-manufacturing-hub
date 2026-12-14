@@ -1,10 +1,22 @@
 # Cryptography
 
-For security teams assessing UMH, this page lists the cryptographic algorithms UMH approves. The requirements bind the algorithms UMH sets: in the systems UMH operates, the software UMH builds, and what a UMH engineer installs, including on customer hardware. A customer's own systems, the certificates its IT issues, and the operation of its deployment, such as renewal and rotation, belong to the customer. To ask what a particular deployment runs, see [Get Help](../get-help.md).
+For security teams assessing UMH, this page lists the cryptographic algorithms UMH approves. The requirements bind the algorithms UMH sets in:
+
+- the systems UMH operates
+- the software UMH builds
+- what a UMH engineer installs, including on customer hardware
+
+The customer is responsible for:
+
+- its own systems
+- the certificates its IT issues
+- operating its deployment, such as renewal and rotation
+
+To ask what a particular deployment runs, see [Get Help](../get-help.md).
 
 UMH **sets both ends** of a connection when it chooses the software at each end and only that software terminates the connection. A connection through an inspecting firewall or proxy falls outside this definition.
 
-The Authority column names the document each requirement is drawn from, and **UMH** marks a requirement UMH adds. UMH claims conformance with none of these documents. A citation supports only the row it appears in.
+The Authority column names the document each requirement is drawn from. Cells containing **UMH** show our own additional requirements. UMH does not claim to conform to any of these documents. Each citation is tied to its own row.
 
 ## Approved mechanisms
 
@@ -14,7 +26,7 @@ The Authority column names the document each requirement is drawn from, and **UM
 | Digital signature | Hybrid ML-DSA-87 with ECDSA P-384 | Hybrid ML-DSA-87 with RSA-3072 PSS or stronger | BSI TR-02102-1 §5.3.4 and Table 5.7, and Table 5.4 for PSS; FIPS 204; RFC 10073 for the composite; CNSA 2.0 for ML-DSA-87; CNSA 2.0 FAQ for RSA-3072; **UMH** for requiring a hybrid now |
 | Symmetric encryption | AES-256-GCM | AES-256-XTS, for disk encryption only | BSI TR-02102-1 Tables 3.1 and 3.2, and §1.6 for XTS; CNSA 2.0 for AES-256 |
 | Hash function | SHA-2 or SHA-3 with at least 384-bit output where collision resistance is required, otherwise at least 256-bit | SHA-256 | BSI TR-02102-1 Table 4.1, and §4, which advises 384-bit where collision resistance is required; CNSA 2.0, which requires SHA-384 or SHA-512 |
-| Password-based key derivation | Argon2id, at least m = 47104 KiB (46 MiB) and t = 1, with p = 1, 256-bit output | — | BSI TR-02102-1 §B.1.2; OWASP Password Storage Cheat Sheet for m, t and p; RFC 9106 §4 for the output |
+| Password-based key derivation | Argon2id, at least m = 47104 KiB (46 MiB) and t = 1, with p = 1, 256-bit output | — | BSI TR-02102-1 §B.1.2, where no hardware token is available; OWASP Password Storage Cheat Sheet for m, t and p; RFC 9106 §4 for the output |
 | Random number generation | A cryptographically secure generator, with at least 128 bits of entropy in any value that must be non-guessable | — | OWASP ASVS 5.0 requirement 11.5.1 |
 
 Inside a TLS connection, the table below governs instead.
