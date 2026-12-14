@@ -27,7 +27,7 @@ The Management Console has three network connections: to your browser, to our id
 
 ## What happens when an actor misbehaves
 
-Each row says what an actor could do and how we protect against it, whether that protection is complete, and what we decided where it is not. The last column, What you do, names what is on your side.
+Each row says what an actor could do and how we protect against it, whether that protection is complete, and what we decided where it falls short. The last column, What you do, names what is on your side.
 
 | Actor | What can they do, on purpose or by mistake? | Status | Decision | What you do |
 | --- | --- | --- | --- | --- |
