@@ -52,7 +52,7 @@ To use a bridge template, click **Add Bridge**, then **Create From Scratch**, an
 | Microsoft Fabric OneLake (Parquet) | Uploads UNS time-series data as Parquet files into the Files area of a Microsoft Fabric lakehouse (OneLake), one file per location and UTC hour. Authenticates as an Entra ID service principal. Replace the CHANGE\_ME values in the output; the setup steps are in the comment at the top of the nodered\_js step. | Stand-alone | [UNS](https://docs.umh.app/benthos-umh/input/uns-input) (input), [`http_client`](https://docs.redpanda.com/redpanda-connect/components/outputs/http_client/) (output) | N/A | N/A |
 | Modbus TCP | Modbus TCP client for PLCs, drives, meters and gateways. | Bridge | [Modbus](https://docs.umh.app/benthos-umh/input/modbus) | Yes | No |
 | Mongodb | Benthos `mongodb` input. | Bridge | [`mongodb`](https://docs.redpanda.com/redpanda-connect/components/inputs/mongodb/) | Yes | No |
-| MQTT | MQTT broker client for IoT sensors, gateways and edge devices. | Bridge | [`mqtt`](https://docs.redpanda.com/redpanda-connect/components/inputs/mqtt/) | Yes | No |
+| MQTT | MQTT broker client for IoT sensors, gateways and edge devices. | Bridge | [`mqtt`](https://docs.redpanda.com/redpanda-connect/components/inputs/mqtt/) (read), [`mqtt`](https://docs.redpanda.com/redpanda-connect/components/outputs/mqtt/) (write) | Yes | Yes |
 | Nanomsg | Benthos `nanomsg` input. | Bridge | [`nanomsg`](https://docs.redpanda.com/redpanda-connect/components/inputs/nanomsg/) | Yes | No |
 | Nats | Benthos `nats` input. | Bridge | [`nats`](https://docs.redpanda.com/redpanda-connect/components/inputs/nats/) | Yes | No |
 | Nats Jetstream | Benthos `nats_jetstream` input. | Bridge | [`nats_jetstream`](https://docs.redpanda.com/redpanda-connect/components/inputs/nats_jetstream/) | Yes | No |
@@ -88,4 +88,4 @@ To use a bridge template, click **Add Bridge**, then **Create From Scratch**, an
 | Websocket | Benthos `websocket` input. | Bridge | [`websocket`](https://docs.redpanda.com/redpanda-connect/components/inputs/websocket/) | Yes | No |
 | Zmq4 | Benthos `zmq4` input. | Bridge | `zmq4` | Yes | No |
 
-Generated from the template files of Management Console release 2026-12-11.
+Generated from the template files of Management Console release 2026-12-14.
