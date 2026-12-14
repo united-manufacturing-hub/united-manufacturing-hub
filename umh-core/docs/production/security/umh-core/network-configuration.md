@@ -13,7 +13,7 @@ Your firewall must let umh-core, your browser and the Docker host connect to the
 | `management.umh.app` | umh-core for the Management Console API, your browser for the console, and the Docker host for image pulls | TCP (HTTPS) | 443 |
 | `auth.management.umh.app` | Your browser during sign-in | TCP (HTTPS) | 443 |
 
-Sign-in with Google, LinkedIn or single sign-on also sends your browser to that provider. The sign-in pages also contact other hosts for analytics, error reports and images, and work when your firewall blocks them.
+Sign-in with Google, LinkedIn or single sign-on also sends your browser to that provider. The sign-in pages also contact other hosts for analytics and images, and work when your firewall blocks them.
 
 umh-core needs no inbound connections from the internet. If you publish a port with `-p`, bind it to an address on a trusted network. The [metrics](../../../usage/instances/agent/metrics.md) endpoint on port 8080, for example, has no login.
 
