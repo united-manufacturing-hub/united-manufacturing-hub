@@ -498,6 +498,8 @@ var _ = Describe("Collector", func() {
 		It("does not collect when its context is cancelled while it waits for a running collection", func() {
 			var actionHistoryDrains atomic.Int32
 
+			logger := &recordingLogger{}
+
 			collectionStarted := make(chan struct{})
 			releaseCollection := make(chan struct{})
 
@@ -516,7 +518,7 @@ var _ = Describe("Collector", func() {
 				Identity:            supervisor.TestIdentity(),
 				WorkerMetrics:       metrics.ClaimWorkerMetrics(supervisor.TestIdentity().HierarchyPath),
 				Store:               supervisor.CreateTestTriangularStore(),
-				Logger:              deps.NewNopFSMLogger(),
+				Logger:              logger,
 				ObservationInterval: time.Hour,
 				ObservationTimeout:  5 * time.Second,
 				DesiredStateProvider: func() (fsmv2.DesiredState, error) {
@@ -541,8 +543,9 @@ var _ = Describe("Collector", func() {
 			Eventually(collectionStarted).Should(BeClosed())
 
 			collector.TriggerNow()
-			// gives the loop time to take the trigger and wait for collectionMu
-			time.Sleep(50 * time.Millisecond)
+			Eventually(func() bool {
+				return logger.logged("collector_restart_triggered")
+			}).Should(BeTrue())
 
 			alreadyCancelled, cancel := context.WithCancel(context.Background())
 			cancel()
