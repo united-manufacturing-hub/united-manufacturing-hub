@@ -54,7 +54,7 @@ func (s *Supervisor[TObserved, TDesired]) loadStoredLifecycleFlags(ctx context.C
 	desiredDoc := make(persistence.Document)
 
 	// The stored document misses the parent's stop when a restart re-added the worker after it.
-	if shutdown || s.isStopRequestedByParent() {
+	if shutdown || s.currentParentDirective().stops() {
 		desiredDoc[FieldShutdownRequested] = true
 	}
 

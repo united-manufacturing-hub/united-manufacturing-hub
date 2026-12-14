@@ -706,9 +706,7 @@ func (s *Supervisor[TObserved, TDesired]) requestShutdown(ctx context.Context, w
 // that a restart or a retried re-add creates afterwards stops as well. A child
 // that the parent lists again is reaped and created anew.
 func (s *Supervisor[TObserved, TDesired]) RequestShutdown(ctx context.Context, reason string) error {
-	s.mu.Lock()
-	s.stopRequestedByParent = true
-	s.mu.Unlock()
+	s.raiseParentDirective(parentDirectiveStop)
 
 	s.mu.RLock()
 
@@ -730,13 +728,6 @@ func (s *Supervisor[TObserved, TDesired]) RequestShutdown(ctx context.Context, r
 	return nil
 }
 
-func (s *Supervisor[TObserved, TDesired]) isStopRequestedByParent() bool {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
-	return s.stopRequestedByParent
-}
-
 func shutdownRequestable[TDesired any](desired *TDesired) (fsmv2.ShutdownRequestable, bool) {
 	if requestable, ok := any(*desired).(fsmv2.ShutdownRequestable); ok {
 		return requestable, true
@@ -751,30 +742,21 @@ func shutdownRequestable[TDesired any](desired *TDesired) (fsmv2.ShutdownRequest
 // tick writes it into the desired state of the worker the supervisor has at
 // that time, so a worker created by a reset or a pending re-add sees it too.
 func (s *Supervisor[TObserved, TDesired]) MarkDeleted() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	if !s.deletionMarkedAt.IsZero() {
+	if !s.raiseParentDirective(parentDirectiveDelete) {
 		return
 	}
-
-	s.deletionMarkedAt = time.Now()
 
 	s.logger.Info("deletion_marked")
 }
 
 // DeletionMarkedAt returns when this supervisor was marked deleted, and false when it was not.
 func (s *Supervisor[TObserved, TDesired]) DeletionMarkedAt() (time.Time, bool) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
+	directive := s.currentParentDirective()
+	if !directive.deletes() {
+		return time.Time{}, false
+	}
 
-	return s.deletionMarkedAt, !s.deletionMarkedAt.IsZero()
-}
-
-func (s *Supervisor[TObserved, TDesired]) isMarkedDeleted() bool {
-	_, marked := s.DeletionMarkedAt()
-
-	return marked
+	return directive.since, true
 }
 
 func deletable[TDesired any](desired *TDesired) (fsmv2.Deletable, bool) {

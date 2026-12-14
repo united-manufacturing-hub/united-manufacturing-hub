@@ -18,6 +18,7 @@ import (
 	"context"
 	"errors"
 	"sync/atomic"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -122,6 +123,44 @@ var _ = Describe("Deletion mark", func() {
 
 		_, storedDeleted := storedStopFlags(ctx, store, "test", workerID)
 		Expect(storedDeleted).To(BeFalse(), "the config-error path saves nothing")
+	})
+
+	It("reaches the observation of a worker whose stored desired state lacks it", func() {
+		const (
+			workerType = "deletionobserved"
+			observedID = "deletion-observed"
+		)
+
+		fsmv2.RegisterObservationInterval(workerType, 20*time.Millisecond)
+
+		observedStore := supervisor.CreateTestTriangularStoreForWorkerType(workerType)
+		s := supervisor.NewSupervisor[fsmv2.Observation[parentStopObservedStatus], *config.DesiredState](supervisor.Config{
+			WorkerType: workerType,
+			Store:      observedStore,
+			Logger:     deps.NewNopFSMLogger(),
+		})
+
+		s.MarkDeleted()
+
+		identity := deps.Identity{ID: observedID, Name: "Deletion Observed", WorkerType: workerType}
+		Expect(s.AddWorker(identity, &parentStopObservedWorker{})).To(Succeed())
+		s.TestMarkAsStarted()
+		DeferCleanup(func() {
+			_ = s.RemoveWorkerForRestart(context.Background(), observedID)
+		})
+
+		var stored config.DesiredState
+		Expect(observedStore.LoadDesiredTyped(ctx, workerType, observedID, &stored)).To(Succeed())
+		Expect(stored.IsDeleted()).To(BeFalse(), "the worker was added after the mark")
+
+		addedAt := time.Now()
+
+		Eventually(func(g Gomega) {
+			var observed fsmv2.Observation[parentStopObservedStatus]
+			g.Expect(observedStore.LoadObservedTyped(ctx, workerType, observedID, &observed)).To(Succeed())
+			g.Expect(observed.CollectedAt).To(BeTemporally(">", addedAt))
+			g.Expect(observed.ShutdownRequested).To(BeTrue(), "the observation omits the stop a deletion implies")
+		}, 3*time.Second, 25*time.Millisecond).Should(Succeed())
 	})
 
 	It("keeps the time it was first set", func() {

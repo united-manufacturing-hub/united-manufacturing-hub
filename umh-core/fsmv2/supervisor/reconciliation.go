@@ -113,7 +113,7 @@ type workerChildren struct {
 // rendered. A worker that has not rendered and has no specs from its desired
 // state leaves them unchanged.
 func (s *Supervisor[TObserved, TDesired]) reconcileChildrenForWorker(children workerChildren, workerPath string) error {
-	if s.isMarkedDeleted() {
+	if s.currentParentDirective().deletes() {
 		return s.reconcileChildren(nil, workerPath, true)
 	}
 
@@ -296,19 +296,8 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 		return fmt.Errorf("failed to load typed desired state: %w", err)
 	}
 
-	// The config-error path saves no desired state, so the parent's stop is also set on the loaded copy.
-	if s.isStopRequestedByParent() {
-		if requestable, ok := shutdownRequestable(&desired); ok {
-			requestable.SetShutdownRequested(true)
-		}
-	}
-
-	// The config-error path saves no desired state, so the deletion mark is also set on the loaded copy.
-	if s.isMarkedDeleted() {
-		if marked, ok := deletable(&desired); ok {
-			marked.SetDeleted(true)
-		}
-	}
+	// The config-error path saves no desired state, so the parent's directive is also written into the loaded copy.
+	writeParentDirective(s.currentParentDirective(), &desired)
 
 	workerCtx.mu.Lock()
 	workerCtx.lastTickSawShutdownRequested = desired.IsShutdownRequested()
@@ -1287,19 +1276,19 @@ func (s *Supervisor[TObserved, TDesired]) saveDerivedDesiredState(
 			deps.Err(flagErr),
 			deps.String("worker_id", workerID))
 
+		flags := lifecycleFlagsDocument(desiredDoc)
+		writeParentDirective(s.currentParentDirective(), &flags)
+
 		return desiredDoc, nil
 	}
 
-	// The parent's stop comes from the supervisor, not from the stored document, which a restart clears.
-	if shutdown || s.isStopRequestedByParent() {
+	if shutdown {
 		desiredDoc[FieldShutdownRequested] = true
 	}
 
-	// The mark comes from the supervisor, not from the stored document, which AddWorker replaces on a reset.
-	if s.isMarkedDeleted() {
-		desiredDoc[FieldShutdownRequested] = true
-		desiredDoc[FieldDeleted] = true
-	}
+	// The parent's directive comes from the supervisor, not from the stored document, which a restart or a reset replaces.
+	flags := lifecycleFlagsDocument(desiredDoc)
+	writeParentDirective(s.currentParentDirective(), &flags)
 
 	if disabled {
 		desiredDoc[FieldDisabled] = true

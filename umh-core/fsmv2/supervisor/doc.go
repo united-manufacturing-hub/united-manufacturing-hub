@@ -301,7 +301,7 @@
 //   - workers map (workerID -> WorkerContext)
 //   - children map (childName -> SupervisorInterface)
 //   - userSpec, globalVars, cachedDesiredState
-//   - pendingRemoval, pendingRestart, restartRequestedAt, removalWaitSince, removing, deletionMarkedAt
+//   - pendingRemoval, pendingRestart, restartRequestedAt, removalWaitSince, removing, parentDirective
 //
 // Read lock: Accessing workers/children without modification
 // Write lock: Adding/removing workers/children, updating configuration
