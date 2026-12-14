@@ -274,7 +274,8 @@
 //     worker does not take the broken config. It keeps ticking on the desired
 //     state derived from its last good config, so shutdown, removal and its
 //     children keep working. A shutdown or disable requested meanwhile is
-//     read from the stored desired state (loadStoredLifecycleFlags).
+//     read from the stored desired state, and the parent's stop or deletion
+//     from the supervisor (loadStoredLifecycleFlags).
 //   - The error is logged once at Info as "config_error" and is never sent to
 //     Sentry. The same message is logged again only after a recovery: a
 //     successful derive, or a successful child create.
