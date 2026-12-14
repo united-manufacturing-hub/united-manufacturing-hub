@@ -2,6 +2,8 @@
 
 This page shows how an Account Owner invites a colleague to the Management Console and how the colleague joins the company.
 
+Inviting colleagues requires the Enterprise plan. See [Plan Comparison](../billing-and-plans/plan-comparison.md).
+
 ## For the Account Owner: inviting a colleague
 
 1. Open User Management and select **Invite user**. Fill out the form and click **Add user**.
