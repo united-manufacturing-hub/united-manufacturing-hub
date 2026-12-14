@@ -4,7 +4,7 @@ This page describes how the protection on [End-to-End Encryption and Authenticit
 
 ## Permission grants and the trust anchor
 
-Your company has a trust anchor: the top-level permission grant that every other permission grant in your company is issued under. It is created in the browser of the person who registers the company. The key that signs permission grants under it is stored locked on our servers and unlocked in the browser. The trust anchor itself is not secret. What protects you is that each browser and each instance checks every permission grant against the trust anchor it accepted, and refuses a grant issued under a different one.
+Your company has a trust anchor: the top-level permission grant that every other permission grant in your company is issued under. It is created in the browser of the person who registers the company. The key that signs permission grants under it is stored encrypted on our servers and decrypted in the browser. The trust anchor itself is not secret. What protects you is that each browser and each instance checks every permission grant against the trust anchor it accepted, and refuses a grant issued under a different one.
 
 ## What a message carries
 
