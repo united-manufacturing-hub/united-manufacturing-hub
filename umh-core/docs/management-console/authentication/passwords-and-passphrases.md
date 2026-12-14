@@ -19,7 +19,7 @@ Community accounts created with a password use that password as their passphrase
 
 ## The passphrase
 
-The passphrase unlocks your access to your instances. Behind that access is a permission grant, which the Management Console issues to your account. It is stored locked on our servers.
+The passphrase unlocks your access to your instances. Behind that access is a permission grant, which the Management Console issues to your account. It is stored encrypted on our servers.
 
 No one can reset the passphrase.
 
