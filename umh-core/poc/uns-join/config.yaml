@@ -1,0 +1,97 @@
+# umh-core config for the join PoC. See README.md.
+#
+# Two fillers write their temperature every second and their current order
+# number whenever a new order starts. The stand-alone flow
+# temperature-with-order writes every temperature again, with the order that
+# ran at its timestamp_ms, to _with_order.temperature at the same location.
+
+agent:
+  metricsPort: 8080
+
+internal:
+  redpanda:
+    desiredState: active
+    # The values umh-core writes for a new instance: umh.messages keeps every
+    # message for 7 days. That retention is all the state the join has.
+    redpandaServiceConfig:
+      topic:
+        defaultTopicRetentionMs: 604800000
+        defaultTopicCleanupPolicy: delete
+  topicbrowser:
+    desiredState: active
+
+dataFlow:
+  # The join: every temperature with the order that ran at its time.
+  - name: temperature-with-order
+    desiredState: active
+    dataFlowComponentConfig:
+      benthos:
+        input:
+          join:
+            consumer_group: temperature-with-order
+            events: _raw.temperature
+            with:
+              order_number: _raw.order_number
+            output: _with_order.temperature
+        output:
+          uns: {}
+
+  # Machine events: the temperature of each filler, 20.0 to 29.9 °C, every second.
+  - name: sim-temperature-filler-1
+    desiredState: active
+    dataFlowComponentConfig:
+      benthos:
+        input:
+          generate:
+            interval: 1s
+            count: 0
+            mapping: |
+              root = {"timestamp_ms": timestamp_unix_milli(), "value": (200 + random_int(max: 99)) / 10}
+              meta umh_topic = "umh.v1.acme.cologne.packaging.filler-1._raw.temperature"
+        output:
+          uns: {}
+
+  - name: sim-temperature-filler-2
+    desiredState: active
+    dataFlowComponentConfig:
+      benthos:
+        input:
+          generate:
+            interval: 1s
+            count: 0
+            mapping: |
+              root = {"timestamp_ms": timestamp_unix_milli(), "value": (200 + random_int(max: 99)) / 10}
+              meta umh_topic = "umh.v1.acme.cologne.packaging.filler-2._raw.temperature"
+        output:
+          uns: {}
+
+  # The current order of each filler, written when a new order starts:
+  # ORD-1001, ORD-1002, ... every 30 s on filler-1, ORD-2001, ... every 45 s
+  # on filler-2. The numbers start again when the flow restarts.
+  - name: sim-order-filler-1
+    desiredState: active
+    dataFlowComponentConfig:
+      benthos:
+        input:
+          generate:
+            interval: 30s
+            count: 0
+            mapping: |
+              root = {"timestamp_ms": timestamp_unix_milli(), "value": "ORD-%d".format(1000 + counter())}
+              meta umh_topic = "umh.v1.acme.cologne.packaging.filler-1._raw.order_number"
+        output:
+          uns: {}
+
+  - name: sim-order-filler-2
+    desiredState: active
+    dataFlowComponentConfig:
+      benthos:
+        input:
+          generate:
+            interval: 45s
+            count: 0
+            mapping: |
+              root = {"timestamp_ms": timestamp_unix_milli(), "value": "ORD-%d".format(2000 + counter())}
+              meta umh_topic = "umh.v1.acme.cologne.packaging.filler-2._raw.order_number"
+        output:
+          uns: {}

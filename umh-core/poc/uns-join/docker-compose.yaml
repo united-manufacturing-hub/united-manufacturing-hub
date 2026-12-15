@@ -1,0 +1,34 @@
+# umh-core with the join input, for the join PoC. See README.md.
+# No ports are published: use `docker compose exec umh-core ...`.
+name: umh-join-poc
+
+services:
+  # Copies the PoC config into umh-core's data volume before umh-core starts.
+  # umh-core rewrites /data/config.yaml, so it cannot be a read-only bind mount.
+  umh-core-config:
+    image: management.umh.app/oci/united-manufacturing-hub/umh-core:v0.45.11
+    entrypoint: ["sh", "-c", "cp /poc/config.yaml /data/config.yaml"]
+    volumes:
+      - umh-core-data:/data
+      - ./config.yaml:/poc/config.yaml:ro
+
+  # umh-core v0.45.11 with the benthos-umh binary in bin/ (Dockerfile).
+  umh-core:
+    build: .
+    image: umh-core:v0.45.11-join-poc
+    depends_on:
+      umh-core-config:
+        condition: service_completed_successfully
+    # Optional: connect the instance to the Management Console. Set these in
+    # your shell or in a .env file next to this one, never in a committed file.
+    environment:
+      - AUTH_TOKEN=${AUTH_TOKEN:-}
+      - API_URL=${API_URL:-https://management.umh.app/api}
+      - LOCATION_0=${LOCATION_0:-join-poc}
+      - RELEASE_CHANNEL=stable
+    volumes:
+      - umh-core-data:/data
+    restart: unless-stopped
+
+volumes:
+  umh-core-data:

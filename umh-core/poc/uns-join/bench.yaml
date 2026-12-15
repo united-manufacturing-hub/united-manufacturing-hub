@@ -1,0 +1,39 @@
+# Fills umh.messages with 2,000,000 messages, to measure how long the join
+# takes to rebuild its state after a restart. Runs inside umh-core:
+#
+#   docker compose cp bench.yaml umh-core:/tmp/bench.yaml
+#   docker compose exec umh-core /usr/local/bin/benthos -c /tmp/bench.yaml
+#
+# 100 machines under acme.bench: 70 % of the messages are a tag the join
+# ignores, 20 % temperatures and 10 % order numbers, with a new order on every
+# machine about every 20,000 messages.
+input:
+  generate:
+    count: 2000000
+    interval: ""
+    batch_size: 1000
+    mapping: |
+      let n = counter()
+      let kind = $n % 20
+      let machine = "umh.v1.acme.bench.machine-%d".format(($n / 20).floor() % 100)
+      root.timestamp_ms = 1765000000000 + $n
+      root.value = if $kind < 18 { random_int(max: 1000) } else { "ORD-%d".format(($n / 20000).floor()) }
+      meta umh_topic = if $kind < 14 {
+        $machine + "._raw.counter"
+      } else if $kind < 18 {
+        $machine + "._raw.temperature"
+      } else {
+        $machine + "._raw.order_number"
+      }
+
+output:
+  kafka_franz:
+    seed_brokers: ["localhost:9092"]
+    topic: umh.messages
+    key: ${! meta("umh_topic") }
+    max_in_flight: 8
+    batching:
+      count: 1000
+
+logger:
+  level: warn
