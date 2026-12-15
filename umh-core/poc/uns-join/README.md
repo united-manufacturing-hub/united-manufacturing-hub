@@ -11,8 +11,9 @@ benthos-umh, branch `poc/uns-join`, directory `join_plugin/`.
 
 ## The config
 
-The join runs as a stand-alone flow (`dataFlow:`). A bridge reads a device; a
-flow from the UNS to the UNS is a stand-alone flow.
+The join runs as a stand-alone flow (`dataFlow:`) or as a bridge
+(`protocolConverter:`). `config.yaml` runs both, each with its own consumer
+group and output tag, so their results can be compared. The stand-alone flow:
 
 ```yaml
 dataFlow:
@@ -29,6 +30,31 @@ dataFlow:
             output: _with_order.temperature
         output:
           uns: {}
+```
+
+As a bridge, the connection is the instance's own Redpanda and the join is
+the input of the read flow. umh-core adds the `uns` output, as for every
+bridge, and a `bridged_by` header with the bridge's name:
+
+```yaml
+protocolConverter:
+  - name: temperature-with-order-bridge
+    desiredState: active
+    protocolConverterServiceConfig:
+      config:
+        connection:
+          nmap:
+            target: localhost
+            port: "9092"
+        dataflowcomponent_read:
+          benthos:
+            input:
+              join:
+                consumer_group: temperature-with-order-bridge
+                events: _raw.temperature
+                with:
+                  order_number: _raw.order_number
+                output: _with_order_bridge.temperature
 ```
 
 With these two messages in the UNS:
@@ -129,6 +155,10 @@ Other messages: `ignored`.
    docker compose exec -T umh-core /opt/redpanda/bin/rpk topic consume umh.messages -o :end -f '%o %d %k %v\n' | python3 verify_join.py acme.cologne
    ```
 
+   For the bridge, set the tag it writes:
+   `JOIN_OUTPUT=_with_order_bridge.temperature python3 verify_join.py`. Its
+   log is in `/data/logs/benthos-dataflow-read-protocolconverter-temperature-with-order-bridge/`.
+
 5. Send a message that breaks a rule: `scripts/inject.sh late-order`,
    `late-event` or `invalid-event`.
 
@@ -148,6 +178,7 @@ Measured on 2026-12-15 in Docker on an Apple Silicon Mac, umh-core v0.45.11.
 | Test | Result |
 |---|---|
 | Live for 10 minutes: 2 fillers, 1 temperature per second each, orders every 30 and 45 s | 1,473 temperatures, each joined once with the order valid at its `timestamp_ms`. `verify_join.py`: 0 errors. |
+| The same join as a bridge, next to the stand-alone flow, 3 minutes | 190 temperatures joined, 0 errors, 0 duplicates, with the same orders as the stand-alone flow. Its messages carry `bridged_by=protocol-converter_unimplemented_temperature-with-order-bridge`, those of the stand-alone flow `bridged_by=umh_core`. |
 | Latency from a temperature in the UNS to its joined message in the UNS | Median 92 to 100 ms, p95 102 ms while nothing restarted. The `uns` output sends a batch every 100 ms. |
 | Join flow stopped for 36 s and for 2 min, then started | It emitted exactly the temperatures written while it was stopped, with the orders that started meanwhile. No temperature lost, none twice. |
 | umh-core restarted | The same: none lost, none twice. Rebuilding from 700 messages took 750 ms, right after Redpanda started. |
@@ -198,7 +229,7 @@ benthos-umh tests: 40 unit tests and 3 tests against Redpanda in a container
 
 | File | |
 |---|---|
-| `config.yaml` | The umh-core config: the join and the simulated fillers. |
+| `config.yaml` | The umh-core config: the join as a stand-alone flow and as a bridge, and the simulated fillers. |
 | `Dockerfile` | umh-core v0.45.11 with the benthos-umh binary in `bin/`. |
 | `docker-compose.yaml` | umh-core with `config.yaml` in its data volume. No ports are published. |
 | `verify_join.py` | Checks every joined message against its inputs. |

@@ -95,3 +95,26 @@ dataFlow:
               meta umh_topic = "umh.v1.acme.cologne.packaging.filler-2._raw.order_number"
         output:
           uns: {}
+
+protocolConverter:
+  # The same join as a bridge from the UNS to the UNS, to show that the join
+  # needs no new kind of flow. Its connection is the instance's own Redpanda,
+  # so the bridge shows down when the UNS is down. umh-core sets the read
+  # flow's output to the uns output; the join sets each message's topic.
+  - name: temperature-with-order-bridge
+    desiredState: active
+    protocolConverterServiceConfig:
+      config:
+        connection:
+          nmap:
+            target: localhost
+            port: "9092"
+        dataflowcomponent_read:
+          benthos:
+            input:
+              join:
+                consumer_group: temperature-with-order-bridge
+                events: _raw.temperature
+                with:
+                  order_number: _raw.order_number
+                output: _with_order_bridge.temperature

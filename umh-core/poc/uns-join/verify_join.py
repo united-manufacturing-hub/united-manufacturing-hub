@@ -6,8 +6,10 @@ Reads "<offset> <kafka-ts-ms> <key> <json>" lines from stdin:
         -o :end -f '%o %d %k %v\\n' | python3 verify_join.py [location prefix ...]
 
 With location prefixes, such as acme.cologne, it checks only those locations.
+JOIN_OUTPUT sets the joined tag to check; the default is _with_order.temperature,
+the output of the stand-alone flow.
 
-and applies the join's rules to the inputs, in the order of the topic:
+It applies the join's rules to the inputs, in the order of the topic:
 
   - Per location, the history of _raw.order_number by timestamp_ms. A value
     that repeats the one valid at its time adds nothing; of two messages with
@@ -30,10 +32,12 @@ Exits with 1 if a check fails.
 import bisect
 import collections
 import json
+import os
 import statistics
 import sys
 
-EVENTS, ORDERS, OUTPUT = "_raw.temperature", "_raw.order_number", "_with_order.temperature"
+EVENTS, ORDERS = "_raw.temperature", "_raw.order_number"
+OUTPUT = os.environ.get("JOIN_OUTPUT", "_with_order.temperature")
 MIN_TS = 100_000_000_000  # 1973-03-03: anything smaller is 0 or in seconds
 IN_FLIGHT_MS = 2_000
 
