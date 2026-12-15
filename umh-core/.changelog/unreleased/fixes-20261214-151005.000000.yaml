@@ -1,0 +1,4 @@
+kind: fixes
+body: |-
+  OPC UA input (opcua): a node whose value carried one of the OPC UA built-in type ids 26 through 31, which the standard reserves but requires decoders to accept, failed the whole read with an invalid-type-id error instead of delivering the value. Such a value now arrives as a byte string.
+time: 2026-12-14T15:10:05Z

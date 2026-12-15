@@ -1,0 +1,4 @@
+kind: security
+body: |-
+  Text chunker processor (`text_chunker`) with `token_encoding` set no longer downloads its vocabulary from openaipublic.blob.core.windows.net when it starts, so it now starts on a device without internet access, where it used to fail. The four built-in encodings are part of the binary, and the tokenizer behind this processor makes no outbound request. A firewall rule that allowed that host only for this processor can be removed.
+time: 2026-12-15T08:00:00Z

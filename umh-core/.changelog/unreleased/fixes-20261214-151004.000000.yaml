@@ -1,0 +1,4 @@
+kind: fixes
+body: |-
+  OPC UA input (opcua) and OPC UA output (opcua): when a server refused a connection or faulted the channel, the bridge saw EOF instead of the server's reason, so the logs could not say why a connection failed. The error log now shows the status the server sent, for example Bad_SecurityChecksFailed, and the reads and writes in flight fail with the status the server's error carries.
+time: 2026-12-14T15:10:04Z

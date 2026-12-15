@@ -1,0 +1,4 @@
+kind: security
+body: |-
+  github.com/gopcua/opcua, now v0.9.5 — reachable through the OPC UA input (opcua) and OPC UA output (opcua): a malicious OPC UA server, or anyone who can answer in its place, could strip the signature and encryption from a bridge's SignAndEncrypt connection, or take the connection over with a certificate of its own ([GHSA-4p79-qhmm-w2hf](https://github.com/gopcua/opcua/security/advisories/GHSA-4p79-qhmm-w2hf)), and crash the bridge when an input stops or starts a subscription ([GHSA-j7fm-9qq8-2q35](https://github.com/gopcua/opcua/security/advisories/GHSA-j7fm-9qq8-2q35)). A bridge that pins the server with serverCertificateFingerprint now refuses a server whose certificate has changed; a bridge without the setting still connects. Update the setting after a planned certificate change on the server.
+time: 2026-12-14T15:10:00Z
