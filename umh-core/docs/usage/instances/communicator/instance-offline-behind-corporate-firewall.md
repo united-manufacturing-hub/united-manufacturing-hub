@@ -63,11 +63,13 @@ umh-core trusts only public certificate authorities. It rejects the certificate 
 
 3. Check where the container keeps its `/data` volume, then stop and remove the container. `docker restart` is not enough, because it keeps the flags the container was created with. Step 4 needs your original `docker run` command. If you do not have it, note the image, environment variables, published ports and mounts that `docker inspect <container name>` shows. They are gone once you remove the container.
 
-   If your original command mounted `/data` with `-v <path or volume name>:/data`, the data stays there and you can go on. If it did not, Docker created an anonymous volume, whose name is a long random ID. A new container would get a new, empty volume without your configuration and data. Print the name of the volume before you remove the container, and write it down:
+   Print the type, the name and the source of the `/data` mount before you remove the container:
 
    ```bash
-   docker inspect -f '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}' <container name>
+   docker inspect -f '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Type}} {{.Name}} {{.Source}}{{end}}{{end}}' <container name>
    ```
+
+   The output names the type of the mount first. `bind` is a directory on the Docker host, named in the source: your data stays in that directory and you can go on. `volume` prints the name of the volume after the type. If the name is a long random ID, the volume is anonymous: Docker created it when the container started, and a new container would get a new, empty volume without your configuration and data. Write the name down. Any other name is a named volume: your data stays in it and you can go on.
 
    Docker deletes the anonymous volume of a container started with `--rm` when the container stops. This command prints `true` for such a container:
 
@@ -75,16 +77,18 @@ umh-core trusts only public certificate authorities. It rejects the certificate 
    docker inspect -f '{{.HostConfig.AutoRemove}}' <container name>
    ```
 
-   If it prints `true` and `/data` is an anonymous volume, copy the data out first. The copy holds the `AUTH_TOKEN` of the instance, so the last two commands make it readable for user ID 1000 and no other user:
+   If it prints `true` and `/data` is an anonymous volume, pause the container and copy the data out. While it is paused, umh-core writes nothing; data written between the copy and the `docker stop` below would otherwise be lost with the volume. The copy holds the `AUTH_TOKEN` of the instance, so the last two commands make it readable for user ID 1000 and no other user:
 
    ```bash
-   sudo mkdir -p /opt/umh
+   docker pause <container name>
+   sudo rm -rf /opt/umh/data-backup
+   sudo mkdir -p /opt/umh/data-backup
    sudo docker cp <container name>:/data/. /opt/umh/data-backup
    sudo chown -R 1000:1000 /opt/umh/data-backup
    sudo chmod 700 /opt/umh/data-backup
    ```
 
-   The `/.` copies the contents of `/data` into the folder, also when the folder exists already. With `--rm`, `docker stop` also removes the container, so skip `docker rm` below.
+   The `rm` starts the copy from an empty folder: `docker cp` adds and replaces files but deletes none, so files of an earlier backup would otherwise remain. The `/.` copies the contents of `/data` into the folder, not the folder itself. The user ID 1000 is the one umh-core runs as inside the container; Docker with `userns-remap`, and rootless Docker, map it to a different user ID on the host, which `/etc/subuid` lists. With `--rm`, `docker stop` also removes the container, so skip `docker rm` below. If you stop here, `docker unpause <container name>` starts the container again.
 
    {% hint style="warning" %}
    Removing the container stops umh-core and every bridge in it until you start it again in the next step. A bridge reads from an external system, such as a PLC, and can write to one. Values the bridges would read during this time are not collected, and nothing is written. Unless the container was started with `--rm` and `/data` is an anonymous volume, the configuration and data in `/data` stay. Plan this for a maintenance window.

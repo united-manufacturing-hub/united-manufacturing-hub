@@ -63,7 +63,7 @@ Remove and recreate the container for the variables to apply, because `docker re
 Removing the container stops umh-core and every bridge in it until you start it again. A bridge reads from an external system, such as a PLC, and can write to one. Values the bridges would read during this time are not collected, and nothing is written. If the container was started with `--rm` and `/data` is an anonymous volume, removing it also deletes your configuration and data. Copy them out first. Plan this for a maintenance window.
 {% endhint %}
 
-If the firewall also inspects TLS, first do steps 1 and 2 of [Add your corporate CA to the container](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#add-your-corporate-ca-to-the-container). Then follow step 3 of that section to check `/data`, copy it out if needed, and remove the container.
+If the firewall also inspects TLS, or your proxy is an `https://` proxy whose own certificate your corporate CA signed, first do steps 1 and 2 of [Add your corporate CA to the container](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#add-your-corporate-ca-to-the-container). Then follow step 3 of that section to check `/data`, copy it out if needed, and remove the container.
 
 Start the container again with the proxy variables, as in the example, and mount `/data` as step 4 of that section describes. If you did steps 1 and 2, also add the two flags of step 4. Replace `<your plant systems>` with the names and address ranges from above. Replace `<your original flags>` with the flags of your original command, one per line and each line ending in `\`. Replace `<VERSION>` with the version the old container ran.
 
