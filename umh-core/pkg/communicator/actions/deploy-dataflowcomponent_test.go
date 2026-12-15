@@ -54,7 +54,7 @@ var _ = Describe("DeployDataflowComponent", func() {
 		instanceUUID = uuid.New()
 		outboundChannel = make(chan *models.UMHMessage, 10) // Buffer to prevent blocking
 		messages = nil
-		consumerDone = actions.StartConsumingOutboundMessages(outboundChannel, &messages, &mu, true)
+		consumerDone = startConsumingOutboundMessages(outboundChannel, &messages, &mu)
 
 		// Create initial config
 		initialConfig := config.FullConfig{
