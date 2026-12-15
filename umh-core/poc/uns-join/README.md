@@ -177,7 +177,7 @@ Measured on 2026-12-15 in Docker on an Apple Silicon Mac, umh-core v0.45.11.
 
 | Test | Result |
 |---|---|
-| Live for 10 minutes: 2 fillers, 1 temperature per second each, orders every 30 and 45 s | 1,473 temperatures, each joined once with the order valid at its `timestamp_ms`. `verify_join.py`: 0 errors. |
+| Live for 12 minutes: 2 fillers, 1 temperature per second each, orders every 30 and 45 s | 1,473 temperatures, each joined once with the order valid at its `timestamp_ms`. `verify_join.py`: 0 errors. |
 | The same join as a bridge, next to the stand-alone flow, 3 minutes | 190 temperatures joined, 0 errors, 0 duplicates, with the same orders as the stand-alone flow. Its messages carry `bridged_by=protocol-converter_unimplemented_temperature-with-order-bridge`, those of the stand-alone flow `bridged_by=umh_core`. |
 | Latency from a temperature in the UNS to its joined message in the UNS | Median 92 to 100 ms, p95 102 ms while nothing restarted. The `uns` output sends a batch every 100 ms. |
 | Join flow stopped for 36 s and for 2 min, then started | It emitted exactly the temperatures written while it was stopped, with the orders that started meanwhile. No temperature lost, none twice. |
