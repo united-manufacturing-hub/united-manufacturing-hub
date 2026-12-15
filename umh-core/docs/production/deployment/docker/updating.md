@@ -9,7 +9,7 @@ The update stops every bridge and flow of this instance until the new container 
 > **Note:** The commands use the container name `umh-core`, the volume `umh-core-data` and the restart policy `unless-stopped` from [Setup](setup.md). If you started your container with other values, use yours.
 
 1. Find the latest version on the [Releases](https://github.com/united-manufacturing-hub/united-manufacturing-hub/releases) page.
-2. Run `docker inspect umh-core` and note the environment variables, published ports and mounts of the old container. `/data` does not store all of them, as [What the new container keeps](#what-the-new-container-keeps) explains, and they are gone once you remove the container.
+2. Run `docker inspect umh-core` and note the environment variables, published ports, networks and mounts of the old container. `/data` does not store all of them, as [What the new container keeps](#what-the-new-container-keeps) explains, and they are gone once you remove the container.
 
    If the output shows `"AutoRemove": true`, the container was started with `--rm`. If `/data` is then an anonymous volume, whose name is a long random ID, `docker stop` deletes the volume together with the container, unless another container uses it. Note the name of the volume, and keep it alive across the stop with a helper container that never starts:
 
@@ -17,7 +17,7 @@ The update stops every bridge and flow of this instance until the new container 
    docker create --name umh-data-helper --volumes-from umh-core <image>
    ```
 
-   Replace `<image>` with the image the old container runs, which the inspect output shows.
+   Replace `<image>` with the image the old container runs, which the inspect output shows. If `docker create` prints an error, resolve it before the `docker stop` in step 3: without the helper, the stop deletes the volume with your data. A helper left over from an earlier attempt is the usual cause: `docker rm umh-data-helper`, then run the `docker create` again.
 3. Stop and remove the old container, then start the new one. Replace `<VERSION>` with your selected version, and add the settings from step 2 that `/data` does not store. If the inspect in step 2 showed `"AutoRemove": true`, skip the `docker rm`: `docker stop` already removed the container. If you made a helper container, also replace `--volume umh-core-data:/data` with `--volume <volume name>:/data`, so the new container uses the old volume, and remove the helper once the new container runs: `docker rm umh-data-helper`.
 
    ```bash
