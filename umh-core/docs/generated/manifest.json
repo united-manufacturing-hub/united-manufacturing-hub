@@ -256,6 +256,66 @@
         }
       ],
       "sha256": "5d3aadc873a3e761205dc481a95fe31f17242ae141dacf9194a837a35745b8ab"
+    },
+    {
+      "story": "regions-instances-details-plugins--historian",
+      "published": "umh-core/docs/generated/historian-plugin-card.png",
+      "viewport": {
+        "width": 1440,
+        "height": 500
+      },
+      "element": {
+        "selector": ".instance-details-page__boxes"
+      },
+      "referencedBy": [
+        {
+          "page": "usage/historian/use-the-historian.md",
+          "heading": "## Step 1: Add the Historian plugin"
+        }
+      ],
+      "sha256": "51bdcac79f32ed5cef979d9d2f8ac8c43f6f4de0ef5c378fb7e194f52a6a8cf6"
+    },
+    {
+      "story": "pages-data-models--row-menu-open",
+      "published": "umh-core/docs/generated/historian-row-menu-save-to-historian.png",
+      "viewport": {
+        "width": 1440,
+        "height": 600
+      },
+      "element": {
+        "selector": ".region"
+      },
+      "waitFor": "[role=\"menu\"]",
+      "referencedBy": [
+        {
+          "page": "usage/historian/use-the-historian.md",
+          "heading": "## Step 3: Save the data model to the Historian"
+        }
+      ],
+      "sha256": "33ead4f1c6817946a123660e01802cc56e8ccf9f120673dc23964e6dea8bbffa"
+    },
+    {
+      "story": "pages-data-models--historian-details-open",
+      "published": "umh-core/docs/generated/historian-data-models-column.png",
+      "viewport": {
+        "width": 1440,
+        "height": 600
+      },
+      "element": {
+        "selector": ".region",
+        "crop": {
+          "height": 400,
+          "shows": "the filter, the three rows and the tooltip of the pump row"
+        }
+      },
+      "waitFor": "[role=\"tooltip\"]",
+      "referencedBy": [
+        {
+          "page": "usage/historian/use-the-historian.md",
+          "heading": "## Step 4: Decide how long to keep the data"
+        }
+      ],
+      "sha256": "710fcc22a35e7298bfe4c49c435431bd3431373bd062c6dc044896b26b2a37ce"
     }
   ]
 }

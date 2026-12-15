@@ -22,7 +22,7 @@ Getting Started Stack; the fields are described in [Setup](setup.md#connection-f
 
 Click **Save & Deploy**. The Plugins tab now shows the Historian card.
 
-![The Historian card on the Plugins tab](./images/historian-plugin-card.png)
+![The Historian card on the Plugins tab](../../generated/historian-plugin-card.png)
 
 ## Step 2: Choose the data model to store
 
@@ -46,7 +46,7 @@ values for version 1 of `pump`.
 On the **Data Models** page, click **add** in the **Historian** column of your data model, or **Save
 to Historian** in its row menu.
 
-![The row menu of a data model with Save to Historian](./images/historian-row-menu-save-to-historian.png)
+![The row menu of a data model with Save to Historian](../../generated/historian-row-menu-save-to-historian.png)
 
 The Historian bridge opens filled in. Check the instance and the location.
 
@@ -74,7 +74,7 @@ first deployment; see [Historian parameters](how-the-historian-stores-data.md#hi
 On the **Data Models** page, the **Historian** column now shows the bridge's health. Hover over it for
 the stored versions.
 
-![The Historian column with the details for the data model](./images/historian-data-models-column.png)
+![The Historian column with the details for the data model](../../generated/historian-data-models-column.png)
 
 ## Step 5: Check that the data arrives
 
