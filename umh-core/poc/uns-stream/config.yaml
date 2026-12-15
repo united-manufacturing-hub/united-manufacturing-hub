@@ -1,0 +1,492 @@
+# umh-core config for the stream PoC. See README.md.
+#
+# The stand-alone flow simulators writes the inputs of the nine UNS operators.
+# Each operator runs as a bridge from the UNS to the UNS: the connection is
+# the instance's own Redpanda and the operator is the input of the read flow.
+# umh-core sets the read flow's output to the uns output, which stamps every
+# message with bridged_by=protocol-converter_<node>_<bridge>. Every bridge uses
+# its name as its consumer group.
+#
+# Each operator has its own tags, so none reads what another writes:
+#
+#   operator         reads                                    writes
+#   join             filler-1, filler-2: _raw.temperature,    _with_order.temperature
+#                    _raw.order_number
+#   expand           checkweigher-1: _raw.batch               _expanded.reading
+#   union            line-1, line-2, line-3:                  acme.cologne.packaging:
+#                    _raw.hall_temperature                    _union.hall_temperature
+#   reroute          acme.cologne.mes: _raw.part_event        line-1, line-2: _raw.part_event
+#   send_on_trigger  press-1: _raw.part_finished,             _snapshot.part_finished
+#                    _raw.process.pressure, .temperature
+#   filter           capper-1: _raw.status                    _errors.status
+#   map (2)          labeler-1, labeler-2: _raw.climate       _clean.climate, _climate.temperature
+#   aggregate (2)    acme.cologne.machining.line-1.mill-1,    per mill and at line-1:
+#                    mill-2: _raw.spindle_temperature         _agg.spindle_temperature_avg_1m
+#   derive (2)       palletizer-1: _raw.counter, _raw.running, _derived.part_count, _derived.state
+#                    _raw.speed, _raw.fault
+#
+# Locations without a prefix are in acme.cologne.packaging.
+
+agent:
+  metricsPort: 8080
+
+internal:
+  redpanda:
+    desiredState: active
+    # The values umh-core writes for a new instance: umh.messages keeps every
+    # message for 7 days. The stateful operators rebuild their state from it.
+    redpandaServiceConfig:
+      topic:
+        defaultTopicRetentionMs: 604800000
+        defaultTopicCleanupPolicy: delete
+  topicbrowser:
+    desiredState: active
+
+dataFlow:
+  # The inputs of all operators. The broker merges 20 generate inputs into
+  # this one flow. counter() starts again at 1 when the flow restarts.
+  - name: simulators
+    desiredState: active
+    dataFlowComponentConfig:
+      benthos:
+        input:
+          broker:
+            inputs:
+              # join: the temperature of each filler every second, 20.0 to
+              # 29.9 °C, and its current order whenever a new order starts:
+              # ORD-1001, ORD-1002, ... every 30 s on filler-1, ORD-2001, ...
+              # every 45 s on filler-2.
+              - label: join_temperature_filler_1
+                generate:
+                  interval: 1s
+                  count: 0
+                  mapping: |
+                    root = {"timestamp_ms": timestamp_unix_milli(), "value": (200 + random_int(max: 99)) / 10}
+                    meta umh_topic = "umh.v1.acme.cologne.packaging.filler-1._raw.temperature"
+              - label: join_temperature_filler_2
+                generate:
+                  interval: 1s
+                  count: 0
+                  mapping: |
+                    root = {"timestamp_ms": timestamp_unix_milli(), "value": (200 + random_int(max: 99)) / 10}
+                    meta umh_topic = "umh.v1.acme.cologne.packaging.filler-2._raw.temperature"
+              - label: join_order_filler_1
+                generate:
+                  interval: 30s
+                  count: 0
+                  mapping: |
+                    root = {"timestamp_ms": timestamp_unix_milli(), "value": "ORD-%d".format(1000 + counter())}
+                    meta umh_topic = "umh.v1.acme.cologne.packaging.filler-1._raw.order_number"
+              - label: join_order_filler_2
+                generate:
+                  interval: 45s
+                  count: 0
+                  mapping: |
+                    root = {"timestamp_ms": timestamp_unix_milli(), "value": "ORD-%d".format(2000 + counter())}
+                    meta umh_topic = "umh.v1.acme.cologne.packaging.filler-2._raw.order_number"
+
+              # expand: a batch of 5 weights every 5 s.
+              - label: expand_batch_checkweigher_1
+                generate:
+                  interval: 5s
+                  count: 0
+                  mapping: |
+                    let ts = timestamp_unix_milli()
+                    root = {"timestamp_ms": $ts, "batch_id": "B-" + $ts.string(), "readings": range(0, 5).map_each(i -> (4900 + random_int(max: 199)) / 10)}
+                    meta umh_topic = "umh.v1.acme.cologne.packaging.checkweigher-1._raw.batch"
+
+              # union: the hall temperature of three lines every 2 s. line-3
+              # writes timestamps 5 s in the past.
+              - label: union_hall_temperature_line_1_2
+                generate:
+                  interval: 2s
+                  count: 0
+                  mapping: |
+                    let ts = timestamp_unix_milli()
+                    root = [
+                      {"line": "line-1", "timestamp_ms": $ts, "value": (180 + random_int(seed: 1, max: 59)) / 10},
+                      {"line": "line-2", "timestamp_ms": $ts, "value": (180 + random_int(seed: 2, max: 59)) / 10}
+                    ]
+                processors:
+                  - unarchive:
+                      format: json_array
+                  - mapping: |
+                      meta umh_topic = "umh.v1.acme.cologne.packaging." + this.line + "._raw.hall_temperature"
+                      root = this.without("line")
+              - label: union_hall_temperature_line_3
+                generate:
+                  interval: 2s
+                  count: 0
+                  mapping: |
+                    root = {"timestamp_ms": timestamp_unix_milli() - 5000, "value": (180 + random_int(seed: 3, max: 59)) / 10}
+                    meta umh_topic = "umh.v1.acme.cologne.packaging.line-3._raw.hall_temperature"
+
+              # reroute: a part event of the MES every 2 s, for line 2, 1, 2, ...
+              - label: reroute_part_event_mes
+                generate:
+                  interval: 2s
+                  count: 0
+                  mapping: |
+                    let n = counter()
+                    root = {"timestamp_ms": timestamp_unix_milli(), "line": 1 + $n % 2, "part": "P-" + $n.string()}
+                    meta umh_topic = "umh.v1.acme.cologne.mes._raw.part_event"
+
+              # send_on_trigger: pressure and temperature of press-1 every
+              # second, and a finished part every 10 s.
+              - label: send_on_trigger_pressure_press_1
+                generate:
+                  interval: 1s
+                  count: 0
+                  mapping: |
+                    root = {"timestamp_ms": timestamp_unix_milli(), "value": (1500 + random_int(max: 499)) / 10}
+                    meta umh_topic = "umh.v1.acme.cologne.packaging.press-1._raw.process.pressure"
+              - label: send_on_trigger_temperature_press_1
+                generate:
+                  interval: 1s
+                  count: 0
+                  mapping: |
+                    root = {"timestamp_ms": timestamp_unix_milli(), "value": (600 + random_int(max: 99)) / 10}
+                    meta umh_topic = "umh.v1.acme.cologne.packaging.press-1._raw.process.temperature"
+              - label: send_on_trigger_part_finished_press_1
+                generate:
+                  interval: 10s
+                  count: 0
+                  mapping: |
+                    root = {"timestamp_ms": timestamp_unix_milli(), "part_id": "P-%d".format(counter())}
+                    meta umh_topic = "umh.v1.acme.cologne.packaging.press-1._raw.part_finished"
+
+              # filter: the status of capper-1 every 2 s: ok, warning, ok,
+              # error, ok, and again.
+              - label: filter_status_capper_1
+                generate:
+                  interval: 2s
+                  count: 0
+                  mapping: |
+                    let n = counter() % 5
+                    root = {"timestamp_ms": timestamp_unix_milli(), "status": ["ok", "ok", "warning", "ok", "error"].index($n), "code": [0, 0, 101, 0, 503].index($n)}
+                    meta umh_topic = "umh.v1.acme.cologne.packaging.capper-1._raw.status"
+
+              # map: a climate record of each labeler every 2 s, as text.
+              # labeler-2 writes "n/a" as temperature every 5th record.
+              - label: map_climate_labeler_1
+                generate:
+                  interval: 2s
+                  count: 0
+                  mapping: |
+                    root = {"timestamp_ms": timestamp_unix_milli(), "temp": ((200 + random_int(max: 99)) / 10).string(), "humidity": (35 + random_int(max: 10)).string()}
+                    meta umh_topic = "umh.v1.acme.cologne.packaging.labeler-1._raw.climate"
+              - label: map_climate_labeler_2
+                generate:
+                  interval: 2s
+                  count: 0
+                  mapping: |
+                    let n = counter()
+                    root = {"timestamp_ms": timestamp_unix_milli(), "temp": if $n % 5 == 0 { "n/a" } else { ((200 + random_int(max: 99)) / 10).string() }, "humidity": (35 + random_int(max: 10)).string()}
+                    meta umh_topic = "umh.v1.acme.cologne.packaging.labeler-2._raw.climate"
+
+              # aggregate: the spindle temperature of two mills every second,
+              # 60.0 to 69.9 °C on mill-1, 50.0 to 59.9 °C on mill-2.
+              - label: aggregate_spindle_temperature_mill_1
+                generate:
+                  interval: 1s
+                  count: 0
+                  mapping: |
+                    root = {"timestamp_ms": timestamp_unix_milli(), "value": (600 + random_int(max: 99)) / 10}
+                    meta umh_topic = "umh.v1.acme.cologne.machining.line-1.mill-1._raw.spindle_temperature"
+              - label: aggregate_spindle_temperature_mill_2
+                generate:
+                  interval: 1s
+                  count: 0
+                  mapping: |
+                    root = {"timestamp_ms": timestamp_unix_milli(), "value": (500 + random_int(max: 99)) / 10}
+                    meta umh_topic = "umh.v1.acme.cologne.machining.line-1.mill-2._raw.spindle_temperature"
+
+              # derive: the part counter, running, speed and fault of
+              # palletizer-1 every second, on a 10-minute cycle by the clock.
+              - label: derive_counter_palletizer_1
+                generate:
+                  interval: 1s
+                  count: 0
+                  mapping: |
+                    # A part counter: 0 to 3 more parts every second, back to 0 every 5 minutes.
+                    let now = timestamp_unix_milli()
+                    let second = ($now / 1000).floor()
+                    let since_reset = $second % 300
+                    root = {
+                      "timestamp_ms": $now,
+                      "value": if $since_reset == 0 { 0 } else { range(0, $since_reset).map_each(i -> ($second - i) * 7 % 13 % 4).sum() }
+                    }
+                    meta umh_topic = "umh.v1.acme.cologne.packaging.palletizer-1._raw.counter"
+              - label: derive_running_palletizer_1
+                generate:
+                  interval: 1s
+                  count: 0
+                  mapping: |
+                    # 10-minute cycle: stopped in minutes 3, 4 and 7 (7 is a fault).
+                    let now = timestamp_unix_milli()
+                    let minute = ($now / 60000).floor() % 10
+                    root = {"timestamp_ms": $now, "value": ![3, 4, 7].contains($minute)}
+                    meta umh_topic = "umh.v1.acme.cologne.packaging.palletizer-1._raw.running"
+              - label: derive_speed_palletizer_1
+                generate:
+                  interval: 1s
+                  count: 0
+                  mapping: |
+                    # Speed 0 in minutes 3, 4, 7 and 8 (8: running but starved).
+                    let now = timestamp_unix_milli()
+                    let minute = ($now / 60000).floor() % 10
+                    root = {"timestamp_ms": $now, "value": if [3, 4, 7, 8].contains($minute) { 0 } else { 90 + random_int(max: 20) }}
+                    meta umh_topic = "umh.v1.acme.cologne.packaging.palletizer-1._raw.speed"
+              - label: derive_fault_palletizer_1
+                generate:
+                  interval: 1s
+                  count: 0
+                  mapping: |
+                    let now = timestamp_unix_milli()
+                    root = {"timestamp_ms": $now, "value": ($now / 60000).floor() % 10 == 7}
+                    meta umh_topic = "umh.v1.acme.cologne.packaging.palletizer-1._raw.fault"
+        output:
+          uns: {}
+
+protocolConverter:
+  # join: every temperature with the order that ran at its timestamp_ms.
+  - name: join-temperature-with-order
+    desiredState: active
+    protocolConverterServiceConfig:
+      config:
+        connection:
+          nmap:
+            target: localhost
+            port: "9092"
+        dataflowcomponent_read:
+          benthos:
+            input:
+              join:
+                consumer_group: join-temperature-with-order
+                events: _raw.temperature
+                with:
+                  order_number: _raw.order_number
+                output: _with_order.temperature
+
+  # expand: one message per weight of a batch.
+  - name: expand-checkweigher-readings
+    desiredState: active
+    protocolConverterServiceConfig:
+      config:
+        connection:
+          nmap:
+            target: localhost
+            port: "9092"
+        dataflowcomponent_read:
+          benthos:
+            input:
+              expand:
+                consumer_group: expand-checkweigher-readings
+                events: _raw.batch
+                field: readings
+                output: _expanded.reading
+
+  # union: the hall temperature of every line in one topic of the area.
+  - name: union-hall-temperature
+    desiredState: active
+    protocolConverterServiceConfig:
+      config:
+        connection:
+          nmap:
+            target: localhost
+            port: "9092"
+        dataflowcomponent_read:
+          benthos:
+            input:
+              union:
+                consumer_group: union-hall-temperature
+                location: acme.cologne.packaging
+                events: _raw.hall_temperature
+                output: _union.hall_temperature
+
+  # reroute: every part event of the MES to the line it names.
+  - name: reroute-part-events
+    desiredState: active
+    protocolConverterServiceConfig:
+      config:
+        connection:
+          nmap:
+            target: localhost
+            port: "9092"
+        dataflowcomponent_read:
+          benthos:
+            input:
+              reroute:
+                consumer_group: reroute-part-events
+                from: acme.cologne.mes
+                events: _raw.part_event
+                routes:
+                  - where: {field: line, equals: 1}
+                    to: acme.cologne.packaging.line-1
+                  - where: {field: line, equals: 2}
+                    to: acme.cologne.packaging.line-2
+
+  # send_on_trigger: the process values of press-1 when a part finishes.
+  - name: send-on-trigger-part-snapshot
+    desiredState: active
+    protocolConverterServiceConfig:
+      config:
+        connection:
+          nmap:
+            target: localhost
+            port: "9092"
+        dataflowcomponent_read:
+          benthos:
+            input:
+              send_on_trigger:
+                consumer_group: send-on-trigger-part-snapshot
+                trigger: _raw.part_finished
+                values: [_raw.process]
+                output: _snapshot.part_finished
+
+  # filter: only the statuses that are errors.
+  - name: filter-capper-errors
+    desiredState: active
+    protocolConverterServiceConfig:
+      config:
+        connection:
+          nmap:
+            target: localhost
+            port: "9092"
+        dataflowcomponent_read:
+          benthos:
+            input:
+              filter:
+                consumer_group: filter-capper-errors
+                events: _raw.status
+                where:
+                  field: status
+                  equals: error
+                output: _errors.status
+
+  # map, relational: the climate record with numbers and a unit.
+  - name: map-climate-clean
+    desiredState: active
+    protocolConverterServiceConfig:
+      config:
+        connection:
+          nmap:
+            target: localhost
+            port: "9092"
+        dataflowcomponent_read:
+          benthos:
+            input:
+              map:
+                consumer_group: map-climate-clean
+                events: _raw.climate
+                output: _clean.climate
+                output_format: relational
+                rename:
+                  temp: temperature_c
+                cast:
+                  temperature_c: float
+                  humidity: int
+                add:
+                  unit: C
+
+  # map, time-series: the temperature of the climate record.
+  - name: map-climate-temperature
+    desiredState: active
+    protocolConverterServiceConfig:
+      config:
+        connection:
+          nmap:
+            target: localhost
+            port: "9092"
+        dataflowcomponent_read:
+          benthos:
+            input:
+              map:
+                consumer_group: map-climate-temperature
+                events: _raw.climate
+                output: _climate.temperature
+                output_format: time-series
+                remove: [humidity]
+                rename:
+                  temp: value
+                cast:
+                  value: float
+
+  # aggregate: the average spindle temperature of each mill per minute.
+  - name: aggregate-mill-avg-1m
+    desiredState: active
+    protocolConverterServiceConfig:
+      config:
+        connection:
+          nmap:
+            target: localhost
+            port: "9092"
+        dataflowcomponent_read:
+          benthos:
+            input:
+              aggregate:
+                consumer_group: aggregate-mill-avg-1m
+                events: _raw.spindle_temperature
+                function: avg
+                window: 1m
+                output: _agg.spindle_temperature_avg_1m
+
+  # aggregate: the same for both mills together, at their line (level 3).
+  - name: aggregate-line-avg-1m
+    desiredState: active
+    protocolConverterServiceConfig:
+      config:
+        connection:
+          nmap:
+            target: localhost
+            port: "9092"
+        dataflowcomponent_read:
+          benthos:
+            input:
+              aggregate:
+                consumer_group: aggregate-line-avg-1m
+                events: _raw.spindle_temperature
+                function: avg
+                window: 1m
+                group_by_level: 3
+                output: _agg.spindle_temperature_avg_1m
+
+  # derive: the parts made since the previous counter value.
+  - name: derive-part-count
+    desiredState: active
+    protocolConverterServiceConfig:
+      config:
+        connection:
+          nmap:
+            target: localhost
+            port: "9092"
+        dataflowcomponent_read:
+          benthos:
+            input:
+              derive:
+                consumer_group: derive-part-count
+                events: _raw.counter
+                calculate: increase
+                output: _derived.part_count
+
+  # derive: the machine state from running, speed and fault.
+  - name: derive-machine-state
+    desiredState: active
+    protocolConverterServiceConfig:
+      config:
+        connection:
+          nmap:
+            target: localhost
+            port: "9092"
+        dataflowcomponent_read:
+          benthos:
+            input:
+              derive:
+                consumer_group: derive-machine-state
+                events: _raw.running
+                with:
+                  speed: _raw.speed
+                  fault: _raw.fault
+                mapping: |
+                  root = if this.fault == true { "fault" } else if this.value == true && this.speed.or(0) > 0 { "producing" } else { "idle" }
+                output: _derived.state
