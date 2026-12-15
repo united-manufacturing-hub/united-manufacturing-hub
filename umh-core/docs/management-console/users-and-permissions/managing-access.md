@@ -12,8 +12,10 @@ Inviting a user needs an active license.
 
 1. The admin opens **User Management** in the account menu at the bottom of the sidebar, clicks **Invite user**, and enters the email address, the role, and the locations it applies to. The form accepts the locations where the admin is an admin themselves, and shows "You cannot grant access to this location." for any other.
 2. The console creates the invitation. What happens next depends on whether the company is linked to its own organization with our identity provider, see [Which company you sign in to](../authentication/README.md#which-company-you-sign-in-to).
-   - In a linked company, our identity provider emails the sign-in instructions to the address. The console shows an invite key, labeled **One-time passphrase**. The admin sends it to the person through another channel, and the person enters it during sign-up. It is not the person's own [passphrase](../authentication/passwords-and-passphrases.md#the-passphrase), which they create in the same step.
+   - In a linked company, our identity provider emails the sign-in instructions to the address. The console shows a one-time passphrase. The admin sends it to the person through another channel, and the person enters it during sign-up. It is not the person's own [passphrase](../authentication/passwords-and-passphrases.md#the-passphrase), which they create in the same step.
    - In a company that is not linked, the console shows an invite link. The admin sends it to the person, who opens it to finish their sign-up.
+
+For a linked company, [Invite a Colleague](invite-a-colleague.md) shows these steps with screenshots and lists fixes for common problems.
 
 ## Removing access
 
