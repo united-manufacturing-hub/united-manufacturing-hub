@@ -2,7 +2,7 @@
 
 The Management Console asks you for up to two secrets: a password and a passphrase. The two sound alike but do different jobs, and only the password can be reset.
 
-An invited colleague also enters a one-time passphrase once, during sign-up. See [Invite a Colleague](../users-and-permissions/invite-a-colleague.md).
+In a company linked to its own organization with our identity provider, an invited colleague also enters a one-time passphrase once, during sign-up. See [Invite a Colleague](../users-and-permissions/invite-a-colleague.md).
 
 | Secret | What it is | Can it be reset? |
 | --- | --- | --- |
