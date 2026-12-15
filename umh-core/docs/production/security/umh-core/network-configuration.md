@@ -47,7 +47,7 @@ A network that needs a proxy often inspects TLS too. The container then needs bo
 
 umh-core connects to `management.umh.app` over HTTPS, so it uses `HTTPS_PROXY`. With only `HTTP_PROXY` set, it connects without the proxy. The lowercase variants work too, and the proxy can be an HTTP or an HTTPS proxy (`http://` or `https://`).
 
-Bridges run in the same container and use the same variables: `HTTPS_PROXY` for HTTPS and `HTTP_PROXY` for plain HTTP. A bridge that connects to an external system over HTTPS goes through the proxy, unless that system is in `NO_PROXY`. Over plain HTTP, it goes through the proxy only if `HTTP_PROXY` is set. Set `HTTP_PROXY` only if a bridge must reach a system over plain HTTP through the proxy. Add the systems on your own network to `NO_PROXY`, by the name or address that the bridge uses, such as `.plant.local` or `10.0.0.0/8`. An IP range matches only a bridge that connects by IP address, not by name.
+Bridges read from an external system, such as a PLC, and can write to one. They run in the same container and use the same variables: `HTTPS_PROXY` for HTTPS and `HTTP_PROXY` for plain HTTP. A bridge that connects to an external system over HTTPS goes through the proxy, unless that system is in `NO_PROXY`. Over plain HTTP, it goes through the proxy only if `HTTP_PROXY` is set. Set `HTTP_PROXY` only if a bridge must reach a system over plain HTTP through the proxy. Add the systems on your own network to `NO_PROXY`, by the name or address that the bridge uses, such as `.plant.local` or `10.0.0.0/8`. An IP range matches only a bridge that connects by IP address, not by name.
 
 These variables apply only inside the container. The Docker daemon pulls the image with its own proxy settings (see [Image pulls fail with an x509 error](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#image-pulls-fail-with-an-x509-error)).
 
@@ -60,17 +60,19 @@ With an `http://` proxy, the user name and password cross your network unencrypt
 Remove and recreate the container for the variables to apply, because `docker restart` keeps the old environment. Before you remove it, check where it keeps its `/data` volume. A new container without your volume or directory at `/data` starts without your configuration and data.
 
 {% hint style="warning" %}
-Removing the container stops umh-core and every bridge in it until you start it again. A bridge reads from an external system, such as a PLC, and can write to one. Values the bridges would read during this time are not collected, and nothing is written. If the container was started with `--rm` and `/data` is an anonymous volume, removing it also deletes your configuration and data. Copy them out first. Plan this for a maintenance window.
+Removing the container stops umh-core and every bridge in it until you start it again. Values the bridges would read during this time are not collected, and nothing is written. If the container was started with `--rm` and `/data` is an anonymous volume, removing it also deletes your configuration and data. Copy them out first. Plan this for a maintenance window.
 {% endhint %}
 
-If the firewall also inspects TLS, or your proxy is an `https://` proxy whose own certificate your corporate CA signed, first do steps 1 and 2 of [Add your corporate CA to the container](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#add-your-corporate-ca-to-the-container). Then follow step 3 of that section to check `/data`, copy it out if needed, and remove the container.
+If the firewall also inspects TLS, or your proxy is an `https://` proxy whose own certificate your corporate CA signed, first do steps 1 and 2 of [Add your corporate CA to the container](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#add-your-corporate-ca-to-the-container). Then follow step 3 of that section to check `/data`, copy it out if needed, and remove the container. If you do not know whether either applies, [Find the cause](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#find-the-cause) prints the issuer of the certificate for `management.umh.app` and, for an `https://` proxy, of the proxy's own certificate.
 
-Start the container again with the proxy variables, as in the example, and mount `/data` as step 4 of that section describes. If you did steps 1 and 2, also add the two flags of step 4. Replace `<your plant systems>` with the names and address ranges from above. Replace `<your original flags>` with the flags of your original command, one per line and each line ending in `\`. Replace `<VERSION>` with the version the old container ran.
+Start the container again with the proxy variables, as in the example, and mount `/data` as step 4 of that section describes. The example also carries the two flags of step 4. Leave the `-v /opt/umh/certs` and the `SSL_CERT_DIR` lines out if you did not do steps 1 and 2. Replace `<your plant systems>` with the names and address ranges from above. Replace `<your original flags>` with the flags of your original command, one per line and each line ending in `\`. Replace `<VERSION>` with the version the old container ran.
 
 ```bash
 docker run \
   -e HTTPS_PROXY=http://proxy.company.com:8080 \
   -e NO_PROXY=localhost,127.0.0.1,<your plant systems> \
+  -v /opt/umh/certs:/certs:ro,z \
+  -e SSL_CERT_DIR=/etc/ssl/certs:/certs \
   <your original flags> \
   management.umh.app/oci/united-manufacturing-hub/umh-core:<VERSION>
 ```

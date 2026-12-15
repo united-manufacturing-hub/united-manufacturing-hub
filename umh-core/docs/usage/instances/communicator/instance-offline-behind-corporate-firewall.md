@@ -47,6 +47,8 @@ A network that needs a proxy often inspects TLS too. Set the proxy first, then c
 
 umh-core trusts only public certificate authorities. It rejects the certificate that the firewall puts in place, and `umh_fsmv2_worker_network_errors_total` rises. It always checks the certificate when it logs in to the Management Console. From v0.44.42, this check runs regardless of `ALLOW_INSECURE_TLS`, and from v0.44.44 every other certificate check does too (see [Network and Connections](../../../production/security/umh-core/network-configuration.md#allow_insecure_tls)).
 
+> **Note:** On Linux without Docker group membership, prefix commands with `sudo`.
+
 1. Get the corporate CA certificate file from your IT department in PEM format. A PEM file is text and starts with `-----BEGIN CERTIFICATE-----`. If you get a binary `.cer` or `.der` file instead, convert it:
 
    ```bash
@@ -61,7 +63,7 @@ umh-core trusts only public certificate authorities. It rejects the certificate 
    sudo chmod 644 /opt/umh/certs/corporate-ca.pem
    ```
 
-3. Check where the container keeps its `/data` volume, then stop and remove the container. `docker restart` is not enough, because it keeps the flags the container was created with. Step 4 needs your original `docker run` command. If you do not have it, note the image, environment variables, published ports and mounts that `docker inspect <container name>` shows. They are gone once you remove the container.
+3. Check where the container keeps its `/data` volume, which holds the configuration and data of the instance. Then stop and remove the container. Step 4 starts the container again from your original `docker run` command, with two new flags added. `docker restart` cannot add them, because it keeps the flags the container was created with. If you do not have the original command, note what `docker inspect <container name>` shows: the image, the name, the restart policy, the environment variables, the published ports and the mounts. They are gone once you remove the container.
 
    Print the type, the name and the source of the `/data` mount before you remove the container:
 
@@ -69,7 +71,7 @@ umh-core trusts only public certificate authorities. It rejects the certificate 
    docker inspect -f '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Type}} {{.Name}} {{.Source}}{{end}}{{end}}' <container name>
    ```
 
-   The output names the type of the mount first. `bind` is a directory on the Docker host, named in the source: your data stays in that directory and you can go on. `volume` prints the name of the volume after the type. If the name is a long random ID, the volume is anonymous: Docker created it when the container started, and a new container would get a new, empty volume without your configuration and data. Write the name down. Any other name is a named volume: your data stays in it and you can go on.
+   The output prints the type of the mount first. A `bind` mount is a directory on the Docker host, named in the source. For a `volume`, the name of the volume follows the type. If the name is a long random ID, the volume is anonymous: Docker created it when the container started, and a new container would get a new, empty volume without your configuration and data. Write the name down. Any other name is a named volume. For a `bind` or a named volume, your data stays and you can go on.
 
    Docker deletes the anonymous volume of a container started with `--rm` when the container stops. This command prints `true` for such a container:
 
@@ -77,18 +79,23 @@ umh-core trusts only public certificate authorities. It rejects the certificate 
    docker inspect -f '{{.HostConfig.AutoRemove}}' <container name>
    ```
 
-   If it prints `true` and `/data` is an anonymous volume, pause the container and copy the data out. While it is paused, umh-core writes nothing; data written between the copy and the `docker stop` below would otherwise be lost with the volume. The copy holds the `AUTH_TOKEN` of the instance, so the last two commands make it readable for user ID 1000 and no other user:
+   If it prints `true` and `/data` is an anonymous volume, pause the container and copy the data out. While it is paused, umh-core writes nothing; data written between the copy and the `docker stop` below would otherwise be lost with the volume. The copy holds the `AUTH_TOKEN` of the instance, so the backup directory is private from the start and the `chown` gives it to user ID 1000:
 
    ```bash
    docker pause <container name>
-   sudo rm -rf /opt/umh/data-backup
-   sudo mkdir -p /opt/umh/data-backup
-   sudo docker cp <container name>:/data/. /opt/umh/data-backup
-   sudo chown -R 1000:1000 /opt/umh/data-backup
-   sudo chmod 700 /opt/umh/data-backup
+   sudo rm -rf /opt/umh/data-backup-<container name>
+   sudo mkdir -m 700 -p /opt/umh/data-backup-<container name>
+   sudo docker cp <container name>:/data/. /opt/umh/data-backup-<container name>
+   sudo chown -R 1000:1000 /opt/umh/data-backup-<container name>
    ```
 
-   The `rm` starts the copy from an empty folder: `docker cp` adds and replaces files but deletes none, so files of an earlier backup would otherwise remain. The `/.` copies the contents of `/data` into the folder, not the folder itself. The user ID 1000 is the one umh-core runs as inside the container; Docker with `userns-remap`, and rootless Docker, map it to a different user ID on the host, which `/etc/subuid` lists. With `--rm`, `docker stop` also removes the container, so skip `docker rm` below. If you stop here, `docker unpause <container name>` starts the container again.
+   The name of the backup directory ends in the container name because step 4 mounts it as this instance's `/data`; two instances on one host must not share it, or this `rm` deletes the other instance's data. The `rm` also starts the copy from an empty directory, because `docker cp` adds and replaces files but deletes none. The `/.` copies the contents of `/data` into the directory, not the directory itself.
+
+   If `docker cp` prints an error, the copy is incomplete, for example because the disk ran out of space. Your data is still in the volume: do not run `docker stop` below. Free disk space and run the copy again. `docker unpause <container name>` starts the container again if you stop here or the copy fails.
+
+   Docker with `userns-remap` and rootless Docker map user ID 1000 to a different user ID on the host: with `userns-remap`, the first number of the daemon's range in `/etc/subuid` plus 1000; on rootless Docker, that number plus 999. The group follows `/etc/subgid` the same way. On rootless Docker, run the `docker` commands without `sudo` and use a directory your user owns: `sudo` reaches a different daemon, and `docker cp` cannot write into a directory that belongs to root.
+
+   With `--rm`, `docker stop` also removes the container, so skip `docker rm` below.
 
    {% hint style="warning" %}
    Removing the container stops umh-core and every bridge in it until you start it again in the next step. A bridge reads from an external system, such as a PLC, and can write to one. Values the bridges would read during this time are not collected, and nothing is written. Unless the container was started with `--rm` and `/data` is an anonymous volume, the configuration and data in `/data` stay. Plan this for a maintenance window.
@@ -99,7 +106,7 @@ umh-core trusts only public certificate authorities. It rejects the certificate 
    docker rm <container name>
    ```
 
-4. Start the container again with the same `docker run` command as before, and add two flags. The first mounts the directory. The second tells umh-core to load certificates from it. If you wrote down an anonymous volume in the previous step, also add `-v <volume name>:/data` so the new container uses it. If you copied `/data` out because of `--rm`, add `-v /opt/umh/data-backup:/data:z` instead, because that volume is gone. The `z` in `:ro,z` lets Docker relabel the directory on hosts with enforcing SELinux, such as RHEL and Rocky. Without it, the container cannot read the file there. Other hosts ignore it. In the example, `<your original flags>` stands for the flags of your original command. Replace it with those flags, one per line and each line ending in `\`, or delete the line if there are none. Replace `<VERSION>` with the version the old container ran, so that this step changes nothing else.
+4. Start the container again with the same `docker run` command as before, and add two flags. The first mounts the directory. The second tells umh-core to load certificates from it. `SSL_CERT_DIR` replaces the container's default trust store, so its value lists both: the default `/etc/ssl/certs` and the mounted `/certs`. Leave the default in, or umh-core trusts only your corporate CA. If you wrote down an anonymous volume in the previous step, also add `-v <volume name>:/data` so the new container uses it. If you copied `/data` out because of `--rm`, add `-v /opt/umh/data-backup-<container name>:/data:z` instead, because that volume is gone. The `z` in `:ro,z` lets Docker relabel the directory on hosts with enforcing SELinux, such as RHEL and Rocky. Without it, the container cannot read the file there. Other hosts ignore it. In the example, `<your original flags>` stands for the flags of your original command. Replace it with those flags, one per line and each line ending in `\`, or delete the line if there are none. If you noted the settings in the previous step instead, turn them into flags: `-e` for each environment variable, `-p` for each published port, `-v` for each mount, `--name` for the name and `--restart` for the restart policy. Replace `<VERSION>` with the version the old container ran, so that this step changes nothing else.
 
    ```bash
    docker run \
@@ -111,7 +118,7 @@ umh-core trusts only public certificate authorities. It rejects the certificate 
 
    The bridges run in the same container and receive the same `SSL_CERT_DIR`.
 
-5. Wait a minute. The instance shows as online in the Management Console, and `umh_fsmv2_worker_network_errors_total` stops rising.
+5. Wait a minute. The instance shows as online in the Management Console, and [`umh_fsmv2_worker_network_errors_total`](../agent/metrics.md#read-the-metrics) stops rising.
 
 ## Image pulls fail with an x509 error
 
