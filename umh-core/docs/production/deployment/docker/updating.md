@@ -11,22 +11,14 @@ The update stops every bridge and flow of this instance until the new container 
 1. Find the latest version on the [Releases](https://github.com/united-manufacturing-hub/united-manufacturing-hub/releases) page.
 2. Run `docker inspect umh-core` and note the environment variables, published ports and mounts of the old container. `/data` does not store all of them, as [What the new container keeps](#what-the-new-container-keeps) explains, and they are gone once you remove the container.
 
-   If the output shows `"AutoRemove": true`, the container was started with `--rm`. If `/data` is then an anonymous volume, whose name is a long random ID, `docker stop` deletes it. Pause the container and copy the data out. While it is paused, umh-core writes nothing; data written between the copy and the `docker stop` in step 3 would otherwise be lost with the volume. The copy holds the `AUTH_TOKEN` of the instance, so the backup directory is private from the start and the `chown` gives it to user ID 1000, the user umh-core runs as:
+   If the output shows `"AutoRemove": true`, the container was started with `--rm`. If `/data` is then an anonymous volume, whose name is a long random ID, `docker stop` deletes the volume together with the container, unless another container uses it. Note the name of the volume, and keep it alive across the stop with a helper container that never starts:
 
    ```bash
-   docker pause umh-core
-   sudo rm -rf /opt/umh/data-backup-umh-core
-   sudo mkdir -m 700 -p /opt/umh/data-backup-umh-core
-   sudo docker cp umh-core:/data/. /opt/umh/data-backup-umh-core
-   sudo chown -R 1000:1000 /opt/umh/data-backup-umh-core
+   docker create --name umh-data-helper --volumes-from umh-core <image>
    ```
 
-   The name of the backup directory ends in the container name because step 3 mounts it as this instance's `/data`; two instances on one host must not share it, or this `rm` deletes the other instance's data. The `rm` also starts the copy from an empty directory, because `docker cp` adds and replaces files but deletes none. The `/.` copies the contents of `/data` into the directory, not the directory itself.
-
-   If `docker cp` prints an error, the copy is incomplete, for example because the disk ran out of space. Your data is still in the volume: do not run the `docker stop` in step 3. Free disk space and run the copy again. `docker unpause umh-core` starts the container again if you stop here or the copy fails.
-
-   Docker with `userns-remap` and rootless Docker map user ID 1000 to a different user ID on the host: with `userns-remap`, the first number of the daemon's range in `/etc/subuid` plus 1000; on rootless Docker, that number plus 999. The group follows `/etc/subgid` the same way. On rootless Docker, run the `docker` commands without `sudo` and use a directory your user owns: `sudo` reaches a different daemon, and `docker cp` cannot write into a directory that belongs to root.
-3. Stop and remove the old container, then start the new one. Replace `<VERSION>` with your selected version, and add the settings from step 2 that `/data` does not store. If you copied the data out in step 2, replace `--volume umh-core-data:/data` with `--volume /opt/umh/data-backup-umh-core:/data:z` in the `docker run` command, and skip the `docker rm`: with `--rm`, `docker stop` already removed the container:
+   Replace `<image>` with the image the old container runs, which the inspect output shows.
+3. Stop and remove the old container, then start the new one. Replace `<VERSION>` with your selected version, and add the settings from step 2 that `/data` does not store. If the inspect in step 2 showed `"AutoRemove": true`, skip the `docker rm`: `docker stop` already removed the container. If you made a helper container, also replace `--volume umh-core-data:/data` with `--volume <volume name>:/data`, so the new container uses the old volume, and remove the helper once the new container runs: `docker rm umh-data-helper`.
 
    ```bash
    docker stop umh-core

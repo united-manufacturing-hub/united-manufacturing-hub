@@ -79,26 +79,18 @@ umh-core trusts only public certificate authorities. It rejects the certificate 
    docker inspect -f '{{.HostConfig.AutoRemove}}' <container name>
    ```
 
-   If it prints `true` and `/data` is an anonymous volume, pause the container and copy the data out. While it is paused, umh-core writes nothing; data written between the copy and the `docker stop` below would otherwise be lost with the volume. The copy holds the `AUTH_TOKEN` of the instance, so the backup directory is private from the start and the `chown` gives it to user ID 1000:
+   If it prints `true` and `/data` is an anonymous volume, keep the volume alive across the stop: Docker deletes it with the container unless another container uses it. A helper container that never starts does that:
 
    ```bash
-   docker pause <container name>
-   sudo rm -rf /opt/umh/data-backup-<container name>
-   sudo mkdir -m 700 -p /opt/umh/data-backup-<container name>
-   sudo docker cp <container name>:/data/. /opt/umh/data-backup-<container name>
-   sudo chown -R 1000:1000 /opt/umh/data-backup-<container name>
+   docker create --name umh-data-helper --volumes-from <container name> <image>
    ```
 
-   The name of the backup directory ends in the container name because step 4 mounts it as this instance's `/data`; two instances on one host must not share it, or this `rm` deletes the other instance's data. The `rm` also starts the copy from an empty directory, because `docker cp` adds and replaces files but deletes none. The `/.` copies the contents of `/data` into the directory, not the directory itself.
-
-   If `docker cp` prints an error, the copy is incomplete, for example because the disk ran out of space. Your data is still in the volume: do not run `docker stop` below. Free disk space and run the copy again. `docker unpause <container name>` starts the container again if you stop here or the copy fails.
-
-   Docker with `userns-remap` and rootless Docker map user ID 1000 to a different user ID on the host: with `userns-remap`, the first number of the daemon's range in `/etc/subuid` plus 1000; on rootless Docker, that number plus 999. The group follows `/etc/subgid` the same way. On rootless Docker, run the `docker` commands without `sudo` and use a directory your user owns: `sudo` reaches a different daemon, and `docker cp` cannot write into a directory that belongs to root.
+   Replace `<image>` with the image the old container runs, which `docker inspect` shows. After the `docker stop` below, remove the helper with `docker rm umh-data-helper`. The volume keeps everything umh-core writes while it shuts down, and step 4 mounts it by the name you wrote down.
 
    With `--rm`, `docker stop` also removes the container, so skip `docker rm` below.
 
    {% hint style="warning" %}
-   Removing the container stops umh-core and every bridge in it until you start it again in the next step. A bridge reads from an external system, such as a PLC, and can write to one. Values the bridges would read during this time are not collected, and nothing is written. Unless the container was started with `--rm` and `/data` is an anonymous volume, the configuration and data in `/data` stay. Plan this for a maintenance window.
+   Removing the container stops umh-core and every bridge in it until you start it again in the next step. A bridge reads from an external system, such as a PLC, and can write to one. Values the bridges would read during this time are not collected, and nothing is written. Plan this for a maintenance window.
    {% endhint %}
 
    ```bash
@@ -106,7 +98,7 @@ umh-core trusts only public certificate authorities. It rejects the certificate 
    docker rm <container name>
    ```
 
-4. Start the container again with the same `docker run` command as before, and add two flags. The first mounts the directory. The second tells umh-core to load certificates from it. `SSL_CERT_DIR` replaces the container's default trust store, so its value lists both: the default `/etc/ssl/certs` and the mounted `/certs`. Leave the default in, or umh-core trusts only your corporate CA. If you wrote down an anonymous volume in the previous step, also add `-v <volume name>:/data` so the new container uses it. If you copied `/data` out because of `--rm`, add `-v /opt/umh/data-backup-<container name>:/data:z` instead, because that volume is gone. The `z` in `:ro,z` lets Docker relabel the directory on hosts with enforcing SELinux, such as RHEL and Rocky. Without it, the container cannot read the file there. Other hosts ignore it. In the example, `<your original flags>` stands for the flags of your original command. Replace it with those flags, one per line and each line ending in `\`, or delete the line if there are none. If you noted the settings in the previous step instead, turn them into flags: `-e` for each environment variable, `-p` for each published port, `-v` for each mount, `--name` for the name and `--restart` for the restart policy. Replace `<VERSION>` with the version the old container ran, so that this step changes nothing else.
+4. Start the container again with the same `docker run` command as before, and add two flags. The first mounts the directory. The second tells umh-core to load certificates from it. `SSL_CERT_DIR` replaces the container's default trust store, so its value lists both: the default `/etc/ssl/certs` and the mounted `/certs`. Leave the default in, or umh-core trusts only your corporate CA. If you wrote down an anonymous volume in the previous step, also add `-v <volume name>:/data` so the new container uses it. Leave the `/data` mount of your original command or notes out when you add this one: Docker does not start a container with two mounts at `/data`. The `z` in `:ro,z` lets Docker relabel the directory on hosts with enforcing SELinux, such as RHEL and Rocky. Without it, the container cannot read the file there. Other hosts ignore it. In the example, `<your original flags>` stands for the flags of your original command. Replace it with those flags, one per line and each line ending in `\`, or delete the line if there are none. If you noted the settings in the previous step instead, turn them into flags: `-e` for each environment variable, `-p` for each published port, `-v` for each mount, `--name` for the name and `--restart` for the restart policy. Replace `<VERSION>` with the version the old container ran, so that this step changes nothing else.
 
    ```bash
    docker run \
