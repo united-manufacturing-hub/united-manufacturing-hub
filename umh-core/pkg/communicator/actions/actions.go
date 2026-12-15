@@ -146,10 +146,12 @@ func HandleActionMessage(instanceUUID uuid.UUID, payload models.ActionMessagePay
 		return
 	}
 
-	// Check if payload contains a DFC with a state field and is an EditProtocolConverter action.
-	// If yes, log any errors via Sentry.
-	// TODO: This can be removed once the "Write flows" feature is fully implemented
-	isLogToSentry := payload.ActionType == models.EditProtocolConverter && payloadHasDFCState(payload.ActionPayload)
+	// The bridge actions send the failures that UMH must fix to Sentry themselves,
+	// so what reaches the log here is the user's to fix.
+	logFailure := log.Errorf
+	if payload.ActionType == models.DeployProtocolConverter || payload.ActionType == models.EditProtocolConverter {
+		logFailure = log.Infof
+	}
 
 	SendActionReply(instanceUUID, sender, payload.ActionUUID, models.ActionExecuting, "Parsing action payload", outboundChannel, payload.ActionType)
 	// Parse the action payload
@@ -158,11 +160,7 @@ func HandleActionMessage(instanceUUID uuid.UUID, payload models.ActionMessagePay
 		// If parsing fails, send a structured error reply using SendActionReplyV2 with ErrRetryParseFailed
 		// this will allow the UI to retry the action
 		SendActionReplyV2(instanceUUID, sender, payload.ActionUUID, models.ActionFinishedWithFailure, "Failed to parse action payload: "+err.Error(), models.ErrParseFailed, nil, outboundChannel, payload.ActionType, nil)
-		log.Errorf("Error parsing action payload: %s", err)
-
-		if isLogToSentry {
-			fsmLogger.SentryError(deps.FeatureDisableReadFlows, "", err, "protocol_converter_parse_failed")
-		}
+		logFailure("Error parsing action payload: %s", err)
 
 		return
 	}
@@ -173,11 +171,7 @@ func HandleActionMessage(instanceUUID uuid.UUID, payload models.ActionMessagePay
 	if err != nil {
 		// If validation fails, send a structured error reply using SendActionReplyV2 with ErrEditValidationFailed
 		SendActionReplyV2(instanceUUID, sender, payload.ActionUUID, models.ActionFinishedWithFailure, "Failed to validate action payload: "+err.Error(), models.ErrValidationFailed, nil, outboundChannel, payload.ActionType, nil)
-		log.Errorf("Error validating action payload: %s", err)
-
-		if isLogToSentry {
-			fsmLogger.SentryError(deps.FeatureDisableReadFlows, "", err, "protocol_converter_validate_failed")
-		}
+		logFailure("Error validating action payload: %s", err)
 
 		return
 	}
@@ -186,11 +180,7 @@ func HandleActionMessage(instanceUUID uuid.UUID, payload models.ActionMessagePay
 	// Execute the action
 	result, metadata, err := action.Execute()
 	if err != nil {
-		log.Errorf("Error executing action: %s", err)
-
-		if isLogToSentry {
-			fsmLogger.SentryError(deps.FeatureDisableReadFlows, "", err, "protocol_converter_execute_failed")
-		}
+		logFailure("Error executing action: %s", err)
 
 		return
 	}
@@ -753,27 +743,4 @@ func GetFirstMessageFromMap(msg map[string]interface{}) interface{} {
 	}
 
 	return nil
-}
-
-// payloadHasDFCState checks whether the action payload contains a "state" field
-// inside either "readDFC" or "writeDFC".
-// helper function for determining if a DFC state field should be logged to Sentry.
-// TODO: Remove this function once the "Write flows" feature is fully implemented.
-func payloadHasDFCState(actionPayload any) bool {
-	m, ok := actionPayload.(map[string]any)
-	if !ok {
-		return false
-	}
-
-	for _, key := range []string{"readDFC", "writeDFC"} {
-		if dfc, ok := m[key]; ok {
-			if dfcMap, ok := dfc.(map[string]any); ok {
-				if _, ok := dfcMap["state"]; ok {
-					return true
-				}
-			}
-		}
-	}
-
-	return false
 }

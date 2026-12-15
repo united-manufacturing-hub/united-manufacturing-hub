@@ -153,6 +153,11 @@ type ServiceInfo struct {
 	RedpandaObservedState redpandafsm.RedpandaObservedState
 	// ConnectionObservedState is the last sample from the connection manager.
 	ConnectionObservedState connectionfsm.ConnectionObservedState
+
+	// WriteFlowConfigError is set while the write flow's topics break the write flow
+	// topic rules, a config error the user fixes. Read by the bridge deploy and edit
+	// actions to keep such timeouts out of Sentry.
+	WriteFlowConfigError bool
 }
 
 // ProtocolConverterService implements IProtocolConverterService using it's
