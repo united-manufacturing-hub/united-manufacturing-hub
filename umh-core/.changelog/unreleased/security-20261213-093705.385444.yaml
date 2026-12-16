@@ -1,4 +1,4 @@
 kind: security
 body: |-
-  golang.org/x/net, now v0.64.0, fixes the two of those advisories that also live in that module. Its copy reaches this binary through the Snowflake output (snowflake_put) and Snowflake SQL connections, the GCP and Azure components, and OpenTelemetry's gRPC tracer ([CVE-2026-97044](https://go.dev/issue/82374), [CVE-2026-97047](https://go.dev/issue/82948)).
+  In the bridge (benthos-umh), golang.org/x/net, now v0.65.0, fixes the two of those advisories that also live in that module. Its copy reaches the bridge through the Snowflake output (snowflake_put) and Snowflake SQL connections, the GCP and Azure components, and OpenTelemetry's gRPC tracer ([CVE-2026-97044](https://go.dev/issue/82374), [CVE-2026-97047](https://go.dev/issue/82948)).
 time: 2026-12-10T15:00:01Z
