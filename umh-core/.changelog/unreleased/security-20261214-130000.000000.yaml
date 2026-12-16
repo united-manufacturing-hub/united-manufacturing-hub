@@ -1,0 +1,4 @@
+kind: security
+body: |-
+  k8s.io/client-go, now v0.37.4 — not reachable through benthos-umh: the Pulsar input and output (pulsar) use it only for AthenZ authentication, and the flaws are in parts the bridge does not contain ([CVE-2026-126533](https://www.cve.org/CVERecord?id=CVE-2026-126533), [CVE-2026-124275](https://www.cve.org/CVERecord?id=CVE-2026-124275)).
+time: 2026-12-14T13:00:00Z

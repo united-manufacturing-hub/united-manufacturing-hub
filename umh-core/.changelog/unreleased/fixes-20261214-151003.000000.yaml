@@ -1,0 +1,4 @@
+kind: fixes
+body: |-
+  OPC UA input (opcua) and OPC UA output (opcua): when the server refused the bridge's periodic security-token renewal, answered it for another secure channel, or never answered it, nothing happened until the old token expired and every request failed. The bridge now reconnects at once, or reports the connection as lost at once when autoReconnect is off.
+time: 2026-12-14T15:10:03Z

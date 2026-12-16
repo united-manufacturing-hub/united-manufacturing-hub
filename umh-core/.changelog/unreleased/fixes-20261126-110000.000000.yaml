@@ -1,0 +1,4 @@
+kind: fixes
+body: |-
+  OPC UA input (opcua) and OPC UA output (opcua): `autoReconnect: false` was ignored — a bridge reconnected whatever the config said. The setting now takes effect. A bridge that sets it stops reconnecting: on an output, one network interruption then stops every later write to the machine until the bridge is restarted; on an input, subscription data stops arriving and a subscribe-timeout warning repeats every 3 seconds. An input still reconnects when a pull-mode read fails and through the `useHeartbeat` watchdog. To keep the behaviour you have now, remove `autoReconnect: false` from the bridge's config, or set it to `true`.
+time: 2026-11-26T11:00:00.000000+01:00

@@ -1,0 +1,4 @@
+kind: security
+body: |-
+  github.com/dlclark/regexp2, removed and replaced by github.com/dlclark/regexp2/v2 v2.11.0 — reachable only through the Text chunker processor (`text_chunker`) ([CVE-2026-77299](https://www.cve.org/CVERecord?id=CVE-2026-77299), [GHSA-wq9v-j77v-qr26](https://github.com/dlclark/regexp2/security/advisories/GHSA-wq9v-j77v-qr26)).
+time: 2026-12-07T14:25:00Z

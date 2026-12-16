@@ -1,0 +1,4 @@
+kind: security
+body: |-
+  The Go toolchain behind the bridge (benthos-umh), now 1.27.5, fixes six advisories in the standard library: four in the HTTP components (http_client, http, http_server) and the HTTPS proxy they can use (proxy_url) ([CVE-2026-97044](https://go.dev/issue/82374), [CVE-2026-97048](https://go.dev/issue/83243), [CVE-2026-97049](https://go.dev/issue/83244), [CVE-2026-97053](https://go.dev/issue/83349)), one in the JSON parsing a flow does ([CVE-2026-97050](https://go.dev/issue/83251)), and one in net/http's ReverseProxy, which no component in the bridge runs ([CVE-2026-97047](https://go.dev/issue/82948)).
+time: 2026-12-10T15:00:00Z

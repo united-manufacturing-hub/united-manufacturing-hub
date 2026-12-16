@@ -1,0 +1,4 @@
+kind: security
+body: |-
+  github.com/tmc/langchaingo, now v0.1.17 — not reachable through benthos-umh: the Text chunker processor (`text_chunker`) uses only its text splitter, and the flaws are in parts the bridge does not contain ([GHSA-5q23-4rx8-fmjf](https://github.com/tmc/langchaingo/security/advisories/GHSA-5q23-4rx8-fmjf), [GHSA-h8gp-27cm-286g](https://github.com/tmc/langchaingo/security/advisories/GHSA-h8gp-27cm-286g), [GHSA-m7p2-3526-4m7j](https://github.com/tmc/langchaingo/security/advisories/GHSA-m7p2-3526-4m7j), [GHSA-hw6m-pf8v-r48h](https://github.com/tmc/langchaingo/security/advisories/GHSA-hw6m-pf8v-r48h), [GHSA-jfmf-g297-mmh9](https://github.com/tmc/langchaingo/security/advisories/GHSA-jfmf-g297-mmh9)).
+time: 2026-12-14T17:28:16.559404371Z
