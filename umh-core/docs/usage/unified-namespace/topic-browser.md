@@ -99,7 +99,7 @@ Each instance runs its own Topic Browser and reports its own topics, and the Man
 
 ## Export the topics
 
-The download icon next to the topic search exports all topics as a JSON file named `topics-<yyyy-mm-dd>.json`. With an instance filter active, the file contains the topics of the filtered instances.
+The download icon next to the topic search exports all topics as a JSON file named `topics-<yyyy-mm-dd-hhmmss>.json`, with the date and time of the download. With an instance filter active, the file contains the topics of the filtered instances.
 
 ## The Topic Browser card
 
