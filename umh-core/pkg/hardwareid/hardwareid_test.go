@@ -91,7 +91,7 @@ var _ = Describe("Read", func() {
 		mockFS.WithEnsureDirectoryFunc(func(_ context.Context, _ string) error { return errSimulated })
 
 		id, err := hardwareid.Read(ctx, mockFS, dataPath)
-		Expect(err).To(MatchError(hardwareid.ErrCollection))
+		Expect(err).To(MatchError(hardwareid.ErrRead))
 		Expect(err).To(MatchError(errSimulated))
 		Expect(id).To(BeEmpty())
 	})
@@ -102,7 +102,7 @@ var _ = Describe("Read", func() {
 		mockFS.WithWriteFileFunc(func(_ context.Context, _ string, _ []byte, _ os.FileMode) error { return errSimulated })
 
 		id, err := hardwareid.Read(ctx, mockFS, dataPath)
-		Expect(err).To(MatchError(hardwareid.ErrCollection))
+		Expect(err).To(MatchError(hardwareid.ErrRead))
 		Expect(err).To(MatchError(errSimulated))
 		Expect(id).To(BeEmpty())
 	})
@@ -112,6 +112,6 @@ var _ = Describe("Read", func() {
 		mockFS.WithReadFileFunc(func(_ context.Context, _ string) ([]byte, error) { return nil, errSimulated })
 
 		_, err := hardwareid.Read(ctx, mockFS, dataPath)
-		Expect(err).To(MatchError(hardwareid.ErrCollection))
+		Expect(err).To(MatchError(hardwareid.ErrRead))
 	})
 })

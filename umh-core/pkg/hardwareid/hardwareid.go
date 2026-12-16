@@ -27,8 +27,8 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/filesystem"
 )
 
-// ErrCollection indicates a failure in reading or creating the hardware ID.
-var ErrCollection = errors.New("failed to retrieve hardware ID")
+// ErrRead indicates that reading or creating the hardware ID failed.
+var ErrRead = errors.New("failed to read or create the hardware ID")
 
 // Read returns the hardware ID stored in dataPath/hwid and creates the file
 // with a random ID when it does not exist.
@@ -37,13 +37,13 @@ func Read(ctx context.Context, fs filesystem.Service, dataPath string) (string, 
 
 	exists, err := fs.FileExists(ctx, hwidPath)
 	if err != nil {
-		return "", fmt.Errorf("error checking if HWID file exists: %w: %w", ErrCollection, err)
+		return "", fmt.Errorf("error checking if HWID file exists: %w: %w", ErrRead, err)
 	}
 
 	if exists {
 		data, err := fs.ReadFile(ctx, hwidPath)
 		if err != nil {
-			return "", fmt.Errorf("error reading HWID file: %w: %w", ErrCollection, err)
+			return "", fmt.Errorf("error reading HWID file: %w: %w", ErrRead, err)
 		}
 
 		return string(data), nil
@@ -56,14 +56,14 @@ func Read(ctx context.Context, fs filesystem.Service, dataPath string) (string, 
 func create(ctx context.Context, fs filesystem.Service, dataPath string) (string, error) {
 	err := fs.EnsureDirectory(ctx, dataPath)
 	if err != nil {
-		return "", fmt.Errorf("error ensuring data directory exists: %w: %w", ErrCollection, err)
+		return "", fmt.Errorf("error ensuring data directory exists: %w: %w", ErrRead, err)
 	}
 
 	buffer := make([]byte, 1024)
 
 	_, err = rand.Read(buffer)
 	if err != nil {
-		return "", fmt.Errorf("error generating random data: %w: %w", ErrCollection, err)
+		return "", fmt.Errorf("error generating random data: %w: %w", ErrRead, err)
 	}
 
 	hash := sha3.New256()
@@ -72,7 +72,7 @@ func create(ctx context.Context, fs filesystem.Service, dataPath string) (string
 
 	err = fs.WriteFile(ctx, dataPath+"/hwid", []byte(hwid), 0644)
 	if err != nil {
-		return "", fmt.Errorf("error writing HWID file: %w: %w", ErrCollection, err)
+		return "", fmt.Errorf("error writing HWID file: %w: %w", ErrRead, err)
 	}
 
 	return hwid, nil
