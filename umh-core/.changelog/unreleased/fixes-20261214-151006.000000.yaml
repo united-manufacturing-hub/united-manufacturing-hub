@@ -1,4 +1,0 @@
-kind: fixes
-body: |-
-  OPC UA input (opcua) and OPC UA output (opcua): closing the connection to a server that had stopped reading took up to the request timeout, 10 s by default, before the bridge gave up, delaying every reconnect and shutdown. The connection's reader now stops at once.
-time: 2026-12-14T15:10:06Z
