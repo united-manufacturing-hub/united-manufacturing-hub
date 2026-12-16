@@ -144,7 +144,7 @@ func main() {
 	// to the default on parse failure); see ENG-4809 for the signature fix.
 	protocolConverterEnabled, _ := env.GetAsBool("USE_FSMV2_PROTOCOL_CONVERTER", false, false)
 
-	memoryMonitorEnabled, _ := env.GetAsBool("USE_FSMV2_MEMORY_MONITOR", false, false)
+	memoryMonitorEnabled := fsmv2MemoryMonitorEnabledFromEnv()
 	configData.Agent.UseFSMv2MemoryMonitor = memoryMonitorEnabled
 
 	// A malformed value reads as false here; the warning below is the one
@@ -287,6 +287,15 @@ func main() {
 	<-fsmv2Handle.stopped
 
 	log.Info("umh-core completed")
+}
+
+// fsmv2MemoryMonitorEnabledFromEnv reads USE_FSMV2_MEMORY_MONITOR. The memory
+// monitor is on when the variable is unset; USE_FSMV2_MEMORY_MONITOR=false turns
+// it off and brings back the legacy memory reading.
+func fsmv2MemoryMonitorEnabledFromEnv() bool {
+	enabled, _ := env.GetAsBool("USE_FSMV2_MEMORY_MONITOR", false, true)
+
+	return enabled
 }
 
 // countHistorianBridges returns the number of bridges whose write DFC targets the historian output.

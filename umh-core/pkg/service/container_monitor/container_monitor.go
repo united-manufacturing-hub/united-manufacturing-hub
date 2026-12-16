@@ -83,7 +83,7 @@ func NewContainerMonitorService(fs filesystem.Service) *ContainerMonitorService 
 func NewContainerMonitorServiceWithPath(fs filesystem.Service, dataPath string) *ContainerMonitorService {
 	log := logger.For(logger.ComponentContainerMonitorService)
 
-	useFSMv2MemoryMonitor, _ := env.GetAsBool("USE_FSMV2_MEMORY_MONITOR", false, false)
+	useFSMv2MemoryMonitor, _ := env.GetAsBool("USE_FSMV2_MEMORY_MONITOR", false, true)
 
 	return &ContainerMonitorService{
 		fs:                    fs,
