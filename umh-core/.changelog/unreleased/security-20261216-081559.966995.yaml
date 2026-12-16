@@ -1,3 +1,3 @@
 kind: security
-body: In the umh-core binary itself, golang.org/x/net, now v0.65.0, fixes the two of those advisories that also live in that module ([CVE-2026-97044](https://go.dev/issue/82374), [CVE-2026-97047](https://go.dev/issue/82948)). A scan of the binary found no path into the flawed functions, so they were not reachable.
+body: golang.org/x/net, now v0.65.0 in the umh-core binary ([CVE-2026-97044](https://go.dev/issue/82374), [CVE-2026-97047](https://go.dev/issue/82948)). A scan of the binary found no path into the flawed functions, so they were not reachable.
 time: 2026-12-16T08:15:59.966995794Z
