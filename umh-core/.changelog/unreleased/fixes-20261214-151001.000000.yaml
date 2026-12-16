@@ -1,4 +1,0 @@
-kind: fixes
-body: |-
-  OPC UA input (opcua) and OPC UA output (opcua): a bridge that kept failing to connect to a server that accepted the connection but did not answer used up one more CPU core with every attempt, until the bridge was restarted. Failed attempts now cost nothing once they end.
-time: 2026-12-14T15:10:01Z
