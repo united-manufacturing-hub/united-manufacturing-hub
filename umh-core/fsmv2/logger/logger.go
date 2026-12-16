@@ -112,8 +112,9 @@ var (
 	// its core is not wrapped in NewLevelSampledCore: an audit record answers
 	// who did what, when, and dropping a repeat — which is what the sampler
 	// does to repeated messages below Warn — would silently lose an audit
-	// event. Built in Initialize next to the global logger, so it follows the
-	// same level, format and output.
+	// event. Built in Initialize next to the global logger, so it shares the
+	// format and the output, but not the level and not the sampler: raising
+	// LOGGING_LEVEL does not delete audit records.
 	auditLogger *zap.Logger
 )
 
@@ -308,10 +309,10 @@ func newAuditLogger(logFormat LogFormat) *zap.Logger {
 // Audit records answer who did what, when, on the instance, so they are
 // written through a core of their own that the message sampler does not
 // wrap: the sampler drops repeated messages below Warn, and a dropped repeat
-// is a lost audit event. They still share the level, format and output of
-// the global logger, and they carry the logger name [Audit], so a reader can
-// tell them apart from the surrounding component log lines and filter them
-// out, for example with grep '\[Audit\]'.
+// is a lost audit event. They share the format and the output of the global
+// logger, but not its level and not its sampler, and they carry the logger
+// name [Audit], so a reader can tell them apart from the surrounding
+// component log lines and filter them out, for example with grep '\[Audit\]'.
 //
 // Where the record names a user, bind the user with With("user", email) so
 // every line carries them.
