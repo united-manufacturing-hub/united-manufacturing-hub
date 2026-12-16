@@ -36,7 +36,7 @@ func ContainerFromSnapshot(
 		return defaultContainer()
 	}
 
-	c, err := buildContainer(*inst, hardwareID, log)
+	c, err := buildContainer(*inst, hardwareID)
 	if err != nil {
 		log.Error("unable to build container data", zap.Error(err))
 
@@ -52,7 +52,6 @@ func ContainerFromSnapshot(
 func buildContainer(
 	instance fsm.FSMInstanceSnapshot,
 	hardwareID string,
-	_ *zap.SugaredLogger,
 ) (models.Container, error) {
 	snap, ok := instance.LastObservedState.(*container.ContainerObservedStateSnapshot)
 	if !ok || snap == nil {

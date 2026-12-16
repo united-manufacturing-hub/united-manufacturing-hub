@@ -119,7 +119,7 @@ var _ = Describe("buildContainer's health message", func() {
 					CPUHealth:     models.Degraded,
 				},
 			},
-		}, "", nil)
+		}, "")
 
 		Expect(err).NotTo(HaveOccurred())
 		Expect(out.Health.Message).To(Equal("CPU degraded: usage 2.1 of 2.0 cores over 60s"))
