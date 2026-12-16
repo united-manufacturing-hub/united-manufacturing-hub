@@ -25,9 +25,7 @@ docker exec <container name> cat /sys/fs/cgroup/cpu.stat
 
 ## Memory
 
-Without the [memory monitor](memory-health.md), the line reads `Memory utilization critical`. Raise the memory limit of the container, or remove bridges or flows. [Sizing Guide: Memory](../../../production/sizing-guide.md#memory) lists how much memory UMH Core needs.
-
-With the memory monitor, the line gives the memory status. [Memory status](README.md#memory-status) explains each status.
+The line gives the memory status. [Memory status](README.md#memory-status) explains each status.
 
 | Status | What to do |
 |---|---|
@@ -35,6 +33,8 @@ With the memory monitor, the line gives the memory status. [Memory status](READM
 | **Machine memory running near full** | Add memory to the machine, or reduce what else runs on it. A higher container limit does not help. |
 | **Memory contention** | Reduce the load on the instance, or give it more memory. If other software on the machine uses much of its memory, reduce that software too. |
 | **Memory ran out** | Give the instance more memory, or reduce the load on it. |
+
+With the [memory monitor](memory-health.md) turned off, the line reads `Memory utilization critical`. Raise the memory limit of the container, or remove bridges or flows. [Sizing Guide: Memory](../../../production/sizing-guide.md#memory) lists how much memory UMH Core needs.
 
 ## Disk
 
