@@ -90,7 +90,7 @@ After the timestamp, the agent's own lines follow the pattern `[LEVEL] [file:lin
 [INFO]   [actions/set-config-file.go:72]          [Communicator]                                Parsing SetConfigFile payload - user=jane@example.com
 ```
 
-When someone runs an action from the Management Console, every line the action processing writes names that user. For each action the agent also writes audit records under the component name `[Audit]`: one when the action arrives and one when it finishes. They name the user, the action type, the action UUID and the outcome, so you can answer who did what, when:
+When someone runs an action from the Management Console, every line the action processing writes names that user. For each action the agent also writes audit records under the component name `[Audit]`: one when the action arrives and one when it finishes. They name the user, the action type, the action UUID and the outcome, so you can answer who did what, when. You read them where you already read the agent log: in the Management Console, the **Logs** button on the instance's Agent card opens it. The examples below use the terminal, the fallback for the same files:
 
 ```
 [INFO]   [actions/actions.go:129]                 [Audit]                                       action received - user=jane@example.com, action_type=set-config-file, action_uuid=88dbe0d5-3373-50c7-945c-5d7d11d45da8
