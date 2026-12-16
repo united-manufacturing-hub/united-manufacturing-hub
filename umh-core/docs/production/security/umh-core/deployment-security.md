@@ -57,7 +57,9 @@ This section documents umh-core's security features across container security, a
 
 **Implementation**: All services write structured logs to /data/logs/ with S6 supervision, with an ISO 8601 timestamp on every line. FSM state transitions are tracked for all components, with rolling log rotation to manage storage. Logs capture configuration changes, component lifecycle events, and connection status for all industrial protocols and data flows.
 
-**Deployment Considerations**: Current logging tracks system events and component states but does not capture individual user actions performed through the ManagementConsole interface. User-level audit trails for configuration changes are planned for future releases.
+Every action a user runs through the Management Console is attributed: each log line the action processing writes names the acting user, and for every action the agent writes two audit records under the `[Audit]` component name — one when the action arrives and one when it finishes, with the user, the action type, the action UUID and the outcome. Filter them out with `grep '\[Audit\]' /data/logs/umh-core/current`. See [Container Layout: /logs](../../../reference/container-layout.md#logs).
+
+**Deployment Considerations**: The audit records live in the agent's rotating log, so they are kept as long as the log is (10 MB × 5 files by default) and are not tamper-protected. The recorded user is the sender the accepted message named: with end-to-end encryption the gatekeeper verifies the sender's signature and certificate chain before the action reaches this code, so the record names the identity that signed the message. Customers who need an audit trail with retention matching their subject records, or a protected record an auditor can rely on, should forward the logs to a SIEM or hold them outside the instance, and treat the instance log as evidence of what happened, not as a vault.
 
 ---
 

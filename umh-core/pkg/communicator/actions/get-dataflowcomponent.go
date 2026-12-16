@@ -105,7 +105,7 @@ func NewGetDataFlowComponentAction(userEmail string, actionUUID uuid.UUID, insta
 		outboundChannel:       outboundChannel,
 		configManager:         configManager,
 		systemSnapshotManager: systemSnapshotManager,
-		actionLogger:          logger.For(logger.ComponentCommunicator),
+		actionLogger:          logger.For(logger.ComponentCommunicator).With("user", userEmail),
 	}
 }
 

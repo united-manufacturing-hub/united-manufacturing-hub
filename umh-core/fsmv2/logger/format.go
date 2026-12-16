@@ -20,6 +20,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"go.uber.org/zap"
 	"go.uber.org/zap/buffer"
 	"go.uber.org/zap/zapcore"
 )
@@ -59,6 +60,18 @@ func truncateLeft(s string, maxLen int) string {
 type PrettyConsoleEncoder struct {
 	*zapcore.EncoderConfig
 	pool buffer.Pool
+
+	// contextFields holds the structured fields bound to the logger with
+	// With(...). zapcore's ioCore.With serializes them into the cloned
+	// encoder immediately (zapcore/core.go addFields(clone.enc, ...)); they
+	// never appear in EncodeEntry's fields parameter, which only carries the
+	// fields of the individual call. Keeping them here lets every line the
+	// logger writes carry them (ENG-9308: the acting user on action logs).
+	//
+	// The slice is immutable once published: With mutates only its own clone
+	// and Clone copies the slice, so concurrent reads from EncodeEntry and
+	// concurrent Clone calls never race.
+	contextFields []zapcore.Field
 }
 
 // NewPrettyConsoleEncoder creates a new PrettyConsoleEncoder instance.
@@ -74,6 +87,7 @@ func (e *PrettyConsoleEncoder) Clone() zapcore.Encoder {
 	return &PrettyConsoleEncoder{
 		EncoderConfig: e.EncoderConfig,
 		pool:          e.pool,
+		contextFields: append([]zapcore.Field(nil), e.contextFields...),
 	}
 }
 
@@ -113,10 +127,16 @@ func (e *PrettyConsoleEncoder) EncodeEntry(entry zapcore.Entry, fields []zapcore
 	// Format log message
 	line.AppendString(entry.Message)
 
-	// Add fields if any
-	if len(fields) > 0 {
+	// Add fields if any: context fields bound with With(...) first, then the
+	// fields of the individual call. Copied, not appended in place, because
+	// EncodeEntry must not mutate the encoder's slice.
+	all := make([]zapcore.Field, 0, len(e.contextFields)+len(fields))
+	all = append(all, e.contextFields...)
+	all = append(all, fields...)
+
+	if len(all) > 0 {
 		line.AppendString(" - ")
-		addFields(line, fields)
+		addFields(line, all)
 	}
 
 	// Add line ending
@@ -141,129 +161,137 @@ func addFields(line *buffer.Buffer, fields []zapcore.Field) {
 	}
 }
 
-// Compatible encoder methods we need to implement
+// ObjectEncoder methods. zapcore calls these to serialize the fields bound
+// with Logger.With(...) into the cloned encoder (see contextFields). Each
+// stores the value as a zapcore.Field, reconstructed through the matching
+// field constructor so it renders exactly like a field passed to the call
+// itself. OpenNamespace has no rendering in this flat format and stays a
+// no-op.
 
 // AddArray implements zapcore.ObjectEncoder.
 func (e *PrettyConsoleEncoder) AddArray(key string, arr zapcore.ArrayMarshaler) error {
-	return zapcore.NewConsoleEncoder(*e.EncoderConfig).AddArray(key, arr)
+	e.contextFields = append(e.contextFields, zap.Array(key, arr))
+	return nil
 }
 
 // AddObject implements zapcore.ObjectEncoder.
 func (e *PrettyConsoleEncoder) AddObject(key string, obj zapcore.ObjectMarshaler) error {
-	return zapcore.NewConsoleEncoder(*e.EncoderConfig).AddObject(key, obj)
+	e.contextFields = append(e.contextFields, zap.Object(key, obj))
+	return nil
 }
 
 // AddBinary implements zapcore.ObjectEncoder.
 func (e *PrettyConsoleEncoder) AddBinary(key string, value []byte) {
-	zapcore.NewConsoleEncoder(*e.EncoderConfig).AddBinary(key, value)
+	e.contextFields = append(e.contextFields, zap.Binary(key, value))
 }
 
 // AddByteString implements zapcore.ObjectEncoder.
 func (e *PrettyConsoleEncoder) AddByteString(key string, value []byte) {
-	zapcore.NewConsoleEncoder(*e.EncoderConfig).AddByteString(key, value)
+	e.contextFields = append(e.contextFields, zap.ByteString(key, value))
 }
 
 // AddBool implements zapcore.ObjectEncoder.
 func (e *PrettyConsoleEncoder) AddBool(key string, value bool) {
-	zapcore.NewConsoleEncoder(*e.EncoderConfig).AddBool(key, value)
+	e.contextFields = append(e.contextFields, zap.Bool(key, value))
 }
 
 // AddComplex128 implements zapcore.ObjectEncoder.
 func (e *PrettyConsoleEncoder) AddComplex128(key string, value complex128) {
-	zapcore.NewConsoleEncoder(*e.EncoderConfig).AddComplex128(key, value)
+	e.contextFields = append(e.contextFields, zap.Complex128(key, value))
 }
 
 // AddComplex64 implements zapcore.ObjectEncoder.
 func (e *PrettyConsoleEncoder) AddComplex64(key string, value complex64) {
-	zapcore.NewConsoleEncoder(*e.EncoderConfig).AddComplex64(key, value)
+	e.contextFields = append(e.contextFields, zap.Complex64(key, value))
 }
 
 // AddDuration implements zapcore.ObjectEncoder.
 func (e *PrettyConsoleEncoder) AddDuration(key string, value time.Duration) {
-	zapcore.NewConsoleEncoder(*e.EncoderConfig).AddDuration(key, value)
+	e.contextFields = append(e.contextFields, zap.Duration(key, value))
 }
 
 // AddFloat64 implements zapcore.ObjectEncoder.
 func (e *PrettyConsoleEncoder) AddFloat64(key string, value float64) {
-	zapcore.NewConsoleEncoder(*e.EncoderConfig).AddFloat64(key, value)
+	e.contextFields = append(e.contextFields, zap.Float64(key, value))
 }
 
 // AddFloat32 implements zapcore.ObjectEncoder.
 func (e *PrettyConsoleEncoder) AddFloat32(key string, value float32) {
-	zapcore.NewConsoleEncoder(*e.EncoderConfig).AddFloat32(key, value)
+	e.contextFields = append(e.contextFields, zap.Float32(key, value))
 }
 
 // AddInt implements zapcore.ObjectEncoder.
 func (e *PrettyConsoleEncoder) AddInt(key string, value int) {
-	zapcore.NewConsoleEncoder(*e.EncoderConfig).AddInt(key, value)
+	e.contextFields = append(e.contextFields, zap.Int(key, value))
 }
 
 // AddInt64 implements zapcore.ObjectEncoder.
 func (e *PrettyConsoleEncoder) AddInt64(key string, value int64) {
-	zapcore.NewConsoleEncoder(*e.EncoderConfig).AddInt64(key, value)
+	e.contextFields = append(e.contextFields, zap.Int64(key, value))
 }
 
 // AddInt32 implements zapcore.ObjectEncoder.
 func (e *PrettyConsoleEncoder) AddInt32(key string, value int32) {
-	zapcore.NewConsoleEncoder(*e.EncoderConfig).AddInt32(key, value)
+	e.contextFields = append(e.contextFields, zap.Int32(key, value))
 }
 
 // AddInt16 implements zapcore.ObjectEncoder.
 func (e *PrettyConsoleEncoder) AddInt16(key string, value int16) {
-	zapcore.NewConsoleEncoder(*e.EncoderConfig).AddInt16(key, value)
+	e.contextFields = append(e.contextFields, zap.Int16(key, value))
 }
 
 // AddInt8 implements zapcore.ObjectEncoder.
 func (e *PrettyConsoleEncoder) AddInt8(key string, value int8) {
-	zapcore.NewConsoleEncoder(*e.EncoderConfig).AddInt8(key, value)
+	e.contextFields = append(e.contextFields, zap.Int8(key, value))
 }
 
 // AddString implements zapcore.ObjectEncoder.
 func (e *PrettyConsoleEncoder) AddString(key string, value string) {
-	zapcore.NewConsoleEncoder(*e.EncoderConfig).AddString(key, value)
+	e.contextFields = append(e.contextFields, zap.String(key, value))
 }
 
 // AddTime implements zapcore.ObjectEncoder.
 func (e *PrettyConsoleEncoder) AddTime(key string, value time.Time) {
-	zapcore.NewConsoleEncoder(*e.EncoderConfig).AddTime(key, value)
+	e.contextFields = append(e.contextFields, zap.Time(key, value))
 }
 
 // AddUint implements zapcore.ObjectEncoder.
 func (e *PrettyConsoleEncoder) AddUint(key string, value uint) {
-	zapcore.NewConsoleEncoder(*e.EncoderConfig).AddUint(key, value)
+	e.contextFields = append(e.contextFields, zap.Uint(key, value))
 }
 
 // AddUint64 implements zapcore.ObjectEncoder.
 func (e *PrettyConsoleEncoder) AddUint64(key string, value uint64) {
-	zapcore.NewConsoleEncoder(*e.EncoderConfig).AddUint64(key, value)
+	e.contextFields = append(e.contextFields, zap.Uint64(key, value))
 }
 
 // AddUint32 implements zapcore.ObjectEncoder.
 func (e *PrettyConsoleEncoder) AddUint32(key string, value uint32) {
-	zapcore.NewConsoleEncoder(*e.EncoderConfig).AddUint32(key, value)
+	e.contextFields = append(e.contextFields, zap.Uint32(key, value))
 }
 
 // AddUint16 implements zapcore.ObjectEncoder.
 func (e *PrettyConsoleEncoder) AddUint16(key string, value uint16) {
-	zapcore.NewConsoleEncoder(*e.EncoderConfig).AddUint16(key, value)
+	e.contextFields = append(e.contextFields, zap.Uint16(key, value))
 }
 
 // AddUint8 implements zapcore.ObjectEncoder.
 func (e *PrettyConsoleEncoder) AddUint8(key string, value uint8) {
-	zapcore.NewConsoleEncoder(*e.EncoderConfig).AddUint8(key, value)
+	e.contextFields = append(e.contextFields, zap.Uint8(key, value))
 }
 
 // AddUintptr implements zapcore.ObjectEncoder.
 func (e *PrettyConsoleEncoder) AddUintptr(key string, value uintptr) {
-	zapcore.NewConsoleEncoder(*e.EncoderConfig).AddUintptr(key, value)
+	e.contextFields = append(e.contextFields, zap.Uintptr(key, value))
 }
 
 // AddReflected implements zapcore.ObjectEncoder.
 func (e *PrettyConsoleEncoder) AddReflected(key string, value interface{}) error {
-	return zapcore.NewConsoleEncoder(*e.EncoderConfig).AddReflected(key, value)
+	e.contextFields = append(e.contextFields, zap.Reflect(key, value))
+	return nil
 }
 
 // OpenNamespace implements zapcore.ObjectEncoder.
 func (e *PrettyConsoleEncoder) OpenNamespace(key string) {
-	zapcore.NewConsoleEncoder(*e.EncoderConfig).OpenNamespace(key)
+	// Flat key=value rendering: namespaces have no effect.
 }

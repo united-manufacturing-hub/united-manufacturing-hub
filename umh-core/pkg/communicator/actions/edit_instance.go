@@ -53,7 +53,7 @@ func NewEditInstanceAction(userEmail string, actionUUID uuid.UUID, instanceUUID 
 		instanceUUID:          instanceUUID,
 		outboundChannel:       outboundChannel,
 		configManager:         configManager,
-		actionLogger:          logger.For(logger.ComponentCommunicator),
+		actionLogger:          logger.For(logger.ComponentCommunicator).With("user", userEmail),
 		systemSnapshotManager: systemSnapshotManager,
 	}
 }

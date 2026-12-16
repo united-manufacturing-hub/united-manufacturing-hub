@@ -129,7 +129,7 @@ type EditProtocolConverterAction struct {
 
 // NewEditProtocolConverterAction returns an un-parsed action instance.
 func NewEditProtocolConverterAction(userEmail string, actionUUID uuid.UUID, instanceUUID uuid.UUID, outboundChannel chan *models.UMHMessage, configManager config.ConfigManager, systemSnapshotManager *fsm.SnapshotManager) *EditProtocolConverterAction {
-	al := logger.For(logger.ComponentCommunicator)
+	al := logger.For(logger.ComponentCommunicator).With("user", userEmail)
 
 	return &EditProtocolConverterAction{
 		userEmail:             userEmail,

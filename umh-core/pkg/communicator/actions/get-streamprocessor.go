@@ -105,7 +105,7 @@ func NewGetStreamProcessorAction(userEmail string, actionUUID uuid.UUID, instanc
 		outboundChannel:       outboundChannel,
 		configManager:         configManager,
 		systemSnapshotManager: systemSnapshotManager,
-		actionLogger:          logger.For(logger.ComponentCommunicator),
+		actionLogger:          logger.For(logger.ComponentCommunicator).With("user", userEmail),
 	}
 }
 

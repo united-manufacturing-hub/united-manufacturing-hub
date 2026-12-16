@@ -84,6 +84,25 @@ See also [configuration-reference.md](configuration-reference.md "mention")
 
 Every process that S6 supervises writes to its own directory, `/data/logs/<service>/`. The agent writes to `/data/logs/umh-core/`. The read flow of a bridge writes to `/data/logs/benthos-dataflow-read-protocolconverter-<bridge name>/`. Each log line starts with an ISO 8601 timestamp in the container's local time.
 
+After the timestamp, the agent's own lines follow the pattern `[LEVEL] [file:line] [Component] message - key=value`. A line that names a value ends with the key and the value, for example:
+
+```
+[INFO]   [actions/set-config-file.go:72]   [Communicator]   Parsing SetConfigFile payload - user=jane@example.com
+```
+
+When someone runs an action from the Management Console, every line the action processing writes names that user. For each action the agent also writes audit records under the component name `[Audit]`: one when the action arrives and one when it finishes. They name the user, the action type, the action UUID and the outcome, so you can answer who did what, when:
+
+```
+[INFO]   [actions/actions.go:129]   [Audit]   action received - user=jane@example.com, action_type=set-config-file, action_uuid=88dbe0d5-3373-50c7-945c-5d7d11d45da8
+[INFO]   [actions/actions.go:206]   [Audit]   action finished - user=jane@example.com, action_type=set-config-file, action_uuid=88dbe0d5-3373-50c7-945c-5d7d11d45da8, result=success
+```
+
+Audit records are never dropped to keep the log small, and they stay in the same rotating log as every other line. To see only them:
+
+```bash
+grep '\[Audit\]' /data/logs/umh-core/current
+```
+
 | File/dir                                 | What it is for                                                                                 | When it appears                                                                                                     |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | **`current`**                            | The file S6 is _actively_ appending log lines to. Keep an eye on this one with `tail -f`.      | Always – it is recreated immediately after every rotation. ([Skarnet](https://skarnet.org/software/s6/s6-log.html)) |

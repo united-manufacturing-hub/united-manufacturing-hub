@@ -65,7 +65,7 @@ func NewDeleteDataModelAction(userEmail string, actionUUID uuid.UUID, instanceUU
 		instanceUUID:    instanceUUID,
 		outboundChannel: outboundChannel,
 		configManager:   configManager,
-		actionLogger:    logger.For(logger.ComponentCommunicator),
+		actionLogger:    logger.For(logger.ComponentCommunicator).With("user", userEmail),
 	}
 }
 
