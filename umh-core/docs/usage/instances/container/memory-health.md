@@ -24,4 +24,8 @@ The memory monitor reports each reading as a Prometheus gauge. See [Container: M
 
 ## With the memory monitor turned off
 
-Memory health is judged on one number: the memory the container uses, as a share of its memory limit, or of the machine's memory when the container has no limit. [Container: Memory thresholds](README.md#memory-thresholds) gives the threshold.
+With `USE_FSMV2_MEMORY_MONITOR=false`, memory health is judged on one number: the memory the container uses, as a share of its memory limit, or of the machine's memory when the container has no limit. The memory degrades above 80% and recovers at or below 80%.
+
+While the memory is degraded, the badge reason of the Container card reads `Memory degraded: Memory utilization critical`, and a new bridge waits to start with the same reason. Raise the memory limit of the container, or remove bridges or flows. [Sizing Guide: Memory](../../../production/sizing-guide.md#memory) lists how much memory UMH Core needs.
+
+The Memory row shows no 60-second means and has no info button, and the [memory monitor gauges](README.md#memory-monitor-gauges) do not exist.

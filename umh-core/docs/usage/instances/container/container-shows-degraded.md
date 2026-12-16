@@ -34,8 +34,6 @@ The line gives the memory status. [Memory status](README.md#memory-status) expla
 | **Memory contention** | Reduce the load on the instance, or give it more memory. If other software on the machine uses much of its memory, reduce that software too. |
 | **Memory ran out** | Give the instance more memory, or reduce the load on it. |
 
-With the [memory monitor](memory-health.md) turned off, the line reads `Memory utilization critical`. Raise the memory limit of the container, or remove bridges or flows. [Sizing Guide: Memory](../../../production/sizing-guide.md#memory) lists how much memory UMH Core needs.
-
 ## Disk
 
 Free space on the `/data` volume, or shorten how long Redpanda keeps data. See [Disk](../../../production/sizing-guide.md#disk).

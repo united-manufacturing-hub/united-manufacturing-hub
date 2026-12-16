@@ -33,11 +33,11 @@ The [CPU status](#cpu-status) and its [Technical Details](#cpu-technical-details
 
 The Memory row shows the memory the container uses, the memory it may use, and the percentage. The total is the memory limit of the container. Without a limit, it is the memory of the machine.
 
-With the [memory monitor](memory-health.md), which is on by default, the row shows 60-second means. With a memory limit, it shows the container's memory against the limit, for example `670.6 MiB / 680.0 MiB (99% of limit, 60s avg)`. Without a limit, it shows the used memory of the whole machine against the machine's memory, for example `9.8 GiB / 15.6 GiB (63% of host, 60s avg)`. The row reads `N/A` during the first minute after a start, and while the total cannot be read.
+The row shows 60-second means. With a memory limit, it shows the container's memory against the limit, for example `670.6 MiB / 680.0 MiB (99% of limit, 60s avg)`. Without a limit, it shows the used memory of the whole machine against the machine's memory, for example `9.8 GiB / 15.6 GiB (63% of host, 60s avg)`. The row reads `N/A` during the first minute after a start, and while the total cannot be read.
 
-With the memory monitor on, the info button next to the row shows the readings of the container and the machine, which [Memory thresholds](#memory-thresholds) describes. A reading turns red while it degrades the memory. It reads `not yet measured` while its window fills after a start, and `n/a` or `unavailable` when it cannot be measured.
+The info button next to the row shows the readings of the container and the machine, which [Memory thresholds](#memory-thresholds) describes. A reading turns red while it degrades the memory. It reads `not yet measured` while its window fills after a start, and `n/a` or `unavailable` when it cannot be measured.
 
-![The memory info button of the Container card on an instance with a 4 GiB memory limit and the memory monitor on](../images/container-memory-info.png)
+![The memory info button of the Container card on an instance with a 4 GiB memory limit](../images/container-memory-info.png)
 
 While the memory is degraded, the [Memory status](#memory-status) and its [Technical Details](#memory-technical-details) appear in the badge reason of the Container card, after `Memory degraded:`. While the memory is healthy, the badge reason does not show the memory.
 
@@ -54,7 +54,6 @@ The container shows Degraded when the CPU, the memory or the disk is degraded. T
 | Active | The [CPU status](#cpu-status), for example `CPU healthy. …` | CPU, memory and disk are healthy. Without a CPU status, the reason is `Container operating normally`. |
 | Degraded | `CPU degraded: …`, followed by the [CPU status](#cpu-status) | CPU health is degraded. |
 | Degraded | `Memory degraded: …`, followed by the [Memory status](#memory-status) | Memory health is degraded. |
-| Degraded | `Memory degraded: Memory utilization critical` | With the memory monitor turned off: the memory is above its threshold. |
 | Degraded | `Disk degraded: Disk utilization critical` | The `/data` volume is above its threshold. |
 | Degraded | `Container degraded` | A resource is degraded but gave no reason. |
 | Neutral | `Container status unknown` | umh-core has no reading of the container yet, for example in the first seconds after a start. |
@@ -160,8 +159,6 @@ Each memory reading degrades at one value and recovers at a lower one. The first
 | **Memory pressure** | Container: pressure | The share of the last minute in which processes in the container waited for memory, from Linux Pressure Stall Information (PSI, `some avg60`). | above 20% | below 12% | the container runs with cgroup v2 and PSI, the same as for CPU pressure (see [Enable CPU pressure stats](enable-cpu-pressure-stats.md)) |
 | **OOM kills** | Container: OOM kills | The processes in the container that the kernel stopped in the last hour because memory ran out (out of memory, OOM). Only the kills after umh-core started count, so a kill that restarted umh-core itself does not. The count since the container started is shown for context and includes those kills. | at 1 | at 0 for a whole hour | the kernel's OOM kill counter is readable |
 
-With the [memory monitor](memory-health.md) turned off, the memory degrades above 80% of the total and recovers at or below 80%.
-
 ### Disk thresholds
 
 The disk degrades above 85% of the `/data` volume and recovers at or below 85%.
@@ -181,7 +178,7 @@ The environment variable `USE_FSMV2_MEMORY_MONITOR` changes how umh-core judges 
 | Variable | Default | Effect |
 |---|---|---|
 | `USE_FSMV2_CPU` | none | Ignored from v0.45.4. The CPU status always comes from the CPU health check. On v0.44.46 to v0.45.3, `USE_FSMV2_CPU=false` turns the check off and applies the 70% CPU usage rule instead. Remove the variable from your `docker run` command. |
-| `USE_FSMV2_MEMORY_MONITOR` | `true` | The memory monitor, which [Memory Health](memory-health.md) explains, is on by default. `false` turns it off and brings back the previous memory reading, which [Memory thresholds](#memory-thresholds) describes. |
+| `USE_FSMV2_MEMORY_MONITOR` | `true` | The memory monitor, which [Memory Health](memory-health.md) explains, is on by default. `false` turns it off and brings back the previous memory reading, which [Memory Health: With the memory monitor turned off](memory-health.md#with-the-memory-monitor-turned-off) describes. |
 
 The CPU health check also runs on an instance started without `AUTH_TOKEN` and `API_URL`.
 
@@ -233,7 +230,7 @@ A gauge whose flag reads 0 is not worth acting on. `cpu_host_headroom_cores` is 
 
 #### Memory monitor gauges
 
-The [memory monitor](memory-health.md) reports these series, with a `hierarchy_path` that ends in `(memory)`. With the memory monitor turned off, they do not exist. Each gauge keeps its last value until the next successful measurement.
+The [memory monitor](memory-health.md) reports these series, with a `hierarchy_path` that ends in `(memory)`. Each gauge keeps its last value until the next successful measurement.
 
 | Name | Type | Reports |
 |---|---|---|
