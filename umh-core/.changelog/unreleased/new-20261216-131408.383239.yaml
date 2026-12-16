@@ -1,5 +1,5 @@
 kind: new
 body: |-
-    Memory health on an instance's page now says why memory is degraded and what to do. Memory is judged on its average over the last 60 seconds, and a degraded status names its cause: the container is near its memory limit, the machine's memory is nearly full, processes in the container wait for memory, or the kernel stopped a process because memory ran out. The info button next to the Memory row shows each reading. To go back to the previous memory reading, which degrades above 80% memory use, recreate the container with `-e USE_FSMV2_MEMORY_MONITOR=false`
+    Memory health on an instance's page now names why memory is degraded and what to do. To go back to the previous memory reading, recreate the container with `-e USE_FSMV2_MEMORY_MONITOR=false`
       ![Container card showing Memory degraded: Memory running near its limit, with the reason, what to do and the Technical Details](./changelog-images/2026-12-16-memory-health-cause.png)
 time: 2026-12-16T13:14:08.383239+01:00
