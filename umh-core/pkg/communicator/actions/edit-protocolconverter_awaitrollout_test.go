@@ -482,9 +482,10 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 		stageReadDFCSnapshotWithLogs(desiredTarget, scannedTarget, pcState, portState, nil)
 	}
 
-	// runAwaitRolloutRead is runAwaitRollout plus a read DFC in the payload, which
-	// is what flips deriveDFCType to "read".
-	runAwaitRolloutRead := func(ip string) (time.Duration, error, []string) {
+	// runAwaitRolloutReadWithConnection is runAwaitRollout plus a read DFC in the
+	// payload, which is what flips deriveDFCType to "read". A nil connection
+	// leaves the connection block out of the payload.
+	runAwaitRolloutReadWithConnection := func(connection map[string]interface{}) (time.Duration, []string, error) {
 		a := actions.NewEditProtocolConverterAction(
 			"probe@example.com", uuid.New(), uuid.New(), outbound, mockCfg, snapMgr)
 		a.SetTickInterval(tickInterval)
@@ -511,10 +512,8 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 				},
 			},
 		}
-		// An empty ip stands for "the payload carried no connection block at all",
-		// which is what an edit that only changes a flow looks like.
-		if ip != "" {
-			payload["connection"] = map[string]interface{}{"ip": ip, "port": port}
+		if connection != nil {
+			payload["connection"] = connection
 		}
 
 		Expect(a.Parse(payload)).To(Succeed())
@@ -560,7 +559,19 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 			out = append(out, fmt.Sprintf("%v", dec.Payload))
 		}
 
-		return elapsed, err, out
+		return elapsed, out, err
+	}
+
+	// runAwaitRolloutRead sends the connection most edits carry: an IP and port.
+	// An empty ip stands for "the payload carried no connection block at all",
+	// which is what an edit that only changes a flow looks like.
+	runAwaitRolloutRead := func(ip string) (time.Duration, []string, error) {
+		var connection map[string]interface{}
+		if ip != "" {
+			connection = map[string]interface{}{"ip": ip, "port": port}
+		}
+
+		return runAwaitRolloutReadWithConnection(connection)
 	}
 
 	It("POSITIVE CONTROL: a read-DFC edit whose scan has caught up is accepted", func() {
@@ -571,7 +582,7 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 		// value: the observed nmap target.
 		stageReadDFCSnapshot("dest.example.com", "dest.example.com", protocolconverter.OperationalStateActive, string(fsmv2nmap.PortStateOpen))
 
-		elapsed, err, replies := runAwaitRolloutRead("dest.example.com")
+		elapsed, replies, err := runAwaitRolloutRead("dest.example.com")
 
 		Expect(err).NotTo(HaveOccurred(), "a read-DFC edit whose scan agrees with the request must be accepted")
 		Expect(replies).To(ContainElement(ContainSubstring("read DFC configuration verified")),
@@ -585,7 +596,7 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 		stageReadDFCSnapshotWithLogs("dest.example.com", "dest.example.com", protocolconverter.OperationalStateStartingDFC, string(fsmv2nmap.PortStateOpen),
 			[]s6.LogEntry{{Timestamp: time.Now().Add(time.Minute), Content: startupLine}, {Timestamp: time.Now().Add(time.Minute), Content: lintErrorLine}})
 
-		elapsed, err, _ := runAwaitRolloutRead("dest.example.com")
+		elapsed, _, err := runAwaitRolloutRead("dest.example.com")
 
 		Expect(err).To(MatchError(ContainSubstring(lintErrorText)))
 		Expect(err).To(MatchError(ContainSubstring("because of a configuration error")))
@@ -596,7 +607,7 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 		stageReadDFCSnapshotWithLogs("dest.example.com", "dest.example.com", protocolconverter.OperationalStateStartingDFC, string(fsmv2nmap.PortStateOpen),
 			[]s6.LogEntry{{Timestamp: time.Now().Add(-time.Minute), Content: lintErrorLine}})
 
-		_, err, _ := runAwaitRolloutRead("dest.example.com")
+		_, _, err := runAwaitRolloutRead("dest.example.com")
 
 		Expect(err).NotTo(MatchError(ContainSubstring("rolled back")))
 		Expect(err).NotTo(MatchError(ContainSubstring(lintErrorText)))
@@ -615,7 +626,7 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 		// harness reproduces only intermittently, and it needs no log capture.
 		stageReadDFCSnapshot("dest.example.com", "src.example.com", protocolconverter.OperationalStateActive, string(fsmv2nmap.PortStateOpen))
 
-		elapsed, err, replies := runAwaitRolloutRead("dest.example.com")
+		elapsed, replies, err := runAwaitRolloutRead("dest.example.com")
 
 		Expect(replies).NotTo(ContainElement(ContainSubstring("read DFC configuration verified")),
 			"the edit was accepted while the only scan on record still described the PREVIOUS target: "+
@@ -659,7 +670,7 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 			},
 		})
 
-		_, err, replies := runAwaitRolloutRead("dest.example.com")
+		_, replies, err := runAwaitRolloutRead("dest.example.com")
 
 		Expect(err).To(HaveOccurred(), "neither the scan nor the dataflow component has caught up")
 		Expect(replies).To(ContainElement(ContainSubstring("checking dest.example.com:445")),
@@ -678,7 +689,7 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 		// carries no connection.
 		stageReadDFCSnapshot("dest.example.com", "src.example.com", protocolconverter.OperationalStateActive, string(fsmv2nmap.PortStateOpen))
 
-		elapsed, err, replies := runAwaitRolloutRead("")
+		elapsed, replies, err := runAwaitRolloutRead("")
 
 		Expect(err).NotTo(HaveOccurred(), "an edit that does not touch the connection must not be blocked by it")
 		Expect(replies).To(ContainElement(ContainSubstring("read DFC configuration verified")))
@@ -686,12 +697,23 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 			"against a 6s budget: this edit has nothing to wait for")
 	})
 
+	It("waits for a scan of the new port when the edit changes only the port", func() {
+		// The payload carries no IP, so the endpoint is the stored IP with the new
+		// port. The only scan on record dialed another host.
+		stageReadDFCSnapshot("src.example.com", "other.example.com", protocolconverter.OperationalStateActive, string(fsmv2nmap.PortStateOpen))
+
+		_, replies, err := runAwaitRolloutReadWithConnection(map[string]interface{}{"port": port})
+
+		Expect(err).To(HaveOccurred(), "the edited endpoint was never scanned")
+		Expect(replies).To(ContainElement(ContainSubstring("checking src.example.com:445")))
+	})
+
 	It("accepts a read-DFC edit while only the write flow keeps the bridge degraded", func() {
 		// ENG-8193: a write flow that runs through BYPASS_WRITE_FLOW_VALIDATION keeps
 		// the bridge in degraded_dfc for good. The staged read flow is active.
 		stageReadDFCSnapshot("dest.example.com", "dest.example.com", protocolconverter.OperationalStateDegradedDFC, string(fsmv2nmap.PortStateOpen))
 
-		elapsed, err, replies := runAwaitRolloutRead("")
+		elapsed, replies, err := runAwaitRolloutRead("")
 
 		Expect(err).NotTo(HaveOccurred())
 		Expect(replies).To(ContainElement(ContainSubstring("read DFC configuration verified")))

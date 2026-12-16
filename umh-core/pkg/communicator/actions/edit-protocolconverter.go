@@ -537,6 +537,14 @@ func (a *EditProtocolConverterAction) awaitRollout(
 		lastProgress  string
 	)
 
+	// An edit that names an IP or changes the stored port waits for a scan of
+	// the endpoint it persisted. Any other edit is exempt, so a bridge whose
+	// target is unreachable stays editable, including the edit that stops its
+	// flows (ENG-5858).
+	oldPort := rollbackConfig.ProtocolConverterServiceConfig.Variables.User["PORT"]
+	newPort := rolloutConfig.ProtocolConverterServiceConfig.Variables.User["PORT"]
+	checkConnection := a.connectionIP != "" || fmt.Sprint(oldPort) != fmt.Sprint(newPort)
+
 	for {
 		elapsed := time.Since(startTime)
 		remaining := timeoutDuration - elapsed
@@ -573,7 +581,7 @@ func (a *EditProtocolConverterAction) awaitRollout(
 
 				found = true
 
-				check := a.checkRollout(rolloutConfig, instance.CurrentState, pcSnapshot, startTime, &renderFails)
+				check := a.checkRollout(rolloutConfig, checkConnection, instance.CurrentState, pcSnapshot, startTime, &renderFails)
 				lastProgress = check.progress
 
 				if check.isRolledOut {
@@ -632,7 +640,8 @@ type rolloutCheck struct {
 // pcState with the observed pcSnapshot. The edit has rolled out once these
 // checks pass, in this order:
 //
-//  1. The connection check reached the endpoint the edit persisted.
+//  1. If checkConnection is set, a scan after the edit reached the endpoint
+//     the edit persisted.
 //  2. A connection-only edit (DFCTypeEmpty) needs nothing more than a running bridge.
 //  3. The edited flows run the flow config the edit persisted.
 //  4. The bridge is active or idle, or the edit is a read-flow edit on a bridge
@@ -642,6 +651,7 @@ type rolloutCheck struct {
 // fails the edit.
 func (a *EditProtocolConverterAction) checkRollout(
 	rolloutConfig config.ProtocolConverterConfig,
+	checkConnection bool,
 	pcState string,
 	pcSnapshot *protocolconverter.ProtocolConverterObservedStateSnapshot,
 	startTime time.Time,
@@ -650,12 +660,7 @@ func (a *EditProtocolConverterAction) checkRollout(
 	// Runs before the flow config check, so a bridge whose target was never
 	// dialed is reported as a connection problem rather than a dataflow
 	// component one.
-	//
-	// An edit that carries no connection is exempt, so a bridge whose
-	// target is unreachable stays editable, including the edit that stops
-	// its flows. get-protocolconverter fills Connection.IP from the
-	// deployed spec, so a console edit may never hit that (ENG-5858).
-	if a.connectionIP != "" {
+	if checkConnection {
 		if reason := a.connectionCheckWait(rolloutConfig, pcSnapshot); reason != "" {
 			return rolloutCheck{progress: reason}
 		}
@@ -766,8 +771,10 @@ func (a *EditProtocolConverterAction) rollBackOnTimeout(rollbackConfig config.Pr
 	}
 
 	stateMessage := fmt.Sprintf("Bridge '%s' edit timeout reached. It did not become %s in time. Rolled back to previous configuration", a.name, protocolconverter.OperationalStateActive)
-	if lastProgress != "" {
-		stateMessage += fmt.Sprintf(" (last check: %s)", lastProgress)
+	// Only the first line: a status reason can carry a rendered config snippet,
+	// and the root cause below already names a render error in full.
+	if lastCheck, _, _ := strings.Cut(lastProgress, "\n"); lastCheck != "" {
+		stateMessage += fmt.Sprintf(" (last check: %s)", lastCheck)
 	}
 
 	if a.lastRenderErr != nil {
