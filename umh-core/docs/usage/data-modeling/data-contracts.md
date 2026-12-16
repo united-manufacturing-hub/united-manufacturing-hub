@@ -76,23 +76,19 @@ The UNS output plugin (`output: uns: {}`) performs validation:
 4. **Validates payload**: Ensures data types match shapes
 5. **Result**:
    - ✅ Valid → Message published to topic
-   - ❌ Invalid → Message rejected, bridge degraded
+   - ❌ Invalid → Whole batch rejected, flow degraded
 
 ### Validation Failures
 
-When validation fails:
+The `uns` output publishes messages in batches. A batch closes at 100 messages or after 100 ms, whichever comes first, so it often holds the messages of several reads. If one message in a batch fails validation, the `uns` output rejects the whole batch and publishes none of its messages, the valid ones included.
+
+The flow's **Logs** show one error line for each rejected batch. The line gives the position of the invalid message in the batch, its topic and the reason:
 
 ```text
-ERROR: schema validation failed for message with topic 'umh.v1.enterprise.site._pump_v1.invalid.path':
-Valid virtual_paths are: [pressure, temperature, motor.rpm].
-Your virtual_path is: invalid.path
+level=error msg="Failed to send message to uns: message 3 (topic 'umh.v1.enterprise.site._pump_v1.pressure'): schema validation failed for contract '_pump' version 1 against all available schemas. Last error: …"
 ```
 
-Result:
-- Message rejected (not published)
-- Bridge enters degraded state
-- Error logged with details
-- Bridge retries with backoff
+The output error count in the flow's **Metrics** goes up by one for each rejected batch, not for each message. The log line and the count both make the flow degraded, and a bridge shows `degraded_dfc`. [Data Flow Shows Degraded](../data-flows/data-flow-shows-degraded.md) explains how to find the cause and clear the state.
 
 ## Contract Types
 
