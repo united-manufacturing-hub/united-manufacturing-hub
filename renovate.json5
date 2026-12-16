@@ -53,6 +53,15 @@
       "matchDatasources": ["docker"],
       "matchPackageNames": ["golang"],
       "minimumReleaseAge": "0 days"
+    },
+    {
+      "description": "Go fixes vulnerabilities in its standard library by releasing a new version. GitHub raises no alert for a Docker image, so vulnerabilityAlerts never brings that version forward. New Go versions therefore get their own pull request at any time. A rebuilt image of the same version (digest) stays in All dependencies.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["golang"],
+      "matchUpdateTypes": ["major", "minor", "patch"],
+      "groupName": "golang",
+      "groupSlug": "golang",
+      "schedule": ["at any time"]
     }
   ]
 }
