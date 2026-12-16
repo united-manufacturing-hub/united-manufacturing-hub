@@ -87,20 +87,24 @@ Every process that S6 supervises writes to its own directory, `/data/logs/<servi
 After the timestamp, the agent's own lines follow the pattern `[LEVEL] [file:line] [Component] message - key=value`. A line that names a value ends with the key and the value, for example:
 
 ```
-[INFO]   [actions/set-config-file.go:72]   [Communicator]   Parsing SetConfigFile payload - user=jane@example.com
+[INFO]   [actions/set-config-file.go:72]          [Communicator]                                Parsing SetConfigFile payload - user=jane@example.com
 ```
 
 When someone runs an action from the Management Console, every line the action processing writes names that user. For each action the agent also writes audit records under the component name `[Audit]`: one when the action arrives and one when it finishes. They name the user, the action type, the action UUID and the outcome, so you can answer who did what, when:
 
 ```
-[INFO]   [actions/actions.go:129]   [Audit]   action received - user=jane@example.com, action_type=set-config-file, action_uuid=88dbe0d5-3373-50c7-945c-5d7d11d45da8
-[INFO]   [actions/actions.go:206]   [Audit]   action finished - user=jane@example.com, action_type=set-config-file, action_uuid=88dbe0d5-3373-50c7-945c-5d7d11d45da8, result=success
+[INFO]   [actions/actions.go:129]                 [Audit]                                       action received - user=jane@example.com, action_type=set-config-file, action_uuid=88dbe0d5-3373-50c7-945c-5d7d11d45da8
+[INFO]   [actions/actions.go:206]                 [Audit]                                       action finished - user=jane@example.com, action_type=set-config-file, action_uuid=88dbe0d5-3373-50c7-945c-5d7d11d45da8, result=success
 ```
 
-Audit records are never dropped to keep the log small, and they stay in the same rotating log as every other line. To see only them:
+Audit records are never dropped by the log sampler, and they are written even when `LOGGING_LEVEL` is raised; `LOGGING_DISABLED=true` turns them off with every other log line. They stay in the same rotating log as every other line, so after a rotation the older ones are in the `@<timestamp>.s` archives. To see only them:
 
 ```bash
+# the current log
 grep '\[Audit\]' /data/logs/umh-core/current
+
+# the rotated archives too
+grep '\[Audit\]' /data/logs/umh-core/@*.s
 ```
 
 | File/dir                                 | What it is for                                                                                 | When it appears                                                                                                     |

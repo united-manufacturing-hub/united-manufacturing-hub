@@ -69,3 +69,20 @@ func TestSampledCoreDropsRepeats(t *testing.T) {
 		t.Errorf("want the sampler to keep 3 of %d repeats, got %d:\n%s", repeats, got, out.String())
 	}
 }
+
+// Audit records are records, not log noise: raising LOGGING_LEVEL does not
+// delete them, so an operator dialing down log verbosity keeps the audit
+// trail. LOGGING_DISABLED stays the one switch that turns them off. The
+// constructions Initialize wires are what decide this, so the test pins
+// their difference.
+func TestAuditCoreLevelIsIndependentOfGlobalLevel(t *testing.T) {
+	audit := newAuditLogger(FormatPretty)
+	if !audit.Core().Enabled(zapcore.InfoLevel) {
+		t.Fatal("want audit records at Info through the audit core")
+	}
+
+	raised := New(string(ErrorLevel), FormatPretty)
+	if raised.Core().Enabled(zapcore.InfoLevel) {
+		t.Fatal("want the global logger to follow LOGGING_LEVEL=ERROR")
+	}
+}

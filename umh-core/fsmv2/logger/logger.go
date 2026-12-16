@@ -242,14 +242,15 @@ func Initialize() {
 
 		logLevel := getEnv("LOGGING_LEVEL", string(ProductionLevel))
 		logFormat := getLogFormat(FormatPretty) // Default to human-readable pretty format
-		level := getLogLevel(LogLevel(logLevel))
 		logger := New(logLevel, logFormat)
 
-		// The audit logger shares level, format and output with the global
-		// logger, but its core is not sampled: an audit record must never be
-		// dropped (ENG-9308). It is not exposed to ReplaceGlobals, so tests
-		// that swap the global logger keep the production audit behavior.
-		auditLogger = zap.New(newCore(level, logFormat), zap.AddCaller())
+		// The audit logger shares format and output with the global logger,
+		// but not its level and not its sampler: an audit record must never
+		// be dropped (ENG-9308), so raising LOGGING_LEVEL does not delete
+		// them either — LOGGING_DISABLED is the one switch that turns them
+		// off. It is not exposed to ReplaceGlobals, so tests that swap the
+		// global logger keep the production audit behavior.
+		auditLogger = newAuditLogger(logFormat)
 
 		// Log initialization information
 		logger.Info("Logger initialized",
@@ -293,6 +294,13 @@ func For(component string) *zap.SugaredLogger {
 	}
 
 	return zap.S().Named(component)
+}
+
+// newAuditLogger builds the audit logger: the format and the output of the
+// global logger, a level of its own (Info — raising LOGGING_LEVEL must not
+// delete audit records), and no sampler.
+func newAuditLogger(logFormat LogFormat) *zap.Logger {
+	return zap.New(newCore(zapcore.InfoLevel, logFormat), zap.AddCaller())
 }
 
 // ForAudit creates a named logger for audit records (ENG-9308).
