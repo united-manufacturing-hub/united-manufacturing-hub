@@ -15,6 +15,7 @@
 package dataflowcomponentserviceconfig
 
 import (
+	"regexp"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -308,10 +309,15 @@ func (c DataflowComponentWriteConfig) parseExtra() (cacheResources []map[string]
 	return cacheResources, rateLimitResources, buffer
 }
 
+// jsComments matches JavaScript block and line comments.
+var jsComments = regexp.MustCompile(`(?s)/\*.*?\*/|//[^\n]*`)
+
 // codeToPipeline converts a code string and processor type to a Benthos pipeline config.
+// Pass-through code (empty or only "return msg;", ignoring comments) renders no processor.
 func (c DataflowComponentWriteConfig) codeToPipeline(code, processorType string) map[string]any {
-	if code == "" {
-		code = "return msg;"
+	trimmed := strings.TrimSpace(jsComments.ReplaceAllString(code, ""))
+	if trimmed == "" || trimmed == "return msg;" {
+		return map[string]any{"processors": []any{}}
 	}
 
 	return map[string]any{
