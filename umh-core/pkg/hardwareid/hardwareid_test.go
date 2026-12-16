@@ -96,6 +96,17 @@ var _ = Describe("Read", func() {
 		Expect(id).To(BeEmpty())
 	})
 
+	It("returns no ID and the cause when the new ID cannot be written", func() {
+		mockFS.WithFileExistsFunc(fileExistsReturns(false))
+		mockFS.WithEnsureDirectoryFunc(func(_ context.Context, _ string) error { return nil })
+		mockFS.WithWriteFileFunc(func(_ context.Context, _ string, _ []byte, _ os.FileMode) error { return errSimulated })
+
+		id, err := hardwareid.Read(ctx, mockFS, dataPath)
+		Expect(err).To(MatchError(hardwareid.ErrCollection))
+		Expect(err).To(MatchError(errSimulated))
+		Expect(id).To(BeEmpty())
+	})
+
 	It("returns an error when the file cannot be read", func() {
 		mockFS.WithFileExistsFunc(fileExistsReturns(true))
 		mockFS.WithReadFileFunc(func(_ context.Context, _ string) ([]byte, error) { return nil, errSimulated })
