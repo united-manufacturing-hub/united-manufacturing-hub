@@ -555,8 +555,10 @@ pre-test: build-protobuf stop-all-pods
 # - CI test failures SHOULD be reported to Sentry (unlike local dev failures)
 # - Helps identify flaky tests by consistently tracking failures in CI pipelines
 # - Outputs JUnit report for PR test result reporting
+# - INTEGRATION_PROCS sets how many specs run at once; each runs its own umh-core container (2 CPUs, 4 GB)
+INTEGRATION_PROCS ?= 2
 integration-test: pre-test
-	VERSION=$(VERSION) go run github.com/onsi/ginkgo/v2/ginkgo -r --tags=test --label-filter='integration' --fail-fast $(INTEGRATION_REPORT_FLAG) ./...
+	VERSION=$(VERSION) go run github.com/onsi/ginkgo/v2/ginkgo -r --tags=test --label-filter='integration' --fail-fast --procs=$(INTEGRATION_PROCS) $(INTEGRATION_REPORT_FLAG) ./...
 
 redpanda-extended-test: pre-test
 	go run github.com/onsi/ginkgo/v2/ginkgo -r --tags=test --label-filter='redpanda-extended' --fail-fast --timeout=1.5h ./...

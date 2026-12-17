@@ -30,10 +30,12 @@ import (
 
 var _ = Describe("DataFlowComponent Restart Integration Test", Ordered, Label("integration"), func() {
 	const (
-		topicName            = "dfc-restart-test-topic"
-		messagesPerSecond    = 5
-		testDuration         = 1 * time.Minute
-		containerDownWait    = 30 * time.Second
+		topicName         = "dfc-restart-test-topic"
+		messagesPerSecond = 5
+		// Long enough to record a starting offset before the restart.
+		preRestartDuration = 10 * time.Second
+		// Long enough to see the flow produce at its normal rate again after the restart.
+		postRestartDuration  = 20 * time.Second
 		lossToleranceWarning = 0.1 // 10% message loss
 		lossToleranceFail    = 0.2 // 20% message loss
 	)
@@ -115,7 +117,7 @@ var _ = Describe("DataFlowComponent Restart Integration Test", Ordered, Label("i
 				failureCount++
 
 				return failureCount < 5 // Allow up to 5 failures before returning false
-			}, testDuration, 1*time.Second).Should(BeTrue(), "Messages should be consistently produced before restart")
+			}, preRestartDuration, 1*time.Second).Should(BeTrue(), "Messages should be consistently produced before restart")
 
 			restartActions[mode]()
 
@@ -137,13 +139,6 @@ var _ = Describe("DataFlowComponent Restart Integration Test", Ordered, Label("i
 
 				return false // Container not found in output
 			}, 30*time.Second, 1*time.Second).Should(BeTrue(), "Container should be in Exited state after stop/kill")
-
-			By(fmt.Sprintf("Waiting %s before restart", containerDownWait))
-			waitSeconds := int(containerDownWait.Seconds())
-			for i := range waitSeconds {
-				time.Sleep(time.Second)
-				GinkgoWriter.Printf("Waiting until we can restart: %d seconds\n", waitSeconds-i)
-			}
 
 			By("Starting the container again")
 			out, err := runDockerCommand("start", getContainerName())
@@ -181,7 +176,7 @@ var _ = Describe("DataFlowComponent Restart Integration Test", Ordered, Label("i
 				postRestartFailureCount++
 
 				return postRestartFailureCount < 5 // Allow up to 5 failures before returning false
-			}, testDuration, 1*time.Second).Should(BeTrue(), "Messages should be consistently produced after restart")
+			}, postRestartDuration, 1*time.Second).Should(BeTrue(), "Messages should be consistently produced after restart")
 
 			By("Ensuring that the state of redpanda is healthy")
 			Eventually(func() int {

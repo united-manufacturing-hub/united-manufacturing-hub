@@ -39,3 +39,12 @@ func TestIntegration(t *testing.T) {
 	RegisterFailHandler(Fail)
 	RunSpecs(t, "UMH Integration Suite")
 }
+
+// The first Ginkgo process builds the image once; every process then runs its containers from it.
+var _ = SynchronizedBeforeSuite(func() []byte {
+	Expect(buildContainer()).To(Succeed())
+
+	return []byte(getImageName())
+}, func(builtImage []byte) {
+	imageNameOnce.Do(func() { imageName = string(builtImage) })
+})
