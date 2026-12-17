@@ -25,7 +25,7 @@ docker exec <container name> cat /sys/fs/cgroup/cpu.stat
 
 ## Memory
 
-The line gives the memory status. [Memory status](README.md#memory-status) explains each status.
+The line gives the memory status. [Memory status](README.md#memory-status) explains each status. With the memory monitor turned off, the status reads `Memory utilization critical`, and [Memory Health: With the memory monitor turned off](memory-health.md#with-the-memory-monitor-turned-off) says what to do.
 
 | Status | What to do |
 |---|---|

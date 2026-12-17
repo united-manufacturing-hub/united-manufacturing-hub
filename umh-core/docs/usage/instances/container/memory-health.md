@@ -1,14 +1,16 @@
 # Memory Health
 
 {% hint style="info" %}
-The memory monitor is on by default. To go back to the previous memory reading, add `-e USE_FSMV2_MEMORY_MONITOR=false` to the `docker run` command that starts the container. The flag is read at startup, so changing it means recreating the container. See [Container: Configuration](README.md#configuration).
+The memory monitor is on by default. `USE_FSMV2_MEMORY_MONITOR=false` turns it off and brings back the previous memory reading. umh-core reads the variable once at startup, so a change needs a new container. See [Container: Configuration](README.md#configuration).
 {% endhint %}
 
 The memory health check decides whether the container has the memory it needs. The Management Console shows the result in the Memory row of the Container card and, while the memory is degraded, as the [Memory status](README.md#memory-status) in its badge reason.
 
+The memory health check is part of the Container, a [product feature](../../../product-features-and-supported-paths.md).
+
 ## When memory health is degraded
 
-umh-core measures memory once per second. Memory health is degraded while any of these readings is past its threshold:
+umh-core measures memory once per second. Memory health is degraded while any of these readings reaches the value at which it degrades:
 
 - Instance memory or Machine memory: the container is close to its memory limit, or the whole machine is close to full.
 - Memory pressure: processes in the container wait for memory.
