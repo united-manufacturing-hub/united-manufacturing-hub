@@ -79,7 +79,7 @@ Benthos counts the errors of each output and each processor of a flow, by its pa
 
 A count counts errors, so a message that fails in two processors counts twice. Errors of the input do not count.
 
-A count covers the last 10 minutes: each error stops counting 10 minutes after it happened. The flow recovers 10 minutes after the last error, without a restart. The log check runs before the error checks, so while Benthos logs the errors, the reason shows `found error (clears in …)` instead.
+A count covers the last 10 minutes: each error stops counting 10 minutes after it happened. The flow recovers 10 minutes after the last error, without a restart, once its other checks pass. The log check runs before the error checks, so while Benthos logs the errors, the reason shows `found error (clears in …)` instead.
 
 With `USE_FSMV2_BENTHOS_METRICS=false`, error counts work differently and the Connections and Metrics readings checks do not exist: see [Error counts with the previous monitoring](data-flow-shows-degraded.md#error-counts-with-the-previous-monitoring).
 
