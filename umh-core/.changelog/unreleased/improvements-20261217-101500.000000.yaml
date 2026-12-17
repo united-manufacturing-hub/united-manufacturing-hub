@@ -1,0 +1,4 @@
+kind: improvements
+body: |-
+  Lower CPU overhead per running flow. In a 10-flow test, monitoring overhead per flow dropped about 70%. The `component="benthos_monitor"` series stop appearing, so alerts on them no longer fire; see [Metrics](https://docs.umh.app/usage/instances/agent/metrics#fsmv1-metrics) to move alerts. To keep the previous monitoring, recreate the container with `USE_FSMV2_BENTHOS_METRICS=false`, because `docker restart` keeps the old environment.
+time: 2026-12-17T10:15:00.000000Z

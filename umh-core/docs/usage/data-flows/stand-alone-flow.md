@@ -80,7 +80,7 @@ Deleting a flow removes its configuration from the instance, and the flow stops 
 
 ## Stand-alone flow states
 
-The status of a stand-alone flow shows the reason for its state, such as `degraded: benthos reported 6484 processor errors`. It is empty while the flow is active.
+The status of a stand-alone flow shows the reason for its state, such as `degraded: benthos reported 6484 processor errors in the last 10m, last one 2m ago`. It is empty while the flow is active.
 
 | State | Badge | Meaning |
 |---|---|---|
@@ -131,7 +131,7 @@ dataFlow:
 
 
 
-**Environment variables:** `USE_FSMV2_BENTHOS_METRICS` (default `false`) turns on the early-access metric check that [Data Flow Shows Degraded](data-flow-shows-degraded.md#early-access-metric-check) describes. Set it on the `docker run` command, for example `-e USE_FSMV2_BENTHOS_METRICS=true`. A change needs a new container, because `docker restart` keeps the old environment. [Environment Variables](../../reference/environment-variables.md) lists the values it accepts.
+**Environment variables:** `USE_FSMV2_BENTHOS_METRICS` (default `true`) makes umh-core read each flow's Benthos metrics itself, so each output and processor error stops counting 10 minutes after it happened; the flow recovers 10 minutes after the last error, without a restart, once its other checks pass. Set it to `false` for the previous monitoring, whose error counts last until the process restarts: see [Error counts with the previous monitoring](data-flow-shows-degraded.md#error-counts-with-the-previous-monitoring). A change needs a new container, because `docker restart` keeps the old environment. [Environment Variables](../../reference/environment-variables.md) lists the values it accepts.
 
 ## Migrating from Benthos
 

@@ -179,7 +179,7 @@ var _ = Describe("The lookup path of IsMetricsErrorFree", func() {
 	// With the flag off, IsMetricsErrorFree reads the cumulative counters and
 	// does not ask the lookup, even with a clean entry stored.
 	It("reads the cumulative counters with the flag off", func() {
-		setBenthosMetricsFlag("")
+		setBenthosMetricsFlag("false")
 		stubStoredFailures(s6Name, &benthosmetrics.FailureReport{})
 
 		s := NewDefaultBenthosService(name)

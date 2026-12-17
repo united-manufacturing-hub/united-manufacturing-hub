@@ -73,10 +73,11 @@ const (
 
 const envUseFsmv2BenthosMetrics = "USE_FSMV2_BENTHOS_METRICS"
 
-// FSMv2BenthosMetricsEnabled reads USE_FSMV2_BENTHOS_METRICS. A value that is
-// not a boolean returns an error naming the variable, together with false.
+// FSMv2BenthosMetricsEnabled reads USE_FSMV2_BENTHOS_METRICS, on by
+// default: only a value that reads as false turns it off. A value that is
+// not a boolean returns an error naming the variable, together with true.
 func FSMv2BenthosMetricsEnabled() (bool, error) {
-	return env.LookupBool(envUseFsmv2BenthosMetrics, false)
+	return env.LookupBool(envUseFsmv2BenthosMetrics, true)
 }
 
 // IBenthosService is the interface for managing Benthos services.
@@ -326,8 +327,8 @@ func NewDefaultBenthosService(benthosName string, opts ...BenthosServiceOption) 
 }
 
 // selectBenthosMonitorBackend returns the FSMv2 Benthos metrics manager when
-// USE_FSMV2_BENTHOS_METRICS is true, else FSMv1's manager. A non-boolean value
-// is treated as off; main.go logs the value once at start-up.
+// USE_FSMV2_BENTHOS_METRICS is on (the default), else FSMv1's manager. A
+// non-boolean value is treated as on; main.go logs the value once at start-up.
 func selectBenthosMonitorBackend(benthosName string) monitorManager {
 	useFsmv2, _ := FSMv2BenthosMetricsEnabled()
 
