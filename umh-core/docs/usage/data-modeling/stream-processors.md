@@ -4,6 +4,8 @@
 
 Stream processors are one way to create business models by transforming multiple device model streams into KPIs and metrics.
 
+Stream processors are a [product feature](../../product-features-and-supported-paths.md).
+
 ## Overview
 
 Stream processors aggregate device data into business KPIs:
@@ -20,18 +22,9 @@ Stream processors are for:
 - **Calculating** derived values across equipment
 - **Reducing** data volume for cloud transmission
 
-## UI Capabilities
+## Creating a Stream Processor (UI)
 
-The Management Console provides visual stream processor creation:
-
-| Feature | Available | Notes |
-|---------|-----------|-------|
-| View processor list | ✅ | Shows all processors with throughput |
-| Create processors | ✅ | Visual or code mode |
-| Topic selection | ✅ | Browse and select source topics |
-| Expression mapping | ✅ | Map topics to model fields |
-| Edit processors | ✅ | Modify existing processors |
-| Delete processors | ✅ | Remove unused processors |
+The UI is the primary way to create stream processors. It generates the YAML configuration automatically.
 
 ![Stream Processors List](./images/stream-processors.png)
 
@@ -39,10 +32,6 @@ The Management Console provides visual stream processor creation:
 - **Name**: Processor identifier
 - **Instance**: Which UMH Core instance runs the processor
 - **Throughput**: Messages processed per second
-
-## Creating a Stream Processor (UI)
-
-The UI is the primary way to create stream processors. It generates the YAML configuration automatically.
 
 ### Step 1: Basic Configuration
 
@@ -132,7 +121,7 @@ streamProcessor:
 
 ### Expression Language
 
-Mappings use JavaScript expressions with dependency-based evaluation:
+Mappings use JavaScript expressions with dependency-based evaluation. Each mapping is one expression over the source aliases, without statements such as `var` or `return`. This `mapping:` section goes into a stream processor template:
 
 ```yaml
 mapping:
@@ -144,13 +133,10 @@ mapping:
   average: "(source1 + source2) / 2"
 
   # Conditionals
-  status: "value > 100 ? 'HIGH' : 'NORMAL'"
+  status: "source1 > 100 ? 'HIGH' : 'NORMAL'"
 
-  # Complex logic
-  efficiency: |
-    var produced = source1;
-    var planned = source2;
-    return (produced / planned) * 100;
+  # Percentage
+  efficiency: "(source1 / source2) * 100"
 ```
 
 **Evaluation behavior:**
@@ -166,6 +152,6 @@ Stream processors work with:
 
 ## Next Steps
 
-- **Create device data**: [Bridges](../data-flows/bridges.md) - Connect devices first
+- **Create device data**: [Bridges](../data-flows/bridges.md) - Read from your PLCs and sensors first
 - **Define structures**: [Data Models](data-models.md) - Create output models
 - **Learn concepts**: [README](README.md) - Understand data modeling approach

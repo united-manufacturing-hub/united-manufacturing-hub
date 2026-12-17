@@ -1,0 +1,57 @@
+# Copyright 2025 UMH Systems GmbH
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Runs the tests of the release and vendor-sync scripts in .github/scripts,
+# and of the download-docker-binaries target in umh-core/Makefile.
+
+name: Test Release Scripts
+
+on:
+  pull_request:
+    paths:
+      - ".github/scripts/**"
+      # The vendor-sync tests read these.
+      - "umh-core/.gitignore"
+      - "renovate.json5"
+      - ".github/workflows/test-release-scripts.yml"
+      - "umh-core/Makefile"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Release script tests
+    # Shell tests that take seconds; ubuntu-latest starts faster than Depot.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      # vendor-sync-check-manifests.test.sh runs go mod edit.
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        with:
+          go-version-file: umh-core/go.mod
+          cache: false
+
+      # Every test, so that a new one cannot be left out.
+      - name: Run tests
+        run: |
+          rc=0
+          for t in .github/scripts/*.test.sh; do
+            "$t" || rc=1
+          done
+          exit "$rc"

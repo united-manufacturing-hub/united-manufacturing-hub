@@ -16,8 +16,9 @@ package generator
 
 import (
 	"context"
-	"time"
+	"fmt"
 
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/fsmv2client"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/simple"
 	fsmv2historian "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsmv2/historian"
@@ -25,10 +26,7 @@ import (
 	"go.uber.org/zap"
 )
 
-// historianMaxAge bounds how old an observation may be before it is treated as
-// stale. The monitor polls once per second; an older read means the worker is
-// wedged or gone, so the endpoint is reported degraded.
-const historianMaxAge = 10 * time.Second
+var historianMaxObservationAge = fsmv2.MaxObservationAge(fsmv2historian.PollInterval)
 
 // HistorianFromFSMv2 reads the historian monitor child's observed state from the
 // fsmv2 store and maps it to models.Historian. It returns nil (omitting the
@@ -40,7 +38,7 @@ func HistorianFromFSMv2(ctx context.Context, log *zap.SugaredLogger) *models.His
 		return nil
 	}
 
-	obs, freshness, err := fsmv2client.GetFresh[simple.Status[fsmv2historian.TimescaleStatus]](ctx, client, fsmv2historian.Ref, historianMaxAge)
+	obs, freshness, err := fsmv2client.GetFresh[simple.Status[fsmv2historian.TimescaleStatus]](ctx, client, fsmv2historian.Ref, historianMaxObservationAge)
 	if err != nil {
 		log.Warnw("historian status: failed to read observed state", "error", err)
 
@@ -68,30 +66,55 @@ func HistorianFromFSMv2(ctx context.Context, log *zap.SugaredLogger) *models.His
 		observedState = "degraded"
 
 		if freshness == fsmv2client.Stale {
-			message = "historian monitor observation is stale"
+			message = fmt.Sprintf("historian monitor observation is stale (older than %s)", historianMaxObservationAge)
 		}
 	}
 
-	return &models.Historian{
-		Timescale: models.Timescale{
-			Health: &models.Health{
-				Message:       message,
-				ObservedState: observedState,
-				DesiredState:  "active",
-				Category:      healthCat,
-			},
-			Host:                       result.Host,
-			Auth:                       result.Auth,
-			Latency:                    result.LatencyMs,
-			Port:                       result.Port,
-			Reachable:                  result.Reachable,
-			TableNames:                 result.TableNames,
-			FailedJobCount:             result.FailedJobCount,
-			JobCount:                   result.JobCount,
-			Versions:                   result.Versions,
-			DatabaseOccupiedDiskBytes:  result.DatabaseOccupiedDiskBytes,
-			HistorianOccupiedDiskBytes: result.HistorianOccupiedDiskBytes,
-			DataSpanSeconds:            result.DataSpanSeconds,
+	timescale := models.Timescale{
+		Health: &models.Health{
+			Message:       message,
+			ObservedState: observedState,
+			DesiredState:  "active",
+			Category:      healthCat,
 		},
+		Host: result.Host,
+		Port: result.Port,
 	}
+
+	if freshness == fsmv2client.Fresh {
+		addCheckResult(&timescale, result)
+		addDatabaseFigures(&timescale, result)
+	}
+
+	return &models.Historian{Timescale: timescale}
+}
+
+// addCheckResult copies the result of a connection check that is still fresh.
+func addCheckResult(timescale *models.Timescale, result fsmv2historian.TimescaleStatus) {
+	timescale.Reachable = &result.Reachable
+	timescale.Auth = &result.Auth
+
+	if result.LatencyMeasured() {
+		timescale.Latency = &result.LatencyMs
+	}
+}
+
+// addDatabaseFigures copies the figures the monitor read and leaves the others
+// absent, so the console never shows a figure nobody read.
+func addDatabaseFigures(timescale *models.Timescale, result fsmv2historian.TimescaleStatus) {
+	if result.DatabaseOccupiedDiskBytes != nil {
+		timescale.DatabaseOccupiedDiskBytes = *result.DatabaseOccupiedDiskBytes
+	}
+
+	summary := result.Summary
+	if summary == nil {
+		return
+	}
+
+	timescale.TableNames = summary.TableNames
+	timescale.Versions = summary.Versions
+	timescale.HistorianOccupiedDiskBytes = summary.HistorianOccupiedDiskBytes
+	timescale.DataSpanSeconds = summary.DataSpanSeconds
+	timescale.JobCount = &summary.JobCount
+	timescale.FailedJobCount = &summary.FailedJobCount
 }

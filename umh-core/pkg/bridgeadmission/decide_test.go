@@ -90,6 +90,16 @@ var _ = Describe("Decide", func() {
 			Entry("CPU without a message",
 				func(in *ba.Input) { in.CPU = ba.Resource{Health: ba.Degraded} },
 				ba.CPU, "CPU resources degraded"),
+			Entry("CPU with a refusal sentence, which replaces the message",
+				func(in *ba.Input) {
+					in.CPU = ba.Resource{Health: ba.Degraded, Message: "the whole cpu report", Refusal: "cpu is full."}
+				},
+				ba.CPU, "Cannot start a new bridge: cpu is full."),
+			Entry("memory with a refusal sentence, which replaces the message",
+				func(in *ba.Input) {
+					in.Memory = ba.Resource{Health: ba.Degraded, Message: "the whole memory report", Refusal: "memory is full."}
+				},
+				ba.Memory, "Cannot start a new bridge: memory is full."),
 			Entry("memory with a message",
 				func(in *ba.Input) { in.Memory = ba.Resource{Health: ba.Degraded, Message: "memory is full"} },
 				ba.Memory, "Memory degraded: memory is full"),
@@ -219,8 +229,41 @@ var _ = Describe("Decide", func() {
 			Entry("bridge limit", allHealthyExcept(func(in *ba.Input) { in.Created = 15 })),
 		)
 
+		It("adds no second period when the reason already ends with one", func() {
+			in := allHealthy()
+			in.CPU = ba.Resource{Health: ba.Degraded, Refusal: "cpu is full."}
+
+			d := ba.Decide(in)
+
+			Expect(d.Message()).To(HavePrefix(d.Reason + " "))
+			Expect(d.Message()).NotTo(ContainSubstring(".."))
+			Expect(d.Message()).To(ContainSubstring(hint))
+		})
+
+		It("gives the refusal without its opening as the detail", func() {
+			in := allHealthy()
+			in.CPU = ba.Resource{Health: ba.Degraded, Refusal: "cpu is full."}
+
+			d := ba.Decide(in)
+
+			Expect(d.Reason).To(Equal("Cannot start a new bridge: cpu is full."))
+			Expect(d.Detail).To(Equal("cpu is full."))
+			Expect(d.DetailMessage()).To(HavePrefix("cpu is full. "))
+			Expect(d.DetailMessage()).To(ContainSubstring(hint))
+		})
+
+		It("gives a reason without an opening as its own detail", func() {
+			d := ba.Decide(allHealthyExcept(func(in *ba.Input) {
+				in.Disk = ba.Resource{Health: ba.Degraded, Message: "disk is full"}
+			}))
+
+			Expect(d.Detail).To(Equal("Disk degraded: disk is full"))
+			Expect(d.DetailMessage()).To(Equal(d.Message()))
+		})
+
 		It("is empty for an admitted bridge", func() {
 			Expect(ba.Decide(allHealthy()).Message()).To(BeEmpty())
+			Expect(ba.Decide(allHealthy()).DetailMessage()).To(BeEmpty())
 		})
 	})
 })

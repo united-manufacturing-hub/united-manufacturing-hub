@@ -1,0 +1,4 @@
+kind: fixes
+body: |-
+  Bridges with a write flow no longer run messages through JavaScript when the processing code is empty or only `return msg;`. This saves CPU per message.
+time: 2026-12-16T12:00:00.000000+01:00

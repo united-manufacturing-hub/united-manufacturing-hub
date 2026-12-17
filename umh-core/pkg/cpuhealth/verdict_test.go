@@ -26,6 +26,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/diagnosis"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 var _ = Describe("verdict assembly", func() {
@@ -54,7 +55,7 @@ var _ = Describe("verdict assembly", func() {
 			if i == 4 {
 				Expect(verdict.Causes).To(HaveLen(2))
 				Expect(verdict.Causes[0].Kind).To(Equal(CauseKindSteal), "steal's higher severity must make it dominant")
-				Expect(verdict.Attribution).To(Equal(AttributionHost), "a steal-dominant verdict attributes host")
+				Expect(verdict.Attribution).To(Equal(resourcehealth.AttributionHost), "a steal-dominant verdict attributes host")
 			}
 		}
 	})
@@ -108,7 +109,7 @@ var _ = Describe("verdict assembly", func() {
 		// Five ticks, which clears steal's mean arm's two-sample minimum. Its
 		// p95 arm needs twenty and stays absent, so the mean is what steal is
 		// judged on.
-		var verdict Verdict
+		var verdict resourcehealth.Verdict
 		for i := 0; i < 5; i++ {
 			verdict, _ = Decide(engine, Sample{
 				Timestamp:   base.Add(time.Duration(i) * time.Second),
@@ -153,9 +154,9 @@ var _ = Describe("verdict assembly", func() {
 				NrThrottled: diagnosis.Known(0),
 			}
 			verdict, _ := Decide(engine, smp, env)
-			Expect(verdict.State).To(Equal(StateHealthy))
+			Expect(verdict.State).To(Equal(resourcehealth.StateHealthy))
 			Expect(verdict.Causes).To(BeEmpty())
-			Expect(verdict.Attribution).To(Equal(Attribution("")), "a healthy verdict carries no attribution")
+			Expect(verdict.Attribution).To(Equal(resourcehealth.Attribution("")), "a healthy verdict carries no attribution")
 		}
 	})
 
@@ -186,7 +187,7 @@ var _ = Describe("verdict assembly", func() {
 			}
 			verdict, details := Decide(engine, smp, env)
 			if i == 65 {
-				Expect(verdict.State).To(Equal(StateHealthy))
+				Expect(verdict.State).To(Equal(resourcehealth.StateHealthy))
 				Expect(verdict.Causes).To(BeEmpty())
 
 				// Metrics, from the same tick, below their marks.

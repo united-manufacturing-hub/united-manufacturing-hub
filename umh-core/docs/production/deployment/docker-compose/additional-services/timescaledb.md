@@ -10,7 +10,7 @@ PgBouncer is a connection pooler for TimescaleDB. umh-core bridges can create ma
 
 umh-core with TimescaleDB and PgBouncer. Copy this into `docker-compose.yaml` and fill in the fields marked `TODO`.
 
-> **IMPORTANT**: Change the template's database credentials before using this in production!
+> **IMPORTANT:** Compose refuses to start the stack until you set `TIMESCALEDB_PASSWORD` in your shell or in a `.env` file next to `docker-compose.yaml`. Do not commit the `.env` file to version control.
 
 ```yaml
 services:
@@ -42,9 +42,9 @@ services:
     restart: unless-stopped
     environment:
       - POSTGRES_DB=umh
-      # TODO: Set your postgresDB Password and Username here
+      # The Historian connection form needs the same password.
       - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=postgres
+      - "POSTGRES_PASSWORD=${TIMESCALEDB_PASSWORD:?Set TIMESCALEDB_PASSWORD before you start the stack}"
     volumes:
       - timescaledb-data:/var/lib/postgresql/data
     healthcheck:
@@ -63,9 +63,8 @@ services:
       # This has to be the same value as
       # timescaledb.environment.POSTGRES_USER
       - DB_USER=postgres
-      # This has to be the same value as
-      # timescaledb.environment.POSTGRES_PASSWORD
-      - DB_PASSWORD=postgres
+      # PgBouncer logs in to timescaledb with this password.
+      - "DB_PASSWORD=${TIMESCALEDB_PASSWORD:?Set TIMESCALEDB_PASSWORD before you start the stack}"
       - DB_HOST=timescaledb
       - AUTH_TYPE=scram-sha-256
     ports:
@@ -98,6 +97,8 @@ To start the stack, see [Starting the Stack](../setup.md#starting-the-stack).
 
 Add the following to the `docker-compose.yaml` you already have. Your existing `umh:` service stays as it is.
 
+`TIMESCALEDB_PASSWORD` sets the database password only when the `timescaledb-data` volume is first created. A volume that already exists keeps the password it was created with, so set the variable to that password, or change the password inside the database first with `ALTER ROLE postgres PASSWORD '...'` and then set the variable to the new value.
+
 **1. Two new services inside `services:`**
 
 ```yaml
@@ -106,9 +107,9 @@ Add the following to the `docker-compose.yaml` you already have. Your existing `
     restart: unless-stopped
     environment:
       - POSTGRES_DB=umh
-      # TODO: Set your postgresDB Password and Username here
+      # The Historian connection form needs the same password.
       - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=postgres
+      - "POSTGRES_PASSWORD=${TIMESCALEDB_PASSWORD:?Set TIMESCALEDB_PASSWORD before you start the stack}"
     volumes:
       - timescaledb-data:/var/lib/postgresql/data
     healthcheck:
@@ -127,9 +128,8 @@ Add the following to the `docker-compose.yaml` you already have. Your existing `
       # This has to be the same value as
       # timescaledb.environment.POSTGRES_USER
       - DB_USER=postgres
-      # This has to be the same value as
-      # timescaledb.environment.POSTGRES_PASSWORD
-      - DB_PASSWORD=postgres
+      # PgBouncer logs in to timescaledb with this password.
+      - "DB_PASSWORD=${TIMESCALEDB_PASSWORD:?Set TIMESCALEDB_PASSWORD before you start the stack}"
       - DB_HOST=timescaledb
       - AUTH_TYPE=scram-sha-256
     ports:
@@ -172,10 +172,14 @@ See [Starting the Stack](../setup.md#starting-the-stack) for the other compose c
 
 ## What this declares
 
-- 2 Services called `pgbouncer` and `timescaledb`: PgBouncer acts as a proxy to TimescaleDB. This means the Credentials have to match between these two Services. The `depends_on` entry with `condition: service_healthy` on `pgbouncer` enforces the startup order; the Healthchecks only report whether a Service is healthy. `timescaledb` is isolated in the Network `timescaledb-network`. `pgbouncer` is both in the `default` and the `timescaledb-network`. This makes PgBouncer the only Service which can talk to TimescaleDB directly.
-- 2 Networks called `timescaledb-network` and `default`: Without the Network section the Network `default` is always created by default. Services use the Network `default` if no explicit Network configuration is provided. The `timescaledb-network` is configured to be internal which means Services can't reach the internet or any Service outside this Network if they are only connected through this Network.
-- 1 Volume called `timescaledb-data`: This is where TimescaleDB stores its data.
+- 2 services called `pgbouncer` and `timescaledb`: PgBouncer acts as a proxy to TimescaleDB, so the credentials have to match between these two services. The `depends_on` entry with `condition: service_healthy` on `pgbouncer` enforces the startup order; the healthchecks only report whether a service is healthy. `timescaledb` is isolated in the network `timescaledb-network`. `pgbouncer` is in both `default` and `timescaledb-network`, which makes PgBouncer the only service that can talk to TimescaleDB directly.
+- 2 networks called `timescaledb-network` and `default`: Docker Compose always creates the network `default`, and services without their own network configuration use it. `timescaledb-network` is internal, so a service connected only to it can't reach the internet or any service outside it.
+- 1 volume called `timescaledb-data`: this is where TimescaleDB stores its data.
 
 Once the stack is running, PostgreSQL is reachable through PgBouncer at `localhost:5432`.
 
-A database on its own has nothing to show you. Most deployments add [Grafana](grafana.md) on top of it, which is why both are part of the **[Recommended UMH Stack](recommended-umh-stack.md)**.
+The connection to PgBouncer has no TLS, so the credentials and the data cross the network unencrypted, and anyone on the network path can read them. Restrict access to the port with a firewall, or remove the `ports:` entry of `pgbouncer` if only services in the stack connect to the database.
+
+umh-core does not write to the database by itself. To store data in it, follow [Use the Historian](../../../../usage/historian/use-the-historian.md).
+
+To chart the stored data, add [Grafana](grafana.md). The [Recommended UMH Stack](recommended-umh-stack.md) runs both.

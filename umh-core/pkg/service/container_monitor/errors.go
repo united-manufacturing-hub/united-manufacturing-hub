@@ -21,20 +21,8 @@ import (
 
 // Container monitor specific errors.
 var (
-	// ErrCPUMetrics indicates a failure in collecting CPU metrics.
-	ErrCPUMetrics = errors.New("failed to collect CPU metrics")
-
-	// ErrMemoryMetrics indicates a failure in collecting memory metrics.
-	ErrMemoryMetrics = errors.New("failed to collect memory metrics")
-
-	// ErrDiskMetrics indicates a failure in collecting disk metrics.
-	ErrDiskMetrics = errors.New("failed to collect disk metrics")
-
 	// ErrHWIDCollection indicates a failure in retrieving the hardware ID.
 	ErrHWIDCollection = errors.New("failed to retrieve hardware ID")
-
-	// ErrUnsupportedOS indicates the operating system is not supported.
-	ErrUnsupportedOS = errors.New("unsupported operating system")
 )
 
 // WrapMetricsError wraps an error with additional context.

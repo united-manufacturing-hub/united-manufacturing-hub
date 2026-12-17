@@ -1,0 +1,261 @@
+{
+  "deviceScaleFactor": 2,
+  "theme": "dark",
+  "screenshots": [
+    {
+      "story": "pages-topics--number",
+      "published": "umh-core/docs/generated/topic-browser-main.png",
+      "viewport": {
+        "width": 1440,
+        "height": 1653
+      },
+      "element": {
+        "selector": ".region",
+        "crop": {
+          "height": 782,
+          "shows": "the tree, the current value, the chart and the tab row"
+        }
+      },
+      "referencedBy": [
+        {
+          "page": "usage/unified-namespace/topic-browser.md",
+          "heading": "## The Topic Browser screen"
+        }
+      ],
+      "sha256": "b9845c9c46efb0cf3d0cf9422caf7764e08c8e0d5c6f6ac2a5bfd8743b607e8d"
+    },
+    {
+      "story": "pages-topics--string",
+      "published": "umh-core/docs/generated/topic-browser-text-topic.png",
+      "viewport": {
+        "width": 1440,
+        "height": 1057
+      },
+      "element": {
+        "selector": ".region"
+      },
+      "referencedBy": [
+        {
+          "page": "usage/unified-namespace/topic-browser.md",
+          "heading": "### History"
+        }
+      ],
+      "sha256": "0bc5f8d71538dd1cf152f69001ced5b5817aa0b3c0f1dd2457fb630cbad2b76b"
+    },
+    {
+      "story": "pages-topics--relational-topic",
+      "published": "umh-core/docs/generated/topic-browser-relational-topic.png",
+      "viewport": {
+        "width": 1440,
+        "height": 1262
+      },
+      "element": {
+        "selector": ".region"
+      },
+      "referencedBy": [
+        {
+          "page": "usage/unified-namespace/topic-browser.md",
+          "heading": "## Relational topics"
+        }
+      ],
+      "sha256": "0404d87a4c2a69686b489ccaab132ace3910a53f5e00676568a8d6a2eed7b237"
+    },
+    {
+      "story": "pages-topics--several-instances",
+      "published": "umh-core/docs/generated/topic-browser-several-instances.png",
+      "viewport": {
+        "width": 1440,
+        "height": 1668
+      },
+      "element": {
+        "selector": ".region",
+        "crop": {
+          "height": 362,
+          "shows": "the topic string, the current value and the Instance row listing three instances"
+        }
+      },
+      "referencedBy": [
+        {
+          "page": "usage/unified-namespace/topic-browser.md",
+          "heading": "## Topics from several instances"
+        }
+      ],
+      "sha256": "305593f6c60f27c2cca2ba7dafb6e8213996dc59c69b3a19bde7ad3c8d05e68c"
+    },
+    {
+      "story": "regions-topics-details--with-bridge",
+      "published": "umh-core/docs/generated/topic-browser-details-panel.png",
+      "viewport": {
+        "width": 1440,
+        "height": 631
+      },
+      "referencedBy": [
+        {
+          "page": "usage/unified-namespace/topic-browser.md",
+          "heading": "### Details"
+        }
+      ],
+      "sha256": "da93d95e9b74404563c911374e8664a7650d7b0372317a520deb260ca346df1b"
+    },
+    {
+      "story": "regions-topics-sql-query--numbers",
+      "published": "umh-core/docs/generated/topic-browser-sql-query.png",
+      "viewport": {
+        "width": 1440,
+        "height": 686
+      },
+      "referencedBy": [
+        {
+          "page": "usage/unified-namespace/topic-browser.md",
+          "heading": "### SQL query"
+        }
+      ],
+      "sha256": "44f4cc887869587bf78847289ef61ec1c762a81cbe9b022b9e29a2272f25deba"
+    },
+    {
+      "story": "pages-topics--no-topics",
+      "published": "umh-core/docs/generated/topic-browser-empty-tree.png",
+      "viewport": {
+        "width": 1440,
+        "height": 642
+      },
+      "element": {
+        "selector": ".region"
+      },
+      "referencedBy": [
+        {
+          "page": "usage/unified-namespace/topic-does-not-appear-in-the-topic-browser.md",
+          "heading": "# Topic does not appear in the Topic Browser"
+        }
+      ],
+      "sha256": "2fc154074d9ce5878f07655ec024da9ad4eb50e60c3cd18c1ebea8391a08bc3a"
+    },
+    {
+      "story": "pages-topics--number-instance-offline",
+      "published": "umh-core/docs/generated/topic-browser-instance-offline.png",
+      "viewport": {
+        "width": 1440,
+        "height": 1748
+      },
+      "element": {
+        "selector": ".region",
+        "crop": {
+          "height": 446,
+          "shows": "the offline notice, the current value and its age"
+        }
+      },
+      "referencedBy": [
+        {
+          "page": "usage/unified-namespace/topic-does-not-appear-in-the-topic-browser.md",
+          "heading": "### When the instance is offline"
+        }
+      ],
+      "sha256": "93acdcb06bbd67156d4fec0b6bb66128c94a6f2ebe5ed77df728bc7dc529f690"
+    },
+    {
+      "story": "regions-layout-header--with-connection-status",
+      "published": "umh-core/docs/generated/instances-header-connection-status.png",
+      "viewport": {
+        "width": 1440,
+        "height": 300
+      },
+      "element": {
+        "selector": ".header__end"
+      },
+      "referencedBy": [
+        {
+          "page": "usage/instances/README.md",
+          "heading": "## The connection status in the header"
+        }
+      ],
+      "sha256": "173997e7f4d05b9a83484c7e7a7f0a030b7a396772f4c43fdfb7184d636c5e76"
+    },
+    {
+      "story": "regions-layout-header--with-connection-status-details-open",
+      "published": "umh-core/docs/generated/instances-header-connection-status-details.png",
+      "viewport": {
+        "width": 960,
+        "height": 240
+      },
+      "referencedBy": [
+        {
+          "page": "usage/instances/README.md",
+          "heading": "## The connection status in the header"
+        }
+      ],
+      "sha256": "54e491deee4f708c2d7d70f4532c3057056964248da629e284ed88abae8f97e8"
+    },
+    {
+      "story": "routes-user-management-invite-user-dialog--filled-in",
+      "published": "umh-core/docs/generated/invite-colleague-invite-form.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "element": {
+        "selector": ".action-dialog"
+      },
+      "referencedBy": [
+        {
+          "page": "management-console/users-and-permissions/invite-a-colleague.md",
+          "heading": "## For the Account Owner: inviting a colleague"
+        }
+      ],
+      "sha256": "d2ca2c1d912f3aa555d956527160a7560dd1f820e163b3a204f9a26b3747b000"
+    },
+    {
+      "story": "routes-user-management-invite-user-dialog--invite-created",
+      "published": "umh-core/docs/generated/invite-colleague-one-time-passphrase.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "element": {
+        "selector": ".action-dialog"
+      },
+      "referencedBy": [
+        {
+          "page": "management-console/users-and-permissions/invite-a-colleague.md",
+          "heading": "## For the Account Owner: inviting a colleague"
+        }
+      ],
+      "sha256": "3be5e8ad7560f5fe003baf49b1b2835380b59143df4196d6000bebab9771998a"
+    },
+    {
+      "story": "pages-auth--invite-onboarding-filled-in",
+      "published": "umh-core/docs/generated/invite-colleague-complete-sign-up.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "element": {
+        "selector": ".auth-page__window"
+      },
+      "referencedBy": [
+        {
+          "page": "management-console/users-and-permissions/invite-a-colleague.md",
+          "heading": "## For the invited colleague: signing up"
+        }
+      ],
+      "sha256": "a9a270edec071d287cadd00e9613b4cd33129fea83b6b32bc1acae4546d6cc45"
+    },
+    {
+      "story": "pages-auth--unlock",
+      "published": "umh-core/docs/generated/invite-colleague-unlock.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "element": {
+        "selector": ".auth-page__window"
+      },
+      "referencedBy": [
+        {
+          "page": "management-console/users-and-permissions/invite-a-colleague.md",
+          "heading": "## For the invited colleague: signing up"
+        }
+      ],
+      "sha256": "5d3aadc873a3e761205dc481a95fe31f17242ae141dacf9194a837a35745b8ab"
+    }
+  ]
+}

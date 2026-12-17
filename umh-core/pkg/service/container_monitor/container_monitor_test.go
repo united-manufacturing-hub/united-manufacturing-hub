@@ -17,6 +17,7 @@ package container_monitor_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 
@@ -83,17 +84,14 @@ var _ = Describe("Container Monitor Service", func() {
 				Expect(container.Hwid).To(Equal("test-hwid-123"))
 			})
 
-			It("should contain CPU metrics", func() {
-				// Only the 70% CPU usage rule fills CoreCount. The CPU health check is
-				// on by default and this spec publishes no worker, so pin the rule.
-				GinkgoT().Setenv(usefsmv2CPUEnv, "false")
+			It("should degrade CPU health when no CPU worker is running", func() {
 				service = container_monitor.NewContainerMonitorServiceWithPath(mockFS, testDataPath)
 
 				status, err := service.GetStatus(ctx)
 				Expect(err).ToNot(HaveOccurred())
 				Expect(status.CPU).ToNot(BeNil())
-				Expect(status.CPU.CoreCount).NotTo(BeNil())
-				Expect(*status.CPU.CoreCount).To(BeNumerically(">", 0))
+				Expect(status.CPUHealth).To(Equal(models.Degraded))
+				Expect(status.OverallHealth).To(Equal(models.Degraded))
 			})
 
 			It("should contain memory metrics", func() {
@@ -103,12 +101,38 @@ var _ = Describe("Container Monitor Service", func() {
 				Expect(status.Memory.CGroupTotalBytes).To(BeNumerically(">", 0))
 			})
 
-			It("should contain disk metrics", func() {
-				Skip("Skipping disk metrics test as this cannot be mocked, gopsutil cannot be used with a mock")
+			It("should contain the disk usage of the data path and judge it", func() {
+				nearlyFullDisk := filesystem.DiskUsage{UsedBytes: 95 << 30, TotalBytes: 100 << 30}
+				mockFS.WithDiskUsageFunc(func(_ context.Context, path string) (filesystem.DiskUsage, error) {
+					if path != testDataPath {
+						return filesystem.DiskUsage{}, fmt.Errorf("DiskUsage called for %q, want the data path %q", path, testDataPath)
+					}
+
+					return nearlyFullDisk, nil
+				})
+
 				status, err := service.GetStatus(ctx)
 				Expect(err).ToNot(HaveOccurred())
-				Expect(status.Disk).ToNot(BeNil())
-				Expect(status.Disk.DataPartitionTotalBytes).To(BeNumerically(">", 0))
+				Expect(status.Disk.DataPartitionUsedBytes).To(Equal(int64(nearlyFullDisk.UsedBytes)))
+				Expect(status.Disk.DataPartitionTotalBytes).To(Equal(int64(nearlyFullDisk.TotalBytes)))
+				Expect(status.DiskHealth).To(Equal(models.Degraded))
+			})
+
+			It("should fail when the disk usage of the data path cannot be read", func() {
+				diskReadErr := errors.New("cannot statfs the data path")
+				mockFS.WithDiskUsageFunc(func(_ context.Context, path string) (filesystem.DiskUsage, error) {
+					if path != testDataPath {
+						return filesystem.DiskUsage{}, fmt.Errorf("DiskUsage called for %q, want the data path %q", path, testDataPath)
+					}
+
+					return filesystem.DiskUsage{}, diskReadErr
+				})
+
+				status, err := service.GetStatus(ctx)
+
+				Expect(status).To(BeNil())
+				Expect(err).To(MatchError(diskReadErr))
+				Expect(err.Error()).To(ContainSubstring("failed to get disk metrics"))
 			})
 
 			It("should set architecture from runtime", func() {
@@ -211,47 +235,6 @@ var _ = Describe("Container Monitor Service", func() {
 		})
 	})
 
-	Describe("GetHealth", func() {
-		Context("when all metrics are normal", func() {
-			BeforeEach(func() {
-				mockFS.WithFileExistsFunc(func(_ context.Context, path string) (bool, error) {
-					if path == constants.HWIDFilePath {
-						return true, nil
-					}
-
-					return false, nil
-				})
-
-				mockFS.WithReadFileFunc(func(_ context.Context, path string) ([]byte, error) {
-					if path == constants.HWIDFilePath {
-						return []byte(defaultHWID), nil
-					}
-
-					return nil, errors.New("file not found")
-				})
-			})
-
-			It("should return valid health status", func() {
-				// Health status depends on current system resource usage
-				// and can be either Active (normal usage) or Degraded (high resource usage)
-				Eventually(func() models.HealthCategory {
-					status, err := service.GetStatus(ctx)
-					Expect(err).ToNot(HaveOccurred())
-					Expect(status).ToNot(BeNil())
-					GinkgoWriter.Printf("GetStatus: %+v\n", status)
-
-					return status.OverallHealth
-				}).Should(Or(
-					Equal(models.Active),
-					Equal(models.Degraded),
-				))
-			})
-		})
-
-		// Additional tests for critical conditions would be added here
-		// using a real implementation that can simulate high load
-	})
-
 	// This test is designed to be run manually to check real system metrics
 	Describe("MANUAL_TEST: Real System Container Status", func() {
 		BeforeEach(func() {
@@ -261,8 +244,7 @@ var _ = Describe("Container Monitor Service", func() {
 		It("should print real container metrics for manual inspection", func() {
 			// Use the real filesystem implementation instead of mocks
 			realFS := filesystem.NewDefaultService()
-			realService := container_monitor.NewContainerMonitorService(realFS)
-			realService.SetDataPath("/workspaces/united-manufacturing-hub")
+			realService := container_monitor.NewContainerMonitorServiceWithPath(realFS, "/workspaces/united-manufacturing-hub")
 
 			container, err := realService.GetStatus(ctx)
 			Expect(err).ToNot(HaveOccurred())
@@ -274,10 +256,9 @@ var _ = Describe("Container Monitor Service", func() {
 			GinkgoWriter.Printf("Architecture: %s\n", container.Architecture)
 
 			GinkgoWriter.Printf("\n--- CPU Metrics ---\n")
-			if container.CPU != nil && container.CPU.CoreCount != nil && container.CPU.TotalUsageMCpu != nil {
-				GinkgoWriter.Printf("Core Count: %d\n", *container.CPU.CoreCount)
-				GinkgoWriter.Printf("Total Usage (mCPU): %.2f\n", *container.CPU.TotalUsageMCpu)
-				GinkgoWriter.Printf("Usage Per Core: %.2f%%\n", (*container.CPU.TotalUsageMCpu/1000.0)/float64(*container.CPU.CoreCount)*100.0)
+			if container.CPU != nil && container.CPU.CPUHealth != nil {
+				GinkgoWriter.Printf("Avg Usage (cores): %.2f\n", container.CPU.CPUHealth.AvgUsageCores)
+				GinkgoWriter.Printf("Logical CPUs: %.2f\n", container.CPU.CPUHealth.LogicalCpus)
 			} else if container.CPU != nil {
 				GinkgoWriter.Printf("CPU metrics unmeasured\n")
 			} else {
@@ -311,35 +292,7 @@ var _ = Describe("Container Monitor Service", func() {
 			} else {
 				GinkgoWriter.Printf("Disk metrics unavailable - /data directory may not exist\n")
 			}
-
-			// Get health info too
-			health, err := realService.GetHealth(ctx)
-			Expect(err).ToNot(HaveOccurred())
-			Expect(health).ToNot(BeNil())
-
-			GinkgoWriter.Printf("\n--- Health Status ---\n")
-			GinkgoWriter.Printf("Category: %d\n", health.Category)
-			GinkgoWriter.Printf("Observed State: %s\n", health.ObservedState)
-			GinkgoWriter.Printf("Message: %s\n", health.Message)
 			GinkgoWriter.Printf("=================================\n")
 		})
-	})
-})
-
-var _ = Describe("FSMv2CPUEnabledFromEnv", func() {
-	It("is on when USE_FSMV2_CPU is unset", func() {
-		GinkgoT().Setenv(usefsmv2CPUEnv, "")
-		Expect(os.Unsetenv(usefsmv2CPUEnv)).To(Succeed())
-		Expect(container_monitor.FSMv2CPUEnabledFromEnv()).To(BeTrue())
-	})
-
-	It("is off when USE_FSMV2_CPU=false", func() {
-		GinkgoT().Setenv(usefsmv2CPUEnv, "false")
-		Expect(container_monitor.FSMv2CPUEnabledFromEnv()).To(BeFalse())
-	})
-
-	It("stays on when USE_FSMV2_CPU holds an unrecognised value", func() {
-		GinkgoT().Setenv(usefsmv2CPUEnv, "disabled")
-		Expect(container_monitor.FSMv2CPUEnabledFromEnv()).To(BeTrue())
 	})
 })

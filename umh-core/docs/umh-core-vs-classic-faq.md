@@ -48,7 +48,7 @@ We didn't ditch it—**we de-coupled from it**.
 
 No – the two big ones are still there:
 
-**Scalability**: Deploy one UMH Core instance per production line, each forwarding to a central site instance. This ISA-95 style hierarchy naturally distributes workload across your infrastructure.
+**Scalability**: Deploy one UMH Core instance per production line, each feeding a central site instance. This ISA-95 style hierarchy naturally distributes workload across your infrastructure.
 
 **Failover**: Your container manager restarts crashed containers (30-60 seconds) and reschedules after node failure (2-5 minutes). See [High Availability](../production/high-availability.md).
 
@@ -99,7 +99,7 @@ Our value prop is **curated integration + SLA**. If every customer patches their
 **Short answer:** anything that needs heavy customization or third-party plug-ins now lives **outside** the core image, so you keep full version control.
 
 * **Grafana + TimescaleDB (Historian)**\
-  Deployed as a separate Docker or Helm package—or via the upcoming _UMH Historian_ plug-in. Many plants already run their own Grafana stack or rely on community plug-ins; we don't want to auto-upgrade and break dashboards.
+  Deployed as a separate Docker or Helm package. The [Historian](usage/historian/README.md) plugin then stores UNS data in that TimescaleDB. Many plants already run their own Grafana stack or rely on community plug-ins; we don't want to auto-upgrade and break dashboards.
 * **Node-RED**\
   Lives in its own container for the same reason: community plug-ins change fast, and site teams often pin specific versions.
 * **MQTT broker**\
@@ -119,7 +119,7 @@ This offers **finer-grained insight** than Kubernetes' generic `Running/CrashLoo
 ## How do I connect my MQTT devices now?
 
 Run your own broker (Mosquitto, HiveMQ CE, EMQX, etc.), then create a Bridge in UMH Core that subscribes to the topics you care about and inserts the messages into the Unified Namespace.\
-This keeps MQTT exactly where most plants like it—outside the UNS as a "portal" layer—while UMH Core enforces schema and ACLs before data lands in the clean store, and before you forward it to other nodes.
+This keeps MQTT exactly where most plants like it—outside the UNS as a "portal" layer—while UMH Core enforces schema and ACLs before data lands in the clean store, and before a bridge writes it to other instances or systems.
 
 ## I don't want Kafka / Redpanda — I want MQTT to be **my** UNS
 

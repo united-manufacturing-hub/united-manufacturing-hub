@@ -17,75 +17,36 @@ package container_monitor
 import (
 	"context"
 
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/cpuhealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 // MockService is a mock implementation of the container monitor Service interface.
 type MockService struct {
-
-	// Return values for each method
-	GetStatusError error
-	GetHealthError error
-
-	// Results for each method
 	GetStatusResult *ServiceInfo
-	GetHealthResult *models.Health
-
-	// For more complex testing scenarios
-	healthState models.HealthCategory
-	// Tracks calls to methods
-	GetStatusCalled bool
-	GetHealthCalled bool
 }
 
 // NewMockService creates a new mock service instance.
 func NewMockService() *MockService {
 	return &MockService{
-		// Default to Active health
-		healthState: models.Active,
-		// Initialize with default healthy status
 		GetStatusResult: CreateDefaultContainerStatus(),
-		GetHealthResult: &models.Health{
-			Message:       "Container is operating normally",
-			ObservedState: models.Active.String(),
-			DesiredState:  models.Active.String(),
-			Category:      models.Active,
-		},
 	}
 }
 
 // GetStatus is a mock implementation of Service.GetStatus.
 func (m *MockService) GetStatus(ctx context.Context) (*ServiceInfo, error) {
-	m.GetStatusCalled = true
-
-	if m.GetStatusError != nil {
-		return nil, m.GetStatusError
-	}
-
-	// Return the configured result
 	return m.GetStatusResult, nil
-}
-
-// GetHealth is a mock implementation of Service.GetHealth.
-func (m *MockService) GetHealth(ctx context.Context) (*models.Health, error) {
-	m.GetHealthCalled = true
-
-	if m.GetHealthError != nil {
-		return nil, m.GetHealthError
-	}
-
-	// Return the configured result
-	return m.GetHealthResult, nil
 }
 
 // CreateDefaultContainerStatus returns a default container status with healthy metrics for testing.
 func CreateDefaultContainerStatus() *ServiceInfo {
-	usage := 350.0
-	cores := 4
 	return &ServiceInfo{
 		CPU: &models.CPU{
-			TotalUsageMCpu: &usage,
-			CoreCount:      &cores,
+			CPUHealth: &models.CPUHealth{
+				Verdict: resourcehealth.Verdict{State: resourcehealth.StateHealthy},
+				Details: cpuhealth.Details{AvgUsageCores: 0.35, LogicalCpus: 4, CapacityCores: 4, UsageRingActive: true},
+			},
 		},
 		Memory: &models.Memory{
 			CGroupUsedBytes:  1073741824, // 1 GB
@@ -106,12 +67,12 @@ func CreateDefaultContainerStatus() *ServiceInfo {
 
 // CreateDegradedContainerStatus creates a container status with degraded health.
 func CreateDegradedContainerStatus() *ServiceInfo {
-	usage := 950.0
-	cores := 4
 	return &ServiceInfo{
 		CPU: &models.CPU{
-			TotalUsageMCpu: &usage,
-			CoreCount:      &cores,
+			CPUHealth: &models.CPUHealth{
+				Verdict: resourcehealth.Verdict{State: resourcehealth.StateDegraded},
+				Details: cpuhealth.Details{AvgUsageCores: 0.95, LogicalCpus: 4, CapacityCores: 4, UsageRingActive: true},
+			},
 		},
 		Memory: &models.Memory{
 			CGroupUsedBytes:  4000000000, // Almost full memory
@@ -133,37 +94,9 @@ func CreateDegradedContainerStatus() *ServiceInfo {
 // SetupMockForHealthyState configures the mock to return healthy container status.
 func (m *MockService) SetupMockForHealthyState() {
 	m.GetStatusResult = CreateDefaultContainerStatus()
-	m.healthState = models.Active
-
-	m.GetHealthResult = &models.Health{
-		Message:       "Container is operating normally",
-		ObservedState: models.Active.String(),
-		DesiredState:  models.Active.String(),
-		Category:      models.Active,
-	}
 }
 
 // SetupMockForDegradedState configures the mock to return degraded container status.
 func (m *MockService) SetupMockForDegradedState() {
 	m.GetStatusResult = CreateDegradedContainerStatus()
-	m.healthState = models.Degraded
-
-	m.GetHealthResult = &models.Health{
-		Message:       "CPU metrics degraded",
-		ObservedState: models.Degraded.String(),
-		DesiredState:  models.Active.String(),
-		Category:      models.Degraded,
-	}
-}
-
-// SetupMockForCriticalState is deprecated, use SetupMockForDegradedState instead
-// This is kept for backward compatibility with existing tests.
-func (m *MockService) SetupMockForCriticalState() {
-	m.SetupMockForDegradedState()
-}
-
-// SetupMockForError configures the mock to return errors.
-func (m *MockService) SetupMockForError(err error) {
-	m.GetStatusError = err
-	m.GetHealthError = err
 }

@@ -26,6 +26,7 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor/internal/collection"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor/internal/execution"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor/lockmanager"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor/metrics"
 )
 
 // CollectorHealth tracks the health and restart state of the observation collector.
@@ -90,7 +91,8 @@ type SupervisorInterface interface {
 	// GetWorkerType returns the type of workers this supervisor manages.
 	// Example: "examplechild", "exampleparent", "application"
 	GetWorkerType() string
-	// IsObservationStale returns true if the last observation is older than the stale threshold.
+	// IsObservationStale returns true if the last observation is older than
+	// fsmv2.MaxObservationAgeFor of the worker type, or than the stale threshold when shorter.
 	// Used by ChildInfo to report infrastructure status to parents.
 	IsObservationStale() bool
 	// IsCircuitOpen returns true if the circuit breaker is open for this supervisor.
@@ -136,6 +138,7 @@ type WorkerContext[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] s
 	collector     *collection.Collector[TObserved]
 	executor      *execution.ActionExecutor
 	actionHistory *deps.InMemoryActionHistoryRecorder // Supervisor-owned buffer for action results
+	workerMetrics *metrics.WorkerMetricsHandle
 
 	// Maps (8 bytes each - pointers internally)
 	stateTransitions map[string]int64         // state_name → total times entered
@@ -181,7 +184,8 @@ type CollectorHealthConfig struct {
 	// ObservationTimeout is the maximum time allowed for a single observation operation.
 	// If an observation takes longer than this, it is cancelled and considered failed.
 	// Must be less than StaleThreshold to ensure observation failures don't trigger stale detection.
-	// Default: 2.2 seconds (see DefaultObservationTimeout in constants.go)
+	// Default: 2.2 seconds (see DefaultObservationTimeout in fsmv2/observation_interval.go)
+	// fsmv2.MaxObservationAge assumes the default; a longer timeout makes a working monitor read stale after a slow check.
 	ObservationTimeout time.Duration
 
 	// StaleThreshold is how old observation data can be before FSM pauses.

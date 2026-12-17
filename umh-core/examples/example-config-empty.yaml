@@ -21,4 +21,3 @@ internal:
     desiredState: stopped
   topicbrowser:
     desiredState: stopped
-  services: []

@@ -22,27 +22,23 @@ import (
 
 	"go.uber.org/zap"
 
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/fsmv2client"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/logger"
 	fsmv2sentry "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/sentry"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/simple"
-	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/cpuhealth"
 	fsmv2cpu "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsmv2/cpu"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
-// collectCPUFromWorker is the seam: the code path that reports CPU from the
-// fsmv2 worker instead of the legacy sampler, selected at construction by
-// USE_FSMV2_CPU. It builds the whole CPU record from the fsmv2 CPU worker's
-// last observation. The legacy fields stay empty on purpose: old and new
-// reporting stay cleanly separated, so nothing here re-derives a legacy-named
-// number from worker data. models.CPU says which fields the worker fills and
-// which the legacy path does.
+// collectCPUFromWorker reports CPU from the fsmv2 worker: it builds the
+// whole CPU record from the fsmv2 CPU worker's last observation. models.CPU
+// says which fields the worker fills.
 //
 // It errors only when the tick was cancelled: a cancelled tick measured
-// nothing, so it has no verdict to report. getCPUMetrics aborts on a cancelled
-// ctx the same way.
+// nothing, so it has no verdict to report.
 func (c *ContainerMonitorService) collectCPUFromWorker(ctx context.Context) (*models.CPU, error) {
 	health, cpuHealth, err := c.readWorkerCPUHealth(ctx)
 	if err != nil {
@@ -102,7 +98,7 @@ func judgeWorkerCPU(
 
 		switch freshness {
 		case fsmv2client.Stale:
-			message = fmt.Sprintf("CPU worker observation is stale (older than %s); cannot trust the verdict it carries", fsmv2cpu.MaxObservationAge)
+			message = fmt.Sprintf("CPU worker observation is stale (older than %s); cannot trust the verdict it carries", fsmv2.MaxObservationAge(fsmv2cpu.PollInterval))
 		case fsmv2client.NotFound:
 			message = "CPU worker has never observed; no measurement to judge"
 		case fsmv2client.Deleted:
@@ -118,7 +114,7 @@ func judgeWorkerCPU(
 	// usage is not measured yet (cpuhealth.UsageMeasured). Send no verdict. A
 	// healthy verdict next to a degraded category would contradict the message
 	// the operator reads.
-	if status.Degraded && status.Result.Verdict.State != cpuhealth.StateDegraded {
+	if status.Degraded && status.Result.Verdict.State != resourcehealth.StateDegraded {
 		return degradedCPU(status.Reason)
 	}
 
@@ -126,7 +122,7 @@ func judgeWorkerCPU(
 	// switch maps only the two spelled-out states, so a rename of either
 	// fails the seam tests too.
 	switch status.Result.Verdict.State {
-	case cpuhealth.StateHealthy:
+	case resourcehealth.StateHealthy:
 		return cpuVerdict{
 			cpuHealth: &models.CPUHealth{
 				Verdict: status.Result.Verdict,
@@ -135,7 +131,7 @@ func judgeWorkerCPU(
 			message:  status.Result.Message,
 			category: models.Active,
 		}
-	case cpuhealth.StateDegraded:
+	case resourcehealth.StateDegraded:
 		return cpuVerdict{
 			cpuHealth: &models.CPUHealth{
 				Verdict: status.Result.Verdict,
@@ -161,8 +157,7 @@ func (c *ContainerMonitorService) readWorkerCPUHealth(ctx context.Context) (*mod
 	// A cancelled tick is not a degraded box. This is the first thing the
 	// function does, so nothing below it can publish a verdict nothing
 	// measured -- including the missing-client case, which reports an absent
-	// prerequisite that a cancelled tick has not established. getCPUMetrics
-	// likewise aborts on a cancelled ctx rather than reporting.
+	// prerequisite that a cancelled tick has not established.
 	//
 	// It catches a ctx already cancelled on entry, not one cancelled during the
 	// store read below. That window is deliberately uncovered: no store in this
@@ -180,7 +175,7 @@ func (c *ContainerMonitorService) readWorkerCPUHealth(ctx context.Context) (*mod
 	}
 
 	// Get the latest poll result from the worker.
-	workerObs, freshness, err := fsmv2client.GetFresh[simple.Status[fsmv2cpu.CPUStatus]](ctx, client, fsmv2cpu.Ref, fsmv2cpu.MaxObservationAge)
+	workerObs, freshness, err := fsmv2client.GetFresh[simple.Status[fsmv2cpu.CPUStatus]](ctx, client, fsmv2cpu.Ref, fsmv2.MaxObservationAge(fsmv2cpu.PollInterval))
 
 	if err != nil {
 		v := judgeWorkerCPUReadError(err)
@@ -193,12 +188,12 @@ func (c *ContainerMonitorService) readWorkerCPUHealth(ctx context.Context) (*mod
 	return v.health(), v.cpuHealth, nil
 }
 
-// fsmv2SupervisorNotRunningMessage is the diagnosis when USE_FSMV2_CPU is on
-// but no fsmv2 client is published. cmd/main.go publishes the client before
-// the supervisor runs. It clears it only when the supervisor failed to build
-// or has shut down. Sentry groups the warning by this text, so changing it
-// starts a new Sentry issue.
-const fsmv2SupervisorNotRunningMessage = "USE_FSMV2_CPU is enabled but the fsmv2 supervisor is not running, so CPU is not measured"
+// fsmv2SupervisorNotRunningMessage is the diagnosis when no fsmv2 client is
+// published. cmd/main.go publishes the client before the supervisor runs. It
+// clears it only when the supervisor failed to build or has shut down.
+// Sentry groups the warning by this text, so changing it starts a new Sentry
+// issue.
+const fsmv2SupervisorNotRunningMessage = "The CPU health check cannot run because the fsmv2 supervisor is not running, so CPU is not measured"
 
 // cpuSeamHierarchyPath is parsed by sentry.ParseHierarchyPath as an FSMv1
 // dotted path, so the event is tagged fsm_version=v1 and

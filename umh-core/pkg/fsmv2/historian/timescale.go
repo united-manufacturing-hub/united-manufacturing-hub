@@ -59,8 +59,10 @@ const (
 	// timescale monitor.
 	InstanceName = "timescale"
 
-	// pollInterval is the cadence at which the framework calls Poll.
-	pollInterval = 1 * time.Second
+	// PollInterval is the cadence at which the framework calls Poll.
+	// simple.Register also publishes it as this worker's observation interval.
+	// A reading counts as fresh for fsmv2.MaxObservationAge(PollInterval).
+	PollInterval = 1 * time.Second
 )
 
 // Ref is the (WorkerType, Name) pair identifying the timescale monitor child,
@@ -99,10 +101,17 @@ type TimescaleStatus struct {
 	// server returned an error. It is false when nothing answered (a network or
 	// timeout fault) and when the connection pool could not be built.
 	Reachable bool `json:"reachable"`
-	// Read on a slower schedule than the connection check, keeping its last value
-	// between reads, so it is empty only until the first one completes.
-	timescalemetrics.Summary
-	DatabaseOccupiedDiskBytes int64 `json:"databaseOccupiedDiskBytes"`
+	// Summary and DatabaseOccupiedDiskBytes are read on a slower schedule than the
+	// connection check. Each is nil until a read succeeds, and nil again after a
+	// failed connection check.
+	Summary                   *timescalemetrics.Summary `json:"summary,omitempty"`
+	DatabaseOccupiedDiskBytes *int64                    `json:"databaseOccupiedDiskBytes,omitempty"`
+}
+
+// LatencyMeasured reports whether LatencyMs holds a measurement: Poll measures
+// the latency only when the query succeeds, and leaves it 0 otherwise.
+func (s TimescaleStatus) LatencyMeasured() bool {
+	return s.Auth == models.TimescaleAuthValid
 }
 
 // sharedPool is the one holder every worker instance polls through. The
@@ -278,6 +287,7 @@ const (
 )
 
 func (d Deps) report(ctx context.Context, tag failureTag, host string, err error) {
+	// a poll that timed out or was cancelled is not an error in umh-core; the historian gauges show it
 	if ctx.Err() != nil {
 		return
 	}
@@ -309,13 +319,12 @@ func Poll(ctx context.Context, d Deps, cfg config.HistorianConfig) (TimescaleSta
 			deps.Bool("reachable", false),
 			deps.Err(err))
 		d.report(ctx, tagPoolFailed, host, err)
+		d.forgetDatabaseFigures()
 
 		return TimescaleStatus{
-			Host:                      host,
-			Port:                      port,
-			Auth:                      models.TimescaleAuthUnknown,
-			Summary:                   d.summary.last(dsn),
-			DatabaseOccupiedDiskBytes: d.databaseSize.last(dsn),
+			Host: host,
+			Port: port,
+			Auth: models.TimescaleAuthUnknown,
 		}, fmt.Errorf("timescale pool: %w", err)
 	}
 
@@ -325,11 +334,9 @@ func Poll(ctx context.Context, d Deps, cfg config.HistorianConfig) (TimescaleSta
 	if err := db.QueryRow(ctx, "SELECT 1").Scan(&one); err != nil {
 		if errors.Is(ctx.Err(), context.Canceled) {
 			return TimescaleStatus{
-				Host:                      host,
-				Port:                      port,
-				Auth:                      models.TimescaleAuthUnknown,
-				Summary:                   d.summary.last(dsn),
-				DatabaseOccupiedDiskBytes: d.databaseSize.last(dsn),
+				Host: host,
+				Port: port,
+				Auth: models.TimescaleAuthUnknown,
 			}, fmt.Errorf("timescale query %s cancelled: %w", host, ctx.Err())
 		}
 
@@ -352,13 +359,13 @@ func Poll(ctx context.Context, d Deps, cfg config.HistorianConfig) (TimescaleSta
 			d.report(ctx, tagQueryFailed, host, err)
 		}
 
+		d.forgetDatabaseFigures()
+
 		return TimescaleStatus{
-			Host:                      host,
-			Port:                      port,
-			Reachable:                 reachable,
-			Auth:                      auth,
-			Summary:                   d.summary.last(dsn),
-			DatabaseOccupiedDiskBytes: d.databaseSize.last(dsn),
+			Host:      host,
+			Port:      port,
+			Reachable: reachable,
+			Auth:      auth,
 		}, nil
 	}
 
@@ -382,38 +389,77 @@ func Poll(ctx context.Context, d Deps, cfg config.HistorianConfig) (TimescaleSta
 	}, nil
 }
 
-// The error is logged and reported, not returned: a summary that cannot be
-// read is not a connection fault, and returning it would drive the worker
-// degraded for a database that is answering.
-func summaryReader(ctx context.Context, d Deps, db timescalemetrics.Database, host string) func() (timescalemetrics.Summary, bool) {
-	return func() (timescalemetrics.Summary, bool) {
+// forgetDatabaseFigures drops the cached figures after a failed connection
+// check, so the first successful check after it reads them again instead of
+// sending figures from before the fault.
+func (d Deps) forgetDatabaseFigures() {
+	d.summary.clear()
+	d.databaseSize.clear()
+}
+
+var (
+	errReadCancelled  = errors.New("the poll was cancelled")
+	errReadNotStarted = errors.New("the poll's deadline passed before the read started")
+)
+
+func readStartError(ctx context.Context) error {
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return errReadCancelled
+	}
+
+	if ctx.Err() != nil {
+		return errReadNotStarted
+	}
+
+	return nil
+}
+
+// the error reaches the cache only, so an unreadable summary does not mark the worker degraded
+func summaryReader(ctx context.Context, d Deps, db timescalemetrics.Database, host string) func() (timescalemetrics.Summary, error) {
+	return func() (timescalemetrics.Summary, error) {
+		if err := readStartError(ctx); err != nil {
+			return timescalemetrics.Summary{}, err
+		}
+
 		summary, err := timescalemetrics.CollectSummary(ctx, db)
+		if err != nil && errors.Is(ctx.Err(), context.Canceled) {
+			return timescalemetrics.Summary{}, errReadCancelled
+		}
+
 		if err != nil {
 			d.GetLogger().Debug("timescale summary",
 				deps.String("host", host),
 				deps.Err(err))
 			d.report(ctx, tagSummaryReadFailed, host, err)
 
-			return timescalemetrics.Summary{}, false
+			return timescalemetrics.Summary{}, err
 		}
 
-		return summary, true
+		return summary, nil
 	}
 }
 
-func databaseSizeReader(ctx context.Context, d Deps, db timescalemetrics.Database, host string) func() (int64, bool) {
-	return func() (int64, bool) {
+func databaseSizeReader(ctx context.Context, d Deps, db timescalemetrics.Database, host string) func() (int64, error) {
+	return func() (int64, error) {
+		if err := readStartError(ctx); err != nil {
+			return 0, err
+		}
+
 		databaseOccupiedDiskBytes, err := timescalemetrics.ReadDatabaseOccupiedDiskBytes(ctx, db)
+		if err != nil && errors.Is(ctx.Err(), context.Canceled) {
+			return 0, errReadCancelled
+		}
+
 		if err != nil {
 			d.GetLogger().Debug("timescale database size",
 				deps.String("host", host),
 				deps.Err(err))
 			d.report(ctx, tagDatabaseSizeReadFailed, host, err)
 
-			return 0, false
+			return 0, err
 		}
 
-		return databaseOccupiedDiskBytes, true
+		return databaseOccupiedDiskBytes, nil
 	}
 }
 
@@ -433,11 +479,23 @@ func health(_ config.HistorianConfig, status TimescaleStatus) simple.Health {
 	return simple.Degraded("TimescaleDB answered, but the connection check failed")
 }
 
+// pollAndRecord records nothing for a cancelled poll, because it observed nothing.
+func pollAndRecord(ctx context.Context, d Deps, cfg config.HistorianConfig) (TimescaleStatus, error) {
+	status, err := Poll(ctx, d, cfg)
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return status, err
+	}
+
+	recordStatus(d.MetricsRecorder(), status)
+
+	return status, err
+}
+
 func init() {
 	simple.Register(simple.MonitorSpec[config.HistorianConfig, TimescaleStatus, Deps]{
 		WorkerType: WorkerType,
-		Interval:   pollInterval,
-		Poll:       Poll,
+		Interval:   PollInterval,
+		Poll:       pollAndRecord,
 		Health:     health,
 		NewDeps:    newDeps,
 	})
@@ -460,7 +518,7 @@ var (
 
 type readCache[T any] struct {
 	readAt time.Time
-	value  T
+	value  *T
 	// A config edit repoints the pool at another database; holding the value across
 	// that would report one database's figures beside the other's host.
 	dsn      string
@@ -468,45 +526,46 @@ type readCache[T any] struct {
 	mu       sync.Mutex
 }
 
-// refresh reads again once the interval has elapsed or the database changed. A
-// failed read keeps the previous value and waits its turn rather than retrying
-// every poll.
+// refresh drops the value on a failed read; a cancelled read or one that never started leaves the cache for the next poll and returns nil.
 func (c *readCache[T]) refresh(
 	now time.Time,
 	dsn string,
-	read func() (T, bool),
-) T {
+	read func() (T, error),
+) *T {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
 	if dsn != c.dsn {
-		var empty T
-
 		c.dsn = dsn
-		c.value = empty
+		c.value = nil
+		c.readAt = time.Time{}
 	} else if !c.readAt.IsZero() && now.Sub(c.readAt) < c.interval {
 		return c.value
 	}
 
+	value, err := read()
+	// the cached value is due for a re-read, so it is not current either
+	if errors.Is(err, errReadCancelled) || errors.Is(err, errReadNotStarted) {
+		return nil
+	}
+
 	c.readAt = now
 
-	if value, ok := read(); ok {
-		c.value = value
+	if err != nil {
+		c.value = nil
+
+		return nil
 	}
+
+	c.value = &value
 
 	return c.value
 }
 
-// The framework persists a failed Poll's status too, so it carries the last value.
-func (c *readCache[T]) last(dsn string) T {
+func (c *readCache[T]) clear() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	if dsn != c.dsn {
-		var empty T
-
-		return empty
-	}
-
-	return c.value
+	c.readAt = time.Time{}
+	c.value = nil
 }

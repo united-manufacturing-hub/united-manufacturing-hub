@@ -18,7 +18,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"regexp"
 	"runtime/debug"
 	"sync"
 	"time"
@@ -128,8 +127,9 @@ func HandleActionMessage(instanceUUID uuid.UUID, payload models.ActionMessagePay
 		}
 	}()
 
-	// Start a new transaction for this action
-	log.Debugf("Handling action message: Type: %s, Payload: %v", payload.ActionType, redactSensitive(payload.ActionPayload))
+	// The payload is not logged: it can hold secrets inside YAML strings,
+	// which key-based redaction cannot see.
+	log.Debugf("Handling action message: type=%s, actionUUID=%s", payload.ActionType, payload.ActionUUID)
 
 	action := newActionFromPayloadFn(instanceUUID, payload, sender, outboundChannel, systemSnapshotManager, configManager, log, fsmLogger)
 	if action == nil {
@@ -146,10 +146,12 @@ func HandleActionMessage(instanceUUID uuid.UUID, payload models.ActionMessagePay
 		return
 	}
 
-	// Check if payload contains a DFC with a state field and is an EditProtocolConverter action.
-	// If yes, log any errors via Sentry.
-	// TODO: This can be removed once the "Write flows" feature is fully implemented
-	isLogToSentry := payload.ActionType == models.EditProtocolConverter && payloadHasDFCState(payload.ActionPayload)
+	// The bridge actions send the failures that UMH must fix to Sentry themselves,
+	// so what reaches the log here is the user's to fix.
+	logFailure := log.Errorf
+	if payload.ActionType == models.DeployProtocolConverter || payload.ActionType == models.EditProtocolConverter {
+		logFailure = log.Infof
+	}
 
 	SendActionReply(instanceUUID, sender, payload.ActionUUID, models.ActionExecuting, "Parsing action payload", outboundChannel, payload.ActionType)
 	// Parse the action payload
@@ -158,11 +160,7 @@ func HandleActionMessage(instanceUUID uuid.UUID, payload models.ActionMessagePay
 		// If parsing fails, send a structured error reply using SendActionReplyV2 with ErrRetryParseFailed
 		// this will allow the UI to retry the action
 		SendActionReplyV2(instanceUUID, sender, payload.ActionUUID, models.ActionFinishedWithFailure, "Failed to parse action payload: "+err.Error(), models.ErrParseFailed, nil, outboundChannel, payload.ActionType, nil)
-		log.Errorf("Error parsing action payload: %s", err)
-
-		if isLogToSentry {
-			fsmLogger.SentryError(deps.FeatureDisableReadFlows, "", err, "protocol_converter_parse_failed")
-		}
+		logFailure("Error parsing action payload: %s", err)
 
 		return
 	}
@@ -173,11 +171,7 @@ func HandleActionMessage(instanceUUID uuid.UUID, payload models.ActionMessagePay
 	if err != nil {
 		// If validation fails, send a structured error reply using SendActionReplyV2 with ErrEditValidationFailed
 		SendActionReplyV2(instanceUUID, sender, payload.ActionUUID, models.ActionFinishedWithFailure, "Failed to validate action payload: "+err.Error(), models.ErrValidationFailed, nil, outboundChannel, payload.ActionType, nil)
-		log.Errorf("Error validating action payload: %s", err)
-
-		if isLogToSentry {
-			fsmLogger.SentryError(deps.FeatureDisableReadFlows, "", err, "protocol_converter_validate_failed")
-		}
+		logFailure("Error validating action payload: %s", err)
 
 		return
 	}
@@ -186,24 +180,15 @@ func HandleActionMessage(instanceUUID uuid.UUID, payload models.ActionMessagePay
 	// Execute the action
 	result, metadata, err := action.Execute()
 	if err != nil {
-		log.Errorf("Error executing action: %s", err)
-
-		if isLogToSentry {
-			fsmLogger.SentryError(deps.FeatureDisableReadFlows, "", err, "protocol_converter_execute_failed")
-		}
+		logFailure("Error executing action: %s", err)
 
 		return
 	}
 
-	// Normally, the action.go logs the execution result that is sent back to the frontend. For the get-logs action,
-	// this introduced a problem: in the frontend, we auto-refresh the logs of the companion. The get-logs action
-	// reply is then the whole current log of the companion. If we log this action reply, we double the amount of
-	// log lines on every get-logs call. This exponential growth of logs leads after a short time to problems.
-	// To avoid this, we do not log the get-logs result.
-	// This behavior is signaled to the frontend via the "log-logs-suppression" supported feature flag.
-	if payload.ActionType != models.GetLogs {
-		log.Debugf("Action executed, sending reply: %v", result)
-	}
+	// The reply is not logged: a get-logs reply is the whole log, so logging it
+	// would grow the log on every call (the frontend relies on this through the
+	// "log-logs-suppression" feature flag), and other replies can hold secrets.
+	log.Debugf("Action executed, sending reply: type=%s, actionUUID=%s", payload.ActionType, payload.ActionUUID)
 
 	SendActionReplyWithAdditionalContext(instanceUUID, sender, payload.ActionUUID, models.ActionFinishedSuccessfull, result, outboundChannel, payload.ActionType, metadata)
 }
@@ -626,41 +611,6 @@ func generateUMHMessage(instanceUUID uuid.UUID, userEmail string, messageType mo
 // Example usage:
 //
 //	myPayload, err := ParseActionPayload[MyCustomStruct](actionPayload)
-//
-// sensitiveKeyPattern matches map keys whose values must never be logged, so a
-// debug-level payload dump cannot leak a historian password, connection secret,
-// or auth token into support bundles or Sentry.
-var sensitiveKeyPattern = regexp.MustCompile(`(?i)(passwd|password|secret|token|credential|api[_-]?key|private[_-]?key)`)
-
-// redactSensitive returns a copy of v with the values of sensitive-looking keys
-// masked, recursing into nested maps and slices. It only shapes what gets
-// logged — the original payload is untouched, so parsing and execution still see
-// the real values.
-func redactSensitive(v interface{}) interface{} {
-	switch val := v.(type) {
-	case map[string]interface{}:
-		out := make(map[string]interface{}, len(val))
-		for k, vv := range val {
-			if sensitiveKeyPattern.MatchString(k) {
-				out[k] = "[REDACTED]"
-			} else {
-				out[k] = redactSensitive(vv)
-			}
-		}
-
-		return out
-	case []interface{}:
-		out := make([]interface{}, len(val))
-		for i, vv := range val {
-			out[i] = redactSensitive(vv)
-		}
-
-		return out
-	default:
-		return v
-	}
-}
-
 func ParseActionPayload[T any](actionPayload interface{}) (T, error) {
 	var payload T
 
@@ -793,27 +743,4 @@ func GetFirstMessageFromMap(msg map[string]interface{}) interface{} {
 	}
 
 	return nil
-}
-
-// payloadHasDFCState checks whether the action payload contains a "state" field
-// inside either "readDFC" or "writeDFC".
-// helper function for determining if a DFC state field should be logged to Sentry.
-// TODO: Remove this function once the "Write flows" feature is fully implemented.
-func payloadHasDFCState(actionPayload any) bool {
-	m, ok := actionPayload.(map[string]any)
-	if !ok {
-		return false
-	}
-
-	for _, key := range []string{"readDFC", "writeDFC"} {
-		if dfc, ok := m[key]; ok {
-			if dfcMap, ok := dfc.(map[string]any); ok {
-				if _, ok := dfcMap["state"]; ok {
-					return true
-				}
-			}
-		}
-	}
-
-	return false
 }

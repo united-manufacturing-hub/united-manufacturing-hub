@@ -22,6 +22,7 @@ import (
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/memoryhealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 var memoryHealthDetailKeys = []string{
@@ -59,14 +60,14 @@ var _ = Describe("Memory", func() {
 	It("marshals memoryHealth's verdict and every Details member inline at the same level", func() {
 		memory := models.Memory{
 			MemoryHealth: &models.MemoryHealth{
-				Verdict: memoryhealth.Verdict{
-					State:       memoryhealth.StateDegraded,
-					Attribution: memoryhealth.AttributionHost,
-					Causes: []memoryhealth.Cause{{
+				Verdict: resourcehealth.Verdict{
+					State:       resourcehealth.StateDegraded,
+					Attribution: resourcehealth.AttributionHost,
+					Causes: []resourcehealth.Cause{{
 						Kind:        memoryhealth.CauseKindHostMemoryFull,
 						Instrument:  "host-used-fraction",
 						Unit:        "fraction",
-						Attribution: memoryhealth.AttributionHost,
+						Attribution: resourcehealth.AttributionHost,
 						Value:       0.9,
 					}},
 				},

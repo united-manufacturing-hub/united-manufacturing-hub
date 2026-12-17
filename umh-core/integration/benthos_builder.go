@@ -35,8 +35,7 @@ func NewBenthosBuilder() *BenthosBuilder {
 				MetricsPort: 8080,
 			},
 			Internal: config.InternalConfig{
-				Services: []config.S6FSMConfig{},
-				Benthos:  []config.BenthosConfig{},
+				Benthos: []config.BenthosConfig{},
 			},
 		},
 		activeBenthos: make(map[string]bool),

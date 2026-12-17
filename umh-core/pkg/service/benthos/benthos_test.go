@@ -493,7 +493,7 @@ var _ = Describe("Benthos Service", func() {
 						},
 					},
 				}
-				Expect(service.IsMetricsErrorFree(metrics)).To(BeTrue())
+				Expect(service.IsMetricsErrorFree(metrics, time.Now())).To(BeTrue())
 			})
 
 			It("should detect output errors", func() {
@@ -504,8 +504,9 @@ var _ = Describe("Benthos Service", func() {
 						},
 					},
 				}
-				isMetricsErrorFree, _ := service.IsMetricsErrorFree(metrics)
+				isMetricsErrorFree, reason := service.IsMetricsErrorFree(metrics, time.Now())
 				Expect(isMetricsErrorFree).To(BeFalse())
+				Expect(reason).To(Equal("benthos reported 1 output errors"))
 			})
 
 			It("should ignore connection failures", func() {
@@ -519,7 +520,7 @@ var _ = Describe("Benthos Service", func() {
 						},
 					},
 				}
-				isMetricsErrorFree, _ := service.IsMetricsErrorFree(metrics)
+				isMetricsErrorFree, _ := service.IsMetricsErrorFree(metrics, time.Now())
 				Expect(isMetricsErrorFree).To(BeTrue())
 			})
 
@@ -535,8 +536,9 @@ var _ = Describe("Benthos Service", func() {
 						},
 					},
 				}
-				isMetricsErrorFree, _ := service.IsMetricsErrorFree(metrics)
+				isMetricsErrorFree, reason := service.IsMetricsErrorFree(metrics, time.Now())
 				Expect(isMetricsErrorFree).To(BeFalse())
+				Expect(reason).To(Equal("benthos reported 1 processor errors"))
 			})
 
 			It("should detect errors in any processor", func() {
@@ -551,8 +553,47 @@ var _ = Describe("Benthos Service", func() {
 						},
 					},
 				}
-				isMetricsErrorFree, _ := service.IsMetricsErrorFree(metrics)
+				isMetricsErrorFree, _ := service.IsMetricsErrorFree(metrics, time.Now())
 				Expect(isMetricsErrorFree).To(BeFalse())
+			})
+
+			// The reason used to carry the count of whichever processor map
+			// iteration visited first, 6 or 6478 here. Neither equals the sum.
+			It("should report the summed processor error count", func() {
+				metrics := benthos_monitor.BenthosMetrics{
+					Metrics: benthos_monitor.Metrics{
+						Process: benthos_monitor.ProcessMetrics{
+							Processors: map[string]benthos_monitor.ProcessorMetrics{
+								"root.pipeline.processors.0":                       {Error: 0},
+								"root.pipeline.processors.3.switch.1.processors.1": {Error: 6478},
+								"root.pipeline.processors.3.switch.2.processors.0": {Error: 0},
+								"root.pipeline.processors.3.switch.6.processors.0": {Error: 6},
+							},
+						},
+					},
+				}
+				isMetricsErrorFree, reason := service.IsMetricsErrorFree(metrics, time.Now())
+				Expect(isMetricsErrorFree).To(BeFalse())
+				Expect(reason).To(Equal("benthos reported 6484 processor errors"))
+			})
+
+			It("should report output errors before processor errors", func() {
+				metrics := benthos_monitor.BenthosMetrics{
+					Metrics: benthos_monitor.Metrics{
+						Outputs: map[string]benthos_monitor.OutputInstance{
+							"root.output": {Error: 2},
+						},
+						Process: benthos_monitor.ProcessMetrics{
+							Processors: map[string]benthos_monitor.ProcessorMetrics{
+								"proc1": {Error: 5},
+								"proc2": {Error: 7},
+							},
+						},
+					},
+				}
+				isMetricsErrorFree, reason := service.IsMetricsErrorFree(metrics, time.Now())
+				Expect(isMetricsErrorFree).To(BeFalse())
+				Expect(reason).To(Equal("benthos reported 2 output errors"))
 			})
 		})
 	})

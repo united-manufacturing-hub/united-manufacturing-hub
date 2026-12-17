@@ -36,10 +36,8 @@ import (
 	"go.uber.org/zap"
 )
 
-// Package filesystem implements various filesystem service interfaces.
-//
-// BufferedFilesystem (BufferedService) is an experimental implementation intended
-// to reduce redundant I/O operations by caching filesystem reads and writes,
+// BufferedService is an experimental Service that caches filesystem reads and
+// writes to reduce redundant I/O operations,
 // especially in scenarios like S6 log retrieval and configuration file access.
 //
 // How It Works:
@@ -1481,6 +1479,11 @@ func (bs *BufferedService) ReadDir(ctx context.Context, path string) ([]os.DirEn
 // ExecuteCommand delegates to the base service.
 func (bs *BufferedService) ExecuteCommand(ctx context.Context, name string, args ...string) ([]byte, error) {
 	return bs.base.ExecuteCommand(ctx, name, args...)
+}
+
+// DiskUsage delegates to the base service.
+func (bs *BufferedService) DiskUsage(ctx context.Context, path string) (DiskUsage, error) {
+	return bs.base.DiskUsage(ctx, path)
 }
 
 // GetFiles returns a copy of the in-memory files map.

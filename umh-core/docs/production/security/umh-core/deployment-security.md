@@ -81,6 +81,8 @@ Deploy umh-core in a DMZ with firewalls on both OT and IT boundaries. See IEC 62
 
 **Customer-Configured HTTP Servers**: Customer-configured HTTP servers require coordination between application teams (who configure bridges via ManagementConsole) and security/infrastructure teams (who must explicitly expose container ports). This two-team requirement ensures managed attack surface. umh-core does not provide built-in authentication for HTTP inputs. Deploy behind your standard reverse proxy (nginx, HAProxy) for authentication and TLS.
 
+**Redpanda is internal only**: The Redpanda broker inside the container serves only umh-core's own processes. Its Kafka API (port 9092), admin API (port 9644) and schema registry (port 8081) have no authentication, because nothing outside the container is meant to reach them. Do not publish these ports, and do not make them reachable from your network. With the default Docker bridge network they are not reachable. With host networking (`--network host`), or in Kubernetes without a NetworkPolicy, they listen on the host's or the pod's address: anyone who can reach that address can read and write all Unified Namespace data, bypassing bridges, and delete it. If you run umh-core with host networking, block these ports in the host firewall.
+
 **Deployment Considerations**: The edge-only design requires outbound internet access to function and is not suitable for air-gapped or fully disconnected environments. Network segmentation and firewall rules must be configured properly by the customer to achieve defense in depth.
 
 ---
@@ -133,7 +135,7 @@ This model aligns with industry-standard edge gateway security - we secure our s
 
 ## Deployment Model: Edge-Only Architecture
 
-umh-core is designed for edge-only deployment with a specific network architecture. The system requires outbound HTTPS connections to management.umh.app for configuration synchronization and supports outbound connections to data sources including MQTT brokers, OPC UA servers, Modbus devices, and APIs. No services are designed for inbound internet connections.
+umh-core is designed for edge-only deployment with a specific network architecture. The system requires outbound HTTPS connections to management.umh.app for configuration synchronization and supports outbound connections to external systems such as MQTT brokers, OPC UA servers, Modbus devices and APIs. No services are designed for inbound internet connections.
 
 The typical deployment location is on the factory floor, behind corporate firewall, on-premises at customer sites. This architecture reduces the attack surface by eliminating services that listen for inbound internet connections. The ManagementConsole queues configuration changes that umh-core instances pull on their own schedule for execution. This aligns with network segmentation best practices where umh-core sits between OT networks and IT infrastructure at the boundary layer.
 
@@ -174,7 +176,7 @@ sudo chown -R 1000:1000 /path/to/data
 
 See [Network Configuration](./network-configuration.md) for details on proxy settings and TLS inspection.
 
-**Data source connections**: Customer-defined connections to industrial devices and data sources.
+**External system connections**: Customer-defined bridge connections to PLCs, MES and other external systems.
 
 **Inbound**: No services designed for internet exposure (edge-only deployment).
 
@@ -282,4 +284,4 @@ The following security capabilities and documentation require an enterprise lice
 
 Enterprise license provides compliance documentation and SLA-backed support, not additional security features.
 
-For enterprise licensing information, contact the United Manufacturing Hub sales team.
+For enterprise licensing information, see [Commercial and account requests](../../../get-help.md#commercial-and-account-requests) on Get Help.

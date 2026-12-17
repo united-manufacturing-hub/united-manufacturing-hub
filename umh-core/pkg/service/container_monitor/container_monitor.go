@@ -21,13 +21,11 @@ import (
 	"fmt"
 	"runtime"
 	"sync"
-	"time"
 
 	"go.uber.org/zap"
 
 	"encoding/hex"
 
-	"github.com/shirou/gopsutil/v4/disk"
 	"github.com/shirou/gopsutil/v4/mem"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/logger"
@@ -40,8 +38,9 @@ import (
 
 // ServiceInfo contains both raw metrics and health assessments.
 type ServiceInfo struct {
+	// CPU health record
+	CPU *models.CPU
 	// Raw metrics (keeping same structure for compatibility)
-	CPU    *models.CPU    // Keep existing CPU metrics
 	Memory *models.Memory // Keep existing Memory metrics
 	Disk   *models.Disk   // Keep existing Disk metrics
 
@@ -62,26 +61,13 @@ type Service interface {
 	GetStatus(ctx context.Context) (*ServiceInfo, error)
 }
 
-// cgroupSnapshot stores cgroup CPU counters at a point in time for sliding window calculation.
-type cgroupSnapshot struct {
-	timestamp   time.Time
-	nrPeriods   int64
-	nrThrottled int64
-}
-
 // ContainerMonitorService implements the Service interface.
 type ContainerMonitorService struct {
-	fs                filesystem.Service
-	logger            *zap.SugaredLogger
-	instanceName      string
-	lastCollectedAt   time.Time
-	hwid              string
-	architecture      models.ContainerArchitecture               //nolint:unused // will be used in the future
-	dataPath          string                                     // Path to check for disk metrics and HWID file
-	throttleSnapshots []cgroupSnapshot                           // Sliding window of cgroup counter snapshots
-	wasThrottled      bool                                       // Previous throttle state for transition logging
-	useFSMv2CPU       bool                                       // when true the fsmv2 CPU worker's verdict replaces the legacy CPU health; read once at construction
-	cpuUsageProvider  func(ctx context.Context) (float64, error) // CPU usage source, overridable for tests; defaults to the gopsutil provider
+	fs           filesystem.Service
+	logger       *zap.SugaredLogger
+	instanceName string
+	hwid         string
+	dataPath     string // Path to check for disk metrics and HWID file
 
 	useFSMv2MemoryMonitor bool
 	memoryWorkerWarnOnce  sync.Once
@@ -104,30 +90,9 @@ func NewContainerMonitorServiceWithPath(fs filesystem.Service, dataPath string) 
 		logger:                log,
 		instanceName:          constants.CoreInstanceName, // Single container instance name
 		dataPath:              dataPath,
-		useFSMv2CPU:           FSMv2CPUEnabledFromEnv(),
 		useFSMv2MemoryMonitor: useFSMv2MemoryMonitor,
 		sentryLogger:          containerMonitorSentryLogger(),
-		cpuUsageProvider:      defaultCPUUsagePercent,
 	}
-}
-
-// FSMv2CPUEnabledFromEnv reports whether the CPU health check runs, read from
-// USE_FSMV2_CPU. Only "false", "0", "no", "n" and "off" (any case) turn it off
-// and select the 70% CPU usage rule; any other value, or none, leaves it on.
-func FSMv2CPUEnabledFromEnv() bool {
-	enabled, _ := env.GetAsBool("USE_FSMV2_CPU", false, true)
-
-	return enabled
-}
-
-// GetFilesystemService returns the filesystem service - used for testing only.
-func (c *ContainerMonitorService) GetFilesystemService() filesystem.Service {
-	return c.fs
-}
-
-// SetDataPath changes the data path - used for testing only.
-func (c *ContainerMonitorService) SetDataPath(path string) {
-	c.dataPath = path
 }
 
 // GetStatus collects and returns the current container metrics.
@@ -142,22 +107,12 @@ func (c *ContainerMonitorService) GetStatus(ctx context.Context) (*ServiceInfo, 
 		Architecture:  models.ContainerArchitecture(runtime.GOARCH),
 	}
 
-	if c.useFSMv2CPU {
-		cpuStat, err := c.collectCPUFromWorker(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("failed to get CPU metrics: %w", err)
-		}
-
-		status.CPU = cpuStat
-	} else {
-		cpuStat, err := c.getCPUMetrics(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("failed to get CPU metrics: %w", err)
-		}
-
-		status.CPU = cpuStat
-		judgeLegacyCPUUsage(status, cpuStat)
+	cpuStat, err := c.collectCPUFromWorker(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get CPU metrics: %w", err)
 	}
+
+	status.CPU = cpuStat
 
 	// Get memory stats
 	memStat, err := c.collectMemory(ctx)
@@ -185,12 +140,8 @@ func (c *ContainerMonitorService) GetStatus(ctx context.Context) (*ServiceInfo, 
 
 	status.Hwid = hwid
 
-	// Update last collected timestamp
-	c.lastCollectedAt = time.Now()
-
-	// Assess CPU health from whichever path filled status.CPU. Both write their
-	// verdict onto the record's Health, so this reads one shape.
-	if status.CPU != nil && status.CPU.Health != nil && status.CPU.Health.Category == models.Degraded {
+	// The status starts Active, so only a Degraded CPU health category needs copying.
+	if status.CPU.Health.Category == models.Degraded {
 		status.CPUHealth = models.Degraded
 		status.OverallHealth = models.Degraded
 	}
@@ -221,7 +172,7 @@ func (c *ContainerMonitorService) GetStatus(ctx context.Context) (*ServiceInfo, 
 	}
 
 	// Record metrics
-	RecordContainerStatus(status, c.instanceName, c.useFSMv2CPU)
+	RecordContainerStatus(status, c.instanceName)
 
 	return status, nil
 }
@@ -232,43 +183,6 @@ func (c *ContainerMonitorService) collectMemory(ctx context.Context) (*models.Me
 	}
 
 	return c.getMemoryMetrics(ctx)
-}
-
-// GetHealth returns the health status of the container based on current metrics.
-func (c *ContainerMonitorService) GetHealth(ctx context.Context) (*models.Health, error) {
-	status, err := c.GetStatus(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	// Create a Health object from the ContainerStatus
-	health := &models.Health{
-		Category:      status.OverallHealth,
-		ObservedState: status.OverallHealth.String(),
-		DesiredState:  models.Active.String(),
-	}
-
-	// Generate an appropriate message
-	if status.OverallHealth == models.Degraded {
-		var message string
-
-		switch {
-		case status.CPUHealth == models.Degraded:
-			message = "CPU metrics degraded"
-		case status.MemoryHealth == models.Degraded:
-			message = "Memory metrics degraded"
-		case status.DiskHealth == models.Degraded:
-			message = "Disk metrics degraded"
-		default:
-			message = "One or more metrics degraded"
-		}
-
-		health.Message = message
-	} else {
-		health.Message = "Container is operating normally"
-	}
-
-	return health, nil
 }
 
 // getMemoryMetrics collects memory metrics, preferring cgroup values when available.
@@ -326,35 +240,16 @@ func (c *ContainerMonitorService) getMemoryMetrics(ctx context.Context) (*models
 	return memStat, nil
 }
 
-// oneTB represents one terabyte in bytes.
-const oneTB uint64 = 1024 * 1024 * 1024 * 1024
-
-// getDiskMetrics collects disk usage metrics using gopsutil for the data path.
-// It applies a special handling for Docker Desktop on macOS, where the underlying
-// Linux VM (using LinuxKit) may report an unrealistic disk size (e.g. > 10TB) due to
-// block size translation issues.
+// getDiskMetrics reads the disk usage of the data path and judges it against the
+// disk thresholds.
 func (c *ContainerMonitorService) getDiskMetrics(ctx context.Context) (*models.Disk, error) {
-	// Start with gopsutil as the default approach for consistency.
-	usageStat, err := disk.UsageWithContext(ctx, c.dataPath)
+	usage, err := c.fs.DiskUsage(ctx, c.dataPath)
 	if err != nil {
 		return nil, err
 	}
 
-	usedBytes := usageStat.Used
-	totalBytes := usageStat.Total
-
-	// If the total reported size is greater than 10TB and we are on Docker Desktop on macOS,
-	// then it is likely we are observing the known block-size inflation issue.
-	if IsDockerDesktopMac() && totalBytes > 10*oneTB {
-		// Use the macOS-adjusted approach as a fallback.
-		correctedUsed, correctedTotal, err := c.getMacOSAdjustedDiskMetrics()
-		if err == nil {
-			usedBytes = correctedUsed
-			totalBytes = correctedTotal
-		} else {
-			return nil, fmt.Errorf("failed to get macOS-adjusted disk metrics: %w", err)
-		}
-	}
+	usedBytes := usage.UsedBytes
+	totalBytes := usage.TotalBytes
 
 	// Determine health status based on disk usage thresholds.
 	category := models.Active

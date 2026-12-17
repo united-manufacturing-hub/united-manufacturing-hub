@@ -4,6 +4,8 @@
 
 Data contracts are the enforcement mechanism that makes data models mandatory. Without a contract, models are just documentation - contracts make validation happen.
 
+Data contracts are a [product feature](../../product-features-and-supported-paths.md).
+
 ## Overview
 
 In the [component chain](README.md#the-component-chain), contracts sit between models and execution:
@@ -16,19 +18,7 @@ flowchart LR
 
 When you specify a data contract in a bridge, the UNS output plugin validates every message against the associated model.
 
-## UI Capabilities
-
 The Management Console provides read-only access to contracts:
-
-| Feature | Available | Notes |
-|---------|-----------|-------|
-| View contract list | ✅ | Shows all contracts with their models |
-| Filter/search | ✅ | Filter by name, instance, or model |
-| View associations | ✅ | See which model version each contract enforces |
-| View usage | ✅ | Shows count of stream processors using contract |
-| Create contracts | ❌ | Auto-created when creating models in UI |
-| Edit contracts | ❌ | Immutable once created |
-| Delete contracts | ❌ | Must be done via config.yaml |
 
 ![Contracts List](./images/data-contracts.png)
 
@@ -38,9 +28,11 @@ The Management Console provides read-only access to contracts:
 - **Model**: The model and version being enforced (e.g., `cnc (v1)`)
 - **Stream Processors**: Count of processors using this contract
 
+Search the list to find a contract by name, instance or model.
+
 ### Auto-Creation via UI
 
-When you create a model in the UI, it automatically generates a matching contract:
+Contracts cannot be created directly in the Management Console. When you create a model in the UI, it automatically generates a matching contract:
 
 1. Create model `pump` version `v1` in UI
 2. System auto-creates contract `_pump_v1`
@@ -50,10 +42,12 @@ When you create a model in the UI, it automatically generates a matching contrac
 
 Access configuration via: Instances → Select instance → `...` → Config File
 
+Contracts are immutable once created. Deletion is done through `config.yaml`.
+
 ### Basic Structure
 
 ```yaml
-datacontracts:
+dataContracts:
   - name: _pump_v1          # Contract name (used in bridges)
     model:
       name: pump            # References a data model
@@ -62,11 +56,7 @@ datacontracts:
 
 ### Naming Convention
 
-Contracts follow the pattern `_modelname_version`:
-- Always start with underscore
-- Include model name
-- End with version number
-- Examples: `_pump_v1`, `_temperature_sensor_v2`, `_workorder_v1`
+A contract is named `_<model>_v<version>`, such as `_pump_v1`, `_temperature_sensor_v2` or `_workorder_v1`. Only the built-in contracts `_raw` and `_historian` have no version. [Topic Convention](../unified-namespace/topic-convention.md#data-contract) explains where the contract sits in a topic.
 
 ## Enforcement Mechanism
 
@@ -108,20 +98,20 @@ Result:
 
 ### The Special _raw Contract
 
-```yaml
-# No explicit definition needed - always available
+```javascript
+// No explicit definition needed - always available
 msg.meta.data_contract = "_raw";
 ```
 
 - Accepts any structure
 - No validation performed
-- Use for exploration and development
+- Use for exploration and development, and for [relational data](#time-series-and-relational-data)
 - Bridge never goes degraded from data issues
 
 ### Model-Based Contracts
 
 ```yaml
-datacontracts:
+dataContracts:
   - name: _pump_v1
     model:
       name: pump
@@ -133,13 +123,39 @@ datacontracts:
 - Rejects non-conforming messages
 - Use for production systems
 
-### Relationship to Data Types
+## Time-series and relational data
 
-| Data Type | Common Contracts | Validation |
-|-----------|------------------|------------|
-| Raw/Exploration | `_raw` | No validation |
-| Device Models | `_pump_v1`, `_sensor_v1`, `_cnc_v1` | Model-based validation |
-| Business Models | `_workorder_v1`, `_maintenance_v1` | Always strict |
+Time-series data holds one value per message, such as a temperature. Relational data holds one record with several fields per message, such as a production order. [Payload Formats](../unified-namespace/payload-formats.md) explains both formats.
+
+Data contracts are supported for time-series data. Relational data models are deprecated, and the Management Console creates only time-series data models. Use the built-in `_raw` contract for relational data. It holds relational data but does not validate it.
+
+A data contract belongs to one of three categories. [Product Features and Supported Paths](../../product-features-and-supported-paths.md) explains what we promise for each:
+
+| Category | Contracts | Validated | Payloads |
+|---|---|---|---|
+| User-defined, a product feature | A contract of a data model, such as `_pump_v1` | Yes | Time-series. Existing relational data models, which are deprecated, also validate their records. |
+| Built-in, a supported path | `_raw` and `_historian` | No | Any, time-series or relational. The [Historian](../historian/README.md) stores only time-series data and drops the rest. |
+| Not declared, a provisional path | A contract that is not declared under `dataContracts:` in `config.yaml`, such as `_mes_order` | No | Any |
+
+Which flows accept which category:
+
+| Flow | User-defined | Built-in | Not declared |
+|---|---|---|---|
+| Read flow | Yes | Yes | Only in `config.yaml`. The Management Console does not offer it. |
+| [Write flow](../data-flows/write-flow.md) | Yes | Yes | No, unless the [emergency setting](../data-flows/write-flow-topics-rejected.md#emergency-setting-bypass-write-flow-validation) is on |
+| [Stand-alone flow](../data-flows/stand-alone-flow.md) | Yes | Yes | Yes. The Management Console asks for confirmation when it detects the contract name. |
+
+### Relational data in `_raw`
+
+The [supported path](../../product-features-and-supported-paths.md#supported-paths) for relational data is the built-in `_raw` contract. `_raw` accepts any payload and does not validate it. A read flow or a stand-alone flow publishes the records in `_raw`, for example at `umh.v1.acme.cologne.packaging._raw.mes.order`.
+
+Because nothing validates the data in `_raw`, every consumer checks the fields it needs. A [write flow](../data-flows/write-flow.md#relational-data) does this in **Processing**.
+
+### Contracts that are not declared
+
+A stand-alone flow can publish relational data with a data contract that is not declared under `dataContracts:`, such as `_mes_order`. This is a [provisional path](../../product-features-and-supported-paths.md#provisional-paths). UMH Core publishes these messages without validation.
+
+A write flow cannot subscribe to such a contract. The Management Console does not offer it on the **UMH Topics** card, and [topic validation](../data-flows/write-flow.md#topic-validation) rejects a topic pattern that names it. Move such setups to `_raw`.
 
 ## Examples
 
@@ -147,7 +163,7 @@ datacontracts:
 
 ```yaml
 # Model definition
-datamodels:
+dataModels:
   - name: temperature-sensor
     version:
       v1:
@@ -156,13 +172,16 @@ datamodels:
             _payloadshape: timeseries-number
 
 # Contract (auto-created or manual)
-datacontracts:
+dataContracts:
   - name: _temperature-sensor_v1
     model:
       name: temperature-sensor
       version: v1
+```
 
-# Usage in bridge
+Usage in a bridge:
+
+```javascript
 msg.meta.data_contract = "_temperature-sensor_v1";
 msg.meta.tag_name = "celsius";
 msg.payload = 23.5;
@@ -174,7 +193,7 @@ Stream processors don't use contracts directly - they reference models:
 
 ```yaml
 templates:
-  streamProcessors:
+  streamProcessor:
     pump_aggregator:
       model:           # Direct model reference
         name: pump

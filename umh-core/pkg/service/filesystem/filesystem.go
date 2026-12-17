@@ -89,6 +89,11 @@ type Service interface {
 	// linkPath is the path where the symlink will be created.
 	// target is the path that the symlink will point to.
 	Symlink(ctx context.Context, target, linkPath string) error
+
+	// DiskUsage returns the used and total bytes of the filesystem that holds path.
+	// DefaultService reads it with a statfs call that cannot be interrupted, so
+	// ctx takes effect only in fakes such as MockFileSystem.
+	DiskUsage(ctx context.Context, path string) (DiskUsage, error)
 }
 
 // chunkBufferPool provides reusable buffers for efficient file reading

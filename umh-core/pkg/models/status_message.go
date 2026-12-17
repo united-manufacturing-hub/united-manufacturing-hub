@@ -17,6 +17,7 @@ package models
 import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/cpuhealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/memoryhealth"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 // StatusMessage represents the complete system state including core components and plugins.
@@ -63,21 +64,22 @@ const (
 
 // Timescale holds the health verdict and last dialed target for the timescale endpoint.
 type Timescale struct {
-	Health    *Health            `json:"health"`
-	Host      string             `json:"host"`
-	Auth      TimescaleAuthState `json:"auth"`
-	Latency   float64            `json:"latency"`
-	Port      uint16             `json:"port"`
-	Reachable bool               `json:"reachable"`
+	Health *Health `json:"health"`
+	Host   string  `json:"host"`
+	Port   uint16  `json:"port"`
+	// All three are absent when the reading is stale, and Latency also when the check failed.
+	Auth      *TimescaleAuthState `json:"auth,omitempty"`
+	Latency   *float64            `json:"latency,omitempty"`
+	Reachable *bool               `json:"reachable,omitempty"`
 	// TableNames is every table the historian created, so an instance can be
 	// inventoried without opening it. Absent until the first summary read.
 	TableNames []string `json:"tableNames,omitempty"`
 	// FailedJobCount counts background jobs that exist and are not working. A
 	// historian with no policies has no jobs to fail, so zero here is not proof
 	// that data is compressed or expired -- the job list read on request says
-	// which policies exist.
-	FailedJobCount             int       `json:"failedJobCount"`
-	JobCount                   int       `json:"jobCount"`
+	// which policies exist. Absent, like JobCount, until the first summary read.
+	FailedJobCount             *int      `json:"failedJobCount,omitempty"`
+	JobCount                   *int      `json:"jobCount,omitempty"`
 	Versions                   []Version `json:"versions,omitempty"`
 	DatabaseOccupiedDiskBytes  int64     `json:"databaseOccupiedDiskBytes,omitempty"`
 	HistorianOccupiedDiskBytes int64     `json:"historianOccupiedDiskBytes,omitempty"`
@@ -225,26 +227,18 @@ type CommunicatorChannel struct {
 	Backpressured bool `json:"backpressured,omitempty"`
 }
 
-// CPU carries either the fsmv2 CPU worker's reporting or the legacy reporting,
-// never both. With USE_FSMV2_CPU on, CPUHealth holds the worker's verdict and
-// the evidence behind it, and the legacy measurement fields below stay empty.
-// With the flag off, they carry the measurements and CPUHealth is nil.
+// CPU carries the fsmv2 CPU worker's reporting.
 type CPU struct {
-	Health         *Health  `json:"health"`
-	TotalUsageMCpu *float64 `json:"totalUsageMCpu,omitempty"` // Total usage in milli-cores (1000m = 1 core); nil when not measured this tick
-	CoreCount      *int     `json:"coreCount,omitempty"`      // Number of CPU cores; nil when not measured this tick
-	// Cgroup-specific fields for container resource limits
-	CgroupCores   float64    `json:"cgroupCores,omitempty"`   // CPU quota from cgroup (e.g., 2.0 = 2 cores)
-	ThrottleRatio float64    `json:"throttleRatio,omitempty"` // Ratio of throttled periods (0.0-1.0)
-	IsThrottled   bool       `json:"isThrottled,omitempty"`   // True if recently throttled
-	CPUHealth     *CPUHealth `json:"cpuHealth,omitempty"`     // nil when the container monitor sends no verdict this tick, such as right after a start
+	Health    *Health    `json:"health"`
+	CPUHealth *CPUHealth `json:"cpuHealth,omitempty"` // nil when the container monitor sends no verdict this tick, such as right after a start
 }
 
 // CPUHealth is the wire shape of one CPU health observation: the verdict beside
 // every Details member inline at the same level, with no "details" object
-// wrapping them. The json tags are a wire contract; see Verdict in pkg/cpuhealth.
+// wrapping them. The json tags are a wire contract; see Verdict in
+// pkg/resourcehealth.
 type CPUHealth struct {
-	Verdict cpuhealth.Verdict `json:"verdict"`
+	Verdict resourcehealth.Verdict `json:"verdict"`
 	cpuhealth.Details
 }
 
@@ -264,7 +258,7 @@ type Memory struct {
 // MemoryHealth is the wire shape of one memory health observation: the verdict
 // beside every Details member inline at the same level, like CPUHealth.
 type MemoryHealth struct {
-	Verdict memoryhealth.Verdict `json:"verdict"`
+	Verdict resourcehealth.Verdict `json:"verdict"`
 	memoryhealth.Details
 }
 

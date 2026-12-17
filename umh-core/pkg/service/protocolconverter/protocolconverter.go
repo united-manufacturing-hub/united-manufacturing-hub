@@ -28,13 +28,16 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config/connectionserviceconfig"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config/protocolconverterserviceconfig"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/constants"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/cpuhealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm"
 	connectionfsm "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/connection"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/container"
 	dfcfsm "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/dataflowcomponent"
 	redpandafsm "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/redpanda"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/memoryhealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/metrics"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/connection"
 	dfc "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/dataflowcomponent"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/filesystem"
@@ -150,6 +153,11 @@ type ServiceInfo struct {
 	RedpandaObservedState redpandafsm.RedpandaObservedState
 	// ConnectionObservedState is the last sample from the connection manager.
 	ConnectionObservedState connectionfsm.ConnectionObservedState
+
+	// WriteFlowConfigError is set while the write flow's topics break the write flow
+	// topic rules, a config error the user fixes. Read by the bridge deploy and edit
+	// actions to keep such timeouts out of Sentry.
+	WriteFlowConfigError bool
 }
 
 // ProtocolConverterService implements IProtocolConverterService using it's
@@ -1249,30 +1257,59 @@ func admissionResources(snapshot fsm.SystemSnapshot) resources {
 		diskHealth = serviceInfo.Disk.Health
 	}
 
+	cpu := classify(serviceInfo.CPUHealth, cpuHealth)
+	if refusal, measured := cpuRefusal(serviceInfo.CPU); measured {
+		cpu.Refusal = refusal
+	}
+
+	memory := classify(serviceInfo.MemoryHealth, memoryHealth)
+	if refusal, measured := memoryRefusal(serviceInfo.Memory); measured {
+		memory.Refusal = refusal
+	}
+
 	return resources{
-		CPU:    classify(serviceInfo.CPUHealth, cpuHealth),
-		Memory: classify(serviceInfo.MemoryHealth, memoryHealth),
+		CPU:    cpu,
+		Memory: memory,
 		Disk:   classify(serviceInfo.DiskHealth, diskHealth),
 		Cores:  containerCores(serviceInfo.CPU),
 	}
 }
 
-// containerCores reads how many cores the container may use from whichever
-// CPU path filled the record: the fsmv2 worker fills CPUHealth, the legacy
-// reader fills CgroupCores (its CPU limit) and CoreCount (the host's cores).
+func cpuRefusal(cpu *models.CPU) (string, bool) {
+	if cpu == nil || cpu.CPUHealth == nil {
+		return "", false
+	}
+
+	if cpu.CPUHealth.Verdict.State != resourcehealth.StateDegraded {
+		return "", false
+	}
+
+	return cpuhealth.BlockReason(cpu.CPUHealth.Verdict.Causes, cpu.CPUHealth.Details), true
+}
+
+func memoryRefusal(memory *models.Memory) (string, bool) {
+	if memory == nil || memory.MemoryHealth == nil {
+		return "", false
+	}
+
+	if memory.MemoryHealth.Verdict.State != resourcehealth.StateDegraded {
+		return "", false
+	}
+
+	return memoryhealth.BlockReason(memory.MemoryHealth.Verdict.Causes), true
+}
+
+// containerCores reads how many cores the container may use from the CPU
+// health check's record: CapacityCores is the cores the CPU limit allows, or
+// the machine's when no limit is set. It returns 0 when there is no CPU
+// record or the check sent no verdict; bridgeadmission.Decide reads that 0
+// as an unknown core count.
 func containerCores(cpu *models.CPU) float64 {
-	switch {
-	case cpu == nil:
-		return 0
-	case cpu.CPUHealth != nil:
-		return cpu.CPUHealth.CapacityCores
-	case cpu.CgroupCores > 0:
-		return cpu.CgroupCores
-	case cpu.CoreCount != nil:
-		return float64(*cpu.CoreCount)
-	default:
+	if cpu == nil || cpu.CPUHealth == nil {
 		return 0
 	}
+
+	return cpu.CPUHealth.CapacityCores
 }
 
 func countBridges(snapshot fsm.SystemSnapshot, bridgeName string) (created, waitingBefore int) {

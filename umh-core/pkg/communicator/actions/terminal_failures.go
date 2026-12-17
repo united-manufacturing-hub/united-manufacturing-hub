@@ -66,26 +66,10 @@ func terminalFailure(bridgeName string, admission bridgeadmission.Decision, read
 	if code, refused := refusalCodes[admission.Cause]; refused {
 		return deployFailure{
 			code:    code,
-			message: fmt.Sprintf("Bridge '%s' was not started: %s", bridgeName, admission.Message()),
+			message: fmt.Sprintf("Bridge '%s' was not started: %s", bridgeName, admission.DetailMessage()),
 			flows:   DFCTypeEmpty,
 		}, true
 	}
 
 	return deployFailure{}, false
-}
-
-// isTerminalFailureCode reports whether errCode is one of the codes that
-// terminalFailure returns.
-func isTerminalFailureCode(errCode string) bool {
-	if errCode == models.ErrConfigFileInvalid {
-		return true
-	}
-
-	for _, code := range refusalCodes {
-		if code == errCode {
-			return true
-		}
-	}
-
-	return false
 }

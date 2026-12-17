@@ -359,14 +359,17 @@ func (p *ProtocolConverterInstance) UpdateObservedStateOfInstance(ctx context.Co
 	case errors.As(err, &writeFlowErr):
 		p.writeFlowConfigErr = writeFlowErr
 		p.ObservedState.ServiceInfo.StatusReason = writeFlowErr.Error()
+		p.ObservedState.ServiceInfo.WriteFlowConfigError = true
 
 		if writeFlowErr.Bypassed {
 			// BYPASS_WRITE_FLOW_VALIDATION: the write flow runs. The degraded status already
 			// shows the reason, so it is logged at debug level only.
 			p.baseFSMInstance.Logger.Debugf("write flow degraded: %v", writeFlowErr)
 		} else {
-			// Repeats every tick until the config is fixed, so dedup by format string.
-			p.baseFSMInstance.Logger.LogErrorDedup("write flow not started: %v", writeFlowErr)
+			// A config error the user fixes, already shown as degraded_dfc. It repeats
+			// every tick until fixed, hence the throttle.
+			logger.ThrottledInfo("write-flow-not-started:"+p.baseFSMInstance.GetID(),
+				"Bridge %s write flow not started: %v", p.baseFSMInstance.GetID(), writeFlowErr)
 		}
 	case err != nil:
 		p.baseFSMInstance.Logger.LogErrorDedup("failed to build runtime config: %v", err)

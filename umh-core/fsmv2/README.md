@@ -340,16 +340,16 @@ docker run -d \
 |----------|----------|-------------|
 | `AUTH_TOKEN` | No | Authentication token from the Management Console. Without it and `API_URL`, umh-core runs without a Management Console connection |
 | `API_URL` | No | Backend relay server URL, needed together with `AUTH_TOKEN` to connect to the Management Console (e.g., `https://management.umh.app`) |
-| `USE_FSMV2_CPU` | No | Selects the CPU health check; defaults to `true`. Set it to `false` to use the 70% CPU usage rule instead. Read once at startup, so changing it means recreating the container; `docker restart` keeps the old value. Temporary migration flag |
 | `USE_FSMV2_MEMORY_MONITOR` | No | FSMv2 container memory monitoring; defaults to `false` (legacy memory reading). Read once at startup, so changing it requires a restart. While no fresh reading is available, memory counts as degraded and bridges are held back. Temporary migration flag |
 
 ### Disabling FSMv2 Features
 
 FSMv2 is the only bring-up path, so most features have no legacy runtime to
-revert to. The one revert that exists is `USE_FSMV2_CPU=false`, which replaces
-the CPU health check with the 70% CPU usage rule. The persistence worker's
+revert to. The FSMv2 memory monitor is off by default and is turned on with
+`USE_FSMV2_MEMORY_MONITOR` (see the table above). The persistence worker's
 memory cleanup runs unconditionally, and the `USE_FSMV2_MEMORY_CLEANUP` flag
-that used to gate it no longer exists.
+that used to gate it no longer exists. The CPU health check is the only CPU
+status, and the `USE_FSMV2_CPU` flag that used to turn it off no longer exists.
 
 ### Verifying FSMv2 Communicator
 
@@ -461,13 +461,29 @@ The supervisor reconciles from this slice. Omitting a child despawns it; includi
 
 > **Note:** children are disabled by default. `Enabled` is a plain bool whose zero value is `false`, so a spec that never sets it produces a child that spawns but stays in Stopped — with no validation error. Set `Enabled` explicitly in every spec, or build specs via `config.NewChildSpec`, which requires it as a parameter.
 
-See `config/childspec.go` for `ChildSpec` fields (Enabled, ChildStartStates, UserSpec, Variables). For the despawn variant see `workers/example/exampleparent/children.go`. For the resident-disable variant see `workers/transport/snapshot/children.go`.
+`ChildSpec` in `config/childspec.go` has the fields `Name`, `WorkerType`, `UserSpec` (which holds the child's `Config` and `Variables`), `Enabled` and `Dependencies`. For the despawn variant see [`exampleparent/children.go`](../pkg/fsmv2/workers/example/exampleparent/children.go). No worker in this repository uses the resident-disable variant. The transport worker in the Management Console repository uses it, in `cryptolib/runtimes/umhcore/transport/snapshot/children.go`.
 
-**Accessing children's state from the parent**:
-- `ChildrenView.Children` - all children with state info
-- `ChildrenView.AllHealthy()` - pre-computed aggregate predicate (true when all children are PhaseRunningHealthy)
-- `ChildrenView.HealthyCount` / `ChildrenView.UnhealthyCount` - pre-computed aggregate counts (stopped children excluded from unhealthy)
-- `StateReader.LoadObservedTyped()` - query a child's observed state
+**Accessing children's state from the parent**: `snap.ChildrenView` holds one `config.ChildInfo` per child on every tick. Each entry has the child's `Name`, `StateName` and `StateReason`, and the flags `IsHealthy`, `IsOperational`, `IsStopped`, `IsStale` and `IsCircuitOpen`. A state reads it in `Next()`:
+
+```go
+func (s *RunningState) Next(snapAny any) fsmv2.NextResult[any, any] {
+    snap := fsmv2.ConvertWorkerSnapshot[MyParentConfig, MyParentStatus](snapAny)
+    // ... shutdown check, then render the children as in RenderChildren above
+
+    for _, child := range snap.ChildrenView.Children {
+        if !child.IsHealthy && !child.IsStopped {
+            reason := fmt.Sprintf("child %s is %s: %s", child.Name, child.StateName, child.StateReason)
+            return fsmv2.Transition(&DegradedState{}, fsmv2.SignalNone, nil, reason, children)
+        }
+    }
+
+    return fsmv2.Transition(s, fsmv2.SignalNone, nil, "all children healthy", children)
+}
+```
+
+`ChildrenView` also has aggregate fields, computed when the supervisor builds it: `HealthyCount` and `UnhealthyCount` (stopped children count as neither), and `AllHealthy`, `AllOperational` and `AllStopped`. The counts `snap.ChildrenHealthy` and `snap.ChildrenUnhealthy` are the legacy interface; new workers read `ChildrenView`.
+
+A child's full observed state is not in `ChildrenView`. To read it, call `LoadObservedTyped()` on the `deps.StateReader` that `GetStateReader()` returns. Do this in `CollectObservedState()`, because `Next()` does no I/O.
 
 ### FrameworkMetrics (auto-injected)
 
