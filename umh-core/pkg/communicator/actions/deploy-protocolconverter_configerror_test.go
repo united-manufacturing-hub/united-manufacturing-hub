@@ -43,7 +43,7 @@ import (
 var _ = Describe("DeployProtocolConverter with a benthos config error", func() {
 	const (
 		bridgeName   = "historian_pump"
-		awaitTimeout = 3 * time.Second
+		awaitTimeout = 1 * time.Second
 	)
 
 	var (
