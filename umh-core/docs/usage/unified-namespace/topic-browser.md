@@ -97,6 +97,10 @@ Each instance runs its own Topic Browser and reports its own topics, and the Man
 
 ![A topic reported by three instances, one of them offline](../../generated/topic-browser-several-instances.png)
 
+## Export the topics
+
+The download icon next to the topic search exports all topics as a JSON file named `topics-<yyyy-mm-dd-hhmmss>.json`, with the date and time of the download. With an instance filter active, the file contains the topics of the filtered instances.
+
 ## The Topic Browser card
 
 The **Topic Browser** card on the instance's detail page shows one value. **Topics** counts the different topics the instance has seen since UMH Core started. Once a topic stops receiving messages it stays in the count. When UMH Core restarts, the count can start from zero again. The **Metrics** button on the card opens the counters of the [Benthos](../data-flows/bridges.md) process that consumes the Kafka topic `umh.messages` from [Redpanda](redpanda.md). The **Logs** button opens the log of the same process. Both buttons are unavailable when the instance's UMH Core version does not support them.
