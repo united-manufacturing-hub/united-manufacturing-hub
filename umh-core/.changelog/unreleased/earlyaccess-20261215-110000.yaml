@@ -1,0 +1,3 @@
+kind: earlyaccess
+body: 'OPC UA input (opcua) and UNS input (uns): an unknown key in `compatibility`, such as a misspelled flag, logs a warning that names it and the keys the plugin recognizes. On the OPC UA input this replaces an info line'
+time: 2026-12-15T11:00:00+01:00
