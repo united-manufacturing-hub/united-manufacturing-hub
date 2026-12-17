@@ -147,12 +147,12 @@ func main() {
 	memoryMonitorEnabled, _ := env.GetAsBool("USE_FSMV2_MEMORY_MONITOR", false, false)
 	configData.Agent.UseFSMv2MemoryMonitor = memoryMonitorEnabled
 
-	// A malformed value reads as false here; the warning below is the one
-	// line the process logs about it, so it appears at start-up even with no
-	// Benthos configured.
+	// A malformed value reads as on here, the default; the warning below is
+	// the one line the process logs about it, so it appears at start-up even
+	// with no Benthos configured.
 	benthosMetricsEnabled, benthosMetricsErr := benthossvc.FSMv2BenthosMetricsEnabled()
 	if benthosMetricsErr != nil {
-		log.Warnf("%v; ignoring it and keeping FSMv1's Benthos monitor", benthosMetricsErr)
+		log.Warnf("%v; ignoring it and using the FSMv2 Benthos metrics worker", benthosMetricsErr)
 	} else if benthosMetricsEnabled {
 		log.Info("USE_FSMV2_BENTHOS_METRICS is on: Benthos instances are monitored by the FSMv2 Benthos metrics worker (in-process scrape, no S6 monitor service)")
 	}

@@ -75,7 +75,7 @@ var _ = Describe("Backend selection", func() {
 				Expect(ok).To(BeTrue(), "value %q must select the FSMv1 BenthosMonitorManager", value)
 			}
 		},
-		Entry("unset", "", false, false),
+		Entry("unset", "", true, false),
 		Entry("true", "true", true, false),
 		// The remaining spellings are the ones LookupBool accepts that
 		// pkg/env's own specs do not already pin (env_test.go covers true, on,
@@ -89,8 +89,9 @@ var _ = Describe("Backend selection", func() {
 		Entry("no", "no", false, false),
 		Entry("n", "n", false, false),
 		Entry("FALSE", "FALSE", false, false),
-		// A non-boolean value selects FSMv1; cmd/main.go logs the warning.
-		Entry("typo", "maybe", false, true),
+		// A non-boolean value selects FSMv2, the default; cmd/main.go logs
+		// the warning.
+		Entry("typo", "maybe", true, true),
 	)
 
 	// A caller-supplied WithMonitorManager manager wins over the
@@ -109,12 +110,12 @@ var _ = Describe("Backend selection", func() {
 	// A nil WithMonitorManager manager is no override either: nil means
 	// "use the flag's choice", whatever the flag holds.
 	It("falls back to the flag-selected backend on WithMonitorManager(nil)", func() {
-		_ = os.Setenv(envUseFsmv2BenthosMetrics, "true")
+		_ = os.Unsetenv(envUseFsmv2BenthosMetrics)
 		svcOn := NewDefaultBenthosService("nil-manager-flag-on", WithMonitorManager(nil))
 		Expect(svcOn.benthosMonitorManager).To(BeAssignableToTypeOf(fsmv2benthosmetrics.NewManager("x")),
-			"nil must fall back to the flag-selected FSMv2 backend")
+			"nil must fall back to the flag-selected FSMv2 backend, which unset selects")
 
-		_ = os.Unsetenv(envUseFsmv2BenthosMetrics)
+		_ = os.Setenv(envUseFsmv2BenthosMetrics, "false")
 		svcOff := NewDefaultBenthosService("nil-manager-flag-off", WithMonitorManager(nil))
 		mgr, ok := svcOff.benthosMonitorManager.(*benthos_monitor_fsm.BenthosMonitorManager)
 		Expect(ok).To(BeTrue(), "nil must fall back to the flag-selected FSMv1 backend")

@@ -453,7 +453,11 @@ var _ = Describe("Benthos Service", func() {
 		var service *BenthosService
 
 		BeforeEach(func() {
-			service = NewDefaultBenthosService("test")
+			// These specs pin the FSMv1 counters, so they run with the FSMv1
+			// monitor backend, whatever USE_FSMV2_BENTHOS_METRICS holds. The
+			// FSMv2 window is pinned in failures_delegation_test.go.
+			service = NewDefaultBenthosService("test",
+				WithMonitorManager(benthos_monitor_fsm.NewBenthosMonitorManager("test")))
 		})
 
 		Context("IsMetricsErrorFree", func() {

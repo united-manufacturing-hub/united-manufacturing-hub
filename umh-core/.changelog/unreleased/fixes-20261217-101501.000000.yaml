@@ -1,0 +1,4 @@
+kind: fixes
+body: |-
+  Output and processor errors no longer keep a flow degraded until its Benthos process restarts. They stop counting 10 minutes after the last error, so the flow recovers without a restart once its other checks pass. To keep the previous behaviour, set `USE_FSMV2_BENTHOS_METRICS=false`. See [Data Flow Shows Degraded](https://docs.umh.app/usage/data-flows/data-flow-shows-degraded).
+time: 2026-12-17T10:15:01.000000Z
