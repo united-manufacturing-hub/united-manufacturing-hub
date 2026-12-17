@@ -1,3 +1,3 @@
 kind: fixes
-body: 'When a device closed the connection probe''s connection right away ("connection reset by peer"), the connection card of the bridge showed the raw error text. The card now says that the device closed the connection on its port, and to check how many clients the device accepts at once and the firewall. umh-core no longer reports this case to UMH as an unknown connection failure.'
+body: 'Bridges: improved the connection error shown when a device resets the connection'
 time: 2026-12-17T15:05:00.000000+01:00
