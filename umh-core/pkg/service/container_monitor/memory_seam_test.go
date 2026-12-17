@@ -17,6 +17,7 @@ package container_monitor_test
 import (
 	"context"
 	"errors"
+	"os"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -321,6 +322,18 @@ var _ = Describe("GetStatus with USE_FSMV2_MEMORY_MONITOR", func() {
 		Expect(err).ToNot(HaveOccurred())
 		Expect(info.MemoryHealth).To(Equal(models.Active))
 		Expect(info.Memory.CGroupUsedBytes).To(Equal(int64(healthyWorkerMemory.AvgUsedBytes)))
+	})
+
+	It("takes memory health from the worker when the flag is unset", func() {
+		publishMemoryClient(&memoryStubStateReader{observation: freshObservation(criticalStatus())})
+		GinkgoT().Setenv("USE_FSMV2_MEMORY_MONITOR", "")
+		Expect(os.Unsetenv("USE_FSMV2_MEMORY_MONITOR")).To(Succeed())
+
+		info, err := container_monitor.NewContainerMonitorServiceWithPath(filesystem.NewMockFileSystem(), GinkgoT().TempDir()).GetStatus(context.Background())
+
+		Expect(err).ToNot(HaveOccurred())
+		Expect(info.MemoryHealth).To(Equal(models.Degraded))
+		Expect(info.Memory.Health.Message).To(Equal(criticalWorkerMemory.Message))
 	})
 
 	It("ignores the worker when the flag is off", func() {

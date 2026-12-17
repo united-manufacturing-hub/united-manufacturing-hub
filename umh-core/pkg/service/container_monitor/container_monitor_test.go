@@ -95,6 +95,11 @@ var _ = Describe("Container Monitor Service", func() {
 			})
 
 			It("should contain memory metrics", func() {
+				// The legacy memory reading fills these bytes. The memory monitor is on
+				// by default and this spec publishes no worker, so pin the legacy path.
+				GinkgoT().Setenv("USE_FSMV2_MEMORY_MONITOR", "false")
+				service = container_monitor.NewContainerMonitorServiceWithPath(mockFS, testDataPath)
+
 				status, err := service.GetStatus(ctx)
 				Expect(err).ToNot(HaveOccurred())
 				Expect(status.Memory).ToNot(BeNil())
