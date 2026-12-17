@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.45.13]
+
+### New Features
+
+- Memory health on an instance's page now names why memory is degraded and what to do. To go back to the previous memory reading, recreate the container with `-e USE_FSMV2_MEMORY_MONITOR=false`
+  ![Container card showing Memory degraded: Memory running near its limit, with the reason, what to do and the Technical Details](./changelog-images/2026-12-16-memory-health-cause.png)
+
+### Improvements
+
+- Lower CPU overhead per running flow. In a 10-flow test, monitoring overhead per flow dropped about 70%. The `component="benthos_monitor"` series stop appearing, so alerts on them no longer fire; see [Metrics](https://docs.umh.app/usage/instances/agent/metrics#fsmv1-metrics) to move alerts. To keep the previous monitoring, recreate the container with `USE_FSMV2_BENTHOS_METRICS=false`, because `docker restart` keeps the old environment.
+
+### Fixes
+
+- Bridges and stand-alone flows: when a flow was degraded by an error in its logs, the status `found error (clears in …)` could count down to 0s while the flow stayed degraded. The countdown now ends when the flow recovers
+- When umh-core stopped checking the Historian's database connection, the Historian card on the Plugins tab turned degraded but still showed "Reachable: Yes", "Auth: Valid" and the latency of the last check. umh-core now leaves out these three values once the check result is older than 4.4 seconds, and leaves out the latency of a check that failed. With a Management Console release that includes the matching fix, the card shows "—" for each value it does not receive and still shows the database host and port
+- Bridges with a write flow no longer run messages through JavaScript when the processing code is empty or only `return msg;`. This saves CPU per message.
+- Output and processor errors no longer keep a flow degraded until its Benthos process restarts. Each stops counting 10 minutes after it happened, so the flow recovers without a restart 10 minutes after the last error, once its other checks pass. The `component="benthos_monitor"` series stop appearing, so alerts on them no longer fire; see [Metrics](https://docs.umh.app/usage/instances/agent/metrics#fsmv1-metrics) to move alerts. To keep the previous behaviour, recreate the container with `USE_FSMV2_BENTHOS_METRICS=false`, because `docker restart` keeps the old environment. See [Data Flow Shows Degraded](https://docs.umh.app/usage/data-flows/data-flow-shows-degraded).
+- Bridges: improved the connection error shown when a device resets the connection
+
+### Security updates
+
+Update to reduce your attack surface.
+
+- golang.org/x/net, now v0.65.0 in the umh-core binary ([CVE-2026-97044](https://go.dev/issue/82374), [CVE-2026-97047](https://go.dev/issue/82948)). A scan of the binary found no path into the flawed functions, so they were not reachable.
+
 ## [0.45.12]
 
 ### Fixes
