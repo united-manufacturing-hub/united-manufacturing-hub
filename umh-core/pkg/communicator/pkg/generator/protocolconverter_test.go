@@ -51,6 +51,7 @@ var _ = Describe("connectionHealthMessage", func() {
 		Entry("down, refused", connection.OperationalStateDown, fsmv2nmap.DialFailureRefused),
 		Entry("down, unreachable", connection.OperationalStateDown, fsmv2nmap.DialFailureUnreachable),
 		Entry("down, connect timeout", connection.OperationalStateDown, fsmv2nmap.DialFailureConnectTimeout),
+		Entry("down, reset", connection.OperationalStateDown, fsmv2nmap.DialFailureReset),
 		Entry("degraded, refused", connection.OperationalStateDegraded, fsmv2nmap.DialFailureRefused),
 	)
 
@@ -61,6 +62,7 @@ var _ = Describe("connectionHealthMessage", func() {
 			fsmv2nmap.DialFailureRefused,
 			fsmv2nmap.DialFailureUnreachable,
 			fsmv2nmap.DialFailureConnectTimeout,
+			fsmv2nmap.DialFailureReset,
 		}
 
 		messages := map[string]bool{}

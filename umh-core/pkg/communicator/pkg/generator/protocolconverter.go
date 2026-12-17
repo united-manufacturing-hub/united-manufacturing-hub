@@ -440,6 +440,8 @@ func dialFailureMessage(failure fsmv2nmap.DialFailure, target string, port strin
 		return fmt.Sprintf("The device at %s can't be reached from this instance. Check the network route and the firewall.", target)
 	case fsmv2nmap.DialFailureConnectTimeout:
 		return fmt.Sprintf("The device at %s isn't responding on port %s. Check if it's powered on and connected to the network.", target, port)
+	case fsmv2nmap.DialFailureReset:
+		return fmt.Sprintf("The device at %s closed the connection on port %s right away. Check how many clients the device accepts at once, and the firewall.", target, port)
 	default:
 		return fmt.Sprintf("The connection check to %s:%s failed: %s", target, port, dialError)
 	}
