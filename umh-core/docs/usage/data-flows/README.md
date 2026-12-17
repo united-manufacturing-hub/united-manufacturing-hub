@@ -48,8 +48,9 @@ Each flow of a data flow runs in its own Benthos process. umh-core checks that p
 |---|---|---|
 | Uptime | The process has run for less than 10 seconds. | 10 seconds after the process started. |
 | Logs | Benthos logged a line that the [log check](#the-first-failed-check-gives-the-reason) matches, within the last 10 minutes of the current process. | 10 minutes after the last such line, or when the process restarts. |
-| Output errors | The outputs counted at least 1 error in the last 10 minutes. | 10 minutes after the last error, or when the process restarts. |
-| Processor errors | The processors counted at least 1 error in the last 10 minutes. | 10 minutes after the last error, or when the process restarts. |
+| Metrics readings | umh-core has no reading for the flow, or the newest one is more than 4.4 seconds old. | When a fresh reading arrives. |
+| Errors | The outputs or the processors of the flow counted at least 1 error in the last 10 minutes. | 10 minutes after the last error, or when the process restarts. |
+| Connections | An input or an output of the flow is not connected. | When Benthos reconnects it. |
 | Health checks | Benthos does not report itself live and ready. | 5 seconds after Benthos reports itself live and ready. |
 
 ## How umh-core checks a data flow
@@ -63,11 +64,12 @@ umh-core runs these checks on the Benthos process of each flow, in this order. T
 | Process | The Benthos process runs. If it does not, umh-core starts it again. | `restarting service`, or `failed to restart service: <error>` |
 | Uptime | The process has run for at least 10 seconds. | `uptime 4 s (< 10 s threshold)` |
 | Logs | In the last 10 minutes of the current process, Benthos logged no `error` line, no configuration or start-up error, and no `warning` line that contains "failed to", "connection lost" or "unable to". | `found error (clears in 4m12s): <the log line>`. If Benthos logged several such lines, the reason shows the next one once the first stops counting. |
-| Output errors | The outputs of the flow counted no error in the last 10 minutes. | `benthos reported 3 output errors in the last 10m, last one 4m ago` |
-| Processor errors | The processors of the flow counted no error in the last 10 minutes. | `benthos reported 6484 processor errors in the last 10m, last one 2m ago` |
+| Metrics readings | umh-core has a reading for the flow, collected within the last 4.4 seconds. | `no Benthos metrics yet`, or `no fresh Benthos metrics` |
+| Errors | The outputs and the processors of the flow counted no error in the last 10 minutes. The reason names the counter with more errors, the outputs on a tie. | `benthos reported 6484 processor errors in the last 10m, last one 2m ago` |
+| Connections | Every input and output of the flow is connected. The reason names the side with more not connected, the inputs on a tie. | `benthos reports 1 output not connected` |
 | Health checks | Benthos has reported itself live and ready for at least 5 seconds. | `healthchecks did not pass: live=true, ready=false`, or `healthchecks passing but not stable yet (40 %)` during the first 5 seconds |
 
-A new flow stays in its starting state until it passes these checks, in a different order: the process runs, it has run for 5 seconds, Benthos has reported itself live and ready for 5 seconds, and then the uptime, log and error checks. A new flow whose processors count an error therefore stays in its starting state until 10 minutes have passed with no new error, and does not show Degraded. If a check it already passed fails again, umh-core begins the start again from the first check.
+A new flow stays in its starting state until it passes these checks, in a different order: the process runs, it has run for 5 seconds, Benthos has reported itself live and ready for 5 seconds, and then the uptime, log and metric checks (the Metrics readings, Errors and Connections rows above). A new flow whose processors count an error therefore stays in its starting state until 10 minutes have passed with no new error, and does not show Degraded. If a check it already passed fails again, umh-core begins the start again from the first check.
 
 A bridge and a stream processor check their other parts first. A bridge checks whether its parts agree, then its connection, then Redpanda and then its flows. A stream processor checks whether its parts agree, then Redpanda and then its flow. The state names the first cause found. When both flows of a bridge fail, the reason is that of the read flow.
 
@@ -77,9 +79,9 @@ Benthos counts the errors of each output and each processor of a flow, by its pa
 
 A count counts errors, so a message that fails in two processors counts twice. Errors of the input do not count.
 
-A count covers the last 10 minutes. An error stops counting 10 minutes after the last error, so a flow recovers without a restart. The log check runs before the error checks, so while Benthos logs the errors, the reason shows `found error (clears in …)` instead.
+A count covers the last 10 minutes: each error stops counting 10 minutes after it happened. The flow recovers 10 minutes after the last error, without a restart. The log check runs before the error checks, so while Benthos logs the errors, the reason shows `found error (clears in …)` instead.
 
-With `USE_FSMV2_BENTHOS_METRICS=false`, error counts work differently: see [Error counts with the previous monitoring](data-flow-shows-degraded.md#error-counts-with-the-previous-monitoring).
+With `USE_FSMV2_BENTHOS_METRICS=false`, error counts work differently and the Connections and Metrics readings checks do not exist: see [Error counts with the previous monitoring](data-flow-shows-degraded.md#error-counts-with-the-previous-monitoring).
 
 The `umh_core_errors_total` series on port 8080 counts something else: the errors umh-core hit while it managed the component. See [Metrics](../instances/agent/metrics.md#errors-and-reconcile-time).
 

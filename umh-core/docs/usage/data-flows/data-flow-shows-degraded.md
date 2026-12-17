@@ -24,7 +24,7 @@ The log check runs before the error checks, so while Benthos logs the errors, th
 
 ## After the fix
 
-Output and processor errors stop counting 10 minutes after the last error, so the flow recovers without a restart once its other checks pass.
+Each output and processor error stops counting 10 minutes after it happened, so the flow recovers 10 minutes after the last error, without a restart, once its other checks pass.
 
 Saving the changed configuration restarts the flow's Benthos process. For the first 10 seconds after the restart, the reason shows `uptime N s (< 10 s threshold)`. If the reason then counts errors again, at least one error happened after the restart, and the count shows how many.
 

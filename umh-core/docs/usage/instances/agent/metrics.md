@@ -139,7 +139,9 @@ Under `component="dataflow_component_instance"`, the `instance` label tells the 
 | `write-protocolconverter-<bridge>` | Write flow of the bridge `<bridge>` |
 | `dfc-streamprocessor-<name>` | Flow of the stream processor `<name>` |
 
-Each bridge, stand-alone flow and stream processor runs in Benthos, the engine that moves the data. A bridge runs two flows, a read flow and a write flow. A stand-alone flow and a stream processor run one each. The umh-core process reads each running flow's Benthos metrics itself, through one FSMv2 component of type `benthos_metrics` per running flow, which reports the standard FSMv2 series. A release that read the metrics through a separate service also reported them under `component="benthos_monitor"`; to move an alert from that series to the FSMv2 series:
+Each bridge, stand-alone flow and stream processor runs in Benthos, the engine that moves the data. A bridge runs two flows, a read flow and a write flow. A stand-alone flow and a stream processor run one each. The umh-core process reads each running flow's Benthos metrics itself, through one FSMv2 component of type `benthos_metrics` per running flow, which reports the standard FSMv2 series.
+
+With the previous monitoring (`USE_FSMV2_BENTHOS_METRICS=false`), each monitoring service reports its own errors and reconcile time under `component="benthos_monitor"`, and the `benthos_metrics` components do not exist. To move an alert from that series to the FSMv2 series:
 
 - **Reconcile time**: use `umh_fsmv2_reconciliation_duration_seconds`, a histogram in seconds rather than milliseconds, for example `histogram_quantile(0.99, rate(umh_fsmv2_reconciliation_duration_seconds_bucket{hierarchy_path=~".*\\(benthos_metrics\\)"}[5m]))`.
 - **Errors**: FSMv2 has no counter that matches `umh_core_errors_total`. Alert on the time in state `degraded` instead. A `benthos_metrics` component is `degraded` while it cannot read the metrics. It also starts in `degraded`, each time a flow starts, so the threshold must cover the first read:
@@ -147,8 +149,6 @@ Each bridge, stand-alone flow and stream processor runs in Benthos, the engine t
 ```promql
 umh_fsmv2_state_duration_seconds{hierarchy_path=~".*\\(benthos_metrics\\)", state="degraded"} > 60
 ```
-
-With `USE_FSMV2_BENTHOS_METRICS=false`, umh-core starts a separate monitoring service for each running flow instead. Each of these services reports its own errors and reconcile time under `component="benthos_monitor"`, and the `benthos_metrics` components do not exist.
 
 Neither the `benthos_monitor` series nor the `benthos_metrics` series carries the flow's message counts. See [Metrics by component](#metrics-by-component).
 
