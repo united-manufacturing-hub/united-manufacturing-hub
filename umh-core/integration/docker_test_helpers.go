@@ -275,10 +275,10 @@ func BuildAndRunContainer(configYaml string, memory string, cpus uint) error {
 	GinkgoWriter.Printf("Memory limit: %s\n", memory)
 	GinkgoWriter.Printf("CPU limit: %d\n", cpus)
 
-	// Generate random ports to avoid conflicts
-	// Use PID to create somewhat unique ports, but with a limited range to avoid system port limits
-	metricsPrt := 8081 + (os.Getpid() % 1000) // Base port 8081 + offset based on PID
-	goldenPrt := 8082 + (os.Getpid() % 1000)  // Base port 8082 + offset based on PID
+	// Each parallel Ginkgo process runs its own container and needs its own pair of host ports.
+	// The ports stay fixed for the process, because a container keeps its port mapping across docker stop/start.
+	metricsPrt := 18080 + 2*GinkgoParallelProcess()
+	goldenPrt := metricsPrt + 1
 
 	GinkgoWriter.Printf("Port mappings - Host:Container\n")
 	GinkgoWriter.Printf("- Metrics: %d:8080\n", metricsPrt)
@@ -609,12 +609,6 @@ func CleanupDockerBuildCache() {
 		if err != nil {
 			GinkgoWriter.Printf("Failed to prune Docker builder cache: %v\n", err)
 			GinkgoWriter.Printf("Prune builder cache output:\n%s\n", out)
-		}
-		// Only prune non-running containers/images to avoid conflicts with other tests
-		out, err = runDockerCommand("system", "prune", "-f")
-		if err != nil {
-			GinkgoWriter.Printf("Failed to prune Docker system: %v\n", err)
-			GinkgoWriter.Printf("Prune system output:\n%s\n", out)
 		}
 	}
 }

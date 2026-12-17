@@ -36,20 +36,21 @@ import (
 const DEFAULT_MEMORY = "4096m"
 const DEFAULT_CPUS = 2
 
-var _ = Describe("UMH Container Integration", Ordered, Label("integration"), func() {
-
-	AfterAll(func() {
-		// Always stop container after the entire suite
+// Each Context starts its own container, so Ginkgo can run the Contexts on different parallel processes.
+var _ = Describe("UMH Container Integration", Label("integration"), func() {
+	stopContainer := func() {
 		PrintLogsAndStopContainer()
 		CleanupDockerBuildCache()
 
 		// Keep temp dirs for debugging if the test failed
 		if !CurrentSpecReport().Failed() {
-			cleanupTmpDirs(containerName)
+			cleanupTmpDirs(getContainerName())
 		}
-	})
+	}
 
-	Context("with an empty config", func() {
+	Context("with an empty config", Ordered, func() {
+		AfterAll(stopContainer)
+
 		BeforeAll(func() {
 			By("Building an empty config and writing to data/config.yaml")
 			// Create a config builder and ensure the metrics port is 8080 (container internal default)
@@ -93,7 +94,7 @@ var _ = Describe("UMH Container Integration", Ordered, Label("integration"), fun
 		})
 	})
 
-	Context("with benthos scaling test", Label("benthos-scaling"), func() {
+	Context("with benthos scaling test", Ordered, Label("benthos-scaling"), func() {
 
 		BeforeAll(func() {
 			By("Starting with an empty configuration")
@@ -104,9 +105,7 @@ var _ = Describe("UMH Container Integration", Ordered, Label("integration"), fun
 			Expect(waitForMetrics()).To(Succeed(), "Metrics endpoint should be available with empty config")
 		})
 
-		AfterAll(func() {
-			By("Stopping the container after the benthos scaling test")
-		})
+		AfterAll(stopContainer)
 
 		It("should scale up to multiple benthos instances while maintaining stability", func() {
 			By("Adding the golden service as a baseline")
@@ -183,7 +182,7 @@ var _ = Describe("UMH Container Integration", Ordered, Label("integration"), fun
 		})
 	})
 
-	Context("with redpanda enabled but no benthos services", Label("redpanda-only"), func() {
+	Context("with redpanda enabled but no benthos services", Ordered, Label("redpanda-only"), func() {
 		BeforeAll(func() {
 			By("Starting with an empty configuration")
 			cfg := NewBuilder().BuildYAML()
@@ -193,10 +192,7 @@ var _ = Describe("UMH Container Integration", Ordered, Label("integration"), fun
 			Expect(waitForMetrics()).To(Succeed(), "Metrics endpoint should be available with empty config")
 		})
 
-		AfterAll(func() {
-			By("Stopping the container after the redpanda-only test")
-			PrintLogsAndStopContainer()
-		})
+		AfterAll(stopContainer)
 
 		It("should run redpanda without errors when no benthos services are configured", func() {
 			By("Adding a golden service as baseline")
@@ -269,7 +265,7 @@ var _ = Describe("UMH Container Integration", Ordered, Label("integration"), fun
 		})
 	})
 
-	Context("with dataflowcomponent scaling test", Label("dataflowcomponent-scaling"), func() {
+	Context("with dataflowcomponent scaling test", Ordered, Label("dataflowcomponent-scaling"), func() {
 		BeforeAll(func() {
 			By("Starting with an empty configuration")
 			cfg := NewBuilder().BuildYAML()
@@ -280,9 +276,7 @@ var _ = Describe("UMH Container Integration", Ordered, Label("integration"), fun
 
 		})
 
-		AfterAll(func() {
-			By("Stopping the container after the dataflowcomponent scaling test")
-		})
+		AfterAll(stopContainer)
 
 		It("should scale up to multiple dataflow components while maintaining stability", func() {
 			By("Adding the golden dataflow component as a baseline")

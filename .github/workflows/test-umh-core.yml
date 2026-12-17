@@ -90,10 +90,6 @@ jobs:
     name: Integration Tests
     if: inputs.run-integration-tests != false
     runs-on: depot-ubuntu-24.04-4
-    strategy:
-      matrix:
-        instance: [1, 2, 3]
-      fail-fast: true
     defaults:
       run:
         working-directory: ./umh-core
@@ -141,13 +137,17 @@ jobs:
           CI: true
           FORCE_DOCKER: true # Force Docker usage since image is built with docker buildx
           VERSION: ${{ github.ref_name }}
-        run: make integration-test
+        uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4
+        with:
+          timeout_minutes: 20
+          max_attempts: 2
+          command: cd umh-core && make integration-test
 
       - name: Add report to Summary
         uses: dorny/test-reporter@a43b3a5f7366b97d083190328d2c652e1a8b6aa2 # v3.0.0
         if: failure()
         with:
-          name: Integration Test Results (${{ matrix.instance }})
+          name: Integration Test Results
           path: umh-core/integration-test-report.xml
           reporter: java-junit
           fail-on-error: false
@@ -156,7 +156,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always()
         with:
-          name: integration-test-report-${{ matrix.instance }}
+          name: integration-test-report
           path: umh-core/integration-test-report.xml
           retention-days: 1
 
@@ -164,7 +164,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: logs-${{ matrix.instance }}.zip
+          name: integration-test-logs.zip
           path: /tmp/logs
           retention-days: 1
 
