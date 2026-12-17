@@ -114,14 +114,11 @@ type IBenthosService interface {
 	// ReconcileManager reconciles the Benthos manager
 	// Expects snapshot (fsm.SystemSnapshot) containing current state and timestamp
 	ReconcileManager(ctx context.Context, services serviceregistry.Provider, snapshot fsm.SystemSnapshot) (error, bool)
-	// IsLogsFine reports true when recent Benthos logs (within the supplied
-	// window) contain no critical errors or warnings.
-	//
-	// It returns:
-	//
-	//	ok    – true when logs look clean, false otherwise.
-	//	entry – zero value when ok is true; otherwise the first offending log line.
-	IsLogsFine(logs []s6service.LogEntry, currentTime time.Time, logWindow time.Duration) (bool, s6service.LogEntry)
+	// IsLogsFine reports whether the logs within logWindow before currentTime
+	// contain no critical errors or warnings. If they do, first is the first
+	// offending line, and lastAt is the newest offending timestamp: the window
+	// is clean again once lastAt is older than logWindow.
+	IsLogsFine(logs []s6service.LogEntry, currentTime time.Time, logWindow time.Duration) (ok bool, first s6service.LogEntry, lastAt time.Time)
 	// IsMetricsErrorFree reports true when Benthos metrics contain no error
 	// counters.
 	//
@@ -1042,35 +1039,44 @@ func (s *BenthosService) ReconcileManager(ctx context.Context, services servicer
 	return nil, s6Reconciled || monitorReconciled
 }
 
-// IsLogsFine reports true when recent Benthos logs (within the supplied
-// window) contain no line that ClassifyLogLine marks as degrading.
+// IsLogsFine implements [IBenthosService.IsLogsFine]. It scans the whole
+// window, because the window is clean only once its last offending line has
+// aged out. A line offends when ClassifyLogLine marks it as degrading.
 //
 // It returns:
 //
-//	ok    – true when logs look clean, false otherwise.
-//	entry – zero value when ok is true; otherwise the first offending log line.
+//	ok     – true when logs look clean, false otherwise.
+//	first  – zero value when ok is true; otherwise the first offending log line.
+//	lastAt – zero value when ok is true; otherwise the newest offending line's
+//	         timestamp.
 func (s *BenthosService) IsLogsFine(
 	logs []s6service.LogEntry,
 	now time.Time,
 	window time.Duration,
-) (bool, s6service.LogEntry) {
-	if len(logs) == 0 {
-		return true, s6service.LogEntry{}
-	}
-
+) (ok bool, first s6service.LogEntry, lastAt time.Time) {
 	cutoff := now.Add(-window)
+	ok = true
 
 	for _, l := range logs {
 		if l.Timestamp.Before(cutoff) {
 			continue // outside the window
 		}
 
-		if degrades, _, _ := ClassifyLogLine(l.Content); degrades {
-			return false, l
+		if degrades, _, _ := ClassifyLogLine(l.Content); !degrades {
+			continue
+		}
+
+		if ok {
+			ok = false
+			first = l
+		}
+
+		if l.Timestamp.After(lastAt) {
+			lastAt = l.Timestamp
 		}
 	}
 
-	return true, s6service.LogEntry{}
+	return ok, first, lastAt
 }
 
 // IsMetricsErrorFree reports true when Benthos metrics contain no error
