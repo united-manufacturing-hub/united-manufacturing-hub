@@ -232,6 +232,14 @@
 // its child is removed waits until the old child is reaped, and is then
 // created again with the config listed at that time.
 //
+// A deleted child whose restart left a re-add pending has no worker to clean
+// up. The parent keeps it for up to DefaultPendingReAddRemovalWait (30
+// seconds), counted from the deletion mark or from when the re-add became
+// pending, whichever is later. A removal of the parent's own worker waits as
+// long, also past ChildShutdownTimeout, because that wait can start after the
+// parent's. A re-add that failed on a config error does not hold the parent,
+// because a deleted child never gets its config fixed.
+//
 // See processSignal() in reconciliation.go for implementation.
 //
 // # Graceful shutdown budget
