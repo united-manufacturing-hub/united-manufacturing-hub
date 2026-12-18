@@ -1,7 +1,8 @@
 # How the Historian Stores Data
 
 This page explains how data contract versions map to tables, when the Historian parameters are
-applied, and which values lose precision.
+applied, and which values lose precision. When values arrive late or with gaps, see
+[Values Update Irregularly or Show Gaps](../unified-namespace/values-are-not-updating-at-regular-intervals.md).
 
 ## Versions share one set of tables
 
@@ -75,3 +76,10 @@ dropped and counted on `historian_rows_poisoned`, so each tag's history stays in
 `allow_datatype_changes` lifts this rule for a bridge. The tag then stores both datatypes, and you
 read it with `coalesce(value_num::text, value_text)`. See
 [Runbook: poisoned tags](https://docs.umh.app/benthos-umh/output/historian#runbook-poisoned-tags).
+
+### A downsampled tag skips small changes
+
+The [Downsampler](https://docs.umh.app/benthos-umh/processing/downsampler) drops values that change
+less than its threshold before they reach the Unified Namespace, so the Historian stores a
+downsampled tag only when its value changes. A time-series read flow adds the downsampler, as
+[umh-core adds a downsampler](../data-flows/read-flow.md#umh-core-adds-a-downsampler) describes.

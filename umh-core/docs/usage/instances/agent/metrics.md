@@ -201,6 +201,8 @@ Each component page has a Metrics section. It explains what the component report
 | Stream processors | [Stream Processors](../../data-flows/stream-processor.md#metrics) |
 | Historian | [Historian](../../historian/README.md#metrics) |
 
+When a card in the Management Console shows Degraded, the troubleshooting pages find the cause, such as [Data Flow Shows Degraded](../../data-flows/data-flow-shows-degraded.md) and [Container Shows Degraded](../container/container-shows-degraded.md).
+
 Benthos and Redpanda keep their own metrics. umh-core does not copy them to port 8080. Per-bridge message counts are therefore not on port 8080. The Metrics view of a bridge in the Management Console shows them.
 
 ## Where the metrics are defined

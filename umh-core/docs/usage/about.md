@@ -11,4 +11,4 @@ Use UMH through the Management Console. This guide is for the people who connect
 | [Historian](historian/README.md) | Store data in TimescaleDB and query it |
 | [Accounts and Access](../management-console/README.md) | Sign in, invite colleagues, assign roles and manage your plan |
 
-The bridge pages show how to add a protocol in the Management Console. Every field and option of a protocol is in the [benthos-umh documentation](https://docs.umh.app/benthos-umh).
+The bridge pages show how to add a protocol in the Management Console. Every field and option of a protocol is in the [benthos-umh docs](https://docs.umh.app/benthos-umh).
