@@ -17,6 +17,8 @@ Inviting a user needs an active license.
 
 For a linked company, [Invite a Colleague](invite-a-colleague.md) shows these steps with screenshots and lists fixes for common problems.
 
+An invitation is valid for 7 days. If the person has not accepted it by then, the invite link no longer works, and you need to invite them again to give them access.
+
 ## Removing access
 
 | What you do | What happens |
