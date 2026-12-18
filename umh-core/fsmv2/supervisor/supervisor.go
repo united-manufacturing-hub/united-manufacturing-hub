@@ -233,6 +233,8 @@ type Supervisor[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] stru
 	noWorkersWarnedOnce atomic.Bool
 	drainTimedOut       atomic.Bool
 	enableTraceLogging  bool
+	// Shared with the whole tree through setParent; only the root's Shutdown() sets it.
+	exitDraining *atomic.Bool
 }
 
 // pendingReAdd is a restart whose re-add failed.
@@ -335,6 +337,7 @@ func NewSupervisor[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState](c
 		removing:               make(map[string]chan struct{}),
 		createdAt:              time.Now(),
 		parentID:               "",
+		exitDraining:           &atomic.Bool{},
 		healthChecker:          NewInfrastructureHealthChecker(DefaultMaxInfraRecoveryAttempts, DefaultRecoveryAttemptWindow),
 		panicTracker:           newPanicRecovery(DefaultPanicEscalationWindow, DefaultMaxTickPanics),
 		actionExecutor:         execution.NewActionExecutor(10, cfg.WorkerType, deps.Identity{WorkerType: cfg.WorkerType}, cfg.Logger),

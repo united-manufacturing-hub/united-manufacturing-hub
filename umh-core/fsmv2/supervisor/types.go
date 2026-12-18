@@ -70,6 +70,7 @@ type SupervisorInterface interface {
 	GetChildren() map[string]SupervisorInterface
 	AddWorker(identity deps.Identity, worker fsmv2.Worker) error
 	setParent(parent SupervisorInterface, parentID string)
+	exitDrainingFlag() *atomic.Bool
 	// GetHierarchyPath returns the full hierarchy path from root to this supervisor.
 	// Format: "workerID(workerType)/childID(childType)/..."
 	// Example: "scenario123(application)/parent-123(parent)/child001(child)"
