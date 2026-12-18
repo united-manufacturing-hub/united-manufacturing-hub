@@ -28,7 +28,8 @@ import (
 
 // loadStoredLifecycleFlags returns a document holding only the lifecycle
 // flags (ShutdownRequested, Disabled) of the desired state stored for
-// workerID, for a tick that runs on the last good config. It returns nil when
+// workerID, plus the parent's stop, for a tick that runs on the last good
+// config. It returns nil when
 // the load fails. It never writes to the store.
 func (s *Supervisor[TObserved, TDesired]) loadStoredLifecycleFlags(ctx context.Context, workerID string) persistence.Document {
 	// Load under lifecycleFlagMu, the lock the flag setters and
@@ -52,7 +53,8 @@ func (s *Supervisor[TObserved, TDesired]) loadStoredLifecycleFlags(ctx context.C
 
 	desiredDoc := make(persistence.Document)
 
-	if shutdown {
+	// The stored document misses the parent's stop when a restart re-added the worker after it.
+	if shutdown || s.isStopRequestedByParent() {
 		desiredDoc[FieldShutdownRequested] = true
 	}
 
