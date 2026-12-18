@@ -18,6 +18,8 @@ The method your account uses decides how you sign in. Sign-ins with an email cod
 
 The sign-in screen also offers **Continue with Google** and **Continue with LinkedIn**, which sign you in with the address held by that provider.
 
+Your browser signs in on `auth.management.umh.app`. Sign-in with Google, LinkedIn or single sign-on also sends it to that provider. The sign-in pages also contact other hosts for analytics and images. Sign-in still works if your firewall blocks those hosts. [Hosts to allowlist](../../production/security/umh-core/network-configuration.md#hosts-to-allowlist) lists the hosts your firewall must let through.
+
 As an Enterprise Plan customer, your account executive will help you get started with the SSO package. By default, your account's login method will be username and password. Our [Enterprise Single-Sign On](enterprise-sso.md) page explains this in detail. 
 
 Depending on your account, the Management Console can ask you for two different secrets: a password and a passphrase. They do different jobs, and only the password can be reset. See [Passwords and Passphrases](passwords-and-passphrases.md).
