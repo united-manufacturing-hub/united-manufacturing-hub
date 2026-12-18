@@ -1,4 +1,4 @@
-# Historian bridge
+# Historian Bridge
 
 A Historian bridge has only a write flow. It subscribes to one data contract in the Unified Namespace
 and writes it to TimescaleDB. Its output is described in the

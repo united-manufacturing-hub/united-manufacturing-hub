@@ -1,4 +1,4 @@
-# Create a bridge
+# Create a Bridge
 
 This guide creates a [bridge](bridges.md) in the Management Console.
 

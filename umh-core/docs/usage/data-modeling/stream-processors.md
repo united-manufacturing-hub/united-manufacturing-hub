@@ -1,4 +1,4 @@
-# Stream Processors
+# Calculate New Values with a Data Model
 
 > This article assumes you've completed the [Getting Started guide](../../getting-started/) and understand the [data modeling concepts](README.md).
 

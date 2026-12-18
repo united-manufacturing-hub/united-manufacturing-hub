@@ -1,4 +1,4 @@
-# Database schema
+# Query the Historian: Database Schema
 
 The tables the Historian writes, and the queries the Topic Browser generates. More example queries are
 in the output reference under

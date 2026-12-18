@@ -1,4 +1,4 @@
-# Setup
+# Set Up with Docker
 
 You can run umh-core without the Management Console. But you'll need to edit configuration files directly.
 

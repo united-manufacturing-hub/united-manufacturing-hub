@@ -1,4 +1,4 @@
-# Updating
+# Update with Docker
 
 To update umh-core, remove the container and start a new one from the new image, with the same `/data` volume. The steps need access to the Docker host.
 
