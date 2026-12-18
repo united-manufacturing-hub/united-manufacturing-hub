@@ -1,4 +1,4 @@
-# Deployment
+# Install and Update
 
 This section covers how to deploy umh-core in production environments.
 

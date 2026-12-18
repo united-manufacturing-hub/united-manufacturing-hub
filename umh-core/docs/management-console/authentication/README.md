@@ -1,4 +1,4 @@
-# Authentication
+# Sign In
 
 Access to the Management Console works in two layers:
 

@@ -1,4 +1,4 @@
-# Setup Guide
+# Set Up with Docker Compose
 
 This guide walks you through setting up umh-core with Docker Compose, starting from a minimal configuration you can extend with [additional services](additional-services/README.md).
 

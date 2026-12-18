@@ -1,4 +1,4 @@
-# Threat Model
+# Management Console Threat Model
 
 This page names who could attack the Management Console, what we protect against, and the risks we accept. Some measures are ours to run and some are yours. The full split is on [Shared Responsibility](shared-responsibility.md) for the Management Console, and on [umh-core Shared Responsibility](../../production/security/umh-core/shared-responsibility.md) for an instance. [Compliance](compliance.md) maps the measures to the standards they follow.
 

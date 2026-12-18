@@ -1,4 +1,4 @@
-# Security
+# Security and Compliance
 
 UMH is two systems, the Management Console and umh-core, and each has its own security documentation.
 

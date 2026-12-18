@@ -1,4 +1,4 @@
-# How the Historian stores data
+# How the Historian Stores Data
 
 This page explains how data contract versions map to tables, when the Historian parameters are
 applied, and which values lose precision.
