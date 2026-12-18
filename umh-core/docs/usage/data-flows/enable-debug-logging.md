@@ -1,4 +1,4 @@
-# Enable debug logging
+# Enable Debug Logging
 
 This guide turns on debug logging for one bridge, so its log shows more detail while you look for a connection or data problem. The bridge editor in the Management Console has no setting for it, so you change the bridge in `config.yaml`, as [Edit the config file](../instances/edit-the-config-file.md) describes.
 

@@ -1,4 +1,4 @@
-# Step 3: Organize Your Data
+# Step 3: Organize Data
 
 > **Prerequisite:** You should have data flowing from [Step 2](1-connect-data.md). If not, go back and complete that first!
 

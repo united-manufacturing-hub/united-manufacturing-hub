@@ -1,4 +1,4 @@
-# Bridges do not start
+# Bridges Do Not Start
 
 A bridge that waits shows "Pending Creation" in the Management Console, and its status shows the reason. This page explains what each reason means and what to do.
 

@@ -1,4 +1,4 @@
-# Set up a write flow
+# Set Up a Write Flow
 
 This guide adds a [write flow](write-flow.md) to a bridge in the Management Console. By the end, the write flow subscribes to UNS topics, shapes each message and writes it to the external system.
 

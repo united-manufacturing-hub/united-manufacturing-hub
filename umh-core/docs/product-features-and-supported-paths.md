@@ -1,4 +1,4 @@
-# Product Features and Supported Paths
+# Support Status of Features
 
 UMH Core has one intended way to do each job: its product feature. This page says what we promise for a product feature, and for the other ways people use UMH Core, so that you know what you can build on.
 

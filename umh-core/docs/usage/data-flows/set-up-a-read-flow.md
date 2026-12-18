@@ -1,4 +1,4 @@
-# Set up a read flow
+# Set Up a Read Flow
 
 This guide sets up the [read flow](read-flow.md) of a bridge. It is Step 5 of [Create a bridge](create-a-bridge.md), and starts on the **Read Flow** tab.
 

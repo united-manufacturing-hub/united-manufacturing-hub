@@ -1,4 +1,4 @@
-# Topic does not appear in the Topic Browser
+# Topic Does Not Appear in the Topic Browser
 
 The Topic Browser can show `No topics have arrived yet.`, or miss a single topic, while your bridges and stream processors publish data. The checks below follow the path a topic takes to the tree, as [How live updates work](topic-browser.md#how-live-updates-work) describes. Work through them in order. Each check says what the result means and what to do.
 

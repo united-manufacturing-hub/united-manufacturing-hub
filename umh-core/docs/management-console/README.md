@@ -1,4 +1,4 @@
-# Management Console
+# Accounts and Access
 
 The Management Console at [management.umh.app](https://management.umh.app) is where you create UMH Core instances, configure what they do, and decide who in your company may change it. UMH Core itself runs on your own hardware. The console is the account layer around it.
 
@@ -37,14 +37,14 @@ The instance opens outbound HTTPS to `management.umh.app`, and by default nothin
 
 | Area | Where |
 | --- | --- |
-| Instances, bridges, data models, topics | [Usage](../usage/README.md) |
-| Sign-in methods | [Authentication](authentication/README.md) |
+| Instances, bridges, data models, topics | [User Guide](../usage/about.md) |
+| Sign-in methods | [Sign In](authentication/README.md) |
 | Roles, locations, emergency access | [Users and Permissions](users-and-permissions/README.md) |
-| Threat model, responsibilities, compliance | [Security](security/README.md) |
+| Threat model, responsibilities, compliance | [Management Console Security](security/README.md) |
 
 Companies, membership, licences and editions are not documented yet. For questions about them in the meantime, see [Get Help](../get-help.md).
 
-Everything you build with the console is documented under [Usage](../usage/README.md), because it works the same whether you configure it in the console or by editing the instance's config file.
+Everything you build with the console is documented in the [User Guide](../usage/about.md), because it works the same whether you configure it in the console or by editing the instance's config file.
 
 ## Account and settings
 

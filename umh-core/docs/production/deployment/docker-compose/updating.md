@@ -1,4 +1,4 @@
-# Updating
+# Update with Docker Compose
 
 To update umh-core, edit the image tag in your `docker-compose.yaml` and restart the stack.
 
