@@ -6,7 +6,7 @@ To update umh-core, remove the container and start a new one from the new image,
 The update stops every bridge and flow of this instance until the new container has started them again. Values your devices send in that time may be lost. Plan a maintenance window.
 {% endhint %}
 
-> **Note:** The commands use the container name `umh-core`, the volume `umh-core-data` and the restart policy `unless-stopped` from [Setup](setup.md). If you started your container with other values, use yours. On Linux without Docker group membership, prefix commands with `sudo`.
+> **Note:** The commands use the container name `umh-core`, the volume `umh-core-data` and the restart policy `unless-stopped` from [Set Up with Docker](setup.md). If you started your container with other values, use yours. On Linux without Docker group membership, prefix commands with `sudo`.
 
 ## Before you start
 
@@ -70,8 +70,8 @@ umh-core needs about a minute to start and connect.
 
 The volume mounted at `/data` holds the configuration in `config.yaml`, the Redpanda data and the logs. [`docker rm`](https://docs.docker.com/reference/cli/docker/container/rm/) does not remove a named volume such as `umh-core-data`, so the new container starts with all of them.
 
-The `docker run` command in [Setup](setup.md) also sets `AUTH_TOKEN`, `LOCATION_0`, `RELEASE_CHANNEL` and `API_URL`. umh-core stores them in `config.yaml`, together with any other `LOCATION_<n>` variables and `ALLOW_INSECURE_TLS`. On a later start, `AUTH_TOKEN`, `API_URL` and `RELEASE_CHANNEL` change the stored value only when they are set and not empty, and `ALLOW_INSECURE_TLS` only when it is `true`. A non-empty `LOCATION_0` replaces all stored location levels, so set every level you need together with it. The other `LOCATION_<n>` variables take effect only together with a non-empty `LOCATION_0`. The update command leaves them out, and the instance keeps the values it has stored.
+The `docker run` command in [Set Up with Docker](setup.md) also sets `AUTH_TOKEN`, `LOCATION_0`, `RELEASE_CHANNEL` and `API_URL`. umh-core stores them in `config.yaml`, together with any other `LOCATION_<n>` variables and `ALLOW_INSECURE_TLS`. On a later start, `AUTH_TOKEN`, `API_URL` and `RELEASE_CHANNEL` change the stored value only when they are set and not empty, and `ALLOW_INSECURE_TLS` only when it is `true`. A non-empty `LOCATION_0` replaces all stored location levels, so set every level you need together with it. The other `LOCATION_<n>` variables take effect only together with a non-empty `LOCATION_0`. The update command leaves them out, and the instance keeps the values it has stored.
 
 `/data` does not store the other settings of the old container. These are other [environment variables](../../../reference/environment-variables.md), such as `HTTP_PROXY`, published ports such as the metrics port 8080, and other mounts. [Restart an instance](../restart-an-instance.md#what-a-restart-does-not-do) explains which settings a container keeps.
 
-> **Using a custom data folder?** If you manually specified a folder path instead of a Docker volume, see [Container Layout](../../../reference/container-layout.md#advanced-custom-data-location) for upgrade instructions.
+> **Using a custom data folder?** If you manually specified a folder path instead of a Docker volume, see [Files and Logs in the Container](../../../reference/container-layout.md#advanced-custom-data-location) for upgrade instructions.

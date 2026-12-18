@@ -17,3 +17,5 @@ docker run -d \
   --volume umh-core-data:/data \
   management.umh.app/oci/united-manufacturing-hub/umh-core:<VERSION>
 ```
+
+Behind a corporate firewall or proxy, see [Network and Connections](../../security/umh-core/network-configuration.md) for the hosts to allowlist, the proxy settings and your corporate CA.

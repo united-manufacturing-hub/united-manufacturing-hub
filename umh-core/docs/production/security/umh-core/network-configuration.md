@@ -57,4 +57,4 @@ To upgrade from v0.44.43 or earlier, first find out whether a firewall inspects 
 The update stops every bridge and flow of this instance until the new container has started them again. Values your devices send in that time may be lost. Plan a maintenance window.
 {% endhint %}
 
-Follow [Updating](../../deployment/docker/updating.md) to upgrade to v0.44.44 or later. If you prepared the CA file, add the two flags of [Start the container with the CA](add-your-corporate-ca.md#start-the-container-with-the-ca) to its `docker run` command.
+Follow [Update with Docker](../../deployment/docker/updating.md) to upgrade to v0.44.44 or later. If you prepared the CA file, add the two flags of [Start the container with the CA](add-your-corporate-ca.md#start-the-container-with-the-ca) to its `docker run` command.

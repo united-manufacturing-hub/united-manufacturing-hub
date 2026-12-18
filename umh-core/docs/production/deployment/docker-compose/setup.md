@@ -59,9 +59,11 @@ We recommend that you familiarise yourself with the docker commands below. They'
 - `docker compose stats`: check resource usage of all services
 - `docker compose pull`: re-pull the image tags currently listed in the `docker-compose.yaml`
 
-> **Note:** `docker compose pull` does not move you to a newer UMH release. The image tags here are pinned to a specific version, so the pull only refreshes that same version. To deploy a newer release, change the tag in `docker-compose.yaml` first. See [Updating](updating.md).
+> **Note:** `docker compose pull` does not move you to a newer UMH release. The image tags here are pinned to a specific version, so the pull only refreshes that same version. To deploy a newer release, change the tag in `docker-compose.yaml` first. See [Update with Docker Compose](updating.md).
 
 For more refer to the [official Docker Compose documentation](https://docs.docker.com/compose/).
+
+Behind a corporate firewall or proxy, see [Network and Connections](../../security/umh-core/network-configuration.md) for the hosts to allowlist, the proxy settings and your corporate CA.
 
 ## Add More Services
 
