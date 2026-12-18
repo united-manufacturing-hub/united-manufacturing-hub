@@ -67,11 +67,23 @@ import (
 type BaseDesiredState struct {
 	ShutdownRequested bool `json:"ShutdownRequested" yaml:"ShutdownRequested"` //nolint:tagliatelle // Match JSON field name for API compatibility
 	Disabled          bool `json:"Disabled"          yaml:"Disabled"`          //nolint:tagliatelle // Match JSON field name for API compatibility
+	// Deleted is written by the supervisor on every tick from its deletion mark, so it also reaches a worker created by a reset.
+	Deleted bool `json:"Deleted" yaml:"Deleted"` //nolint:tagliatelle // Match the PascalCase of the other lifecycle fields
 }
 
-// IsShutdownRequested returns whether shutdown has been requested for this worker.
+// IsShutdownRequested returns whether this worker must stop, for any reason, a deletion included.
 func (b *BaseDesiredState) IsShutdownRequested() bool {
-	return b.ShutdownRequested
+	return b.ShutdownRequested || b.Deleted
+}
+
+// IsDeleted returns whether the worker's parent no longer lists it, so the worker must clean up what it owns.
+func (b *BaseDesiredState) IsDeleted() bool {
+	return b.Deleted
+}
+
+// SetDeleted sets the deletion mark. Only the supervisor calls it.
+func (b *BaseDesiredState) SetDeleted(v bool) {
+	b.Deleted = v
 }
 
 // SetShutdownRequested sets the shutdown requested flag.

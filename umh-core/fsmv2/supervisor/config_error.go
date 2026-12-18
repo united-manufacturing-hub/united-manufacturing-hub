@@ -28,9 +28,9 @@ import (
 
 // loadStoredLifecycleFlags returns a document holding only the lifecycle
 // flags (ShutdownRequested, Disabled) of the desired state stored for
-// workerID, plus the parent's stop, for a tick that runs on the last good
-// config. It returns nil when
-// the load fails. It never writes to the store.
+// workerID, plus the parent's directive, for a tick that runs on the last
+// good config. When the load fails, it holds only the parent's directive.
+// It never writes to the store.
 func (s *Supervisor[TObserved, TDesired]) loadStoredLifecycleFlags(ctx context.Context, workerID string) persistence.Document {
 	// Load under lifecycleFlagMu, the lock the flag setters and
 	// saveDerivedDesiredState hold around their load and save, so a flag a
@@ -41,28 +41,28 @@ func (s *Supervisor[TObserved, TDesired]) loadStoredLifecycleFlags(ctx context.C
 
 	s.lifecycleFlagMu.Unlock()
 
+	flags := make(lifecycleFlagsDocument)
+
+	// The stored document misses the parent's directive when a restart or a reset re-added the worker after it.
+	writeParentDirective(s.currentParentDirective(), &flags)
+
 	if flagErr != nil {
-		// The caller then reads no flags, the same as for a worker that
-		// never derived.
 		s.logger.SentryWarn(deps.FeatureFSMv2, s.GetHierarchyPathUnlocked(), "stored_desired_state_load_failed",
 			deps.Err(flagErr),
 			deps.String("worker_id", workerID))
 
-		return nil
+		return persistence.Document(flags)
 	}
 
-	desiredDoc := make(persistence.Document)
-
-	// The stored document misses the parent's stop when a restart re-added the worker after it.
-	if shutdown || s.isStopRequestedByParent() {
-		desiredDoc[FieldShutdownRequested] = true
+	if shutdown {
+		flags[FieldShutdownRequested] = true
 	}
 
 	if disabled {
-		desiredDoc[FieldDisabled] = true
+		flags[FieldDisabled] = true
 	}
 
-	return desiredDoc
+	return persistence.Document(flags)
 }
 
 // logConfigErrorOnce logs "config_error" at Info for this supervisor's own

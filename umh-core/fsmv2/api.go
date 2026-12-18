@@ -102,6 +102,14 @@ type ShutdownRequestable interface {
 	SetShutdownRequested(bool)
 }
 
+// Deletable allows reading and setting the deletion mark on any DesiredState.
+// Embed config.BaseDesiredState (from fsmv2/config) to satisfy this interface.
+// Only the supervisor sets the mark.
+type Deletable interface {
+	IsDeleted() bool
+	SetDeleted(bool)
+}
+
 // Disableable allows setting the disabled flag on any DesiredState.
 // Embed config.BaseDesiredState (from fsmv2/config) to satisfy this interface.
 // The disable-mapping pass is the exclusive writer; no other subsystem should call SetDisabled.
@@ -495,6 +503,8 @@ type WorkerSnapshot[TConfig any, TStatus any] struct {
 	ChildrenHealthy     int
 	ChildrenUnhealthy   int
 	IsShutdownRequested bool
+	// IsDeleted is true when the parent no longer lists the worker, so it cleans up what it owns.
+	IsDeleted bool
 	// IsDisabled is set by the CHANGE-19 disable-mapping pass when the parent's ChildSpec.Enabled=false.
 	// Disabled workers stay resident in Stopped state without resuming.
 	// IsShutdownRequested takes precedence: a shutdown request overrides a disabled state.
@@ -539,6 +549,7 @@ func ConvertWorkerSnapshot[TConfig any, TStatus any](snapAny any) WorkerSnapshot
 		Status:              obs.Status,
 		Identity:            snap.Identity,
 		IsShutdownRequested: des.IsShutdownRequested(),
+		IsDeleted:           des.IsDeleted(),
 		IsDisabled:          des.IsDisabled(),
 		CollectedAt:         obs.CollectedAt,
 		LastActionResults:   obs.LastActionResults,

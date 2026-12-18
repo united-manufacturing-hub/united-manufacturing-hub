@@ -100,6 +100,29 @@ var _ = Describe("ConvertWorkerSnapshot (happy paths)", func() {
 		Expect(snap.IsShutdownRequested).To(BeTrue())
 	})
 
+	It("reports a deleted worker as deleted and as requested to shut down", func() {
+		obs := fsmv2.Observation[workerTestStatus]{CollectedAt: now}
+		wds := &fsmv2.WrappedDesiredState[workerTestConfig]{}
+		wds.SetDeleted(true)
+
+		raw := fsmv2.Snapshot{Observed: obs, Desired: wds, Identity: identity}
+		snap := fsmv2.ConvertWorkerSnapshot[workerTestConfig, workerTestStatus](raw)
+
+		Expect(snap.IsDeleted).To(BeTrue())
+		Expect(snap.IsShutdownRequested).To(BeTrue())
+	})
+
+	It("reports a worker that is only requested to shut down as not deleted", func() {
+		obs := fsmv2.Observation[workerTestStatus]{CollectedAt: now}
+		wds := &fsmv2.WrappedDesiredState[workerTestConfig]{}
+		wds.SetShutdownRequested(true)
+
+		raw := fsmv2.Snapshot{Observed: obs, Desired: wds, Identity: identity}
+		snap := fsmv2.ConvertWorkerSnapshot[workerTestConfig, workerTestStatus](raw)
+
+		Expect(snap.IsDeleted).To(BeFalse())
+	})
+
 	It("copies framework fields (action results, children counts)", func() {
 		actionResults := []deps.ActionResult{
 			{ActionType: "connect", Success: true, Timestamp: now},

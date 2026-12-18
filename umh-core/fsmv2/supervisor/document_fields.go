@@ -34,6 +34,9 @@ const (
 	// PascalCase matches struct tag: `json:"ShutdownRequested"`.
 	FieldShutdownRequested = "ShutdownRequested"
 
+	// FieldDeleted is the deletion mark, written on every tick from the supervisor's mark.
+	FieldDeleted = "Deleted"
+
 	// FieldDisabled is the resident-disable flag set by the disable-mapping pass.
 	// Like ShutdownRequested, it is a supervisor operation that must be preserved
 	// across DeriveDesiredState re-derivation (workers always re-derive Disabled=false).

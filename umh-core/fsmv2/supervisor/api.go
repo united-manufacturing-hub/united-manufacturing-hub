@@ -355,10 +355,6 @@ func (s *Supervisor[TObserved, TDesired]) newCollector(worker fsmv2.Worker, iden
 			return workerCtx.currentState.String()
 		},
 		ShutdownRequestedProvider: func() bool {
-			if s.isStopRequestedByParent() {
-				return true
-			}
-
 			ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 			defer cancel()
 
@@ -369,6 +365,9 @@ func (s *Supervisor[TObserved, TDesired]) newCollector(worker fsmv2.Worker, iden
 
 				return true
 			}
+
+			// The stored desired state lacks the parent's directive until the next save, for example right after a restart.
+			writeParentDirective(s.currentParentDirective(), &desired)
 
 			return desired.IsShutdownRequested()
 		},
