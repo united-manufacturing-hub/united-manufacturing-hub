@@ -17,6 +17,7 @@ package collection_test
 import (
 	"context"
 	"errors"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -269,9 +270,207 @@ var _ = Describe("Collector", func() {
 			// Should not panic - logs error and returns
 			collector.Restart()
 		})
+
+		It("keeps the loop Restart started running and stoppable after the outlived loop exits", func() {
+			collectionStarted := make(chan struct{})
+			releaseCollection := make(chan struct{})
+
+			var startedOnce sync.Once
+
+			worker := &supervisor.TestWorker{
+				CollectFunc: func(_ context.Context) (fsmv2.ObservedState, error) {
+					startedOnce.Do(func() { close(collectionStarted) })
+					<-releaseCollection
+
+					return supervisor.CreateTestObservedStateWithID("test-worker"), nil
+				},
+			}
+			collector := collection.NewCollector[*supervisor.TestObservedState](collection.CollectorConfig[*supervisor.TestObservedState]{
+				Worker:              worker,
+				Identity:            supervisor.TestIdentity(),
+				WorkerMetrics:       metrics.ClaimWorkerMetrics(supervisor.TestIdentity().HierarchyPath),
+				Store:               supervisor.CreateTestTriangularStore(),
+				Logger:              deps.NewNopFSMLogger(),
+				ObservationInterval: time.Hour,
+				ObservationTimeout:  5 * time.Second,
+				DesiredStateProvider: func() (fsmv2.DesiredState, error) {
+					return &supervisor.TestDesiredState{}, nil
+				},
+			})
+
+			Expect(collector.Start(context.Background())).To(Succeed())
+			collector.TriggerNow()
+			Eventually(collectionStarted).Should(BeClosed())
+
+			collector.Restart()
+			close(releaseCollection)
+
+			Consistently(collector.IsRunning, 200*time.Millisecond).Should(BeTrue())
+
+			collector.Stop(context.Background())
+
+			Expect(collector.IsRunning()).To(BeFalse())
+		})
+
+		It("does not complete while a TriggerNow that started before it is still sending", func() {
+			logger := &pausingLogger{
+				pauseMessage: "collector_trigger_now_requested",
+				reached:      make(chan struct{}),
+				release:      make(chan struct{}),
+			}
+			collector := collection.NewCollector[*supervisor.TestObservedState](collection.CollectorConfig[*supervisor.TestObservedState]{
+				Worker:              &supervisor.TestWorker{Observed: supervisor.CreateTestObservedStateWithID("test-worker")},
+				Identity:            supervisor.TestIdentity(),
+				WorkerMetrics:       metrics.ClaimWorkerMetrics(supervisor.TestIdentity().HierarchyPath),
+				Store:               supervisor.CreateTestTriangularStore(),
+				Logger:              logger,
+				ObservationInterval: time.Hour,
+				ObservationTimeout:  5 * time.Second,
+			})
+			Expect(collector.Start(context.Background())).To(Succeed())
+
+			triggerDone := make(chan struct{})
+
+			go func() {
+				collector.TriggerNow()
+				close(triggerDone)
+			}()
+
+			Eventually(logger.reached).Should(BeClosed())
+
+			restartDone := make(chan struct{})
+
+			go func() {
+				collector.Restart()
+				close(restartDone)
+			}()
+
+			Consistently(restartDone, 200*time.Millisecond).ShouldNot(BeClosed())
+
+			close(logger.release)
+			Eventually(triggerDone).Should(BeClosed())
+			Eventually(restartDone).Should(BeClosed())
+
+			collector.Stop(context.Background())
+		})
 	})
 
 	Context("when context is cancelled during collection", func() {
+		// select picks a ready case at random, so each entry repeats the run until
+		// a loop that collects on a pending trigger fails with near certainty
+		DescribeTable("does not drain the action history again after the loop's context is cancelled",
+			func(observationInterval time.Duration, queueSecondCollection func(*collection.Collector[*supervisor.TestObservedState])) {
+				for range 50 {
+					var actionHistoryDrains atomic.Int32
+
+					collectionStarted := make(chan struct{})
+
+					var startedOnce sync.Once
+
+					worker := &supervisor.TestWorker{
+						CollectFunc: func(ctx context.Context) (fsmv2.ObservedState, error) {
+							startedOnce.Do(func() { close(collectionStarted) })
+							<-ctx.Done()
+
+							return nil, ctx.Err()
+						},
+					}
+					collector := collection.NewCollector[*supervisor.TestObservedState](collection.CollectorConfig[*supervisor.TestObservedState]{
+						Worker:              worker,
+						Identity:            supervisor.TestIdentity(),
+						WorkerMetrics:       metrics.ClaimWorkerMetrics(supervisor.TestIdentity().HierarchyPath),
+						Store:               supervisor.CreateTestTriangularStore(),
+						Logger:              deps.NewNopFSMLogger(),
+						ObservationInterval: observationInterval,
+						ObservationTimeout:  5 * time.Second,
+						DesiredStateProvider: func() (fsmv2.DesiredState, error) {
+							return &supervisor.TestDesiredState{}, nil
+						},
+						ActionHistoryProvider: func() []deps.ActionResult {
+							actionHistoryDrains.Add(1)
+
+							return nil
+						},
+					})
+
+					Expect(collector.Start(context.Background())).To(Succeed())
+					collector.TriggerNow()
+					Eventually(collectionStarted).Should(BeClosed())
+
+					queueSecondCollection(collector)
+					collector.Stop(context.Background())
+
+					Expect(actionHistoryDrains.Load()).To(Equal(int32(1)))
+				}
+			},
+			Entry("with a TriggerNow pending", time.Hour, func(collector *collection.Collector[*supervisor.TestObservedState]) {
+				collector.TriggerNow()
+			}),
+			Entry("with a ticker tick pending", time.Millisecond, func(_ *collection.Collector[*supervisor.TestObservedState]) {
+				time.Sleep(5 * time.Millisecond)
+			}),
+		)
+
+		It("does not collect when its context is cancelled while it waits for a running collection", func() {
+			var actionHistoryDrains atomic.Int32
+
+			collectionStarted := make(chan struct{})
+			releaseCollection := make(chan struct{})
+
+			var startedOnce sync.Once
+
+			worker := &supervisor.TestWorker{
+				CollectFunc: func(_ context.Context) (fsmv2.ObservedState, error) {
+					startedOnce.Do(func() { close(collectionStarted) })
+					<-releaseCollection
+
+					return supervisor.CreateTestObservedStateWithID("test-worker"), nil
+				},
+			}
+			collector := collection.NewCollector[*supervisor.TestObservedState](collection.CollectorConfig[*supervisor.TestObservedState]{
+				Worker:              worker,
+				Identity:            supervisor.TestIdentity(),
+				WorkerMetrics:       metrics.ClaimWorkerMetrics(supervisor.TestIdentity().HierarchyPath),
+				Store:               supervisor.CreateTestTriangularStore(),
+				Logger:              deps.NewNopFSMLogger(),
+				ObservationInterval: time.Hour,
+				ObservationTimeout:  5 * time.Second,
+				DesiredStateProvider: func() (fsmv2.DesiredState, error) {
+					return &supervisor.TestDesiredState{}, nil
+				},
+				ActionHistoryProvider: func() []deps.ActionResult {
+					actionHistoryDrains.Add(1)
+
+					return nil
+				},
+			})
+			Expect(collector.Start(context.Background())).To(Succeed())
+
+			finalObservationDone := make(chan struct{})
+
+			go func() {
+				_ = collector.CollectFinalObservation(context.Background())
+
+				close(finalObservationDone)
+			}()
+
+			Eventually(collectionStarted).Should(BeClosed())
+
+			collector.TriggerNow()
+			// gives the loop time to take the trigger and wait for collectionMu
+			time.Sleep(50 * time.Millisecond)
+
+			alreadyCancelled, cancel := context.WithCancel(context.Background())
+			cancel()
+			collector.Stop(alreadyCancelled)
+
+			close(releaseCollection)
+			Eventually(finalObservationDone).Should(BeClosed())
+			Eventually(collector.IsRunning).Should(BeFalse())
+
+			Expect(actionHistoryDrains.Load()).To(Equal(int32(1)))
+		})
+
 		It("should stop gracefully and mark as not running", func() {
 			worker := &supervisor.TestWorker{Observed: supervisor.CreateTestObservedStateWithID("test-worker")}
 			collector := collection.NewCollector[supervisor.TestObservedState](collection.CollectorConfig[supervisor.TestObservedState]{
@@ -542,3 +741,30 @@ func (w *cosTrackingWorker) DeriveDesiredState(_ interface{}) (fsmv2.DesiredStat
 func (w *cosTrackingWorker) GetInitialState() fsmv2.State[any, any] {
 	return &supervisor.TestState{}
 }
+
+// pausingLogger blocks the first Debug call with pauseMessage until release is closed.
+type pausingLogger struct {
+	pauseMessage string
+	reached      chan struct{}
+	release      chan struct{}
+	reachedOnce  sync.Once
+}
+
+func (l *pausingLogger) Debug(msg string, _ ...deps.Field) {
+	if msg != l.pauseMessage {
+		return
+	}
+
+	l.reachedOnce.Do(func() {
+		close(l.reached)
+		<-l.release
+	})
+}
+
+func (l *pausingLogger) Info(_ string, _ ...deps.Field) {}
+
+func (l *pausingLogger) SentryWarn(_ deps.Feature, _ string, _ string, _ ...deps.Field) {}
+
+func (l *pausingLogger) SentryError(_ deps.Feature, _ string, _ error, _ string, _ ...deps.Field) {}
+
+func (l *pausingLogger) With(_ ...deps.Field) deps.FSMLogger { return l }
