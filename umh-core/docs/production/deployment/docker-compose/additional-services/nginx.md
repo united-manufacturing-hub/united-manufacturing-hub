@@ -1,4 +1,4 @@
-# Nginx Configuration
+# nginx
 
 Nginx is a high-performance web server and reverse proxy. In a umh-core deployment, nginx can be used as the proxy for incoming HTTP requests, handling SSL and routing requests to the appropriate services.
 

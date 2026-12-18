@@ -1,6 +1,6 @@
 # Recommended UMH Stack
 
-This is the Docker Compose configuration we recommend for most deployments: umh-core, Grafana, PgBouncer, and TimescaleDB in one file. If you are new to running umh-core with Docker Compose, read [Setup](../setup.md) first.
+This is the Docker Compose configuration we recommend for most deployments: umh-core, Grafana, PgBouncer, and TimescaleDB in one file. If you are new to running umh-core with Docker Compose, read [Set Up with Docker Compose](../setup.md) first.
 
 ## Why these four services
 

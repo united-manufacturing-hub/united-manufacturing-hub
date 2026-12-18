@@ -5,8 +5,8 @@ This section provides comprehensive reference documentation for the United Manuf
 The reference materials include:
 
 - **Configuration Reference**: Complete documentation of the central configuration file (`/data/config.yaml`), including all available fields, data types, and examples
-- **Container Layout**: Detailed overview of the container's file system structure, data organization, and persistent volume layout
-- **Template Variables**: Comprehensive glossary of all available template variables for protocol converter configurations, including connection, location, and system variables
+- **Files and Logs in the Container**: Detailed overview of the container's file system structure, data organization, and persistent volume layout
+- The variables of bridge configurations sit in the User Guide, under Data Flows: [Template Variables](variables.md)
 - **State Machines**: Reference documentation for state machine implementations and workflows
 - **HTTP API**: GraphQL API reference for Topic Browser queries and programmatic access
 

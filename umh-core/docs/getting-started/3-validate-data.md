@@ -1,4 +1,4 @@
-# Step 4: Validate Your Data
+# Step 4: Validate Data
 
 > **Prerequisite:** You should have multiple tags flowing from [Step 3](2-organize-data.md). If not, complete that first!
 
@@ -162,9 +162,9 @@ You now have a complete data pipeline with:
 - ✅ Data validation (Step 4)
 
 **Ready for production?** Check out:
-- [Production Guide](../production/README.md) - Sizing, security, monitoring
+- [Deployment Guide](../production/about.md) - Sizing, security, monitoring
 - [Data Modeling Deep Dive](../usage/data-modeling/README.md) - Advanced models
-- [Stream Processors](../usage/data-modeling/stream-processors.md) - One way to transform device data to business KPIs
+- [Calculate New Values with a Data Model](../usage/data-modeling/stream-processors.md) - One way to transform device data to business KPIs
 
 ---
 

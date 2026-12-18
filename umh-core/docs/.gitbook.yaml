@@ -19,7 +19,6 @@ structure:
   summary: SUMMARY.md
 
 redirects:
-  usage/management-console: management-console/README.md
   production/security/management-console: management-console/README.md
   production/security/management-console/authentication-and-authorization: management-console/authentication/README.md
   production/deployment/docker-compose/advanced: production/deployment/docker-compose/additional-services/README.md
@@ -40,3 +39,59 @@ redirects:
   production/security/umh-core/deployment-security: production/security/umh-core/security-controls.md
   production/security/deployment-security: production/security/umh-core/security-controls.md
   production/security/deployment-security/network-configuration: production/security/umh-core/network-configuration.md
+  # Split into the User Guide (group slug usage) and the Deployment Guide (group slug production)
+  usage: usage/about.md
+  usage/instances/agent/metrics: usage/instances/agent/metrics.md
+  usage/instances/container/enable-cpu-pressure-stats: usage/instances/container/enable-cpu-pressure-stats.md
+  usage/instances/container/cpu-contention-while-cores-are-free: usage/instances/container/cpu-contention-while-cores-are-free.md
+  usage/instances/communicator/instance-offline-behind-corporate-firewall: usage/instances/communicator/instance-offline-behind-corporate-firewall.md
+  usage/data-flows/bridges/read-flow/set-up-a-read-flow: usage/data-flows/set-up-a-read-flow.md
+  usage/data-flows/bridges/write-flow/set-up-a-write-flow: usage/data-flows/set-up-a-write-flow.md
+  usage/data-flows/bridges/write-flow/write-flow-topics-rejected: usage/data-flows/write-flow-topics-rejected.md
+  usage/historian/sizing: usage/historian/sizing.md
+  usage/historian/historian-new-version-not-stored: usage/historian/historian-new-version-not-stored.md
+  management-console: management-console/README.md
+  management-console/authentication: management-console/authentication/README.md
+  management-console/authentication/email-code: management-console/authentication/email-code.md
+  management-console/authentication/username-and-password: management-console/authentication/username-and-password.md
+  management-console/authentication/enterprise-sso: management-console/authentication/enterprise-sso.md
+  management-console/authentication/passwords-and-passphrases: management-console/authentication/passwords-and-passphrases.md
+  management-console/authentication/sessions: management-console/authentication/sessions.md
+  management-console/users-and-permissions: management-console/users-and-permissions/README.md
+  management-console/users-and-permissions/location-based-permissions: management-console/users-and-permissions/location-based-permissions.md
+  management-console/users-and-permissions/managing-access: management-console/users-and-permissions/managing-access.md
+  management-console/users-and-permissions/invite-a-colleague: management-console/users-and-permissions/invite-a-colleague.md
+  management-console/users-and-permissions/invite-a-colleague/joining-a-company-through-an-invitation-does-not-work: management-console/users-and-permissions/joining-a-company-through-an-invitation-does-not-work.md
+  management-console/users-and-permissions/roles-reference: management-console/users-and-permissions/roles-reference.md
+  management-console/users-and-permissions/fallback-access: management-console/users-and-permissions/fallback-access.md
+  management-console/security: management-console/security/README.md
+  management-console/security/threat-model: management-console/security/threat-model.md
+  management-console/security/shared-responsibility: management-console/security/shared-responsibility.md
+  management-console/security/compliance: management-console/security/compliance.md
+  management-console/billing-and-plans: management-console/billing-and-plans/README.md
+  management-console/billing-and-plans/plan-comparison: management-console/billing-and-plans/plan-comparison.md
+  production: production/about.md
+  production/architecture-patterns: production/architecture-patterns/README.md
+  production/architecture-patterns/redundant-data-collection: production/architecture-patterns/redundant-data-collection.md
+  production/architecture-patterns/unified-namespace-across-several-sites: production/architecture-patterns/unified-namespace-across-several-sites.md
+  production/sizing-guide: production/sizing-guide.md
+  production/high-availability: production/high-availability.md
+  production/migration-from-classic: production/migration-from-classic.md
+  reference: reference/README.md
+  reference/configuration-reference: reference/configuration-reference.md
+  reference/data-model-type-definitions: reference/data-model-type-definitions.md
+  reference/container-layout: reference/container-layout.md
+  reference/state-machines: reference/state-machines.md
+  reference/environment-variables: reference/environment-variables.md
+  reference/cryptography: reference/cryptography.md
+  reference/variables: reference/variables.md
+  reference/http-api: reference/http-api/README.md
+  reference/http-api/topic-browser-graphql: reference/http-api/topic-browser-graphql.md
+  reference/supported-protocols-and-systems: reference/supported-protocols-and-systems.md
+  # Pages that PRs #3086 to #3089 add, in case they are published before the split
+  management-console/security/end-to-end-encryption: management-console/security/end-to-end-encryption.md
+  management-console/security/end-to-end-encryption/end-to-end-encryption-protocol: management-console/security/end-to-end-encryption-protocol.md
+  management-console/security/end-to-end-encryption/end-to-end-encryption-threat-model: management-console/security/end-to-end-encryption-threat-model.md
+  production/security/network-configuration: production/security/umh-core/network-configuration.md
+  production/security/network-configuration/add-your-corporate-ca: production/security/umh-core/add-your-corporate-ca.md
+  production/security/network-configuration/connect-through-a-proxy: production/security/umh-core/connect-through-a-proxy.md

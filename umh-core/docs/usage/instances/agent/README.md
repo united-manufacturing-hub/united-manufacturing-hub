@@ -16,7 +16,7 @@ The Agent card on the instance details page shows the identity and the version o
 | Core Version | The version of UMH Core. Hover over it to see the versions of S6 Overlay, Benthos and Redpanda. A marker next to the version shows when the release channel has a newer version. |
 | Release Channel | The release channel the instance follows, from `agent.releaseChannel` in the config file: `stable`, `nightly` or `enterprise`. It shows `n/a` when `agent.releaseChannel` is missing or has another value. The `RELEASE_CHANNEL` environment variable overwrites the key on every start, so to change the channel, start a new container with the new value. |
 
-The **Logs** button opens the logs of the agent. The agent writes them to `/data/logs/umh-core/`. See [Container Layout](../../../reference/container-layout.md#logs). The **Metrics** button is not available yet.
+The **Logs** button opens the logs of the agent. The agent writes them to `/data/logs/umh-core/`. See [Files and Logs in the Container](../../../reference/container-layout.md#logs). The **Metrics** button is not available yet.
 
 ## Agent states
 

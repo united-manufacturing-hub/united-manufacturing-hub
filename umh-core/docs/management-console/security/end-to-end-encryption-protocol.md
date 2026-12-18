@@ -1,6 +1,6 @@
 # Protocol
 
-This page describes how the protection on [End-to-End Encryption and Authenticity](end-to-end-encryption.md) works.
+This page describes how the protection on [End-to-End Encryption and Authenticity](end-to-end-encryption.md) works. The algorithms are listed in [Cryptography](../../reference/cryptography.md).
 
 ## Permission grants and the trust anchor
 

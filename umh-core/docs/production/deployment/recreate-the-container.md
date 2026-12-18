@@ -88,7 +88,7 @@ Start the new container from the same image, with the settings you noted and the
 
 2. Replace the placeholders:
    - `<your original flags>`: the flags of your original command, one per line and each line ending in `\`.
-   - `<VERSION>`: the version the old container ran, so that nothing else changes. To move to a new version, follow [Updating](docker/updating.md) instead.
+   - `<VERSION>`: the version the old container ran, so that nothing else changes. To move to a new version, follow [Update with Docker](docker/updating.md) instead.
 3. If `/data` was an anonymous volume, mount it with `-v <volume ID>:/data`. Leave out any other `/data` mount of your original flags, because Docker does not start a container with two mounts at one destination.
 4. Run the command.
 5. If you created the helper container, remove it now. Until the new container ran, it kept the volume from being deleted:

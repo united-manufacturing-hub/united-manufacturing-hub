@@ -125,7 +125,7 @@ Time-series data holds one value per message, such as a temperature. Relational 
 
 Data contracts are supported for time-series data. Relational data models are deprecated, and the Management Console creates only time-series data models. Use the built-in `_raw` contract for relational data. It holds relational data but does not validate it.
 
-A data contract belongs to one of three categories. [Product Features and Supported Paths](../../product-features-and-supported-paths.md) explains what we promise for each:
+A data contract belongs to one of three categories. [Support Status of Features](../../product-features-and-supported-paths.md) explains what we promise for each:
 
 | Category | Contracts | Validated | Payloads |
 |---|---|---|---|

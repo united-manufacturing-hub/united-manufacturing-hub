@@ -4,7 +4,7 @@
 
 A bridge (UI: "Bridges", YAML: `protocolConverter:`) connects the Unified Namespace (UNS) to one external system, such as an OPC UA server, a Siemens S7 or a Modbus controller. Its read flow reads from the external system and publishes to the UNS. Its write flow subscribes to UNS topics and writes to the external system.
 
-It combines a **connection probe**, a **read flow** and a **write flow** under a single name and lifecycle. [Connection Probe](connection-probe.md), [Read Flow](read-flow.md) and [Write Flow](write-flow.md) describe the parts. To create a bridge, see [Create a bridge](create-a-bridge.md).
+It combines a **connection probe**, a **read flow** and a **write flow** under a single name and lifecycle. [Connection Probe](connection-probe.md), [Read Flow](read-flow.md) and [Write Flow](write-flow.md) describe the parts. To create a bridge, see [Create a Bridge](create-a-bridge.md). [Supported Protocols and Systems](../../reference/supported-protocols-and-systems.md) lists the protocols and systems a bridge connects to.
 
 Bridges are a [product feature](../../product-features-and-supported-paths.md).
 
@@ -106,7 +106,7 @@ protocolConverter:
 | `debug_level` | `true` logs at the DEBUG level and, for OPC UA, sets the `OPC_DEBUG=debug` environment variable. `false` (default) logs at the INFO level. A change restarts the read flow and the write flow. See [Enable debug logging](enable-debug-logging.md). |
 | `protocolConverterServiceConfig.location` | The bridge's levels. The instance location (`agent.location`) plus these levels is the bridge location. Optional, but useful to identify per-machine data. |
 | `protocolConverterServiceConfig.config.dataflowcomponent_write` | Write flow: subscribes to UNS topics and writes to the external system, set with `source`, `processing` and `destination`. |
-| `protocolConverterServiceConfig.variables` | Optional Go-template variables, referenced via `{{ .VARNAME }}` in the template. See [Template Variables Reference](../../reference/variables.md#user-defined-variables) for details. |
+| `protocolConverterServiceConfig.variables` | Optional Go-template variables, referenced via `{{ .VARNAME }}` in the template. See [Template Variables](../../reference/variables.md#user-defined-variables) for details. |
 
 **Location Path:**
 ```yaml

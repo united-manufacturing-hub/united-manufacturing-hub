@@ -16,14 +16,14 @@ The `AUTH_TOKEN` is the instance's credential, so treat it like a password. Ever
 On the Community Plan, your company can register only one instance, see [Billing and Plans](../../../management-console/billing-and-plans/README.md). On that plan, remove the old instance first, then do steps 1 and 2.
 
 1. In the Management Console, add a new instance and copy its `AUTH_TOKEN`. Adding and removing instances needs a role that may create and delete instances, see [Roles Reference](../../../management-console/users-and-permissions/roles-reference.md).
-2. Remove the container and start a new one with the same volume at `/data`, as steps 2 and 3 of [Updating](../../deployment/docker/updating.md) show. Add `--env AUTH_TOKEN=<new token>` to the `docker run` command, because `/data` still holds the old token. The configuration stays in `/data`, so the new container keeps it.
+2. Remove the container and start a new one with the same volume at `/data`, as steps 2 and 3 of [Update with Docker](../../deployment/docker/updating.md) show. Add `--env AUTH_TOKEN=<new token>` to the `docker run` command, because `/data` still holds the old token. The configuration stays in `/data`, so the new container keeps it.
 3. Once the new instance shows as online in the Management Console, remove the old instance.
 
 In a container that still has the old `AUTH_TOKEN` set, a token changed only in `config.yaml` gets overwritten: the container writes the old token back into `config.yaml` at its next start.
 
 ## Volume Permissions
 
-`/data` must be writable by UID 1000 (umhuser), the user every process in the container runs as. A named Docker volume, as in [Setup](../../deployment/docker/setup.md), works as it is. If you mount a host directory at `/data` instead, give UID 1000 ownership before the first start, and close the directory to the other users on the host, because `config.yaml` in it holds the `AUTH_TOKEN`:
+`/data` must be writable by UID 1000 (umhuser), the user every process in the container runs as. A named Docker volume, as in [Set Up with Docker](../../deployment/docker/setup.md), works as it is. If you mount a host directory at `/data` instead, give UID 1000 ownership before the first start, and close the directory to the other users on the host, because `config.yaml` in it holds the `AUTH_TOKEN`:
 
 ```bash
 sudo mkdir -p /path/to/data
@@ -73,7 +73,7 @@ Start with conservative polling rates. Consult your device manual for each PLC m
 
 ## Log Forwarding
 
-To keep a copy of the logs safe from changes by the processes in the container, forward them to a SIEM or another system with append-only storage. The logs are the files under `/data/logs/`, see [Container Layout](../../../reference/container-layout.md#logs). See [R8 Logs writable by every process](security-controls.md#r8-logs-writable-by-every-process) for why.
+To keep a copy of the logs safe from changes by the processes in the container, forward them to a SIEM or another system with append-only storage. The logs are the files under `/data/logs/`, see [Files and Logs in the Container](../../../reference/container-layout.md#logs). See [R8 Logs writable by every process](security-controls.md#r8-logs-writable-by-every-process) for why.
 
 ## Corporate CA
 

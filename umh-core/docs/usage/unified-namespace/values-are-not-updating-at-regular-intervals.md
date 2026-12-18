@@ -1,4 +1,4 @@
-# Values are not updating at regular intervals
+# Values Update Irregularly or Show Gaps
 
 In the Topic Browser, the current value of a topic can change at uneven times, the age beside it can grow for longer than you expect, or the History tab can show uneven gaps between values. Most of this is how the Topic Browser sends updates, which [How live updates work](topic-browser.md#how-live-updates-work) explains. The checks below tell that apart from two other causes: a source that publishes less often than you think, and a topic that has stopped updating. Work through them in order.
 
