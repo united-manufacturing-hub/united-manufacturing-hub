@@ -108,8 +108,8 @@ github.com/cloudwego/base64x/internal/native
 github.com/cloudwego/base64x/internal/native/avx2
 github.com/cloudwego/base64x/internal/native/sse
 github.com/cloudwego/base64x/internal/rt
-# github.com/coder/websocket v1.8.15
-## explicit; go 1.23
+# github.com/coder/websocket v1.8.16
+## explicit; go 1.26
 github.com/coder/websocket
 github.com/coder/websocket/internal/bpool
 github.com/coder/websocket/internal/errd
