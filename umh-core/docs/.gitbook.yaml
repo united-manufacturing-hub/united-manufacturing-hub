@@ -90,3 +90,10 @@ redirects:
   reference/http-api: reference/http-api/README.md
   reference/http-api/topic-browser-graphql: reference/http-api/topic-browser-graphql.md
   reference/supported-protocols-and-systems: reference/supported-protocols-and-systems.md
+  # Pages that PRs #3086 to #3089 add, in case they are published before the split
+  management-console/security/end-to-end-encryption: management-console/security/end-to-end-encryption.md
+  management-console/security/end-to-end-encryption/end-to-end-encryption-protocol: management-console/security/end-to-end-encryption-protocol.md
+  management-console/security/end-to-end-encryption/end-to-end-encryption-threat-model: management-console/security/end-to-end-encryption-threat-model.md
+  production/security/network-configuration: production/security/umh-core/network-configuration.md
+  production/security/network-configuration/add-your-corporate-ca: production/security/umh-core/add-your-corporate-ca.md
+  production/security/network-configuration/connect-through-a-proxy: production/security/umh-core/connect-through-a-proxy.md

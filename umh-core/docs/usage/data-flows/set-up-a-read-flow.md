@@ -4,7 +4,7 @@ This guide sets up the [read flow](read-flow.md) of a bridge. It is Step 5 of [C
 
 ## Step 1: Configure Protocol Settings
 
-Each protocol has specific settings. For example, S7:
+Each protocol has its own settings. The benthos-umh docs describe every field and option of each protocol, for S7 in the [Siemens S7 input](https://docs.umh.app/benthos-umh/input/siemens-s7). The S7 settings look like this:
 
 ![Siemens S7 Configuration](./images/bridges-read-no-dfc-data-type-selector-for-siemens.png)
 

@@ -269,7 +269,7 @@ _pump_v1.diagnostics.vibration
 1. **Define value types**: [Payload Shapes](payload-shapes.md)
 2. **Create structure**: [Data Models](data-models.md)
 3. **Enforce validation**: [Data Contracts](data-contracts.md)
-4. **Transform data**: [Stream Processors](stream-processors.md)
+4. **Transform data**: [Calculate New Values with a Data Model](stream-processors.md)
 
 ## Learn More
 
