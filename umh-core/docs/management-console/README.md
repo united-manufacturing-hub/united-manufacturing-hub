@@ -28,7 +28,7 @@ The instance opens outbound HTTPS to `management.umh.app`, and by default nothin
 ## Signing in
 
 1. Go to [management.umh.app](https://management.umh.app) and enter your email address.
-2. Complete the sign-in method your company uses. Which one you get depends on your account and your plan, see [Authentication](authentication/README.md).
+2. Complete the sign-in method your company uses. Which one you get depends on your account and your plan, see [Sign In](authentication/README.md).
 3. Create an instance, or open one that a colleague already created.
 
 ![Login Screen](./images/login-screen.png)

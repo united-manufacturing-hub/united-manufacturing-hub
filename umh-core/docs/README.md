@@ -94,14 +94,20 @@ By the end, you'll have production-ready data pipelines with validation, organiz
 
 ## Documentation Structure
 
-* [**Usage Guides**](usage/) - Step-by-step implementation guides
-  * [**Instances**](usage/instances/) - Managing and configuring UMH Core deployments
-  * [**Unified Namespace**](usage/unified-namespace/) - Core messaging architecture
-  * [**Data Flows**](usage/data-flows/) - Connect and process data streams
-  * [**Data Modeling**](usage/data-modeling/) - Enterprise data structuring
-  * [**Management Console**](management-console/) - Cloud-based control center
-* [**Production Deployment**](production/) - Scaling, security, and operations
-* [**Reference Documentation**](reference/) - Complete API and configuration reference
+* [**User Guide**](usage/about.md) - Use UMH Core through the Management Console
+  * [**Instances**](usage/instances/README.md) - The cards of an instance and its config file
+  * [**Data Flows**](usage/data-flows/README.md) - Connect external systems and process data
+  * [**Unified Namespace**](usage/unified-namespace/README.md) - Topics, payloads and the Topic Browser
+  * [**Data Modeling**](usage/data-modeling/README.md) - Data models and data contracts
+  * [**Historian**](usage/historian/README.md) - Store and query time-series data
+  * [**Accounts and Access**](management-console/README.md) - Sign-in, users, permissions and billing
+* [**Deployment Guide**](production/about.md) - Plan, install, connect, monitor, secure and assess UMH Core
+  * [**Planning and Sizing**](production/plan-and-size.md) - Machines, disk and architecture
+  * [**Install and Update**](production/deployment/README.md) - Docker and Docker Compose
+  * [**Network and Connections**](production/security/umh-core/network-configuration.md) - Firewalls, proxies and certificate authorities
+  * [**Monitoring**](production/monitoring.md) - Metrics for Prometheus
+  * [**Security and Compliance**](production/security/README.md) - How UMH protects your data, and what is yours to secure
+  * [**Reference**](reference/README.md) - Configuration, environment variables and the container
 
 ## Learn More About UNS
 

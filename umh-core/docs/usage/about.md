@@ -1,6 +1,6 @@
 # About the User Guide
 
-Use UMH through the Management Console. This guide is for the people who connect PLCs and other external systems, model and browse data, query the Historian and manage accounts. To install, connect, monitor or secure UMH Core, see the [Deployment Guide](../production/about.md).
+Use UMH through the Management Console. This guide is for the people who connect PLCs and other external systems, model and browse data, query the Historian and manage accounts. To install or secure it, see the [Deployment Guide](../production/about.md).
 
 | Section | What you do there |
 | --- | --- |

@@ -95,7 +95,7 @@ When you entered your PLC's IP address in the Connection settings, it automatica
 
 This makes configurations reusable across different sites - just change the Connection settings and the template variables update automatically.
 
-Learn more: [Template Variables Reference](../reference/variables.md)
+Learn more: [Template Variables](../reference/variables.md)
 
 Click **Save & Deploy**.
 
@@ -303,4 +303,4 @@ You can now:
 
 **But there's still a risk:** What if DB1.DW20 suddenly sends a string instead of a number? Or DB3.I270 goes out of range?
 
-**Ready to add data validation?** → [Step 4: Validate Your Data](3-validate-data.md)
+**Ready to add data validation?** → [Step 4: Validate Data](3-validate-data.md)
