@@ -1,6 +1,6 @@
 # Planning and Sizing
 
-This section holds what to decide before you install UMH Core: the machine, the disk for the Historian, and how the instances of a site work together.
+Decide these before you install UMH Core: the machine, the disk for the Historian, and how the instances of a site work together.
 
 | Page | What it answers |
 | --- | --- |

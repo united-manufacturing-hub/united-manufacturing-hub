@@ -1,6 +1,6 @@
 # Management Console Security
 
-Access to the Management Console is decided in two layers: identity and company access first, then permissions within that company. [Authentication](../authentication/README.md) and [Users and Permissions](../users-and-permissions/README.md) cover how you set both up. This section covers the design behind them, for readers who have to sign off on it.
+Access to the Management Console is decided in two layers: identity and company access first, then permissions within that company. [Authentication](../authentication/README.md) and [Users and Permissions](../users-and-permissions/README.md) cover how you set both up, and [Enterprise Single Sign-On](../authentication/enterprise-sso.md) covers signing in through your own identity provider. This section covers the design behind them, for readers who have to sign off on it.
 
 | Page | Answers |
 | --- | --- |

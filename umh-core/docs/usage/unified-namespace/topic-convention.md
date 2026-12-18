@@ -109,6 +109,8 @@ These patterns match topics at the location path `acme.cologne.packaging`:
 | Only the name `pressure`, with or without a virtual path | `^umh\.v1\.acme\.cologne\.packaging\._pump_v1\.(?:[^.]+\.)*pressure$` |
 | Versions 1 and 2 of `pump` | `^umh\.v1\.acme\.cologne\.packaging\._pump_v(?:1\|2)\.` |
 
+When the Management Console rejects the topic pattern of a write flow, see [Write Flow Topics Rejected](../data-flows/write-flow-topics-rejected.md).
+
 ## Next Steps
 
 - [Understand payload formats](payload-formats.md) for message structure

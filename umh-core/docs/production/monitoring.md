@@ -1,6 +1,6 @@
 # Monitoring
 
-This section explains how to watch UMH Core instances from your own monitoring system.
+Watch UMH Core instances from your own monitoring system.
 
 | Page | What it answers |
 | --- | --- |
