@@ -23,7 +23,7 @@ The Management Console has three network connections: to your browser, to our id
 
 - Traffic between your browser and the Management Console is encrypted with TLS. After sign-in, the browser holds the session in a cookie that JavaScript cannot read.
 - Our identity provider's infrastructure is not compromised. We do not operate it, so a security incident there is outside what the Management Console can prevent. With the [single sign-on add-on](../authentication/enterprise-sso.md), your users sign in through your own identity provider instead, and sign-in security then depends on your setup rather than ours. Monitoring your identity provider for suspicious sign-ins is on your side, see [Shared Responsibility](shared-responsibility.md#yours).
-- Each instance proves its identity with the `AUTH_TOKEN` it is given at its first container start, see [Access Control and Authentication](../../production/security/umh-core/security-controls.md#c3-access-control-and-authentication).
+- Each instance proves its identity with its current `AUTH_TOKEN`, see [Access Control and Authentication](../../production/security/umh-core/security-controls.md#c3-access-control-and-authentication).
 
 ## What happens when an actor misbehaves
 
