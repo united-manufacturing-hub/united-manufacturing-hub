@@ -61,7 +61,7 @@ func NewGetHistorianMetricsAction(
 		instanceUUID:    instanceUUID,
 		outboundChannel: outboundChannel,
 		configManager:   configManager,
-		actionLogger:    logger.For(logger.ComponentCommunicator),
+		actionLogger:    logger.For(logger.ComponentCommunicator).With("user", userEmail),
 	}
 }
 

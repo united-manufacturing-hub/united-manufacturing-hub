@@ -113,6 +113,20 @@ type Action interface {
 // Error handling for each step is done within this function.
 func HandleActionMessage(instanceUUID uuid.UUID, payload models.ActionMessagePayload, sender string, outboundChannel chan *models.UMHMessage, releaseChannel config.ReleaseChannel, dog watchdog.Iface, traceID uuid.UUID, systemSnapshotManager *fsm.SnapshotManager, configManager config.ConfigManager) {
 	log := logger.For(logger.ComponentCommunicator)
+	// Every action log line names the acting user: the action pipeline's
+	// Debug lines below, the parse/validate/execute failure lines, and the
+	// actionLogger handed to every action handler. umh-core does not verify
+	// the sender itself — the Management Console module's gatekeeper does
+	// before the message reaches the router — so the field records the
+	// sender the accepted message named (ENG-9308).
+	log = log.With("user", sender)
+	// Audit records carry the same user on a logger of their own that the
+	// message sampler never drops, under the filterable [Audit] name. They
+	// record only who did what, when, with what outcome: error details stay
+	// on the component logger, because a parse error can quote the payload,
+	// which key-based redaction cannot see.
+	auditLog := forAuditFn().With("user", sender)
+	auditLog.Infow("action received", "action_type", string(payload.ActionType), "action_uuid", payload.ActionUUID.String())
 	fsmLogger := CommunicatorFSMLogger()
 
 	// Panic recovery. Converts any uncaught panic in this goroutine into a
@@ -141,6 +155,7 @@ func HandleActionMessage(instanceUUID uuid.UUID, payload models.ActionMessagePay
 			deps.String("action_type", string(payload.ActionType)),
 			deps.String("action_uuid", payload.ActionUUID.String()),
 		)
+		auditLog.Infow("action refused", "action_type", string(payload.ActionType), "action_uuid", payload.ActionUUID.String(), "reason", "unknown action type")
 		SendActionReply(instanceUUID, sender, payload.ActionUUID, models.ActionFinishedWithFailure, "Unknown action type", outboundChannel, payload.ActionType)
 
 		return
@@ -161,6 +176,7 @@ func HandleActionMessage(instanceUUID uuid.UUID, payload models.ActionMessagePay
 		// this will allow the UI to retry the action
 		SendActionReplyV2(instanceUUID, sender, payload.ActionUUID, models.ActionFinishedWithFailure, "Failed to parse action payload: "+err.Error(), models.ErrParseFailed, nil, outboundChannel, payload.ActionType, nil)
 		logFailure("Error parsing action payload: %s", err)
+		auditLog.Infow("action finished", "action_type", string(payload.ActionType), "action_uuid", payload.ActionUUID.String(), "result", "failure", "phase", "parse")
 
 		return
 	}
@@ -172,6 +188,7 @@ func HandleActionMessage(instanceUUID uuid.UUID, payload models.ActionMessagePay
 		// If validation fails, send a structured error reply using SendActionReplyV2 with ErrEditValidationFailed
 		SendActionReplyV2(instanceUUID, sender, payload.ActionUUID, models.ActionFinishedWithFailure, "Failed to validate action payload: "+err.Error(), models.ErrValidationFailed, nil, outboundChannel, payload.ActionType, nil)
 		logFailure("Error validating action payload: %s", err)
+		auditLog.Infow("action finished", "action_type", string(payload.ActionType), "action_uuid", payload.ActionUUID.String(), "result", "failure", "phase", "validate")
 
 		return
 	}
@@ -181,9 +198,12 @@ func HandleActionMessage(instanceUUID uuid.UUID, payload models.ActionMessagePay
 	result, metadata, err := action.Execute()
 	if err != nil {
 		logFailure("Error executing action: %s", err)
+		auditLog.Infow("action finished", "action_type", string(payload.ActionType), "action_uuid", payload.ActionUUID.String(), "result", "failure", "phase", "execute")
 
 		return
 	}
+
+	auditLog.Infow("action finished", "action_type", string(payload.ActionType), "action_uuid", payload.ActionUUID.String(), "result", "success")
 
 	// The reply is not logged: a get-logs reply is the whole log, so logging it
 	// would grow the log on every call (the frontend relies on this through the
@@ -196,6 +216,11 @@ func HandleActionMessage(instanceUUID uuid.UUID, payload models.ActionMessagePay
 // Test seam. Production never reassigns. Tests that swap this must not
 // call t.Parallel() — the read in HandleActionMessage is unsynchronized.
 var newActionFromPayloadFn = newActionFromPayload
+
+// Test seam. The audit logger writes to the process's real output, which a
+// test cannot observe, so tests swap this for an observable logger. Same
+// t.Parallel() constraint as newActionFromPayloadFn.
+var forAuditFn = logger.ForAudit
 
 // Test seam. Same t.Parallel() constraint as newActionFromPayloadFn.
 var recordActionPanicFn = metrics.RecordActionPanic
@@ -243,6 +268,16 @@ func recoverActionPanic(
 	}()
 
 	panicType, panicErr := classifyActionPanic(r)
+
+	// Audit record for the action the panic interrupted. The Sentry event,
+	// the metric and the failure reply below carry the diagnostics; this
+	// line records who ran what and that it did not finish.
+	forAuditFn().With("user", userEmail).Infow("action finished",
+		"action_type", string(payload.ActionType),
+		"action_uuid", payload.ActionUUID.String(),
+		"result", "failure",
+		"phase", "panic",
+	)
 
 	// Sentry runs before the metric increment because Sentry carries the
 	// most diagnostic value for incident response. The double-panic guard

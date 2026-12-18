@@ -4,7 +4,7 @@ This is the reference for all environment variables used by umh-core. These vari
 
 | Name             | Values                                                                 | Description                                          |
 | ---------------- | ---------------------------------------------------------------------- | ---------------------------------------------------- |
-| LOGGING\_LEVEL   | ERROR, WARN, INFO, DEBUG                                                      | Controls log verbosity. DEBUG shows detailed internal operations |
+| LOGGING\_LEVEL   | ERROR, WARN, INFO, DEBUG                                                      | Controls log verbosity. DEBUG shows detailed internal operations. Does not apply to the agent's `[Audit]` records: they are written even when the level is raised, because they are the audit trail. `LOGGING_DISABLED=true` turns them off too, with every other log line. See [Container Layout: /logs](container-layout.md#logs) |
 | AUTH\_TOKEN      | (Base64 encoded token)                                                 | Management Console authentication token. Overrides auth token from config.yaml |
 | API\_URL         | https://management.umh.app/api, https://staging.management.umh.app/api | Management Console API endpoint. Use staging for testing environments |
 | RELEASE\_CHANNEL | enterprise, stable, nightly                                            | Release channel reported to the Management Console, which compares the instance's version against it. umh-core does not update itself. Enterprise = most stable, nightly = latest features |

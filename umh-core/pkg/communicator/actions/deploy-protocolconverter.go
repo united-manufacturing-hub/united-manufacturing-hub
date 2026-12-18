@@ -83,7 +83,7 @@ type DeployProtocolConverterAction struct {
 
 // NewDeployProtocolConverterAction returns an un-parsed action instance.
 func NewDeployProtocolConverterAction(userEmail string, actionUUID uuid.UUID, instanceUUID uuid.UUID, outboundChannel chan *models.UMHMessage, configManager config.ConfigManager, systemSnapshotManager *fsm.SnapshotManager) *DeployProtocolConverterAction {
-	al := logger.For(logger.ComponentCommunicator)
+	al := logger.For(logger.ComponentCommunicator).With("user", userEmail)
 
 	return &DeployProtocolConverterAction{
 		userEmail:             userEmail,

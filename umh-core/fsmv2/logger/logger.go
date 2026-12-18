@@ -108,6 +108,14 @@ var (
 	loggerMutex sync.Once
 	// initialized tracks whether the global logger has been initialized.
 	initialized bool
+	// auditLogger writes audit records (ENG-9308). Unlike the global logger
+	// its core is not wrapped in NewLevelSampledCore: an audit record answers
+	// who did what, when, and dropping a repeat — which is what the sampler
+	// does to repeated messages below Warn — would silently lose an audit
+	// event. Built in Initialize next to the global logger, so it shares the
+	// format and the output, but not the level and not the sampler: raising
+	// LOGGING_LEVEL does not delete audit records.
+	auditLogger *zap.Logger
 )
 
 // getLogLevel converts a string log level to zapcore.Level.
@@ -161,8 +169,30 @@ func timeEncoder(t time.Time, enc zapcore.PrimitiveArrayEncoder) {
 
 // New creates a new zap logger with the specified log level and format.
 func New(logLevel string, logFormat LogFormat) *zap.Logger {
-	level := getLogLevel(LogLevel(logLevel))
+	// Sample repeated messages below Warn to keep logs readable; Warn and
+	// above are never sampled. Keys on the message string, so keep messages
+	// constant and put variable data in structured fields.
+	sampledCore := NewLevelSampledCore(newCore(getLogLevel(LogLevel(logLevel)), logFormat), 10*time.Second, 3, 100)
 
+	// Create the logger
+	logger := zap.New(sampledCore, zap.AddCaller())
+
+	return logger
+}
+
+// newCore builds the unsampled core shared by the global logger (which wraps
+// it with the sampler) and the audit logger (which does not).
+func newCore(level zapcore.Level, logFormat LogFormat) zapcore.Core {
+	// Core configuration
+	return zapcore.NewCore(
+		newEncoder(logFormat),
+		zapcore.AddSync(os.Stdout),
+		zap.NewAtomicLevelAt(level),
+	)
+}
+
+// newEncoder builds the encoder for the configured log format.
+func newEncoder(logFormat LogFormat) zapcore.Encoder {
 	// Configure encoder
 	encoderConfig := zapcore.EncoderConfig{
 		TimeKey:        "time",
@@ -191,35 +221,16 @@ func New(logLevel string, logFormat LogFormat) *zap.Logger {
 	}
 
 	// Choose the encoder based on format
-	var encoder zapcore.Encoder
-
 	switch logFormat {
 	case FormatPretty:
-		encoder = NewPrettyConsoleEncoder(encoderConfig)
+		return NewPrettyConsoleEncoder(encoderConfig)
 	case FormatConsole:
-		encoder = zapcore.NewConsoleEncoder(encoderConfig)
+		return zapcore.NewConsoleEncoder(encoderConfig)
 	case FormatJSON:
-		encoder = zapcore.NewJSONEncoder(encoderConfig)
+		return zapcore.NewJSONEncoder(encoderConfig)
 	default:
-		encoder = zapcore.NewJSONEncoder(encoderConfig)
+		return zapcore.NewJSONEncoder(encoderConfig)
 	}
-
-	// Core configuration
-	core := zapcore.NewCore(
-		encoder,
-		zapcore.AddSync(os.Stdout),
-		zap.NewAtomicLevelAt(level),
-	)
-
-	// Sample repeated messages below Warn to keep logs readable; Warn and
-	// above are never sampled. Keys on the message string, so keep messages
-	// constant and put variable data in structured fields.
-	sampledCore := NewLevelSampledCore(core, 10*time.Second, 3, 100)
-
-	// Create the logger
-	logger := zap.New(sampledCore, zap.AddCaller())
-
-	return logger
 }
 
 // Initialize sets up the global logger with the specified log level using zap.ReplaceGlobals().
@@ -233,6 +244,14 @@ func Initialize() {
 		logLevel := getEnv("LOGGING_LEVEL", string(ProductionLevel))
 		logFormat := getLogFormat(FormatPretty) // Default to human-readable pretty format
 		logger := New(logLevel, logFormat)
+
+		// The audit logger shares format and output with the global logger,
+		// but not its level and not its sampler: an audit record must never
+		// be dropped (ENG-9308), so raising LOGGING_LEVEL does not delete
+		// them either — LOGGING_DISABLED is the one switch that turns them
+		// off. It is not exposed to ReplaceGlobals, so tests that swap the
+		// global logger keep the production audit behavior.
+		auditLogger = newAuditLogger(logFormat)
 
 		// Log initialization information
 		logger.Info("Logger initialized",
@@ -276,6 +295,39 @@ func For(component string) *zap.SugaredLogger {
 	}
 
 	return zap.S().Named(component)
+}
+
+// newAuditLogger builds the audit logger: the format and the output of the
+// global logger, a level of its own (Info — raising LOGGING_LEVEL must not
+// delete audit records), and no sampler.
+func newAuditLogger(logFormat LogFormat) *zap.Logger {
+	return zap.New(newCore(zapcore.InfoLevel, logFormat), zap.AddCaller())
+}
+
+// ForAudit creates a named logger for audit records (ENG-9308).
+//
+// Audit records answer who did what, when, on the instance, so they are
+// written through a core of their own that the message sampler does not
+// wrap: the sampler drops repeated messages below Warn, and a dropped repeat
+// is a lost audit event. They share the format and the output of the global
+// logger, but not its level and not its sampler, and they carry the logger
+// name [Audit], so a reader can tell them apart from the surrounding
+// component log lines and filter them out, for example with grep '\[Audit\]'.
+//
+// Where the record names a user, bind the user with With("user", email) so
+// every line carries them.
+func ForAudit() *zap.SugaredLogger {
+	if !initialized {
+		Initialize()
+	}
+
+	if auditLogger == nil {
+		// Logging is disabled: audit records go nowhere, like every other
+		// log line.
+		return zap.NewNop().Sugar()
+	}
+
+	return auditLogger.Named(ComponentAudit).Sugar()
 }
 
 // Disable replaces the global logger with a no-op logger that discards all

@@ -147,7 +147,7 @@ func NewEditDataflowComponentAction(userEmail string, actionUUID uuid.UUID, inst
 		instanceUUID:          instanceUUID,
 		outboundChannel:       outboundChannel,
 		configManager:         configManager,
-		actionLogger:          logger.For(logger.ComponentCommunicator),
+		actionLogger:          logger.For(logger.ComponentCommunicator).With("user", userEmail),
 		systemSnapshotManager: systemSnapshotManager,
 	}
 }
