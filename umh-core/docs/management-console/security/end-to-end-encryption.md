@@ -30,6 +30,8 @@ Our servers route on who sent a message, which instance it is for, and what kind
 | When a message was sent, and how large it was | The decrypted keys that would open any of it |
 | Which kind of message it is | Your passphrase, when it is separate from your password |
 
+The table holds as long as your browser runs the Console code we intend to serve. Row 4 of the [threat model](end-to-end-encryption-threat-model.md) covers code served from a compromised server.
+
 A message waits in a queue until the other end collects it, and it stays encrypted the whole time. So we cannot tell you which command you ran on an instance last Tuesday, or what it returned.
 
 ## Learn more
