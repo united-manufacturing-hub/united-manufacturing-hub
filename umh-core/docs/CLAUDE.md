@@ -6,11 +6,35 @@ Write and review pages with the `writing-standards:umh-documentation` skill. It 
 
 ## Page types
 
-Each page has one [Diátaxis](https://diataxis.fr/) type: tutorial, how-to, reference or explanation. Getting Started is tutorials, Reference is reference, and Production is how-to and explanation. A usage page is the one deliberate mix: the explanation and the reference of one component or part, so a reader looks up a part on one page. [Child pages](#child-pages) lists what goes below it.
+Each page has one [Diátaxis](https://diataxis.fr/) type: tutorial, how-to, reference or explanation. Getting Started, above both guides, holds the tutorials. The User Guide holds usage pages, how-to guides and troubleshooting. The Deployment Guide holds how-to guides, explanation and the Reference section. A usage page is the one deliberate mix: the explanation and the reference of one component or part, so a reader looks up a part on one page. [Child pages](#child-pages) lists what goes below it.
 
 ## Readers
 
-Unless a page says otherwise, its primary reader is the person who installed and runs the instance ([Who we build for](https://engineering.umh.app/product/who-we-build-for.md)). For Bridges it is the OT team. For Metrics and for the steps on the Docker host it is IT. Those pages open with what they explain and what access the steps need, for example "This page explains how to collect UMH Core metrics with Prometheus. The steps need access to port 8080 on the Docker host."
+Unless a page says otherwise, its primary reader follows from its guide ([Who we build for](https://engineering.umh.app/product/who-we-build-for.md)). In the User Guide it is the person who works with instances, data and accounts in the Management Console. In the Deployment Guide it is the person who plans, installs, secures, monitors or assesses UMH Core. For Bridges it is the OT team. For Metrics and for the steps on the Docker host it is IT. Those pages open with what they explain and what access the steps need, for example "This page explains how to collect UMH Core metrics with Prometheus. The steps need access to port 8080 on the Docker host."
+
+## Which guide
+
+The menu has two guides, each a page group in `SUMMARY.md`:
+
+- **User Guide** (group slug `usage`): for people who use UMH through the Management Console. They connect external systems, model and browse data, query the Historian and manage accounts.
+- **Deployment Guide** (group slug `production`): for IT, security, monitoring and architecture teams. They plan, install, connect, monitor, secure and assess UMH Core.
+
+The first rule that fits places a page:
+
+1. The product as a whole, or a tutorial: above both guides.
+2. Using the product: a Management Console screen, card or setting, its data, steps done in the Management Console, or the steps to use a protocol: User Guide.
+3. Everything else: Deployment Guide.
+
+Judge a page by what its reader does and where most of its steps run.
+
+- **Troubleshooting**: a symptom in the Management Console or its data goes in the User Guide, below that screen. A cause in the host, the container or the network goes in the Deployment Guide. When a title names both, the cause decides. A moment such as "after deploying" is not a cause.
+- **Security and accounts**: using or configuring sign-in, users, permissions and credentials goes in the User Guide, also when the reader is a security reviewer. How the product is protected goes in the Deployment Guide, the Management Console included.
+- **Look-ups**: a look-up about Management Console data sits next to its screen in the User Guide. A look-up about the installation sits in Reference.
+- **Protocols**: the User Guide shows how to use a protocol in the Management Console: create a bridge, pick the protocol, fill in the connection, with one example. It links to the [benthos-umh docs](https://docs.umh.app/benthos-umh) for every field and option and for how the protocol works. Each protocol's reference and explanation live only there.
+
+A page sits in one guide, and the other guide links to it.
+
+A page's URL follows `SUMMARY.md`: the group slug, the slugs of its parent pages, then its file name (a `README.md` takes its folder's name). Moving a page to the other guide or under another parent changes its URL. Leave the file where it is, move its line in `SUMMARY.md`, and add a redirect from the old URL to the file in `.gitbook.yaml`. Check the old URL against docs.umh.app.
 
 ## Where readers get help
 
@@ -18,20 +42,20 @@ The [Get Help](get-help.md) page is the only page that names where readers turn 
 
 ## Usage pages
 
-The usage pages mirror the instance details page in the Management Console. That page shows one card per component: Agent, Container, Communicator, Data Flows, Redpanda and Topic Browser. Each card has its own usage page. The Data Flows card leads to the Data Flows section, with one page each for Bridges, Stand-alone Flows and Stream Processors.
+The usage pages mirror the instance details page in the Management Console. That page shows one card per component: Agent, Container, Communicator, Data Flows, Redpanda and Topic Browser. Each card has its own usage page. The Data Flows card leads to the Data Flows section, with one page each for Bridges, Stand-alone Flows and Stream Processors. A usage page whose reader works in the Management Console sits in the User Guide. A usage page about the host, the network or monitoring, such as Metrics, sits in the Deployment Guide, and the User Guide links to it.
 
 Subpages follow the component's internal structure in umh-core, the FSMv1 or FSMv2 state machines that run it. The Management Console follows the same structure. For example, a bridge consists of a connection, a read flow and a write flow, and the UI shows each of them. Name a subpage the way the UI names that part. Explain a part that has no subpage through what it does for the user and the metrics it produces.
 
-A component page, such as Bridges, and a part page, such as Read Flow or Write Flow, hold no steps. Pages written before this rule, Bridges among them, still do. Move their steps when you rework the page, and do not copy their shape. Leave out any section that doesn't apply, and keep this order:
+A component page, such as Bridges, and a part page, such as Read Flow or Write Flow, hold no steps. Pages written before this rule, Stand-alone Flows and both Stream Processors pages among them, still do. Move their steps when you rework the page, and do not copy their shape. Leave out any section that doesn't apply, and keep this order:
 
 1. What the component or part is, in the primary reader's words, with no internals.
 2. What the Management Console shows: the card and its fields.
-3. `## <Name> states`: every state or status the badge can show, one table row each, with what it means. One sentence on what a status means is fine. The steps to fix it go to a troubleshooting child page.
+3. `## <Name> states`: every state or status the badge can show, one table row each, with what it means. One sentence on what a status means is fine. The steps to fix it go to a troubleshooting page (see [Child pages](#child-pages)).
 4. `## <Name> thresholds`: the values at which a state changes, with the value it degrades at and the value it recovers at. Leave the section out when the component has no thresholds. A reference child page that covers one health check in detail, such as CPU Health, links here for the values.
 5. The rules of the component or part: what it accepts, what it rejects and how it behaves. Details for IT or support go last in this section.
 6. `## Reference`, the last section of the page, with these subsections. Only a short list of next steps may follow it.
    - `### Configuration`: the `config.yaml` keys and environment variables. For each, give the default and whether a change needs a restart or a new container (`docker restart` keeps the old environment).
-   - `### Metrics`: every series the component or part reports, in a table with its name, type and what it reports, then one or two alert queries and a link to where the series are defined in code. Take the list from the code and check it against the `/metrics` output of a running instance. Link to the "Read the metrics" section of `usage/instances/agent/metrics.md` with a path relative to the current page. Explain the frameworks, the standard series every framework component reports, the `exported_instance` rename, Benthos and the `-1` sub-state once, on the agent Metrics page, and link there.
+   - `### Metrics`: every series the component or part reports, in a table with its name, type and what it reports, then one or two alert queries and a link to where the series are defined in code. Take the list from the code and check it against the `/metrics` output of a running instance. Link to the "Read the metrics" section of `usage/instances/agent/metrics.md` with a path relative to the current page. The Metrics page sits in the Deployment Guide, so this link crosses guides. Explain the frameworks, the standard series every framework component reports, the `exported_instance` rename, Benthos and the `-1` sub-state once, on the agent Metrics page, and link there.
 
 Do not describe known defects on any page. Add the docs update to the ticket that fixes them.
 
@@ -39,11 +63,11 @@ Document what the reader cannot work out alone. State a general rule with the re
 
 ### Child pages
 
-- Steps live in a guide, a child of the part the steps change. A guide that changes several parts, such as creating a bridge, is a child of the component.
-- A troubleshooting page is a child of the page whose screen shows the symptom.
-- A reference child page holds the detail of one part of the page above it that is too long for that page, such as CPU Health below Container. It follows the same rules as a usage page: no steps and no reasoning about why the design is the way it is.
-- The title tells the kind of page, because the sidebar has no group headings: a noun is something to understand or look up ("Write Flow", "CPU Health"), an imperative is something to do ("Set up a write flow"), a symptom is something that went wrong ("Bridges Do Not Start").
-- Order the children the same way: parts and reference pages first, then explanations, then guides, then troubleshooting.
+- Steps live in a guide, a child of the part the steps change. A guide that changes several parts, such as creating a bridge, is a child of the component. When most of the steps run on the host, the network or the monitoring system, the guide sits in the Deployment Guide, such as Enable CPU Pressure Stats, and the User Guide page links to it.
+- A troubleshooting page is a child of the page whose screen shows the symptom. When its title names a cause in the host, the container or the network, such as Instance Stays Offline Behind a Corporate Firewall, it sits in the Deployment Guide and the page with the symptom links to it.
+- A reference child page holds the detail of one part of the page above it that is too long for that page, such as CPU Health below Container. Detail that serves planning or the whole installation, such as Historian Sizing, sits in the Deployment Guide instead. It follows the same rules as a usage page: no steps and no reasoning about why the design is the way it is.
+- The title tells the kind of page, because the sidebar's group headings name the two guides, not kinds of page: a noun is something to understand or look up ("Write Flow", "CPU Health"), an imperative is something to do ("Set Up a Write Flow"), a symptom is something that went wrong ("Bridges Do Not Start").
+- Order the children the same way: parts and reference pages first, then guides, then further explanations, then troubleshooting.
 
 ## Images
 
