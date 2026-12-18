@@ -77,4 +77,4 @@ To keep a copy of the logs safe from changes by the processes in the container, 
 
 ## Corporate CA
 
-If a firewall on your network inspects TLS, exclude `management.umh.app` from the inspection where your firewall policy allows it, because the firewall can otherwise read the credential that umh-core logs in with, see [Corporate TLS inspection](network-configuration.md#corporate-tls-inspection). If the inspection has to stay, the container needs your corporate CA to connect. The steps are in [Add your corporate CA to the container](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#add-your-corporate-ca-to-the-container).
+If a firewall on your network inspects TLS, exclude `management.umh.app` from the inspection where your firewall policy allows it, because the firewall can otherwise read the credential umh-core uses to log in, see [If your firewall inspects TLS](network-configuration.md#if-your-firewall-inspects-tls). If the inspection has to stay, follow [Add Your Corporate CA to the Container](add-your-corporate-ca.md).
