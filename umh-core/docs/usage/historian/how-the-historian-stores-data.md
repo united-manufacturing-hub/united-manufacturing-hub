@@ -2,8 +2,9 @@
 
 This page explains how data contract versions map to tables, when the Historian parameters are
 applied, and which values lose precision. When values arrive late or with gaps, see
-[Values Update Irregularly or Show Gaps](../unified-namespace/values-are-not-updating-at-regular-intervals.md). Values that the
-[Downsampler](https://docs.umh.app/benthos-umh/processing/downsampler) drops never reach the Historian.
+[Values Update Irregularly or Show Gaps](../unified-namespace/values-are-not-updating-at-regular-intervals.md). The
+[Downsampler](https://docs.umh.app/benthos-umh/processing/downsampler) drops values that change less than its threshold before they reach the
+Unified Namespace, so the Historian stores a downsampled tag only when its value changes.
 
 ## Versions share one set of tables
 
