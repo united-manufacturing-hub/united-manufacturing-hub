@@ -18,9 +18,9 @@ The Account Owner cannot be recovered either, so decide before you register whic
 
 - Use an address your organization owns and can keep, such as `ot-team@example.com`. Not the personal account of an employee who may leave.
 - Keep its credentials in your team's password manager rather than passing them around.
-- Switch on multi-factor authentication for it.
+- If your company signs in through your own identity provider, require multi-factor authentication for it there.
 - Do not work with it day to day. Invite ordinary admin accounts from it and use those.
 
 ## Reviewing it
 
-Check your fallback access when you review permissions. Two things drift: the address on the Account Owner stops being monitored. Decide each time whether the access should stay.
+Check your fallback access when you review permissions. Make sure someone still monitors the address on the Account Owner, and decide who should still hold its credentials.

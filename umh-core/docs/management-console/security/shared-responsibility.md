@@ -11,10 +11,10 @@ Securing the account layer is split between UMH and you. The instance has its ow
 | Secure defaults | The password policy we configure with our identity provider, credential storage the console itself cannot decrypt |
 | Platform | Security of the Management Console application and its API |
 | Audit logging | Record sign-ins and permission changes |
-| UMH staff accounts | Identity, authentication and offboarding of the `@umh.app` accounts you invite. UMH staff reach your company only through an invitation you issue |
+| UMH staff accounts | Identity, authentication and offboarding of the `@umh.app` accounts you invite |
 
 {% hint style="info" %}
-What the audit log records, and who can read or export it, is on [Compliance](compliance.md#audit). Retention settings you control, and forwarding into a SIEM, are planned and not built. If you need either, see [Get Help](../../get-help.md).
+[Compliance](compliance.md#audit) lists what the audit log records and who can read or export it. Retention settings you control, and forwarding into a SIEM, are planned and not built. If you need either, see [Get Help](../../get-help.md).
 {% endhint %}
 
 ## Yours
@@ -23,7 +23,7 @@ What the audit log records, and who can read or export it, is on [Compliance](co
 | --- | --- |
 | The Account Owner | Protect the account that cannot be demoted, see [Emergency Access](../users-and-permissions/fallback-access.md) |
 | Instance tokens | Store and transmit each instance's `AUTH_TOKEN` safely |
-| Invitations | Send one-time passphrases through a channel other than the invitation email |
+| Invitations | Send the invite key or the invite link only to the person you invite, see [Inviting a user](../users-and-permissions/managing-access.md#inviting-a-user) |
 | Joiners and leavers | Remove people when they leave your organization |
 | Access reviews | Check periodically who holds what, and where |
 | Your identity provider | Configure and secure the single sign-on you connect, and monitor it for suspicious sign-ins |
