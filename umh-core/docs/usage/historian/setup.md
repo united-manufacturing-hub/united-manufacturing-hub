@@ -1,7 +1,9 @@
 # Set Up the Historian
 
 Each instance has one Historian connection, which every Historian bridge on the instance uses. This
-page lists what the database needs and the fields of the connection form.
+page lists what the database needs and the fields of the connection form. To size the machine and
+the disk, see [Historian Sizing](sizing.md). When a query reports a missing table, see
+[Historian SQL Query Returns No Rows](historian-sql-query-returns-no-rows.md).
 
 ## Requirements
 

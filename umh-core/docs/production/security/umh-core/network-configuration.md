@@ -13,7 +13,7 @@ Your firewall must let umh-core, your browser and the Docker host connect to the
 | `management.umh.app` | umh-core for the Management Console API, your browser for the console, and the Docker host for image pulls | TCP (HTTPS) | 443 |
 | `auth.management.umh.app` | Your browser during sign-in | TCP (HTTPS) | 443 |
 
-umh-core needs only outbound connections to the internet. If you publish a port with `-p`, bind it to an address on a trusted network. The [metrics](../../../usage/instances/agent/metrics.md) endpoint on port 8080, for example, accepts any client that reaches it.
+umh-core needs only outbound connections to the internet. The ports umh-core listens on are listed in [umh-core Security Controls](security-controls.md#network-access). If you publish a port with `-p`, bind it to an address on a trusted network. The [metrics](../../../usage/instances/agent/metrics.md) endpoint on port 8080, for example, accepts any client that reaches it.
 
 Allowlist the hostnames, not IP addresses or certificate fingerprints. Both can change without notice. The leaf certificate changes at every renewal, and the intermediate certificate can change with it.
 
