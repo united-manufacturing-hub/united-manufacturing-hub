@@ -14,8 +14,28 @@
 
 package execution
 
-import "time"
+import (
+	"time"
+
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
+)
 
 func (ae *ActionExecutor) TestSetMetricsInterval(d time.Duration) {
 	ae.metricsInterval = d
+}
+
+func (ae *ActionExecutor) TestSetActionTimeout(actionID string, timeout time.Duration) {
+	ae.mu.Lock()
+	defer ae.mu.Unlock()
+
+	ae.timeouts[actionID] = timeout
+}
+
+// TestRunCompletionCallback runs the callback set with SetOnActionComplete with result. DO NOT USE in production code.
+func (ae *ActionExecutor) TestRunCompletionCallback(result deps.ActionResult) {
+	ae.mu.Lock()
+	callback := ae.onActionComplete
+	ae.mu.Unlock()
+
+	callback(result)
 }

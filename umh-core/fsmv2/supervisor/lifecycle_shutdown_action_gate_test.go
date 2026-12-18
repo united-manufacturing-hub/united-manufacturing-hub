@@ -12,19 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package supervisor internal test for ENG-4971. When a worker is mid-action at
-// Shutdown(), actionPending==true blocks the early-return at
-// reconciliation.go:286 so IsShutdownRequested() is never read; the fix adds
-// `&& !isShutdownRequested` to that condition. With a frozen observation
-// timestamp the gating predicate currentObsTime.After(lastActionObsTime) is
-// false forever, so before the fix Next() stayed unreachable, the worker was
-// never reaped, and the Shutdown() loop ran its full budget and warned
-// graceful_shutdown_timeout. The fix matches the stale-data freshness gate,
-// which already skipped its early-return on shutdown.
-//
-// Two specs constrain the one-line change from both sides: the first proves a
-// mid-action worker reaps under shutdown; the second proves the gate still
-// holds without shutdown, so the bypass is the reason the first reaps.
+// ENG-4971: a worker whose action is pending at Shutdown() is still reaped.
+// ENG-8514: the action gate also holds while the worker stops, so a worker
+// whose observation is frozen is reaped once the gate's exit limit has passed.
 package supervisor_test
 
 import (
@@ -41,21 +31,12 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor"
 )
 
-// gateNoopAction is a stable-named, instantly-completing action. A state that
-// dispatches it once flips workerCtx.actionPending=true, arming the
-// action-observation gate. Its fixed Name lets HasActionInProgress de-dupe.
 type gateNoopAction struct{}
 
 func (gateNoopAction) Name() string { return "gate-noop-action" }
 
 func (gateNoopAction) Execute(_ context.Context, _ any) error { return nil }
 
-// gatedActionState dispatches gateNoopAction while alive (arming the
-// action-observation gate) and, when ShutdownRequested is observed, returns
-// SignalNeedsRemoval so the supervisor reaps it. The shutdown check is FIRST,
-// so once the bypass makes Next() reachable again removal is the next result.
-// State XOR action holds: the shutdown branch returns a signal with no action;
-// the alive branch returns an action and self-state.
 type gatedActionState struct{}
 
 func (gatedActionState) String() string { return "running" }
@@ -75,9 +56,6 @@ func (s gatedActionState) Next(snapshot any) fsmv2.NextResult[any, any] {
 		}
 	}
 
-	// Alive: dispatch an action every time Next() runs. The frozen observation
-	// timestamp means the gate never clears after the first dispatch, so without
-	// the fix this branch runs exactly once and then Next() is unreachable.
 	return fsmv2.NextResult[any, any]{
 		Signal: fsmv2.SignalNone,
 		State:  s,
@@ -98,22 +76,16 @@ var _ = Describe("Shutdown reap past action gating (ENG-4971)", func() {
 		buf = &shutdownTestSyncBuffer{}
 	})
 
-	It("reaps a mid-action worker during the Shutdown() loop instead of timing out", func() {
+	It("reaps a mid-action worker with a frozen observation once the action gate has blocked for its exit limit, and warns Sentry", func() {
 		triangularStore := supervisor.CreateTestTriangularStoreForWorkerType(workerType)
 		logger := deps.NewJSONFSMLogger(buf, deps.LevelDebug)
-
-		// Short graceful timeout: without the bypass the Shutdown() loop runs to
-		// this whole budget and warns, because the gate blocks the shutdown check;
-		// with the bypass the worker is reaped within a tick and the warn never
-		// fires.
-		const gracefulTimeout = 500 * time.Millisecond
 
 		s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
 			WorkerType:              workerType,
 			Store:                   triangularStore,
 			Logger:                  logger,
 			TickInterval:            20 * time.Millisecond,
-			GracefulShutdownTimeout: gracefulTimeout,
+			GracefulShutdownTimeout: 4 * fsmv2.DefaultObservationTimeout,
 		})
 
 		identity := deps.Identity{
@@ -122,11 +94,6 @@ var _ = Describe("Shutdown reap past action gating (ENG-4971)", func() {
 			WorkerType: workerType,
 		}
 
-		// FROZEN observation timestamp: GetTimestamp() returns the same instant
-		// on every collection, so the gating predicate
-		// currentObsTime.After(lastActionObsTime) is false forever once an
-		// action is pending. The gate then stays armed deterministically, with
-		// no sleep-racing.
 		frozen := time.Now()
 		worker := &supervisor.TestWorker{
 			InitialState: gatedActionState{},
@@ -152,43 +119,28 @@ var _ = Describe("Shutdown reap past action gating (ENG-4971)", func() {
 		runCtx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		_ = s.Start(runCtx)
-		defer s.Shutdown() // Idempotent; reaps if an assertion fails early.
+		defer s.Shutdown()
 
-		// Worker must be alive first.
 		Eventually(s.TestWorkerCount, 1*time.Second, 10*time.Millisecond).Should(Equal(1))
-
-		// Sequence the action BEFORE shutdown: wait until the worker has
-		// dispatched its action and the gate is pending. The frozen timestamp
-		// guarantees the gate then stays pinned, so this is ordering only, not a
-		// timing race on the outcome.
 		Eventually(func() bool {
 			return containsLogEvent(buf.String(), "action_gating_pending")
 		}, 1*time.Second, 10*time.Millisecond).Should(BeTrue(),
 			"worker never dispatched an action, so the action-gating path under test was never armed")
 
+		shutdownStart := time.Now()
+
 		s.Shutdown()
 
-		// Assertion 1: worker map empty, so the worker was reaped, not leaked.
-		// Without the bypass the action gate blocks Next(), the shutdown check
-		// never runs, and the worker is left resident when the Shutdown() loop
-		// returns.
-		remaining := s.TestWorkerCount()
-		Expect(remaining).To(Equal(0),
-			"expected the mid-action worker to be reaped during the Shutdown() loop (got %d remaining)", remaining)
+		Expect(time.Since(shutdownStart)).To(BeNumerically(">=", s.TestActionGateExitLimit()),
+			"Next ran on the frozen observation before the exit limit")
+		Expect(s.TestWorkerCount()).To(Equal(0), "the mid-action worker was not reaped")
+		Expect(containsLogEvent(buf.String(), "graceful_shutdown_workers_removed")).To(BeTrue())
+		Expect(containsLogEvent(buf.String(), "graceful_shutdown_timeout")).To(BeFalse())
 
-		// Assertion 2: the Shutdown() loop exited via the worker-reap branch.
-		// lifecycle.go logs graceful_shutdown_workers_removed only when
-		// remaining==0 is reached before the timer, distinct from the
-		// timeout/forceExit branches. This confirms the reap took the normal
-		// drain-loop path positively, not by inference.
-		Expect(containsLogEvent(buf.String(), "graceful_shutdown_workers_removed")).To(BeTrue(),
-			"expected the Shutdown() loop to exit via the worker-reap branch (remaining==0), confirming the bypass let Next() emit SignalNeedsRemoval")
-
-		// Assertion 3: the timeout warn must NOT fire. The Shutdown() loop logs
-		// graceful_shutdown_timeout and runs its full budget only when a worker
-		// never reaches SignalNeedsRemoval, which is exactly the blocked-gate case.
-		Expect(containsLogEvent(buf.String(), "graceful_shutdown_timeout")).To(BeFalse(),
-			"graceful_shutdown_timeout was logged: the Shutdown() loop timed out because the gated worker never ran its shutdown check")
+		escapes := findLogEvents(buf.String(), "action_gate_shutdown_escape")
+		Expect(escapes).To(HaveLen(1))
+		Expect(escapes[0]).To(HaveKeyWithValue("level", "warn"))
+		Expect(escapes[0]).To(HaveKeyWithValue("feature", string(deps.FeatureFSMv2)))
 	})
 
 	It("holds the action gate when no shutdown is requested so the worker does not progress", func() {
@@ -213,9 +165,8 @@ var _ = Describe("Shutdown reap past action gating (ENG-4971)", func() {
 			WorkerType: workerType,
 		}
 
-		// Same frozen observation timestamp as the first spec: once an action is
-		// pending the gating predicate currentObsTime.After(lastActionObsTime)
-		// stays false, so the gate holds for as many ticks as we run.
+		// Same frozen observation timestamp as the first spec: no observation
+		// collected after the action finished ever arrives, so the gate holds.
 		frozen := time.Now()
 		worker := &supervisor.TestWorker{
 			InitialState: gatedActionState{},

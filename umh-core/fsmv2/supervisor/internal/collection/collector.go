@@ -82,17 +82,17 @@ type CollectorConfig[TObserved any] struct {
 	// injection, which uses the same collector local. Invoked only when the
 	// Provider is also set.
 	FrameworkMetricsSetter func(*deps.FrameworkMetrics)
-	// ActionHistoryProvider returns buffered action results from supervisor's
-	// workerCtx. Called before collection; the value is captured into a collector
-	// local and injected onto the Observation in wrapNewObservation, so this must
-	// be set for any worker that needs action history on its Observation. The
-	// supervisor auto-records action results via ActionExecutor callback.
-	ActionHistoryProvider func() []deps.ActionResult
+	// CollectionStartProvider returns the collection's start time and the action
+	// results recorded before it, taken in one step so that no result is recorded
+	// between them. The results are injected onto the Observation in
+	// wrapNewObservation, so this must be set for any worker that needs action
+	// history on its Observation. Without it the start time is time.Now().
+	CollectionStartProvider func() (startedAt time.Time, actionHistory []deps.ActionResult)
 	// ActionHistorySetter writes the captured action history into worker
 	// dependencies before CollectObservedState, so a worker can read
 	// deps.GetActionHistory() during collection. It does not feed the Observation
-	// injection, which uses the same collector local. Invoked only when the
-	// Provider is also set.
+	// injection, which uses the same collector local. Invoked only when
+	// CollectionStartProvider is also set.
 	ActionHistorySetter func([]deps.ActionResult)
 	// DesiredStateProvider returns the current desired state from the CSE store.
 	// Called BEFORE CollectObservedState so workers can access configuration
@@ -446,6 +446,12 @@ func (c *Collector[TObserved]) collectAndSaveObservedState(ctx context.Context) 
 	}()
 
 	collectionStartTime := time.Now()
+
+	var actionHistory []deps.ActionResult
+	if c.config.CollectionStartProvider != nil {
+		collectionStartTime, actionHistory = c.config.CollectionStartProvider()
+	}
+
 	c.logTrace("observation_collection_starting",
 		deps.String("collection_start_time", collectionStartTime.Format(time.RFC3339Nano)))
 
@@ -464,16 +470,10 @@ func (c *Collector[TObserved]) collectAndSaveObservedState(ctx context.Context) 
 		}
 	}
 
-	// Fetch action history into a local for the same reason and with the same
-	// split guard.
-	var actionHistory []deps.ActionResult
-	if c.config.ActionHistoryProvider != nil {
-		actionHistory = c.config.ActionHistoryProvider()
-		if c.config.ActionHistorySetter != nil {
-			// Preserved for workers that read deps.GetActionHistory() during
-			// CollectObservedState.
-			c.config.ActionHistorySetter(actionHistory)
-		}
+	if c.config.CollectionStartProvider != nil && c.config.ActionHistorySetter != nil {
+		// Preserved for workers that read deps.GetActionHistory() during
+		// CollectObservedState.
+		c.config.ActionHistorySetter(actionHistory)
 	}
 
 	// Load desired state to pass to CollectObservedState.
@@ -530,7 +530,7 @@ func (c *Collector[TObserved]) collectAndSaveObservedState(ctx context.Context) 
 	// Post-COS framework wrapping for NewObservation-based workers.
 	// Gate: zero CollectedAt means the worker returned NewObservation.
 	if observed.GetTimestamp().IsZero() {
-		observed = c.wrapNewObservation(ctx, observed, frameworkMetrics, actionHistory)
+		observed = c.wrapNewObservation(ctx, observed, collectionStartTime, frameworkMetrics, actionHistory)
 	}
 
 	// Inject FSM state via callback to preserve "Collector-only writes ObservedState" boundary
@@ -640,14 +640,20 @@ type baseDepsAccessor interface {
 // Called only when the zero-time gate fires (CollectedAt is zero), meaning the
 // worker returned NewObservation.
 //
-// Steps: set CollectedAt, inject framework metrics + action history,
+// Steps: set CollectedAt and CollectionStartedAt, inject framework metrics + action history,
 // accumulate worker metrics (load previous from CSE, drain recorder, merge).
-func (c *Collector[TObserved]) wrapNewObservation(ctx context.Context, observed fsmv2.ObservedState, frameworkMetrics *deps.FrameworkMetrics, actionHistory []deps.ActionResult) fsmv2.ObservedState {
-	// Step 1: Set CollectedAt to now.
+func (c *Collector[TObserved]) wrapNewObservation(ctx context.Context, observed fsmv2.ObservedState, collectionStartTime time.Time, frameworkMetrics *deps.FrameworkMetrics, actionHistory []deps.ActionResult) fsmv2.ObservedState {
+	// Step 1: Set CollectedAt to now and CollectionStartedAt to the collection start.
 	if setter, ok := observed.(interface {
 		SetCollectedAt(time.Time) fsmv2.ObservedState
 	}); ok {
 		observed = setter.SetCollectedAt(time.Now())
+	}
+
+	if setter, ok := observed.(interface {
+		SetCollectionStartedAt(time.Time) fsmv2.ObservedState
+	}); ok {
+		observed = setter.SetCollectionStartedAt(collectionStartTime)
 	}
 
 	// Step 2: Inject framework metrics from the collector's local, ahead of the deps
