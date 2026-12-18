@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.45.14]
+
+### Security updates
+
+Update to reduce your attack surface.
+
+- github.com/coder/websocket, now v1.8.16 — reachable only through the Topic Browser GraphQL API, which is Early access and off by default. With it switched on, anyone who can reach its port could exhaust umh-core's memory with crafted WebSocket handshakes ([GHSA-33vc-2298-wqj8](https://github.com/coder/websocket/security/advisories/GHSA-33vc-2298-wqj8)).
+
 ## [0.45.13]
 
 ### New Features
