@@ -10,7 +10,7 @@ The table below shows which section of this page holds the controls against each
 
 | Actor | Where its controls are |
 | -- | -- |
-| 1 Anyone on the internet | [Authentication](#authentication), [Sessions](#sessions) |
+| 1 Anyone on the internet | [Authentication](#authentication), [Sessions](#sessions), [Network and connection direction](#network-and-connection-direction) |
 | 2 User of another company | [Authorization](#authorization) |
 | 3 User of the same company | [Authorization](#authorization), [Audit](#audit). The Account Owner keeps full control on purpose, see [Emergency Access](../users-and-permissions/fallback-access.md) |
 | 4 Someone with UMH's access | No control on this page |
@@ -63,6 +63,20 @@ Relevant standards: NIST SP 800-53 AU-2 and AU-12, IEC 62443-4-2 CR 2.8, OWASP A
 | IEC 62443-4-2 CR 2.8 | Auditable events for access control and account management | The console records sign-in, sign-up, session invalidation, invitations created, deleted and redeemed, users removed, instances registered, updated and deleted, and permission grant changes. It does not record actions sent to an instance, see [Logging and Audit Trail](<../../production/security/umh-core/security-controls.md#c2-logging-and-audit-trail>) |
 | NIST SP 800-53 AU-12 | Audit record generation, readable by authorized users | With [roles per location](<../users-and-permissions/roles-reference.md#roles-per-location>), the Account Owner and Admins read the log under User Management and export it as CSV. With [one role for the whole company](<../users-and-permissions/roles-reference.md#one-role-for-the-whole-company>), only the Account Owner reads and exports it. Records are kept |
 
+## Network and connection direction
+
+Relevant standards: BSI IT-Grundschutz IND.3.2.A8 and BSI-CS 154, NCSC OT guidance, IEC 62443-3-3 SR 1.13 and SR 5.1, NIST SP 800-53 AC-17(10).
+
+OT security guidance does not tell a plant to have no internet connection. It tells a plant that its control components must not be reachable from the internet, and that the connections which remain must be segmented and controlled. Disconnecting a plant entirely does not remove those obligations. It moves them: patching, monitoring and the evidence an auditor asks for still have to come from somewhere, and the operator then provides all three.
+
+BSI's IT-Grundschutz goes further and states a preference for the direction UMH uses: external remote maintenance should be established from the inside outwards (IND.3.2.A8). The UK's National Cyber Security Centre extends it to every connection: "All connections with the OT environment should be initiated as outbound connections from within the OT environment." BSI-CS 154 gives, as an example of a connection worth permitting, a device whose only outbound connection goes to "einen Cloud-Endpunkt bzw. einen Rendezvous-Server, über den der Fernwartungszugriff vermittelt wird": a cloud endpoint or rendezvous server that brokers remote access.
+
+The same document names the risk that comes with such a channel. Outbound connections, it says, are often permitted wholesale, and it is precisely through them that compromised systems can be remotely controlled. That is the risk this page is about. When [end-to-end encryption](end-to-end-encryption.md) is on for your company, the signature check is the answer to it.
+
+IEC 62443-3-3 takes the same position for control systems generally. Its SR 1.13 asks for the capability to monitor and control access over untrusted networks rather than to forbid it, and SR 5.1 asks for logical segmentation; outright isolation of critical networks appears only in that requirement's third enhancement, at the highest of the four security levels.
+
+Outside Germany the property has a name. NIST's control catalogue carries AC-17(10), "Authenticate Remote Commands", which SP 800-82 adds to the moderate and high baselines for operational technology. It asks for mechanisms that let a system "execute only authorized commands, and reject unauthorized commands", and names cryptographic mechanisms as one way to meet it. When end-to-end encryption is on, the signature check covers part of it: an instance checks the signature on every encrypted command before it acts on it, so a command changed on the way fails the check, see [Protocol](end-to-end-encryption-protocol.md).
+
 ## Decisions and roadmap
 
 Some requirements are met differently from the letter of the standard. Each is either a choice we made on purpose, or work that is planned. Both are listed here so a reviewer sees them in one place.
@@ -98,3 +112,7 @@ For critical infrastructure that has to meet SL3 or above, talk to UMH about wha
 * [NIST SP 800-53 Revision 5](<https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final>)
 * [ISA/IEC 62443 Series of Standards](<https://www.isa.org/standards-and-publications/isa-standards/isa-iec-62443-series-of-standards>)
 * [IEC 62443-4-2:2019](<https://webstore.iec.ch/en/publication/34421>)
+* [BSI IT-Grundschutz-Kompendium, IND.3.2 Fernwartung im industriellen Umfeld (Edition 2023)](<https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Grundschutz/IT-GS-Kompendium_Einzel_PDFs_2023/08_IND_Industrielle_IT/IND_3_2_Fernwartung_im_industriellen_Umfeld_Edition_2023.pdf?__blob=publicationFile&v=3>)
+* [BSI-CS 154 Gefährdung durch internetverbundene OT-Systeme](<https://www.allianz-fuer-cybersicherheit.de/SharedDocs/Downloads/Webs/ACS/DE/BSI-CS/BSI-CS_154.pdf?__blob=publicationFile>)
+* [NCSC Secure connectivity principles for Operational Technology (OT)](<https://www.ncsc.gov.uk/collection/operational-technology/secure-connectivity>)
+* [NIST SP 800-82 Revision 3](<https://csrc.nist.gov/pubs/sp/800/82/r3/final>)
