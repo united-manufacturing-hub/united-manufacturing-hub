@@ -161,8 +161,8 @@ github.com/gabriel-vasile/mimetype/internal/magic
 github.com/gabriel-vasile/mimetype/internal/markup
 github.com/gabriel-vasile/mimetype/internal/mp3
 github.com/gabriel-vasile/mimetype/internal/scan
-# github.com/getsentry/sentry-go v0.50.0
-## explicit; go 1.25.0
+# github.com/getsentry/sentry-go v0.50.1
+## explicit; go 1.26.0
 github.com/getsentry/sentry-go
 github.com/getsentry/sentry-go/attribute
 github.com/getsentry/sentry-go/internal/debug
@@ -263,16 +263,14 @@ github.com/google/go-cmp/cmp/internal/diff
 github.com/google/go-cmp/cmp/internal/flags
 github.com/google/go-cmp/cmp/internal/function
 github.com/google/go-cmp/cmp/internal/value
-# github.com/google/pprof v0.0.0-20260906184651-6331bc6350fe
-## explicit; go 1.26.0
-# github.com/google/pprof v0.0.0-20261016150608-1facf8f91b50
+# github.com/google/pprof v0.0.0-20261207092506-5fc685c84086
 ## explicit; go 1.26.0
 github.com/google/pprof/profile
 # github.com/google/uuid v1.6.0
 ## explicit
 github.com/google/uuid
-# github.com/grafana/regexp v0.0.0-20250905093917-f7b3be9d1853
-## explicit; go 1.21
+# github.com/grafana/regexp v0.0.0-20261125153703-2a302228d4e4
+## explicit; go 1.26.0
 github.com/grafana/regexp
 github.com/grafana/regexp/syntax
 # github.com/hashicorp/golang-lru/v2 v2.0.7
@@ -346,7 +344,7 @@ github.com/moby/go-archive
 github.com/moby/go-archive/compression
 github.com/moby/go-archive/internal/archiveoptions
 github.com/moby/go-archive/tarheader
-# github.com/moby/moby/api v1.56.1
+# github.com/moby/moby/api v1.57.0
 ## explicit; go 1.24
 github.com/moby/moby/api/pkg/authconfig
 github.com/moby/moby/api/pkg/stdcopy
@@ -367,10 +365,11 @@ github.com/moby/moby/api/types/storage
 github.com/moby/moby/api/types/swarm
 github.com/moby/moby/api/types/system
 github.com/moby/moby/api/types/volume
-# github.com/moby/moby/client v0.6.2
+# github.com/moby/moby/client v0.6.3
 ## explicit; go 1.24
 github.com/moby/moby/client
 github.com/moby/moby/client/internal
+github.com/moby/moby/client/internal/httperror
 github.com/moby/moby/client/internal/mod
 github.com/moby/moby/client/internal/timestamp
 github.com/moby/moby/client/pkg/jsonmessage
@@ -401,8 +400,8 @@ github.com/modern-go/reflect2
 # github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822
 ## explicit
 github.com/munnerz/goautoneg
-# github.com/onsi/ginkgo/v2 v2.35.0
-## explicit; go 1.25.0
+# github.com/onsi/ginkgo/v2 v2.37.0
+## explicit; go 1.26.7
 github.com/onsi/ginkgo/v2
 github.com/onsi/ginkgo/v2/config
 github.com/onsi/ginkgo/v2/formatter
@@ -425,8 +424,8 @@ github.com/onsi/ginkgo/v2/internal/reporters
 github.com/onsi/ginkgo/v2/internal/testingtproxy
 github.com/onsi/ginkgo/v2/reporters
 github.com/onsi/ginkgo/v2/types
-# github.com/onsi/gomega v1.44.0
-## explicit; go 1.25.0
+# github.com/onsi/gomega v1.45.0
+## explicit; go 1.26.0
 github.com/onsi/gomega
 github.com/onsi/gomega/format
 github.com/onsi/gomega/gmeasure
@@ -485,8 +484,8 @@ github.com/prometheus/common/model
 github.com/prometheus/procfs
 github.com/prometheus/procfs/internal/fs
 github.com/prometheus/procfs/internal/parsers
-# github.com/prometheus/prometheus v0.316.0
-## explicit; go 1.26.7
+# github.com/prometheus/prometheus v0.317.0
+## explicit; go 1.26.10
 github.com/prometheus/prometheus/model/exemplar
 github.com/prometheus/prometheus/model/histogram
 github.com/prometheus/prometheus/model/labels
@@ -519,8 +518,6 @@ github.com/quic-go/quic-go/qlog
 github.com/quic-go/quic-go/qlogwriter
 github.com/quic-go/quic-go/qlogwriter/jsontext
 github.com/quic-go/quic-go/quicvarint
-# github.com/rogpeppe/go-internal v1.15.0
-## explicit; go 1.25
 # github.com/shirou/gopsutil/v4 v4.26.11
 ## explicit; go 1.26.0
 github.com/shirou/gopsutil/v4/common
@@ -557,8 +554,6 @@ github.com/testcontainers/testcontainers-go/wait
 # github.com/testcontainers/testcontainers-go/modules/redpanda v0.45.0
 ## explicit; go 1.26.0
 github.com/testcontainers/testcontainers-go/modules/redpanda
-# github.com/tidwall/match v1.2.0
-## explicit; go 1.15
 # github.com/tiendc/go-deepcopy v1.7.2
 ## explicit; go 1.18
 github.com/tiendc/go-deepcopy
@@ -647,7 +642,7 @@ github.com/united-manufacturing-hub/ManagementConsole/cryptolib/syncengine/insta
 github.com/united-manufacturing-hub/ManagementConsole/cryptolib/syncengine/instance/pin
 github.com/united-manufacturing-hub/ManagementConsole/cryptolib/syncengine/instance/replies
 github.com/united-manufacturing-hub/ManagementConsole/cryptolib/syncengine/instance/route
-# github.com/united-manufacturing-hub/benthos-umh v0.20.1-0.20261209103311-f9ffeff225d5
+# github.com/united-manufacturing-hub/benthos-umh v0.21.0
 ## explicit; go 1.27.4
 github.com/united-manufacturing-hub/benthos-umh/pkg/umh/errclass/errfield
 # github.com/united-manufacturing-hub/expiremap/v2 v2.1.0
@@ -659,7 +654,7 @@ github.com/united-manufacturing-hub/umh-utils/env
 github.com/united-manufacturing-hub/umh-utils/logger
 # github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2 v0.0.0 => ./fsmv2
 ## explicit; go 1.27.5
-# github.com/vektah/gqlparser/v2 v2.5.64
+# github.com/vektah/gqlparser/v2 v2.5.66
 ## explicit; go 1.25
 github.com/vektah/gqlparser/v2
 github.com/vektah/gqlparser/v2/ast
@@ -668,6 +663,7 @@ github.com/vektah/gqlparser/v2/lexer
 github.com/vektah/gqlparser/v2/parser
 github.com/vektah/gqlparser/v2/validator
 github.com/vektah/gqlparser/v2/validator/core
+github.com/vektah/gqlparser/v2/validator/internal/literal
 github.com/vektah/gqlparser/v2/validator/rules
 # github.com/yusufpapurcu/wmi v1.2.4
 ## explicit; go 1.16
@@ -742,8 +738,6 @@ go.uber.org/zap/internal/ztest
 go.uber.org/zap/zapcore
 go.uber.org/zap/zaptest
 go.uber.org/zap/zaptest/observer
-# go.yaml.in/yaml/v3 v3.0.5
-## explicit; go 1.16
 # go.yaml.in/yaml/v3 v3.0.6
 ## explicit; go 1.16
 go.yaml.in/yaml/v3
