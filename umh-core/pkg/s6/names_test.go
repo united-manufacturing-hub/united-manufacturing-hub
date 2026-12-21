@@ -71,3 +71,36 @@ var _ = Describe("NewFileName", func() {
 		Entry("a NUL byte", "run\x00"),
 	)
 })
+
+var _ = Describe("Dir.Path", func() {
+	DescribeTable("joins one subdirectory of the fixed list with a file name",
+		func(dir s6.Dir, want string) {
+			path, err := dir.Path(mustFileName("run"))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(path).To(Equal(want))
+		},
+		Entry("the service directory", s6.DirService, "run"),
+		Entry("log", s6.DirLog, "log/run"),
+		Entry("config", s6.DirConfig, "config/run"),
+		Entry("data", s6.DirData, "data/run"),
+		Entry("supervise", s6.DirSupervise, "supervise/run"),
+		Entry("log/supervise", s6.DirLogSupervise, "log/supervise/run"),
+	)
+
+	It("refuses a FileName that NewFileName did not create", func() {
+		_, err := s6.DirLog.Path(s6.FileName{})
+		Expect(err).To(MatchError(s6.ErrFileName))
+	})
+
+	It("refuses a Dir outside the fixed list", func() {
+		_, err := s6.Dir(255).Path(mustFileName("run"))
+		Expect(err).To(MatchError(s6.ErrDir))
+	})
+})
+
+func mustFileName(name string) s6.FileName {
+	fileName, err := s6.NewFileName(name)
+	Expect(err).NotTo(HaveOccurred())
+
+	return fileName
+}

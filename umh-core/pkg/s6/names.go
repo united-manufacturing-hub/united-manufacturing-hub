@@ -109,3 +109,46 @@ func NewFileName(name string) (FileName, error) {
 func (f FileName) String() string {
 	return f.name
 }
+
+// ErrDir is the error of Dir.Path for a Dir outside the fixed list.
+var ErrDir = errors.New("not a subdirectory of a service directory")
+
+// A Dir is one subdirectory of a service directory. Every file path is one of
+// these constants plus a FileName; a new subdirectory is added to this list.
+type Dir uint8
+
+// The subdirectories of a service directory.
+const (
+	DirService Dir = iota
+	DirLog
+	DirConfig
+	DirData
+	DirSupervise
+	DirLogSupervise
+)
+
+var dirPaths = [...]string{
+	DirService:      "",
+	DirLog:          "log",
+	DirConfig:       "config",
+	DirData:         "data",
+	DirSupervise:    "supervise",
+	DirLogSupervise: "log/supervise",
+}
+
+// Path returns the path of file in d, relative to the service directory.
+func (d Dir) Path(file FileName) (string, error) {
+	if int(d) >= len(dirPaths) {
+		return "", fmt.Errorf("%w: %d", ErrDir, d)
+	}
+
+	if file.name == "" {
+		return "", fmt.Errorf("%w: %q", ErrFileName, file.name)
+	}
+
+	if d == DirService {
+		return file.name, nil
+	}
+
+	return dirPaths[d] + "/" + file.name, nil
+}
