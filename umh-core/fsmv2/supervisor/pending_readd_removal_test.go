@@ -228,3 +228,72 @@ var _ = Describe("(f) A pending re-add that failed on a config error", func() {
 		Eventually(func() bool { return retryable(s) }, 5*time.Second, 10*time.Millisecond).Should(BeFalse())
 	})
 })
+
+var _ = Describe("A removed parent and a deleted child whose re-add is pending", func() {
+	const childWorkerType = "readdnofactory"
+
+	var (
+		ctx           context.Context
+		parent        *treeSupervisor
+		parentLogger  *recordingSentryLogger
+		child         *treeSupervisor
+		childIdentity deps.Identity
+	)
+
+	BeforeEach(func() {
+		ctx = context.Background()
+		store := newMockTriangularStore()
+		cfg := newTreeConfig()
+		registerTreeWorkerType(cfg, treeParentType, treeKindParent)
+		cfg.setSpecs([]config.ChildSpec{})
+
+		parentLogger = newRecordingSentryLogger()
+		parentConfig := treeTickedParentConfig(store)
+		parentConfig.Logger = parentLogger
+		parent = newTreeRoot(treeParentType, "parent", parentConfig)
+		parent.TestMarkAsStarted()
+		DeferCleanup(parent.Shutdown)
+
+		childIdentity = deps.Identity{ID: "child1-001", Name: "child1", WorkerType: childWorkerType}
+		child = supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
+			WorkerType: childWorkerType,
+			Store:      store,
+			Logger:     deps.NewNopFSMLogger(),
+		})
+		child.TestSetPendingReAdd(childIdentity.ID, childIdentity, time.Now(), false)
+		child.TestMarkAsStarted()
+		DeferCleanup(child.Shutdown)
+		parent.TestLinkChild("child1", child)
+
+		parent.TestMarkDeleted()
+		treeTick(ctx, parent, 2)
+		Expect(parent.ListWorkers()).To(HaveLen(1), "the removed parent waits for its child")
+		Expect(parent.GetChildren()).To(HaveKey("child1"), "the child waits for its pending re-add")
+	})
+
+	It("keeps the child while its re-add wait is open, although the parent's wait for children is over", func() {
+		parentWaitStart := time.Now().Add(-supervisor.DefaultChildShutdownTimeout - time.Second)
+		parent.TestSetRemovalWaitSince(treeRootID, parentWaitStart)
+		child.TestSetDeletionMarkedAt(parentWaitStart)
+		child.TestSetPendingReAdd(childIdentity.ID, childIdentity, time.Now().Add(-supervisor.DefaultPendingReAddRemovalWait+time.Second), false)
+
+		Expect(parent.TestTick(ctx)).To(Succeed())
+
+		Expect(parent.GetChildren()).To(HaveKey("child1"), "the child's re-add wait has 1 s left")
+		Expect(parent.ListWorkers()).To(HaveLen(1), "the parent's worker waits for the child")
+	})
+
+	It("removes the child and then the parent's worker once the child's re-add wait is over", func() {
+		parentWaitStart := time.Now().Add(-supervisor.DefaultChildShutdownTimeout - time.Second)
+		parent.TestSetRemovalWaitSince(treeRootID, parentWaitStart)
+		child.TestSetDeletionMarkedAt(parentWaitStart)
+		child.TestSetPendingReAdd(childIdentity.ID, childIdentity, time.Now().Add(-supervisor.DefaultPendingReAddRemovalWait-time.Second), false)
+
+		treeTick(ctx, parent, 3)
+
+		Expect(parent.GetChildren()).NotTo(HaveKey("child1"))
+		Expect(parent.ListWorkers()).To(BeEmpty())
+		Expect(parentLogger.sentryWarnEvents()).To(ConsistOf("child_removed_with_pending_re_add"),
+			"the reconciliation that reaps the child ends its re-add wait, not the parent's removal timeout")
+	})
+})
