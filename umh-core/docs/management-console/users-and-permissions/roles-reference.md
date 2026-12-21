@@ -33,4 +33,4 @@ Here your role is not tied to a location. **Current Role** on the **Permissions*
 
 Expand a group in the matrix to see the individual actions in it. The matrix is generated from the role you hold, so it is the list for your own account rather than a general one. Like the roles above, it covers the console only, see [Where these roles apply](README.md#where-these-roles-apply).
 
-In this setup, only the Account Owner can invite and manage users: invite them, see who belongs to the company, change their permissions and remove them. The Management Console refuses these actions for every other user, Admins included. See [Managing users](managing-access.md#managing-users).
+In this setup, only the Account Owner can invite and manage users: invite them, see who belongs to the company, change their permissions and delete them. The Management Console refuses these actions for every other user, Admins included. See [Managing users](managing-access.md#managing-users).

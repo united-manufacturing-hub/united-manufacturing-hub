@@ -12,7 +12,7 @@ The table below shows which section of this page holds the controls against each
 | -- | -- |
 | 1 Anyone on the internet | [Authentication](#authentication), [Sessions](#sessions) |
 | 2 User of another company | [Authorization](#authorization) |
-| 3 User of the same company | [Authorization](#authorization), [Audit](#audit). The Account Owner keeps full control on purpose, see [Emergency Access](../users-and-permissions/fallback-access.md) |
+| 3 User of the same company | [Audit](#audit). The Account Owner keeps full control on purpose, see [Emergency Access](../users-and-permissions/fallback-access.md) |
 | 4 Someone with UMH's access | No control on this page |
 | 5 UMH as a whole | The one exclusion, see [the threat model's actor list](threat-model.md#actors) |
 | 6 Someone in the customer network | No control on this page. The host an instance runs on is outside what the Management Console can prevent |
@@ -34,12 +34,11 @@ Relevant standards: NIST SP 800-63B, IEC 62443-4-2 CR 1.1, OWASP Authentication 
 
 ## Authorization
 
-Relevant standards: NIST SP 800-53 AC-6, OWASP Authorization Cheat Sheet.
+Relevant standards: OWASP Authorization Cheat Sheet.
 
 | Standard | Requirement | How it is met |
 | -- | -- | -- |
-| OWASP Authorization | Least privilege | With roles per location, access is granted per location and inherits downward from there. Every request to the console is checked against the signed-in account, and a sign-in belongs to one company at a time |
-| NIST SP 800-53 AC-6 | Least privilege | With roles per location, Viewer, Editor and Admin can be granted at the narrowest location that works |
+| OWASP Authorization | Lookup IDs cannot reach another company's data, even when guessed or tampered with | Every request to the console is checked against the signed-in account, and a sign-in belongs to one company at a time. The console looks up users, permission grants, audit logs and instances in the company of the signed-in user |
 
 For actions sent to an instance, see [Where these roles apply](<../users-and-permissions/README.md#where-these-roles-apply>).
 
@@ -73,7 +72,7 @@ Some requirements are met differently from the letter of the standard. Each is e
 | -- | -- | -- |
 | NIST SP 800-63B AAL2 | Two factors at every sign-in | Community accounts sign in with a one-time email code, or with a password on accounts created with one. Enforced multi-factor is an Enterprise capability, where it follows your own identity provider's policy |
 | NIST SP 800-63B AAL2, OWASP Session | Reauthentication within 24 hours, idle timeout of 1 hour or less | A session lasts 14 days from when the console last issued it. In return, each account holds exactly one session: signing in elsewhere ends the previous one. Sign out when you leave your workstation. See [Sessions](<../authentication/sessions.md>) |
-| NIST SP 800-53 AC-2(3) | Disable inactive accounts automatically | Last sign-in is recorded and visible to you. Whether an account is dormant is your call, not a timer's: removing people who leave is your side of the [Shared Responsibility](<shared-responsibility.md>) split |
+| NIST SP 800-53 AC-2(3) | Disable inactive accounts automatically | Last sign-in is recorded and visible to you. Whether an account is dormant is your call, not a timer's: deleting the users of people who leave is your side of the [Shared Responsibility](<shared-responsibility.md>) split |
 | NIST SP 800-53 AC-3 | Authorization changes take effect at once | A role change is made centrally, in the console. The user's browser applies it at its next check for changes, or at their next sign-in if they are signed out. A deleted user loses access at their next request to the console, because every request is checked against the account |
 | IEC 62443-4-2 CR 1.1 RE 2 (SL3) | Multi-factor on all interfaces | Available to Enterprise companies, see [Authentication](<#authentication>). Our target is SL2, see [Target security level](<#target-security-level>) |
 

@@ -17,7 +17,7 @@ Signing up involves three secrets:
 | "Sign-in failed" with "invitation not found or already used" | The invitation was replaced by a newer one, deleted, or is older than 7 days. Use the newest invitation email, or ask your Account Owner for a new invitation. |
 | The invitation link opens a different account | Another account is signed in to this browser. Open the invitation link in a private browser window. |
 | You received several invitation emails | Use the newest email and the newest one-time passphrase. |
-| You forgot your passphrase | The Account Owner removes your user and sends a new invitation. On the invitation page, select **Log in**. Everything you created stays with the company. |
+| You forgot your passphrase | The Account Owner deletes your user and sends a new invitation. On the invitation page, select **Log in**. Everything you created stays with the company. |
 
 ## Sending a new invitation
 

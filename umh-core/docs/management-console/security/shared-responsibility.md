@@ -24,11 +24,11 @@ Securing the account layer is split between UMH and you. The instance has its ow
 | The Account Owner | Protect the account that cannot be demoted, see [Emergency Access](../users-and-permissions/fallback-access.md) |
 | Instance tokens | Store and transmit each instance's `AUTH_TOKEN` safely |
 | Invitations | Send the one-time passphrase or the invite link only to the person you invite, see [Inviting a user](../users-and-permissions/managing-access.md#inviting-a-user) |
-| Joiners and leavers | Remove people when they leave your organization |
+| Joiners and leavers | Delete the users of people who leave your organization |
 | Access reviews | Check periodically who holds what, and where |
 | Your identity provider | Configure and secure the single sign-on you connect, and monitor it for suspicious sign-ins |
 | Devices | Secure the computers your users sign in from, with your own device management and endpoint security |
-| UMH staff | Decide which UMH people to invite, and remove them when the work is done |
+| UMH staff | Decide which UMH people to invite, and delete their users when the work is done |
 
 ## Both
 
