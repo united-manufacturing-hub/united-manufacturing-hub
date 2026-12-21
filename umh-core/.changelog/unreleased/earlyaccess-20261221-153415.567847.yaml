@@ -1,0 +1,3 @@
+kind: earlyaccess
+body: umh-core can now check whether a bridge's IP address and port are reachable from the instance without deploying the bridge, for the upcoming Test connection button in the Management Console
+time: 2026-12-21T15:34:15.567847+01:00

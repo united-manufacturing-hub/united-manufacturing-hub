@@ -251,9 +251,9 @@ type TestNetworkConnectionResult struct {
 	// DialFailure names why a closed port could not be reached, for example
 	// "refused" or "connect_timeout". Empty when the port is open.
 	DialFailure string `json:"dialFailure,omitempty"`
-	// DialError is the error the connection attempt returned. Empty when the
-	// port is open.
-	DialError string `json:"dialError,omitempty"`
+	// Message tells the user in plain words why a closed port could not be
+	// reached and what to check. Empty when the port is open.
+	Message string `json:"message,omitempty"`
 	// LatencyMs is how long the connection took to open. Zero unless the port
 	// is open.
 	LatencyMs float64 `json:"latencyMs"`

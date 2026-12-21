@@ -12,9 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// TestNetworkConnection checks once whether a TCP port accepts connections. It
-// runs an fsmv2 nmap worker for the target, replies with that worker's first
-// scan, and removes the worker again.
+// TestNetworkConnection checks once whether a TCP port accepts connections
+// from this instance.
 
 package actions
 
@@ -22,21 +21,22 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
-	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/fsmv2client"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/sentry"
 	fsmv2nmap "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsmv2/nmap"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
 )
 
-// testNetworkConnectionTimeout bounds the whole check. The worker needs a few
-// supervisor ticks to start, and its dial to a port that drops packets only
-// ends at the collector's observation timeout (about 2s).
-const testNetworkConnectionTimeout = 15 * time.Second
+// testNetworkConnectionTimeout bounds the connection attempt, so a target that
+// drops packets reports a timeout while the user still waits for the reply.
+const testNetworkConnectionTimeout = 5 * time.Second
 
 // TestNetworkConnectionAction implements the Action interface for checking
 // whether a TCP port is open.
@@ -104,43 +104,45 @@ func (a *TestNetworkConnectionAction) getUuid() uuid.UUID {
 	return a.actionUUID
 }
 
-// Execute implements the Action interface. A closed port is a successful
-// check: the reply says closed and why.
+// Execute implements the Action interface. It opens one TCP connection to the
+// target and closes it without writing. A closed port is a successful check:
+// the reply says closed and why.
 func (a *TestNetworkConnectionAction) Execute() (interface{}, map[string]interface{}, error) {
-	port := uint16(a.payload.Port)
+	port := strconv.Itoa(int(a.payload.Port))
 
 	SendActionReply(a.instanceUUID, a.userEmail, a.actionUUID, models.ActionExecuting,
-		fmt.Sprintf("Checking whether %s:%d accepts connections", a.payload.IP, port),
+		fmt.Sprintf("Checking whether %s:%s accepts connections", a.payload.IP, port),
 		a.outboundChannel, models.TestNetworkConnection)
 
 	ctx, cancel := context.WithTimeout(context.Background(), testNetworkConnectionTimeout)
 	defer cancel()
 
-	// The action UUID keeps the worker's name unique, so two checks never
-	// share a worker or read each other's scan.
-	status, err := fsmv2nmap.CheckOnce(ctx, fsmv2client.GetClient(),
-		"test-network-connection-"+a.actionUUID.String(), a.payload.IP, port)
+	start := time.Now()
+
+	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", net.JoinHostPort(a.payload.IP, port))
 	if err != nil {
-		// The target's state never makes this fail, so it is an instance fault.
-		CommunicatorFSMLogger().SentryWarn(deps.FeatureFSMv2, communicatorHierarchyPath, "test_network_connection_failed",
-			deps.Err(err))
+		failure := fsmv2nmap.ClassifyDialError(err)
+		if failure == fsmv2nmap.DialFailureUnknown {
+			// The error text names the target, which must not reach Sentry.
+			CommunicatorFSMLogger().SentryWarn(deps.FeatureTestNetworkConnection, communicatorHierarchyPath,
+				"test_network_connection_dial_failure_unknown",
+				deps.String("owner", "umh"),
+				deps.String("error_types", sentry.ExtractErrorTypes(err)))
+		}
 
-		message := fmt.Sprintf("Failed to check %s:%d: %v", a.payload.IP, port, err)
-		SendActionReply(a.instanceUUID, a.userEmail, a.actionUUID, models.ActionFinishedWithFailure,
-			message, a.outboundChannel, models.TestNetworkConnection)
-
-		return nil, nil, errors.New(message)
+		// The terminal ActionFinishedSuccessfull reply is sent by the caller (see actions.go).
+		return models.TestNetworkConnectionResult{
+			PortState:   string(fsmv2nmap.PortStateClosed),
+			DialFailure: string(failure),
+			Message:     failure.Message(a.payload.IP, port, ""),
+		}, nil, nil
 	}
 
-	result := models.TestNetworkConnectionResult{
-		PortState: status.PortState,
-		LatencyMs: status.LatencyMs,
-		DialError: status.DialError,
-	}
-	if status.DialFailure != nil {
-		result.DialFailure = string(*status.DialFailure)
-	}
+	latencyMs := float64(time.Since(start).Microseconds()) / 1000.0
+	_ = conn.Close()
 
-	// The terminal ActionFinishedSuccessfull reply is sent by the caller (see actions.go).
-	return result, nil, nil
+	return models.TestNetworkConnectionResult{
+		PortState: string(fsmv2nmap.PortStateOpen),
+		LatencyMs: latencyMs,
+	}, nil, nil
 }

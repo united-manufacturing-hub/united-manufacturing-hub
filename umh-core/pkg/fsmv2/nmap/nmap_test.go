@@ -17,6 +17,7 @@ package fsmv2nmap_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"os"
 	"strconv"
@@ -55,6 +56,7 @@ func nopDeps() fsmv2nmap.Deps {
 type sentryEvent struct {
 	feature deps.Feature
 	message string
+	fields  []deps.Field
 }
 
 type recordingLogger struct {
@@ -68,7 +70,7 @@ func (l recordingLogger) With(fields ...deps.Field) deps.FSMLogger {
 }
 
 func (l recordingLogger) SentryWarn(feature deps.Feature, hierarchyPath, msg string, fields ...deps.Field) {
-	*l.events = append(*l.events, sentryEvent{feature: feature, message: msg})
+	*l.events = append(*l.events, sentryEvent{feature: feature, message: msg, fields: fields})
 	l.FSMLogger.SentryWarn(feature, hierarchyPath, msg, fields...)
 }
 
@@ -397,6 +399,10 @@ var _ = Describe("Nmap Poll", func() {
 		Expect(status.DialFailure).To(HaveValue(Equal(fsmv2nmap.DialFailureUnknown)))
 		Expect(events).To(HaveLen(1))
 		Expect(events[0].feature).To(Equal(deps.FeatureForWorker(fsmv2nmap.WorkerType)))
+
+		for _, field := range events[0].fields {
+			Expect(fmt.Sprint(field.Value)).NotTo(ContainSubstring("malformed"), "the target must not reach Sentry")
+		}
 	})
 
 	It("reports a classified dial failure nowhere", func() {
@@ -579,5 +585,12 @@ var _ = Describe("Nmap registration", func() {
 		interval, ok := fsmv2.ObservationIntervalFor("nmap")
 		Expect(ok).To(BeTrue())
 		Expect(interval).To(BeNumerically(">", 0))
+	})
+})
+
+var _ = Describe("DialFailure.Message", func() {
+	It("names the endpoint of an unknown failure without a dial error", func() {
+		Expect(fsmv2nmap.DialFailureUnknown.Message("192.0.2.1", "502", "")).
+			To(Equal("The connection check to 192.0.2.1:502 failed."))
 	})
 })

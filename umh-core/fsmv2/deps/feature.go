@@ -99,6 +99,10 @@ const (
 
 	// FeatureSupportMemory covers the fsmv2 memory monitor feature.
 	FeatureSupportMemory Feature = "support_memory"
+
+	// FeatureTestNetworkConnection covers the test-network-connection action:
+	// checking whether a bridge's IP and port are reachable from the instance.
+	FeatureTestNetworkConnection Feature = "test_network_connection"
 )
 
 // FeatureForWorker returns the Feature for a specific worker type.

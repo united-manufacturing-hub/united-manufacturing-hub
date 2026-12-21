@@ -15,6 +15,7 @@
 package fsmv2nmap
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config/nmapserviceconfig"
@@ -81,6 +82,31 @@ const (
 	DialFailureReset          DialFailure = "reset"
 	DialFailureUnknown        DialFailure = "unknown"
 )
+
+// Message tells the user in plain words why target:port could not be reached
+// and what to check. An unknown failure shows dialError when it is not empty.
+func (f DialFailure) Message(target string, port string, dialError string) string {
+	switch f {
+	case DialFailureDNSTimeout:
+		return fmt.Sprintf("The lookup of %s timed out. Check the DNS server this instance uses.", target)
+	case DialFailureDNSError:
+		return target + " could not be found. Check the host name in the bridge's connection, or use the IP address."
+	case DialFailureRefused:
+		return fmt.Sprintf("The device at %s refused the connection on port %s. Check the port and that the device's server is running.", target, port)
+	case DialFailureUnreachable:
+		return fmt.Sprintf("The device at %s can't be reached from this instance. Check the network route and the firewall.", target)
+	case DialFailureConnectTimeout:
+		return fmt.Sprintf("The device at %s isn't responding on port %s. Check if it's powered on and connected to the network.", target, port)
+	case DialFailureReset:
+		return fmt.Sprintf("The device at %s closed the connection on port %s right away. Check how many clients the device accepts at once, and the firewall.", target, port)
+	default:
+		if dialError == "" {
+			return fmt.Sprintf("The connection check to %s:%s failed.", target, port)
+		}
+
+		return fmt.Sprintf("The connection check to %s:%s failed: %s", target, port, dialError)
+	}
+}
 
 // NmapObservedState is the observed state the nmap manager returns from
 // GetLastObservedState.

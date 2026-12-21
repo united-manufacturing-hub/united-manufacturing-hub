@@ -30,6 +30,7 @@ import (
 
 	fsmv2config "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/config"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/sentry"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/simple"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/config"
 )
@@ -118,11 +119,11 @@ func Poll(ctx context.Context, d Deps, cfg config.NmapConfig) (NmapStatus, error
 			}, fmt.Errorf("scan cancelled: %w", ctx.Err())
 		}
 
-		failure := classifyDialError(err)
+		failure := ClassifyDialError(err)
 		if failure == DialFailureUnknown {
+			// The error text names the target, which must not reach Sentry.
 			d.GetLogger().SentryWarn(deps.FeatureForWorker(WorkerType), d.GetHierarchyPath(), "nmap::dial_failure_unknown",
-				deps.String("target", target),
-				deps.Err(err))
+				deps.String("error_types", sentry.ExtractErrorTypes(err)))
 		}
 
 		return NmapStatus{
@@ -148,7 +149,9 @@ func Poll(ctx context.Context, d Deps, cfg config.NmapConfig) (NmapStatus, error
 	}, nil
 }
 
-func classifyDialError(err error) DialFailure {
+// ClassifyDialError names why a TCP dial failed. It returns DialFailureUnknown
+// for an error it does not recognise.
+func ClassifyDialError(err error) DialFailure {
 	var dnsError *net.DNSError
 	if errors.As(err, &dnsError) {
 		if dnsError.IsTimeout {
