@@ -39,7 +39,7 @@ var _ = Describe("Application supervisor shutdown", func() {
 		register.ClearGlobalDeps(configWorkerKey)
 	})
 
-	It("leaves a worker removed in the shutdown drain reading as Deleted", func() {
+	It("leaves a worker reading as not deleted after umh-core's exit", func() {
 		ctx := context.Background()
 		logger := deps.NewNopFSMLogger()
 
@@ -51,8 +51,6 @@ var _ = Describe("Application supervisor shutdown", func() {
 
 		sup, store, _ := newAppSupervisorWithStore(logger)
 
-		// On Shutdown the supervisor removes each worker from its tick loop (the
-		// shutdown drain), so this test runs the real loop, not TestTick.
 		runCtx, cancel := context.WithCancel(ctx)
 		DeferCleanup(cancel)
 
@@ -70,9 +68,8 @@ var _ = Describe("Application supervisor shutdown", func() {
 		sup.Shutdown()
 		Eventually(done, "15s").Should(BeClosed(), "the supervisor must finish shutting down")
 
-		obs, err := fsmv2client.Get[hello_world.HelloworldStatus](ctx, client, ref)
-		Expect(errors.Is(err, fsmv2client.ErrWorkerDeleted)).To(BeTrue(),
-			"after shutdown, Get on a worker the drain removed must return ErrWorkerDeleted, got %v", err)
-		Expect(obs.State).To(BeEmpty())
+		_, err := fsmv2client.Get[hello_world.HelloworldStatus](ctx, client, ref)
+		Expect(errors.Is(err, fsmv2client.ErrWorkerDeleted)).To(BeFalse(),
+			"the exit ends the worker without a deletion, so its documents must not be tombstoned")
 	})
 })

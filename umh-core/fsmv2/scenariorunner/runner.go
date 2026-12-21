@@ -81,9 +81,8 @@ func Run(ctx context.Context, cfg RunConfig) (*RunResult, error) {
 //
 // The supervisor runs on a context detached from the caller's ctx. The
 // caller's ctx drives Scenario.Run, the Duration wait, and the teardown
-// trigger, but never the tick loop: if the tick loop shared the caller's
-// ctx, cancelling it would stop ticking before Shutdown runs, and the
-// graceful drain would wait out its full timeout against a stopped loop.
+// trigger, but never the tick loop: only Shutdown cancels the tick loop's
+// context, as in Supervisor.Run.
 //
 // Root.CheckIdle catches sequential overlap (a previous run whose teardown
 // has not finished); it does not catch concurrent runScenario calls, because

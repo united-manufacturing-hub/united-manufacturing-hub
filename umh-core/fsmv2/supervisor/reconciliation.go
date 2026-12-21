@@ -646,18 +646,10 @@ func (s *Supervisor[TObserved, TDesired]) tick(ctx context.Context) (err error) 
 
 	s.mu.RUnlock()
 
-	// Shutdown bypass: skip infrastructure-health gating once shutdown is
-	// requested (s.started.Load() == false; Shutdown() clears it at entry, see
-	// lifecycle.go). This is the third pre-Next() gate to gain the bypass, after
-	// the stale-data freshness gate and the action-observation gate above. An
-	// unhealthy subtree at SIGTERM otherwise opens the circuit and returns
-	// ErrInfraCircuitOpen before the worker is ticked, so the worker never
-	// reaches Next(), never honors IsShutdownRequested, never emits
-	// SignalNeedsRemoval, and the drain rides its full budget to a
-	// graceful_shutdown_timeout warn. The whole section is gated (not just the
-	// failure return) so the recovery branch never logs a false
-	// circuit_breaker_closed / infrastructure_recovered during shutdown — infra
-	// did not recover, it is simply no longer being gated.
+	// Shutdown() clears started at entry and then shuts the children down, so
+	// the health of the children is not checked from then on. The whole section
+	// is gated so the recovery branch never logs a false circuit_breaker_closed /
+	// infrastructure_recovered during shutdown.
 	if s.started.Load() {
 		if err := s.healthChecker.CheckChildConsistency(childrenCopy); err != nil {
 			wasOpen := s.circuitOpen.Load()
@@ -1300,9 +1292,6 @@ func (s *Supervisor[TObserved, TDesired]) processSignal(ctx context.Context, wor
 
 		s.stopWorker(ctx, workerCtx)
 
-		// Shutdown's drain ends when no workers remain and then cancels the
-		// context the collector runs on. The worker therefore leaves s.workers
-		// only after its final observation, so that cancel cannot skip it.
 		s.mu.Lock()
 		delete(s.workers, workerID)
 		delete(s.removing, workerID)
@@ -1905,9 +1894,8 @@ func (s *Supervisor[TObserved, TDesired]) reconcileChildren(specs []config.Child
 		}
 	}
 
-	// Second pass: release parent.mu around child.Shutdown(). Each Shutdown can
-	// block up to the child's cascaded drain budget (gracefulShutdownTimeout ×
-	// the child's subtree height — ~5s per level by default), and
+	// Second pass: release parent.mu around child.Shutdown(). Each Shutdown
+	// waits for the running actions of the child's subtree to return, and
 	// holding parent.mu through it would stall this supervisor's tickLoop on
 	// any runtime spec-change that removes a child. The captured references stay
 	// valid: child.Shutdown() is idempotent, so concurrent callers are benign,

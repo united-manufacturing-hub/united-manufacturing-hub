@@ -40,7 +40,7 @@ import (
 // value in the window between the derive's load and the derive's save: the
 // derive then writes its stale value over the setter's. Because requestShutdown
 // fires only once during shutdown, a clobbered flag is never re-asserted and
-// the worker never observes shutdown — the captured graceful_shutdown_timeout.
+// the worker never observes shutdown and is never removed.
 //
 // The interleave is forced deterministically via afterLoadDesired: it fires
 // the concurrent setter (on its own goroutine) right after the derive's

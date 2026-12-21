@@ -251,19 +251,9 @@ func (s *Supervisor[TObserved, TDesired]) TestCalculateSubtreeHeight() int {
 	return s.calculateSubtreeHeight()
 }
 
-// TestRecordPostJoinBudgetOverrun exposes recordPostJoinBudgetOverrun() for testing. DO NOT USE in production code.
-func (s *Supervisor[TObserved, TDesired]) TestRecordPostJoinBudgetOverrun(totalDrainElapsed, drainBudget, childDrainElapsed time.Duration, budgetWarned bool) {
-	s.recordPostJoinBudgetOverrun(totalDrainElapsed, drainBudget, childDrainElapsed, budgetWarned)
-}
-
 // TestSaveDesired writes a desired-state document through the supervisor's store for testing. DO NOT USE in production code.
 func (s *Supervisor[TObserved, TDesired]) TestSaveDesired(ctx context.Context, workerType, workerID string, doc persistence.Document) error {
 	_, err := s.store.SaveDesired(ctx, workerType, workerID, doc)
 
 	return err
-}
-
-// TestDrainTickInterval returns the drain ticker granularity for testing. DO NOT USE in production code.
-func TestDrainTickInterval() time.Duration {
-	return drainTickInterval
 }
