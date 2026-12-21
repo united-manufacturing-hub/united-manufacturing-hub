@@ -53,6 +53,7 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/dataflowcomponent"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/protocolconverter"
+	fsmv2nmap "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsmv2/nmap"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/s6"
 )
@@ -103,6 +104,9 @@ func (a *DeployProtocolConverterAction) Parse(payload interface{}) error {
 	// Parse the payload to get the protocol converter configuration
 	parsedPayload, err := ParseActionPayload[models.ProtocolConverter](payload)
 	if err != nil {
+		// The Management Console builds the payload's shape, so a shape this cannot read is its bug.
+		a.fsmLogger.SentryError(deps.FeatureDeploymentSaveConfig, "", err, "deploy_protocol_converter_parse_failed")
+
 		return fmt.Errorf("failed to parse payload: %w", err)
 	}
 
@@ -127,17 +131,23 @@ func (a *DeployProtocolConverterAction) Parse(payload interface{}) error {
 
 // Validate performs validation of the parsed payload.
 func (a *DeployProtocolConverterAction) Validate() error {
-	// Validate all required fields
-	if a.payload.Name == "" {
-		return errors.New("missing required field Name")
+	var missingField string
+
+	switch {
+	case a.payload.Name == "":
+		missingField = "Name"
+	case a.payload.Connection.IP == "":
+		missingField = "Connection.IP"
+	case a.payload.Connection.Port == 0:
+		missingField = "Connection.Port"
 	}
 
-	if a.payload.Connection.IP == "" {
-		return errors.New("missing required field Connection.IP")
-	}
+	if missingField != "" {
+		err := errors.New("missing required field " + missingField)
+		// The Management Console always sends these fields, so a missing one is its bug.
+		a.fsmLogger.SentryError(deps.FeatureDeploymentSaveConfig, "", err, "deploy_protocol_converter_missing_field")
 
-	if a.payload.Connection.Port == 0 {
-		return errors.New("missing required field Connection.Port")
+		return err
 	}
 
 	if err := config.ValidateComponentName(a.payload.Name); err != nil {
@@ -191,6 +201,7 @@ func (a *DeployProtocolConverterAction) Execute() (interface{}, map[string]inter
 		errorMsg := fmt.Sprintf("Failed to read current config: %v", err)
 		SendActionReplyV2(a.instanceUUID, a.userEmail, a.actionUUID, models.ActionFinishedWithFailure,
 			errorMsg, models.ErrRetryConfigReadFailed, nil, a.outboundChannel, models.DeployProtocolConverter, nil)
+		a.fsmLogger.SentryError(deps.FeatureDeploymentSaveConfig, "", err, "deploy_protocol_converter_read_config_failed")
 
 		return nil, nil, fmt.Errorf("%s", errorMsg)
 	}
@@ -247,7 +258,7 @@ func (a *DeployProtocolConverterAction) Execute() (interface{}, map[string]inter
 
 	// check against observedState
 	if a.systemSnapshotManager != nil && !a.ignoreHealthCheck {
-		errCode, lastSnapshot, flowsWithConfigError, err := a.waitForComponentToAppear(pcConfig.DesiredFSMState)
+		errCode, lastSnapshot, flowsWithConfigError, err := a.waitForComponentToAppear(pcConfig)
 		if err != nil {
 			// err is already a self-contained user message, so send it as-is
 			// instead of wrapping it again.
@@ -265,13 +276,6 @@ func (a *DeployProtocolConverterAction) Execute() (interface{}, map[string]inter
 				models.DeployProtocolConverter,
 				nil,
 			)
-
-			// A terminal failure is the user's to fix, not a bug.
-			if !isTerminalFailureCode(errCode) {
-				a.fsmLogger.SentryError(deps.FeatureDeploymentSaveConfig, "", err, "deploy_protocol_converter_wait_failed",
-					deps.String("pcConfig", pcConfig.String()),
-					deps.String("desiredState", pcConfig.DesiredFSMState))
-			}
 
 			stopCtx, stopCancel := context.WithTimeout(context.Background(), constants.ActionTimeout)
 			defer stopCancel()
@@ -444,12 +448,14 @@ func (a *DeployProtocolConverterAction) GetParsedPayload() models.ProtocolConver
 // waitForComponentToAppear polls live FSM state until the new component
 // reaches the desired state, a flow logs a benthos config error, or the timeout hits.
 // errCode tells the frontend whether a retry can help; err is the user-facing error.
-func (a *DeployProtocolConverterAction) waitForComponentToAppear(desiredState string) (
+func (a *DeployProtocolConverterAction) waitForComponentToAppear(pcConfig config.ProtocolConverterConfig) (
 	errCode string,
 	lastSnapshot *protocolconverter.ProtocolConverterObservedStateSnapshot,
 	flowsWithConfigError DFCType,
 	err error,
 ) {
+	desiredState := pcConfig.DesiredFSMState
+
 	tickInterval := a.tickInterval
 	if tickInterval == 0 {
 		tickInterval = constants.ActionTickerTime
@@ -468,6 +474,14 @@ func (a *DeployProtocolConverterAction) waitForComponentToAppear(desiredState st
 
 	// Track last known blocking reason for timeout error message
 	var lastStatusReason string
+
+	// what the last tick saw, for deciding at timeout who must fix the bridge
+	var (
+		lastState                    string
+		lastWriteFlowConfigErrorOnly bool
+		scannedSinceStart            bool
+		deviceUnreachable            bool
+	)
 
 	var sentReadLogs, sentWriteLogs []s6.LogEntry
 
@@ -491,12 +505,18 @@ func (a *DeployProtocolConverterAction) waitForComponentToAppear(desiredState st
 				errorMsg += ". Please check system load or component configuration and try again"
 			}
 
-			a.fsmLogger.SentryWarn(deps.FeatureDeploymentSaveConfig, "", "deploy_protocol_converter_timeout",
-				deps.String("name", a.payload.Name),
-				deps.String("desiredState", desiredState),
-				deps.String("lastStatusReason", lastStatusReason))
+			timeoutErr := errors.New(errorMsg)
 
-			return models.ErrDeployTimeout, lastSnapshot, DFCTypeEmpty, fmt.Errorf("%s", errorMsg)
+			event := rolloutTimeoutSentryEvent("deploy_protocol_converter", lastState, nil, deviceUnreachable, !scannedSinceStart, lastWriteFlowConfigErrorOnly)
+			if event != "" {
+				a.fsmLogger.SentryError(deps.FeatureDeploymentSaveConfig, "", timeoutErr, event,
+					deps.String("name", a.payload.Name),
+					deps.String("pcConfig", pcConfig.String()),
+					deps.String("desiredState", desiredState),
+					deps.String("lastStatusReason", lastStatusReason))
+			}
+
+			return models.ErrDeployTimeout, lastSnapshot, DFCTypeEmpty, timeoutErr
 
 		case <-ticker.C:
 			// the snapshot manager holds the latest system snapshot which is asynchronously updated by the other goroutines
@@ -513,6 +533,7 @@ func (a *DeployProtocolConverterAction) waitForComponentToAppear(desiredState st
 					}
 
 					found = true
+					lastState = instance.CurrentState
 
 					// Check if the protocol converter has reached the desired state
 					// For "active" state: accept "active", "idle", or "starting_failed_dfc_missing" (empty bridges)
@@ -547,6 +568,17 @@ func (a *DeployProtocolConverterAction) waitForComponentToAppear(desiredState st
 					pcSnapshot, ok := instance.LastObservedState.(*protocolconverter.ProtocolConverterObservedStateSnapshot)
 					if ok && pcSnapshot != nil {
 						lastSnapshot = pcSnapshot
+						lastWriteFlowConfigErrorOnly = onlyWriteFlowConfigFails(pcConfig.ProtocolConverterServiceConfig, pcSnapshot)
+
+						connection := pcSnapshot.ServiceInfo.ConnectionObservedState.ServiceInfo
+						lastScan := connection.NmapObservedState.ServiceInfo.NmapStatus.LastScan
+						// a scan from before this deploy may have checked an old endpoint
+						scanIsFromThisDeploy := lastScan != nil && lastScan.Timestamp.After(startTime)
+
+						if scanIsFromThisDeploy {
+							scannedSinceStart = true
+							deviceUnreachable = lastScan.PortResult.State != string(fsmv2nmap.PortStateOpen)
+						}
 
 						if pcSnapshot.ServiceInfo.StatusReason != "" {
 							// Use the raw status reason from FSM - frontend will handle enhancement
@@ -560,6 +592,14 @@ func (a *DeployProtocolConverterAction) waitForComponentToAppear(desiredState st
 						sentWriteLogs = SendLimitedLogs(writeLogs, sentWriteLogs, a.instanceUUID, a.userEmail, a.actionUUID, a.outboundChannel, models.DeployProtocolConverter, remainingSeconds)
 
 						if failure, failed := terminalFailure(a.payload.Name, pcSnapshot.ServiceInfo.Admission, readLogs, writeLogs, startTime); failed {
+							// umh-core generates part of the config that benthos lints, so a
+							// config error may be UMH's to fix.
+							if failure.code == models.ErrConfigFileInvalid {
+								a.fsmLogger.SentryWarn(deps.FeatureDeploymentSaveConfig, "", "deploy_protocol_converter_config_error",
+									deps.String("name", a.payload.Name),
+									deps.String("configError", failure.message))
+							}
+
 							return failure.code, lastSnapshot, failure.flows, errors.New(failure.message)
 						}
 					}

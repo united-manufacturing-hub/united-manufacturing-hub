@@ -46,7 +46,7 @@ Track performance and throughput:
 
 ## Bridge states
 
-A bridge runs its read flow and its write flow, each in its own Benthos process. In the state names, `dfc` means these flows. The status is a sentence about the state, followed by the reason, such as `Bridge data flow component is degraded (port is open) - flow degraded: degraded: benthos reported 6484 processor errors`. The overview page of the bridge also shows the [connection](connection-probe.md#what-the-management-console-shows) and the [read flow](read-flow.md#what-the-management-console-shows) on cards of their own.
+A bridge runs its read flow and its write flow, each in its own Benthos process. In the state names, `dfc` means these flows. The status is a sentence about the state, followed by the reason, such as `Bridge data flow component is degraded (port is open) - flow degraded: degraded: benthos reported 6484 processor errors in the last 10m, last one 2m ago`. The overview page of the bridge also shows the [connection](connection-probe.md#what-the-management-console-shows) and the [read flow](read-flow.md#what-the-management-console-shows) on cards of their own.
 
 | State | Badge | Meaning |
 |---|---|---|
@@ -126,7 +126,7 @@ variables:
   SCAN_RATE: "1s"          # Custom variable {{ .SCAN_RATE }}
 ```
 
-**Environment variables:** `USE_FSMV2_BENTHOS_METRICS` (default `false`) turns on the early-access metric check that [Data Flow Shows Degraded](data-flow-shows-degraded.md#early-access-metric-check) describes. Set it on the `docker run` command, for example `-e USE_FSMV2_BENTHOS_METRICS=true`. A change needs a new container, because `docker restart` keeps the old environment. [Environment Variables](../../reference/environment-variables.md) lists the values it accepts.
+**Environment variables:** `USE_FSMV2_BENTHOS_METRICS` (default `true`) makes umh-core read each flow's Benthos metrics itself, so each output and processor error stops counting 10 minutes after it happened; the flow recovers 10 minutes after the last error, without a restart, once its other checks pass. Set it to `false` for the previous monitoring, whose error counts last until the process restarts: see [Error counts with the previous monitoring](data-flow-shows-degraded.md#error-counts-with-the-previous-monitoring). A change needs a new container, because `docker restart` keeps the old environment. [Environment Variables](../../reference/environment-variables.md) lists the values it accepts.
 
 ### Metrics
 

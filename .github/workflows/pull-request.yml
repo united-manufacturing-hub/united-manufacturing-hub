@@ -102,7 +102,7 @@ jobs:
           run-tests: true
       - name: Comment FOSSA code scan result
         if: always()
-        uses: marocchino/sticky-pull-request-comment@0ea0beb66eb9baf113663a64ec522f60e49231c0 # v3.0.4
+        uses: marocchino/sticky-pull-request-comment@ce9fea08e4be7d9049893dc16adce10d344b6b2c # v4.0.0
         with:
           header: fossa-code
           message: |
@@ -193,7 +193,7 @@ jobs:
       pull-requests: write
     steps:
       - name: Comment image tag on PR
-        uses: marocchino/sticky-pull-request-comment@0ea0beb66eb9baf113663a64ec522f60e49231c0 # v3.0.4
+        uses: marocchino/sticky-pull-request-comment@ce9fea08e4be7d9049893dc16adce10d344b6b2c # v4.0.0
         with:
           header: docker-image
           message: |

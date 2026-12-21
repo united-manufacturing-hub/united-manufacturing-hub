@@ -27,6 +27,7 @@ var _ = Describe("Cgroup Memory", func() {
 		It("should return valid memory metrics even when cgroup files are unavailable", func() {
 			// On macOS and non-container Linux, /sys/fs/cgroup/memory.max does not exist.
 			// getMemoryMetrics() should fall back to gopsutil host-level values.
+			GinkgoT().Setenv("USE_FSMV2_MEMORY_MONITOR", "false")
 			mockFS := filesystem.NewMockFileSystem()
 			service := NewContainerMonitorServiceWithPath(mockFS, GinkgoT().TempDir())
 

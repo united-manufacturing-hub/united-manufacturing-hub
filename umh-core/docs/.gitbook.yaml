@@ -35,3 +35,4 @@ redirects:
   usage/instances/container/cpu-health/enable-cpu-pressure-stats: usage/instances/container/enable-cpu-pressure-stats.md
   usage/historian/save-to-historian: usage/historian/use-the-historian.md
   usage/historian/querying: usage/historian/database-schema.md
+  reference/tls-and-certificates: production/security/umh-core/network-configuration.md

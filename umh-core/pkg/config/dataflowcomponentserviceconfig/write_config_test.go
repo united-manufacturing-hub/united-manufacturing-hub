@@ -109,18 +109,46 @@ var _ = Describe("write_config", func() {
 			Expect(svc).To(Equal(dataflowcomponentserviceconfig.DataflowComponentServiceConfig{}))
 		})
 
-		It("defaults Processing.Code to 'return msg;' when empty", func() {
+		DescribeTable("renders no processor for pass-through processing code",
+			func(code string) {
+				cfg := dataflowcomponentserviceconfig.DataflowComponentWriteConfigInput{
+					Source:      dataflowcomponentserviceconfig.WriteConfigSource{Topics: "umh.v1.*"},
+					Destination: dataflowcomponentserviceconfig.WriteConfigDestination{Protocol: "stdout"},
+					Processing:  dataflowcomponentserviceconfig.WriteConfigProcessing{Code: code},
+				}
+				svc := cfg.ToDataflowComponentServiceConfig("b")
+				Expect(svc.BenthosConfig.Pipeline["processors"]).To(Equal([]any{}))
+			},
+			Entry("empty", ""),
+			Entry("return msg;", "return msg;"),
+			Entry("return msg; with surrounding whitespace", "\n  return msg;\n"),
+			Entry("return msg; with line comments", "// Pass it through unchanged.\nreturn msg; // done"),
+			Entry("return msg; with a block comment", "/* pass\n   through */ return msg;"),
+			Entry("only comments", "// nothing to do"),
+		)
+
+		It("keeps the processor when a URL's // is not a comment", func() {
 			cfg := dataflowcomponentserviceconfig.DataflowComponentWriteConfigInput{
-				Source: dataflowcomponentserviceconfig.WriteConfigSource{Topics: "umh.v1.*"},
-				Destination: dataflowcomponentserviceconfig.WriteConfigDestination{
-					Protocol: "stdout",
-				},
+				Source:      dataflowcomponentserviceconfig.WriteConfigSource{Topics: "umh.v1.*"},
+				Destination: dataflowcomponentserviceconfig.WriteConfigDestination{Protocol: "stdout"},
+				Processing:  dataflowcomponentserviceconfig.WriteConfigProcessing{Code: "msg.meta.url = \"http://x\";\nreturn msg;"},
+			}
+			svc := cfg.ToDataflowComponentServiceConfig("b")
+			Expect(svc.BenthosConfig.Pipeline["processors"]).To(HaveLen(1))
+		})
+
+		It("renders a nodered_js processor for code that changes the message", func() {
+			code := "msg.payload.foo = 'bar';\nreturn msg;"
+			cfg := dataflowcomponentserviceconfig.DataflowComponentWriteConfigInput{
+				Source:      dataflowcomponentserviceconfig.WriteConfigSource{Topics: "umh.v1.*"},
+				Destination: dataflowcomponentserviceconfig.WriteConfigDestination{Protocol: "stdout"},
+				Processing:  dataflowcomponentserviceconfig.WriteConfigProcessing{Code: code},
 			}
 			svc := cfg.ToDataflowComponentServiceConfig("b")
 			processors := svc.BenthosConfig.Pipeline["processors"].([]any)
 			Expect(processors).To(HaveLen(1))
 			proc := processors[0].(map[string]any)
-			Expect(proc["nodered_js"].(map[string]any)["code"]).To(Equal("return msg;"))
+			Expect(proc["nodered_js"].(map[string]any)["code"]).To(Equal(code))
 		})
 	})
 

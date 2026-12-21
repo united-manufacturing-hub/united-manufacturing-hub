@@ -793,11 +793,12 @@ func (b *BenthosInstance) IsBenthosLogsFine(currentTime time.Time, logWindow tim
 		b.baseFSMInstance.GetLogger(),
 	)
 
-	logsFine, logEntry := b.service.IsLogsFine(logs, currentTime, scanWindow)
+	logsFine, logEntry, lastAt := b.service.IsLogsFine(logs, currentTime, scanWindow)
 	if !logsFine {
-		// The line stays in the window until it is older than logWindow,
-		// because the process lifetime only grows.
-		timeUntilClear := logEntry.Timestamp.Add(logWindow).Sub(currentTime)
+		// The flow recovers once the last offending line is older than
+		// logWindow, because the process lifetime only grows. The message
+		// names the first one, because that one started it.
+		timeUntilClear := lastAt.Add(logWindow).Sub(currentTime)
 		if timeUntilClear > 0 {
 			return false, fmt.Sprintf("found error (clears in %v): %s",
 				timeUntilClear.Round(time.Second),

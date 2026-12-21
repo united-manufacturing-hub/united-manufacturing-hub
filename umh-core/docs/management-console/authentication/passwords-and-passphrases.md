@@ -2,6 +2,8 @@
 
 The Management Console asks you for up to two secrets: a password and a passphrase. Every account has a passphrase. Whether you also have a password depends on how you sign in. The two sound alike but do different jobs, and only the password can be reset.
 
+An invited colleague also enters a one-time passphrase once, during sign-up. See [Invite a Colleague](../users-and-permissions/invite-a-colleague.md).
+
 | Secret | What it is | Can it be reset? |
 | --- | --- | --- |
 | **Password** | Proves who you are at sign-in. | Yes, except for Community accounts created with a password. See [The password](#the-password). |
