@@ -1,3 +1,0 @@
-kind: fixes
-body: 'The Management Console no longer flags valid switch, group_by, workflow and reject_errored configurations as invalid: the schemas this release ships describe a list of cases as a list, a workflow''s ordered branch tiers as the list of lists they are, and a reject_errored output''s child output as an allowed configuration. The ads input is listed as a UMH plugin in the exported schemas again, after the generated plugin registry had missed it.'
-time: 2026-12-10T13:41:03.582397926Z
