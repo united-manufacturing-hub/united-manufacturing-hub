@@ -270,7 +270,7 @@ var _ = Describe("Edge Cases", func() {
 		})
 
 		Context("when data times out and restart count is at max", func() {
-			It("should request shutdown", func() {
+			It("should reset the worker", func() {
 				mockStore := newMockTriangularStore()
 
 				identity := mockIdentity()
@@ -317,9 +317,11 @@ var _ = Describe("Edge Cases", func() {
 
 				s.TestSetRestartCount(3)
 
-				err = s.TestTick(context.Background())
-				Expect(err).To(HaveOccurred())
-				Expect(err.Error()).To(ContainSubstring("unresponsive"))
+				s.TestMarkAsStarted()
+				defer s.Shutdown()
+
+				Expect(s.TestTick(context.Background())).To(Succeed(), "a reset is not a tick error, so it does not reach Sentry")
+				Expect(s.ListWorkers()).To(ConsistOf(identity.ID), "the reset replaced the worker instead of removing it")
 			})
 		})
 

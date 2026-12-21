@@ -153,8 +153,7 @@ var _ = Describe("DataFreshness Full Cycle Integration", func() {
 		defer s.Shutdown()
 
 		err = s.TestTick(ctx)
-		Expect(err).To(HaveOccurred())
-		Expect(err.Error()).To(ContainSubstring("collector unresponsive"))
+		Expect(err).NotTo(HaveOccurred(), "a reset is not a tick error, so it does not reach Sentry")
 		Expect(shutdownRequested).To(BeFalse(), "an unresponsive collector resets the worker without a shutdown request")
 		Expect(s.ListWorkers()).To(HaveLen(1), "an unresponsive collector resets the worker instead of removing it")
 

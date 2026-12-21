@@ -144,7 +144,8 @@ func (s *Supervisor[TObserved, TDesired]) resetForCollector(ctx context.Context,
 		return fmt.Errorf("collector unresponsive, worker reset failed: %w", resetErr)
 	}
 
-	return errors.New("collector unresponsive, worker reset")
+	// A reset is not returned as an error: the caller would send every reset of the run to Sentry.
+	return nil
 }
 
 // tickWorker performs one FSM tick for a specific worker.
