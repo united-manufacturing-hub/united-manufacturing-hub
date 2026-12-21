@@ -1,0 +1,52 @@
+// Copyright 2025 UMH Systems GmbH
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package s6_test
+
+import (
+	"strings"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/s6"
+)
+
+var _ = Describe("NewServiceName", func() {
+	DescribeTable("accepts FSMv1's character set up to 251 characters",
+		func(name string) {
+			serviceName, err := s6.NewServiceName(name)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(serviceName.String()).To(Equal(name))
+		},
+		Entry("a benthos flow", "benthos-dataflow-flow_1"),
+		Entry("upper case and digits", "Benthos-0123456789"),
+		Entry("251 characters", strings.Repeat("a", 251)),
+	)
+
+	DescribeTable("refuses",
+		func(name string, reason error) {
+			_, err := s6.NewServiceName(name)
+			Expect(err).To(MatchError(reason))
+		},
+		Entry("an empty name", "", s6.ErrNameEmpty),
+		Entry("a leading dot", ".benthos-flow", s6.ErrNameLeadingDot),
+		Entry("a slash", "benthos/../flow", s6.ErrNameCharacter),
+		Entry("a dot inside", "benthos.flow", s6.ErrNameCharacter),
+		Entry("a space", "benthos flow", s6.ErrNameCharacter),
+		Entry("a NUL byte", "benthos\x00flow", s6.ErrNameCharacter),
+		Entry("a non-ASCII letter", "benthos-ä", s6.ErrNameCharacter),
+		Entry("252 characters", strings.Repeat("a", 252), s6.ErrNameTooLong),
+	)
+})
