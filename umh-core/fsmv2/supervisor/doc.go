@@ -165,10 +165,15 @@
 //
 // 3. Action-observation gating
 //
-// Prevents duplicate action execution when ticker fires faster than collector:
-//   - After enqueueing action, sets actionPending flag
-//   - Blocks FSM tick until observation is newer than action timestamp
-//   - Clears actionPending flag when fresh observation arrives
+// State.Next() runs only on an observation whose collection started after the
+// worker's last action finished:
+//   - The action's finish time is recorded in one step with the executor's
+//     completion result, and a collection takes its start time in one step with
+//     the recorded results, so the result appears exactly once, in the first
+//     observation whose collection started after the action finished
+//   - An action the executor drops after three times its timeout counts as finished
+//   - The gate also holds while the worker is deleted; a deleted worker whose
+//     observation stays old is paused and reset by the freshness check
 //
 // The action's effect is observed before re-evaluation.
 //
@@ -186,8 +191,7 @@
 // If action is returned:
 //   - Checks if action already in progress (skip duplicate)
 //   - Gets dependencies from worker via DependencyProvider
-//   - Enqueues action via executor.EnqueueAction()
-//   - Sets action gating (blocks FSM tick until fresh observation)
+//   - Arms the action gate, then enqueues the action via executor.EnqueueAction()
 //
 // Actions execute asynchronously in worker pool. Errors handled via retry.
 //
@@ -430,8 +434,9 @@
 //
 // ## Action-observation gating
 //
-// The actionPending flag prevents duplicate actions when ticker fires faster
-// than collector:
+// The gate prevents a decision on an observation that does not show the
+// worker's last action. An observation newer than the one the action was
+// decided on is not enough: it can be collected while the action still runs.
 //
 // Without gating (incorrect):
 //   - Tick 1: Enqueue ConnectAction, observation timestamp 10:00:00
