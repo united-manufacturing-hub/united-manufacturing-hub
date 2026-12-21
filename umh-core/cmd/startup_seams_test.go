@@ -88,7 +88,7 @@ func installStubBuild() *[]fsmv2config.ChildSpec {
 	newFSMv2Store = func(l deps.FSMLogger) storage.TriangularStoreInterface {
 		return scenariorunner.SetupStore(l)
 	}
-	buildFSMv2SupervisorFn = func(configManager config.ConfigManager, memoryMonitorEnabled bool, logger *zap.SugaredLogger, forceExit <-chan struct{}, registered []fsmv2config.ChildSpec) (fsmv2Supervisor, func(), error) {
+	buildFSMv2SupervisorFn = func(configManager config.ConfigManager, memoryMonitorEnabled bool, logger *zap.SugaredLogger, registered []fsmv2config.ChildSpec) (fsmv2Supervisor, func(), error) {
 		_ = newFSMv2Store(deps.NewFSMLogger(logger))
 		got = registered
 
@@ -125,7 +125,7 @@ func runStartup(cfg *config.FullConfig) (fsmv2Handle, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	return startFSMv2Runtime(ctx, cfg, newBareCommunicationState(), zap.NewNop().Sugar(), nil)
+	return startFSMv2Runtime(ctx, cfg, newBareCommunicationState(), zap.NewNop().Sugar())
 }
 
 var _ = Describe("Startup seams", func() {
@@ -222,7 +222,7 @@ var _ = Describe("Startup seams", func() {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 
-		handle, err := startFSMv2Runtime(ctx, cfg, newBareCommunicationState(), zap.New(core).Sugar(), nil)
+		handle, err := startFSMv2Runtime(ctx, cfg, newBareCommunicationState(), zap.New(core).Sugar())
 		Expect(err).NotTo(HaveOccurred())
 		defer handle.cleanup()
 
@@ -295,7 +295,7 @@ var _ = Describe("Startup seams", func() {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 
-		handle, err := startFSMv2Runtime(ctx, cfg, commState, zap.NewNop().Sugar(), nil)
+		handle, err := startFSMv2Runtime(ctx, cfg, commState, zap.NewNop().Sugar())
 		Expect(err).NotTo(HaveOccurred())
 		defer handle.cleanup()
 
@@ -314,7 +314,7 @@ var _ = Describe("Startup seams", func() {
 		stubStatus := func(context.Context) *managementconsole.Status { return nil }
 
 		BeforeEach(func() {
-			buildFSMv2SupervisorFn = func(configManager config.ConfigManager, memoryMonitorEnabled bool, logger *zap.SugaredLogger, forceExit <-chan struct{}, registered []fsmv2config.ChildSpec) (fsmv2Supervisor, func(), error) {
+			buildFSMv2SupervisorFn = func(configManager config.ConfigManager, memoryMonitorEnabled bool, logger *zap.SugaredLogger, registered []fsmv2config.ChildSpec) (fsmv2Supervisor, func(), error) {
 				return nil, func() {}, buildErr
 			}
 			noopRouter()
@@ -447,7 +447,7 @@ var _ = Describe("Startup seams", func() {
 			return managementconsole.Result{Status: func(context.Context) *managementconsole.Status { return p }}, nil
 		}
 
-		_, err := startFSMv2Runtime(ctx, cfg, commState, zap.NewNop().Sugar(), nil)
+		_, err := startFSMv2Runtime(ctx, cfg, commState, zap.NewNop().Sugar())
 		Expect(err).NotTo(HaveOccurred())
 
 		// runRouter creates the handler before startup returns.
@@ -480,7 +480,7 @@ var _ = Describe("Startup seams", func() {
 			return managementconsole.Result{}, nil
 		}
 
-		_, err := startFSMv2Runtime(ctx, cfg, commState, zap.NewNop().Sugar(), nil)
+		_, err := startFSMv2Runtime(ctx, cfg, commState, zap.NewNop().Sugar())
 		Expect(err).NotTo(HaveOccurred())
 
 		Expect(commState.GetSubscriberHandler()).NotTo(BeNil())

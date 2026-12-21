@@ -299,9 +299,8 @@ func treeTick(ctx context.Context, s *treeSupervisor, times int) {
 
 func treeTickedParentConfig(store storage.TriangularStoreInterface) supervisor.Config {
 	return supervisor.Config{
-		WorkerType:              treeParentType,
-		Logger:                  deps.NewNopFSMLogger(),
-		Store:                   store,
-		GracefulShutdownTimeout: 100 * time.Millisecond,
+		WorkerType: treeParentType,
+		Logger:     deps.NewNopFSMLogger(),
+		Store:      store,
 	}
 }

@@ -110,11 +110,10 @@ var _ = Describe("Supervisor restart with a broken config", func() {
 
 		recorder := newRecordingSentryLogger()
 		s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-			WorkerType:              brokenWorkerType,
-			Store:                   createStoreForWorkerTypes(brokenWorkerType),
-			Logger:                  recorder,
-			TickInterval:            20 * time.Millisecond,
-			GracefulShutdownTimeout: 500 * time.Millisecond,
+			WorkerType:   brokenWorkerType,
+			Store:        createStoreForWorkerTypes(brokenWorkerType),
+			Logger:       recorder,
+			TickInterval: 20 * time.Millisecond,
 		})
 
 		identity := deps.Identity{
@@ -254,11 +253,10 @@ var _ = Describe("Supervisor pending re-add retries", func() {
 
 		recorder := newRecordingSentryLogger()
 		s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-			WorkerType:              flakyWorkerType,
-			Store:                   createStoreForWorkerTypes(flakyWorkerType),
-			Logger:                  recorder,
-			TickInterval:            20 * time.Millisecond,
-			GracefulShutdownTimeout: 500 * time.Millisecond,
+			WorkerType:   flakyWorkerType,
+			Store:        createStoreForWorkerTypes(flakyWorkerType),
+			Logger:       recorder,
+			TickInterval: 20 * time.Millisecond,
 		})
 
 		identity := deps.Identity{

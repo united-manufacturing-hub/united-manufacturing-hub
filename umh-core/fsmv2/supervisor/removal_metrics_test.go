@@ -246,11 +246,10 @@ var _ = Describe("Shutdown", func() {
 		triangularStore := supervisor.CreateTestTriangularStoreForWorkerType(removalRunningType)
 
 		root := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-			WorkerType:              removalRunningType,
-			Store:                   triangularStore,
-			Logger:                  deps.NewNopFSMLogger(),
-			TickInterval:            20 * time.Millisecond,
-			GracefulShutdownTimeout: 200 * time.Millisecond,
+			WorkerType:   removalRunningType,
+			Store:        triangularStore,
+			Logger:       deps.NewNopFSMLogger(),
+			TickInterval: 20 * time.Millisecond,
 		})
 
 		// The default TestState never asks for removal, so Shutdown stops the worker while it is still registered.

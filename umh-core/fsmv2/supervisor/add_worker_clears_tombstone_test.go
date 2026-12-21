@@ -30,10 +30,9 @@ import (
 
 func newSupervisorOverStore(store storage.TriangularStoreInterface) *supervisor.Supervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState] {
 	return supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-		WorkerType:              "test",
-		Store:                   store,
-		Logger:                  deps.NewNopFSMLogger(),
-		GracefulShutdownTimeout: 100 * time.Millisecond,
+		WorkerType: "test",
+		Store:      store,
+		Logger:     deps.NewNopFSMLogger(),
 	})
 }
 

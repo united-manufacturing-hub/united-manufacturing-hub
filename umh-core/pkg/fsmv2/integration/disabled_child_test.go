@@ -88,10 +88,9 @@ var _ = Describe("Resident-disabled child stays in Stopped, not removed", func()
 		)
 
 		parentSup := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-			WorkerType:              "resident-disabled-parent",
-			Store:                   store,
-			Logger:                  deps.NewNopFSMLogger(),
-			GracefulShutdownTimeout: 10 * time.Second,
+			WorkerType: "resident-disabled-parent",
+			Store:      store,
+			Logger:     deps.NewNopFSMLogger(),
 		})
 
 		identity := deps.Identity{

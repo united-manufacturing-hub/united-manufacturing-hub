@@ -1695,18 +1695,13 @@ func (s *Supervisor[TObserved, TDesired]) reconcileChildren(specs []config.Child
 				deps.Int("merged_dep_count", len(mergedDeps)))
 
 			childConfig := Config{
-				WorkerType:              spec.WorkerType,
-				Store:                   s.store,
-				Logger:                  s.baseLogger, // Important: Use un-enriched logger to prevent duplicate "worker" fields
-				TickInterval:            s.tickInterval,
-				GracefulShutdownTimeout: s.gracefulShutdownTimeout,
-				ChildShutdownTimeout:    s.childShutdownTimeout,
-				EnableTraceLogging:      s.enableTraceLogging,
-				Dependencies:            mergedDeps,
-				// Share the same forceExit channel across the hierarchy so a single
-				// close (from cmd/main.go on a second SIGTERM) breaks every level's
-				// drain simultaneously.
-				ForceExit: s.forceExit,
+				WorkerType:           spec.WorkerType,
+				Store:                s.store,
+				Logger:               s.baseLogger, // Important: Use un-enriched logger to prevent duplicate "worker" fields
+				TickInterval:         s.tickInterval,
+				ChildShutdownTimeout: s.childShutdownTimeout,
+				EnableTraceLogging:   s.enableTraceLogging,
+				Dependencies:         mergedDeps,
 			}
 
 			// Use factory to create child supervisor with proper type

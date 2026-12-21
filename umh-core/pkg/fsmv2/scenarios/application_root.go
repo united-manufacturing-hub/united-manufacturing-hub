@@ -77,14 +77,13 @@ func (applicationRoot) Publish(store storage.TriangularStoreInterface) *fsmv2cli
 
 func (applicationRoot) NewSupervisor(cfg scenariorunner.SupervisorConfig) (scenariorunner.Supervisor, error) {
 	sup, err := application.NewApplicationSupervisor(application.SupervisorConfig{
-		ID:                      cfg.ID,
-		Name:                    cfg.Name,
-		Store:                   cfg.Store,
-		Logger:                  cfg.Logger,
-		TickInterval:            cfg.TickInterval,
-		Dependencies:            cfg.Dependencies,
-		EnableTraceLogging:      cfg.EnableTraceLogging,
-		GracefulShutdownTimeout: cfg.GracefulShutdownTimeout,
+		ID:                 cfg.ID,
+		Name:               cfg.Name,
+		Store:              cfg.Store,
+		Logger:             cfg.Logger,
+		TickInterval:       cfg.TickInterval,
+		Dependencies:       cfg.Dependencies,
+		EnableTraceLogging: cfg.EnableTraceLogging,
 	})
 	if err != nil {
 		return nil, err
