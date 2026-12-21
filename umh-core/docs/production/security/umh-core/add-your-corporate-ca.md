@@ -40,11 +40,11 @@ The CA file must be on the Docker host before you remove the container.
 
 ## Remove the container
 
-`docker restart` cannot add the CA, see [What a restart does not do](../../deployment/restart-an-instance.md#what-a-restart-does-not-do). Follow these sections of [Change Container Settings](../../deployment/recreate-the-container.md), then come back here:
+`docker restart` cannot add the CA, see [What a restart does not do](../../deployment/restart-an-instance.md#what-a-restart-does-not-do). Follow these sections of [Change Container Settings](../../deployment/change-container-settings.md), then come back here:
 
-1. [Write down the container's settings](../../deployment/recreate-the-container.md#write-down-the-containers-settings)
-2. [Keep the /data volume](../../deployment/recreate-the-container.md#keep-the-data-volume), only if both apply: the container was started with `--rm`, and `/data` is an anonymous volume
-3. [Remove the container](../../deployment/recreate-the-container.md#remove-the-container)
+1. [Write down the container's settings](../../deployment/change-container-settings.md#write-down-the-containers-settings)
+2. [Keep the /data volume](../../deployment/change-container-settings.md#keep-the-data-volume), only if both apply: the container was started with `--rm`, and `/data` is an anonymous volume
+3. [Remove the container](../../deployment/change-container-settings.md#remove-the-container)
 
 ## Start the container with the CA
 
@@ -54,14 +54,14 @@ The new container gets two flags more than the old one: a mount with the CA file
 
    ```bash
    docker run \
+     <your original flags> \
      -v /opt/umh/certs:/certs:ro,z \
      -e SSL_CERT_DIR=/etc/ssl/certs:/certs \
-     <your original flags> \
      management.umh.app/oci/united-manufacturing-hub/umh-core:<VERSION>
    ```
 
 2. Replace the placeholders:
-   - `<your original flags>`: the flags of your original command, one per line and each line ending in `\`. If you noted the settings instead, turn them into flags as [Start the new container](../../deployment/recreate-the-container.md#start-the-new-container) describes. Delete the line if there are none.
+   - `<your original flags>`: the flags of your original command, one per line and each line ending in `\`. If you noted the settings instead, turn them into flags as [Start the new container](../../deployment/change-container-settings.md#start-the-new-container) describes. Delete the line if there are none. Keep them before the other flags. Docker uses the last value it gets for a variable, so the flags after them win.
    - `<VERSION>`: the version the old container ran, so that nothing else changes.
 3. Adjust the command where your setup differs:
 

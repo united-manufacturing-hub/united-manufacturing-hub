@@ -15,8 +15,8 @@ The new container needs the settings of the old one that `/data` does not store,
 1. Find the latest version on the [Releases](https://github.com/united-manufacturing-hub/united-manufacturing-hub/releases) page.
 2. Run `docker inspect umh-core` and note the environment variables, published ports, networks and mounts of the old container. They are gone once you remove the container. Leave out `AUTH_TOKEN`, `API_URL`, `RELEASE_CHANNEL`, `ALLOW_INSECURE_TLS` and the `LOCATION_<n>` variables: `/data` stores them, as [What the new container keeps](#what-the-new-container-keeps) explains.
 3. Check whether the inspect output shows `"AutoRemove": true`. In that case, the container was started with `--rm`.
-4. Check whether `/data` is an anonymous volume, whose name is a long random ID. [Write down the container's settings](../recreate-the-container.md#write-down-the-containers-settings) shows how to print it. Note the ID.
-5. If both apply, `docker stop` deletes the volume together with the container. Do only the section [Keep the /data volume](../recreate-the-container.md#keep-the-data-volume), then come back here.
+4. Check whether `/data` is an anonymous volume, whose name is a long random ID. [Write down the container's settings](../change-container-settings.md#write-down-the-containers-settings) shows how to print it. Note the ID.
+5. If both apply, `docker stop` deletes the volume together with the container. Do only the section [Keep the /data volume](../change-container-settings.md#keep-the-data-volume), then come back here.
 
 ## Replace the container
 

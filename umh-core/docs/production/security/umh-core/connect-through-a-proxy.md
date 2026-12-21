@@ -32,21 +32,21 @@ Removing the container stops umh-core and every bridge and flow in it until the 
 The proxy variables are environment variables of the container, so the change needs a new container.
 
 1. Find out whether you also need your corporate CA. You need it if the firewall inspects TLS, or if your proxy is an `https://` proxy whose own certificate your corporate CA signed. [Find the cause](../../../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#find-the-cause) prints the issuer of the certificate for `management.umh.app` and, for an `https://` proxy, of the proxy's own certificate. If you need the CA, do [Prepare the CA file](add-your-corporate-ca.md#prepare-the-ca-file).
-2. Follow [Write down the container's settings](../../deployment/recreate-the-container.md#write-down-the-containers-settings), [Keep the /data volume](../../deployment/recreate-the-container.md#keep-the-data-volume) and [Remove the container](../../deployment/recreate-the-container.md#remove-the-container) on Change Container Settings. If you have not created the container yet, skip this step. Add the proxy flags of step 3 to your install command, and the CA lines of step 6 if you need them.
+2. Follow [Write down the container's settings](../../deployment/change-container-settings.md#write-down-the-containers-settings), [Keep the /data volume](../../deployment/change-container-settings.md#keep-the-data-volume) and [Remove the container](../../deployment/change-container-settings.md#remove-the-container) on Change Container Settings. If you have not created the container yet, skip this step. Add the proxy flags of step 3 to your install command, and the CA lines of step 6 if you need them.
 3. Take this command with the proxy variables:
 
    ```bash
    docker run \
+     <your original flags> \
      -e HTTPS_PROXY=http://proxy.company.com:8080 \
      -e NO_PROXY=localhost,127.0.0.1,<your plant systems> \
-     <your original flags> \
      management.umh.app/oci/united-manufacturing-hub/umh-core:<VERSION>
    ```
 
 4. Replace the placeholders:
    - `HTTPS_PROXY`: the address of your proxy. For a proxy that needs a login, use the URL form of [Proxies with a login](#proxies-with-a-login).
    - `<your plant systems>`: the names and address ranges of the external systems on your network, as in `NO_PROXY` above.
-   - `<your original flags>`: the flags of your original command, one per line and each line ending in `\`. If you noted the settings instead, turn them into flags as [Start the new container](../../deployment/recreate-the-container.md#start-the-new-container) describes.
+   - `<your original flags>`: the flags of your original command, one per line and each line ending in `\`. If you noted the settings instead, turn them into flags as [Start the new container](../../deployment/change-container-settings.md#start-the-new-container) describes. Keep them before the other flags. Docker uses the last value it gets for a variable, so the flags after them win.
    - `<VERSION>`: the version the old container ran.
 5. If `/data` was an anonymous volume, mount it with `-v <volume ID>:/data`. Leave out any other `/data` mount of your original flags.
 6. If you prepared the CA file in step 1, add these two lines after the `NO_PROXY` line. Also check the table in [Start the container with the CA](add-your-corporate-ca.md#start-the-container-with-the-ca):

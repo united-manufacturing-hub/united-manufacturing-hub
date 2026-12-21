@@ -81,13 +81,13 @@ Start the new container from the same image, with the settings you noted and the
 
    ```bash
    docker run \
-     <the flags you add or change> \
      <your original flags> \
+     <the flags you add or change> \
      management.umh.app/oci/united-manufacturing-hub/umh-core:<VERSION>
    ```
 
 2. Replace the placeholders:
-   - `<your original flags>`: the flags of your original command, one per line and each line ending in `\`.
+   - `<your original flags>`: the flags of your original command, one per line and each line ending in `\`. Keep them before the other flags. Docker uses the last value it gets for a variable, so the flags after them win.
    - `<VERSION>`: the version the old container ran, so that nothing else changes. To move to a new version, follow [Updating](docker/updating.md) instead.
 3. If `/data` was an anonymous volume, mount it with `-v <volume ID>:/data`. Leave out any other `/data` mount of your original flags, because Docker does not start a container with two mounts at one destination.
 4. Run the command.

@@ -98,7 +98,7 @@
         * [nginx](production/deployment/docker-compose/additional-services/nginx.md)
       * [Updating](production/deployment/docker-compose/updating.md)
     * [Restart an Instance](production/deployment/restart-an-instance.md)
-    * [Change Container Settings](production/deployment/recreate-the-container.md)
+    * [Change Container Settings](production/deployment/change-container-settings.md)
   * [Sizing Guide](production/sizing-guide.md)
   * [High Availability](production/high-availability.md)
   * [Migration from Classic](production/migration-from-classic.md)
