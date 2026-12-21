@@ -1891,17 +1891,23 @@ func (s *Supervisor[TObserved, TDesired]) reconcileChildren(specs []config.Child
 		}
 
 		// Check if child has no more workers (all emitted SignalNeedsRemoval)
-		if len(child.ListWorkers()) == 0 {
-			s.logTrace("lifecycle",
-				deps.String("lifecycle_event", "child_remove_start"),
-				deps.String("child_name", name),
-				deps.String("parent_worker_type", s.workerType))
-
-			s.logger.Debug("child_shutdown_complete",
-				deps.String("child_name", name))
-
-			reapList = append(reapList, childToReap{name: name, child: child})
+		if len(child.ListWorkers()) != 0 {
+			continue
 		}
+
+		if s.childReAddStillAwaited(name, child) {
+			continue
+		}
+
+		s.logTrace("lifecycle",
+			deps.String("lifecycle_event", "child_remove_start"),
+			deps.String("child_name", name),
+			deps.String("parent_worker_type", s.workerType))
+
+		s.logger.Debug("child_shutdown_complete",
+			deps.String("child_name", name))
+
+		reapList = append(reapList, childToReap{name: name, child: child})
 	}
 
 	// Second pass: release parent.mu around child.Shutdown(). Each Shutdown
@@ -2056,4 +2062,45 @@ func (s *Supervisor[TObserved, TDesired]) classifyDisableMappingError(err error)
 	}
 
 	return "other"
+}
+
+// childReAddWaited returns how long a deleted child has waited for its
+// retryable re-add, counted from the deletion mark or from when the re-add
+// became pending, whichever is later. It returns false when the child does
+// not wait for a re-add.
+func childReAddWaited(child SupervisorInterface) (time.Duration, bool) {
+	markedAt, marked := child.deletionMarkedAt()
+	if !marked {
+		return 0, false
+	}
+
+	reAddSince, retryable := child.retryableReAddSince()
+	if !retryable {
+		return 0, false
+	}
+
+	waitStart := markedAt
+	if reAddSince.After(waitStart) {
+		waitStart = reAddSince
+	}
+
+	return time.Since(waitStart), true
+}
+
+// childReAddStillAwaited reports whether a deleted child without workers still gets time to re-add the worker that cleans up after it.
+func (s *Supervisor[TObserved, TDesired]) childReAddStillAwaited(name string, child SupervisorInterface) bool {
+	waited, waiting := childReAddWaited(child)
+	if !waiting {
+		return false
+	}
+
+	if waited < DefaultPendingReAddRemovalWait {
+		return true
+	}
+
+	s.logger.SentryWarn(deps.FeatureFSMv2, s.GetHierarchyPathUnlocked(), "child_removed_with_pending_re_add",
+		deps.String("child_name", name),
+		deps.Duration("waited", waited))
+
+	return false
 }

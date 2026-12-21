@@ -44,6 +44,9 @@ const (
 	// CollectorResetBackoffMax caps the wait between resets that an unresponsive collector causes.
 	CollectorResetBackoffMax = 5 * time.Minute
 
+	// DefaultPendingReAddRemovalWait is how long a parent keeps a deleted child whose restart left a re-add pending.
+	DefaultPendingReAddRemovalWait = 30 * time.Second
+
 	// DefaultChildShutdownTimeout is the default of Config.ChildShutdownTimeout.
 	DefaultChildShutdownTimeout = 30 * time.Second
 

@@ -15,6 +15,8 @@
 package supervisor
 
 import (
+	"time"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
@@ -33,7 +35,7 @@ var _ = Describe("A supervisor that shuts down", func() {
 		sup.TestMarkAsStarted()
 
 		sup.mu.Lock()
-		sup.pendingReAdds[workerID] = deps.Identity{ID: workerID}
+		sup.pendingReAdds[workerID] = pendingReAdd{since: time.Now(), identity: deps.Identity{ID: workerID}}
 		sup.mu.Unlock()
 
 		sup.Shutdown()

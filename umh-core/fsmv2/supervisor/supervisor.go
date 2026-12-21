@@ -158,11 +158,12 @@ type Supervisor[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] stru
 	children         map[string]SupervisorInterface
 	pendingRemoval   map[string]bool
 	globalVars       map[string]any
-	pendingReAdds    map[string]deps.Identity
+	pendingReAdds    map[string]pendingReAdd
 	// pendingReAddSentrySent holds the worker IDs whose pending re-add has
 	// already sent its one Sentry error. Later retries log at Debug.
 	pendingReAddSentrySent map[string]bool
 	deletionMarked         bool
+	deletionMarkTime       time.Time
 	// removing holds, per worker id, a channel that is closed when the
 	// removal of that worker finishes. The worker stays in workers until its
 	// final observation, and AddWorker waits on this channel for the same id.
@@ -227,6 +228,14 @@ type Supervisor[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] stru
 	started             atomic.Bool
 	noWorkersWarnedOnce atomic.Bool
 	enableTraceLogging  bool
+}
+
+// pendingReAdd is a restart whose re-add failed.
+type pendingReAdd struct {
+	since    time.Time
+	identity deps.Identity
+	// configError: the last attempt failed on the user's config, which a deleted child never gets fixed.
+	configError bool
 }
 
 func NewSupervisor[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState](cfg Config) *Supervisor[TObserved, TDesired] {
@@ -308,7 +317,7 @@ func NewSupervisor[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState](c
 		freshnessChecker:       freshnessChecker,
 		children:               make(map[string]SupervisorInterface),
 		pendingRemoval:         make(map[string]bool),
-		pendingReAdds:          make(map[string]deps.Identity),
+		pendingReAdds:          make(map[string]pendingReAdd),
 		pendingReAddSentrySent: make(map[string]bool),
 		removing:               make(map[string]chan struct{}),
 		removalWaitSince:       make(map[string]time.Time),
