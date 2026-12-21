@@ -16,7 +16,7 @@ The `AUTH_TOKEN` is the instance's credential, so treat it like a password. Ever
 On the Community Plan, your company can register only one instance, see [Billing and Plans](../../../management-console/billing-and-plans/README.md). On that plan, remove the old instance first, then do steps 1 and 2.
 
 1. In the Management Console, add a new instance and copy its `AUTH_TOKEN`. Adding and removing instances needs a role that may create and delete instances, see [Roles Reference](../../../management-console/users-and-permissions/roles-reference.md).
-2. Remove the container and start a new one with the same volume at `/data`, as steps 2 and 3 of [Updating](../../deployment/docker/updating.md) show. Add `--env AUTH_TOKEN=<new token>` to the `docker run` command, because `/data` still holds the old token. The configuration stays in `/data`, so the new container keeps it.
+2. Remove the container and start a new one with the same volume at `/data`, as [Remove the container](../../deployment/change-container-settings.md#remove-the-container) and [Start the new container](../../deployment/change-container-settings.md#start-the-new-container) on Change Container Settings show. Add `--env AUTH_TOKEN=<new token>` to the `docker run` command after your original flags, because `/data` still holds the old token. The configuration stays in `/data`, so the new container keeps it.
 3. Once the new instance shows as online in the Management Console, remove the old instance.
 
 In a container that still has the old `AUTH_TOKEN` set, a token changed only in `config.yaml` gets overwritten: the container writes the old token back into `config.yaml` at its next start.
