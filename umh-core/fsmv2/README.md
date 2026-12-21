@@ -159,7 +159,7 @@ func (s *TryingToStartState) Next(snapAny any) fsmv2.NextResult[any, any] {
 }
 ```
 
-State files return through `fsmv2.Transition()`. The architecture test rejects `fsmv2.Result[...]` and `fsmv2.WrapAction[...]` calls in state files. The fifth argument is the set of children a parent worker wants. `nil` means no opinion, and the supervisor uses the children from `DeriveDesiredState`. See `NextResult.Children` in `api.go`.
+State files return through `fsmv2.Transition()`. The architecture test rejects `fsmv2.Result[...]` and `fsmv2.WrapAction[...]` calls in state files. The fifth argument is the set of children a parent worker wants. `nil` means no opinion: the supervisor uses the children from `DeriveDesiredState`, and deletes every child when that list is nil too. Only a worker that a restart or a collector reset created leaves the children unchanged until its first `Next`. See `NextResult.Children` in `api.go`.
 
 ### State transitions: observation-driven
 
@@ -416,7 +416,7 @@ Developers implement business logic; the supervisor handles:
 | **Actions** | Worker pool, panic recovery, timeout | 10 workers, 30s timeout, auto-retry |
 | **Metrics** | FrameworkMetrics auto-injected | TimeInCurrentStateMs, StateTransitionsTotal |
 | **Persistence** | Delta checking (skips unchanged writes) | Automatic I/O reduction |
-| **Shutdown** | `IsShutdownRequested()` propagated to all states | Graceful cleanup |
+| **Deletion** | `IsShutdownRequested()` is true once the owner removes the worker | Stop states clean up, then the worker is removed |
 | **Templates** | Variable expansion (User/Global/Internal) | Strict mode (fails on missing) |
 | **Children** | Spawn, manage, reconcile child workers | Automatic lifecycle |
 
@@ -454,14 +454,24 @@ In your states' `Next()`:
 
 - Alive-trajectory states (Running, Degraded, TryingToStart) call `RenderChildren(cfg, true)` and pass the slice through.
 - Stop-trajectory states (TryingToStop, Stopped) choose one of two patterns:
-  - Children hold state that must survive a pause (e.g., the transport's push buffer): call `RenderChildren(cfg, false)` so children stay resident in Stopped.
-  - Children are stateless: return an empty slice `[]config.ChildSpec{}` so children despawn.
+  - Children hold state that must survive the stop, such as the transport's push buffer: call `RenderChildren(cfg, false)`. The children stop and stay in Stopped. exampleparent does this.
+  - Children hold no state: leave them out of the list. Each omitted child is deleted and cleans up what it owns. Flows on FSMv2 will do this when the user stops them (ENG-6597).
 
-The supervisor reconciles from this slice. Omitting a child despawns it; including it with `Enabled=false` keeps it resident in Stopped.
+The supervisor reconciles from this slice. Omitting a child deletes it: the child sees `snap.IsShutdownRequested`, cleans up what it owns and is removed. An empty list deletes every child. A child listed with `Enabled=false` stops and stays.
+
+Leave children out only while the parent's desired state is stopped (`UserSpec.State`), and read that from the desired state, not from the parent's current state. A new parent worker starts in Stopped, so a parent that left its children out because it is in Stopped would delete the children it should take over.
+
+The supervisor applies the list as follows, first match wins:
+
+- A deleted parent deletes every child.
+- A parent worker that a restart or a collector reset created leaves them unchanged until it has run `Next`, whatever its `DeriveDesiredState` lists. A parent worker added for the first time uses the `DeriveDesiredState` list until its first `Next`.
+- Otherwise the list applies as above, whatever state the parent is in.
+
+A restart, a collector reset and umh-core's exit run no stop states and delete no worker. Only a deletion sets `IsShutdownRequested`. The only stops that keep a worker are `Enabled=false` from its parent and `state: stopped` in the user's config.
 
 > **Note:** children are disabled by default. `Enabled` is a plain bool whose zero value is `false`, so a spec that never sets it produces a child that spawns but stays in Stopped — with no validation error. Set `Enabled` explicitly in every spec, or build specs via `config.NewChildSpec`, which requires it as a parameter.
 
-`ChildSpec` in `config/childspec.go` has the fields `Name`, `WorkerType`, `UserSpec` (which holds the child's `Config` and `Variables`), `Enabled` and `Dependencies`. For the despawn variant see [`exampleparent/children.go`](../pkg/fsmv2/workers/example/exampleparent/children.go). No worker in this repository uses the resident-disable variant. The transport worker in the Management Console repository uses it, in `cryptolib/runtimes/umhcore/transport/snapshot/children.go`.
+`ChildSpec` in `config/childspec.go` has the fields `Name`, `WorkerType`, `UserSpec` (which holds the child's `Config` and `Variables`), `Enabled` and `Dependencies`. [`exampleparent/children.go`](../pkg/fsmv2/workers/example/exampleparent/children.go) shows the `Enabled=false` pattern. The transport worker in the Management Console repository uses it too, in `cryptolib/runtimes/umhcore/transport/snapshot/children.go`.
 
 **Accessing children's state from the parent**: `snap.ChildrenView` holds one `config.ChildInfo` per child on every tick. Each entry has the child's `Name`, `StateName` and `StateReason`, and the flags `IsHealthy`, `IsOperational`, `IsStopped`, `IsStale` and `IsCircuitOpen`. A state reads it in `Next()`:
 

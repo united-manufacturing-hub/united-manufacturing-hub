@@ -83,7 +83,9 @@ type ObservedState interface {
 
 // DesiredState represents the target state derived from user configuration.
 type DesiredState interface {
-	// IsShutdownRequested is set by supervisor to initiate graceful shutdown.
+	// IsShutdownRequested is true once the owner removes the worker: its parent
+	// left it out, or the parent itself is deleted. It is never cleared. A restart,
+	// a collector reset and umh-core's exit never set it.
 	// States should check this first in their Next() method.
 	IsShutdownRequested() bool
 	// IsDisabled returns whether the worker has been administratively disabled.
@@ -155,12 +157,15 @@ type NextResult[TSnapshot any, TDeps any] struct {
 	//   - nil sentinel       → "no opinion" — supervisor falls back to the
 	//                          `WrappedDesiredState.ChildrenSpecs` path (legacy
 	//                          parents that populate ChildrenSpecs directly in
-	//                          DeriveDesiredState).
+	//                          DeriveDesiredState). When that is nil too, the
+	//                          supervisor deletes every child. Only a worker
+	//                          that a restart or a collector reset created
+	//                          leaves them unchanged until its first Next.
 	//   - non-nil (any len)  → "use this exact set" — including the explicit
 	//                          empty form []config.ChildSpec{} which means
 	//                          "I am a parent and I want zero children right
-	//                          now." The supervisor will despawn any children
-	//                          not in the set.
+	//                          now." The supervisor deletes every child not in
+	//                          the set.
 	//
 	// CSE JSON round-trip note: nil and [] collapse ambiguously across some
 	// JSON encoders. The discriminator above is enforced at the Go API
@@ -376,7 +381,7 @@ func wrapTypedAction(action any) Action[any] {
 }
 
 // Worker is the business logic interface that developers implement.
-// Note: Shutdown is managed by the supervisor via ShutdownRequested in desired state,
+// Note: a deletion reaches the worker via ShutdownRequested in desired state,
 // not by a method on this interface.
 type Worker interface {
 	// CollectObservedState monitors the actual system state.
@@ -493,18 +498,18 @@ type WorkerSnapshot[TConfig any, TStatus any] struct {
 	IsShutdownRequested bool
 	// IsDisabled is set by the CHANGE-19 disable-mapping pass when the parent's ChildSpec.Enabled=false.
 	// Disabled workers stay resident in Stopped state without resuming.
-	// IsShutdownRequested takes precedence: a shutdown request overrides a disabled state.
+	// IsShutdownRequested takes precedence: a deletion overrides a disabled state.
 	IsDisabled bool
 }
 
 // ShouldStop returns true when the worker should transition to stopped,
-// whether from an explicit shutdown request or an admin disable.
+// whether from a deletion or an admin disable.
 func (s WorkerSnapshot[TConfig, TStatus]) ShouldStop() bool {
 	return s.IsShutdownRequested || s.IsDisabled
 }
 
 // StopReason names every active cause behind ShouldStop() for use in transition
-// reason strings. ShouldStop() is true on either a shutdown request or an admin
+// reason strings. ShouldStop() is true on either a deletion or an admin
 // disable, so a bare "shutdown=%t" reason misreports a disable-driven stop as
 // shutdown=false; this reports both terms so operators see the real cause.
 func (s WorkerSnapshot[TConfig, TStatus]) StopReason() string {
