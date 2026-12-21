@@ -52,6 +52,31 @@ var _ = Describe("A parent worker that a restart created", func() {
 		Expect(cfg.stopsOf(treeChildName)).To(BeEmpty(), "the child was deleted before the new parent worker rendered")
 	})
 
+	It("stops the children without deleting them while it starts stopped and lists them disabled", func() {
+		ctx := context.Background()
+		cfg := newTreeConfig()
+		cfg.parentStoppedTicks = 3
+		registerTreeWorkerType(cfg, treeParentType, treeKindParent)
+		registerTreeWorkerType(cfg, treeChildType, treeKindChild)
+		cfg.setSpecs([]config.ChildSpec{treeChildSpec()})
+
+		parent := newTreeRoot(treeParentType, "parent", treeTickedParentConfig(newMockTriangularStore()))
+		parent.TestMarkAsStarted()
+		DeferCleanup(parent.Shutdown)
+
+		treeTick(ctx, parent, 5)
+		Expect(treeChildOf(parent, treeChildName)).NotTo(BeNil())
+		cfg.childSawDisabled.Store(false)
+
+		cfg.restartParent.Store(true)
+		treeTick(ctx, parent, 20)
+
+		Expect(cfg.instanceCount("parent")).To(Equal(2), "the restart created a second parent worker")
+		Expect(cfg.childSawDisabled.Load()).To(BeTrue(), "the new parent worker stopped its child")
+		Expect(cfg.stopsOf(treeChildName)).To(BeEmpty(), "the child was deleted")
+		Expect(cfg.instanceCount(treeChildName)).To(Equal(1), "the child worker was replaced")
+	})
+
 	It("(g2, ENG-7885) deletes the children when its first render lists none", func() {
 		ctx := context.Background()
 		cfg := newTreeConfig()
