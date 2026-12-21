@@ -36,9 +36,6 @@ const (
 	// Longer intervals reduce Prometheus cardinality at the cost of staler metrics.
 	DefaultMetricsReportInterval = 10 * time.Second
 
-	// DefaultGracefulRestartTimeout is how long to wait for graceful restart before force resetting.
-	DefaultGracefulRestartTimeout = 30 * time.Second
-
 	// DefaultChildShutdownTimeout is how long to wait for a child supervisor's done channel
 	// to close after calling Shutdown(). If exceeded, the parent logs a warning and proceeds.
 	DefaultChildShutdownTimeout = 30 * time.Second

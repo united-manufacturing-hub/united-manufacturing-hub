@@ -189,7 +189,7 @@ States return a signal alongside the next state and action:
 |--------|---------|-------------|
 | `SignalNone` | Normal operation | Default for most transitions |
 | `SignalNeedsRemoval` | Ready to be removed | After cleanup complete, parent can delete this worker |
-| `SignalNeedsRestart` | Needs full restart | Unrecoverable error, request supervisor restart with backoff |
+| `SignalNeedsRestart` | Needs full restart | Unrecoverable error: the supervisor replaces the worker with a new one at once, without its stop states |
 
 ### Actions: where I/O happens
 

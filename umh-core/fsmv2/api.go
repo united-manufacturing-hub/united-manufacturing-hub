@@ -48,13 +48,9 @@ const (
 	SignalNeedsRemoval
 
 	// SignalNeedsRestart tells supervisor the worker has detected an unrecoverable error
-	// and needs a full restart. The supervisor will:
-	//   1. Call SetShutdownRequested(true) (trigger graceful shutdown)
-	//   2. Wait for worker to complete shutdown and emit SignalNeedsRemoval
-	//   3. Reset worker to initial state instead of removing it
-	//   4. Restart the observation collector
-	//
-	// If graceful shutdown takes too long (>30s), the supervisor force-resets the worker.
+	// and needs a full restart. The supervisor replaces the worker at once with a new
+	// worker from the factory and a new observation collector. No stop state runs and
+	// ShutdownRequested is not set, so the new worker takes over what the old one owns.
 	//
 	// Use this when:
 	//   - Action failures indicate permanent misconfiguration

@@ -200,18 +200,12 @@
 //   - Normal operation, continue
 //
 // SignalNeedsRemoval:
-//   - Checks if worker should restart instead (pendingRestart flag)
-//   - If restart: resets state to initial and restarts collector
-//   - If removal: collects final observation, stops collector, cleans up children
+//   - Collects final observation, stops collector, cleans up children
 //
 // SignalNeedsRestart:
-//   - Marks for restart (pendingRestart flag)
-//   - Requests graceful shutdown via requestShutdown()
-//   - Worker goes through shutdown states, emits SignalNeedsRemoval
-//   - On SignalNeedsRemoval: restarts instead of removes
-//
-// Restart timeout: 30 seconds (DefaultGracefulRestartTimeout). If exceeded,
-// force-resets state and restarts collector.
+//   - Replaces the worker with a new one from the factory at once
+//   - No stop state runs, and ShutdownRequested is not set
+//   - A deleted worker's new worker sees ShutdownRequested from the deletion mark
 //
 // See processSignal() in reconciliation.go for implementation.
 //
@@ -262,7 +256,7 @@
 //   - workers map (workerID -> WorkerContext)
 //   - children map (childName -> SupervisorInterface)
 //   - userSpec, globalVars, cachedDesiredState
-//   - pendingRemoval, pendingRestart, restartRequestedAt, removing
+//   - pendingRemoval, removing
 //
 // Read lock: Accessing workers/children without modification
 // Write lock: Adding/removing workers/children, updating configuration

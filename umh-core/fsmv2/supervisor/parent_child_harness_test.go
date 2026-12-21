@@ -65,8 +65,8 @@ type treeConfig struct {
 	parentChildCount       func() int
 	parentStopKeepsSpecs   bool
 
-	restartParent atomic.Bool
-	restartChild  atomic.Bool
+	restartParent      atomic.Bool
+	restartChildInStop atomic.Bool
 }
 
 func newTreeConfig() *treeConfig {
@@ -200,15 +200,15 @@ func (s *treeState) nextChild(snap fsmv2.Snapshot) fsmv2.NextResult[any, any] {
 		cfg.recordStop(s.worker.name, treeStop{instance: s.worker.instance})
 		s.stopTicks++
 
+		if cfg.restartChildInStop.CompareAndSwap(true, false) {
+			return fsmv2.NextResult[any, any]{Signal: fsmv2.SignalNeedsRestart, State: s, Reason: "restart"}
+		}
+
 		if s.stopTicks < cfg.childCleanupTicks {
 			return fsmv2.NextResult[any, any]{State: s, Reason: "cleaning up"}
 		}
 
 		return fsmv2.NextResult[any, any]{Signal: fsmv2.SignalNeedsRemoval, State: s, Reason: "cleaned up"}
-	}
-
-	if cfg.restartChild.CompareAndSwap(true, false) {
-		return fsmv2.NextResult[any, any]{Signal: fsmv2.SignalNeedsRestart, State: s, Reason: "restart"}
 	}
 
 	return fsmv2.NextResult[any, any]{State: s, Reason: "running"}

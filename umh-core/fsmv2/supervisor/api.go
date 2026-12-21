@@ -484,7 +484,7 @@ func (s *Supervisor[TObserved, TDesired]) newCollector(worker fsmv2.Worker, iden
 				return nil, err
 			}
 
-			// The stored desired state lacks the deletion mark until the next save, for example right after a restart.
+			// The stored desired state lacks the deletion mark until the next save when the mark's own write failed.
 			if s.isDeletionMarked() {
 				setShutdownRequested(&desired)
 			}

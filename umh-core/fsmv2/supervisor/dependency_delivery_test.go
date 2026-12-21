@@ -131,12 +131,11 @@ var _ = Describe("dependency delivery from the supervisor", func() {
 			Dependencies: supervisorDeps,
 		})
 
-		// processSignal rebuilds a worker that signals removal while pending restart.
-		stopped := &mockState{signal: fsmv2.SignalNeedsRemoval}
-		stopped.nextState = stopped
+		restarting := &mockState{signal: fsmv2.SignalNeedsRestart}
+		restarting.nextState = restarting
 
 		identity := deps.Identity{ID: "restart-worker", Name: "Restart Worker", WorkerType: deliveryRestartType}
-		Expect(s.AddWorker(identity, &mockWorker{initialState: stopped})).To(Succeed())
+		Expect(s.AddWorker(identity, &mockWorker{initialState: restarting})).To(Succeed())
 
 		_, err := store.SaveDesired(ctx, deliveryRestartType, identity.ID, persistence.Document{
 			"id":                identity.ID,
@@ -151,7 +150,6 @@ var _ = Describe("dependency delivery from the supervisor", func() {
 		})
 		Expect(err).NotTo(HaveOccurred())
 
-		s.TestSetPendingRestart(identity.ID)
 		s.TestMarkAsStarted()
 
 		Expect(s.TestTick(ctx)).To(Succeed())
