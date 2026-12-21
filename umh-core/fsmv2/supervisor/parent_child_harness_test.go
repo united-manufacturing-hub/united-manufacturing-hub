@@ -47,7 +47,7 @@ type treeKind int
 const (
 	treeKindParent treeKind = iota
 	treeKindChild
-	// treeKindStale reports observations one hour old.
+	// treeKindStale reports observations one hour old until staleRecovered is set.
 	treeKindStale
 )
 
@@ -70,6 +70,7 @@ type treeConfig struct {
 
 	restartParent      atomic.Bool
 	restartChildInStop atomic.Bool
+	staleRecovered     atomic.Bool
 }
 
 func newTreeConfig() *treeConfig {
@@ -163,7 +164,7 @@ type treeWorker struct {
 
 func (w *treeWorker) CollectObservedState(context.Context, fsmv2.DesiredState) (fsmv2.ObservedState, error) {
 	collectedAt := time.Now()
-	if w.kind == treeKindStale {
+	if w.kind == treeKindStale && !w.cfg.staleRecovered.Load() {
 		collectedAt = collectedAt.Add(-time.Hour)
 	}
 

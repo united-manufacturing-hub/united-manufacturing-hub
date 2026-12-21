@@ -36,6 +36,14 @@ const (
 	// Longer intervals reduce Prometheus cardinality at the cost of staler metrics.
 	DefaultMetricsReportInterval = 10 * time.Second
 
+	// CollectorResetBackoffInitial is the wait between the first and the second
+	// reset that an unresponsive collector causes in one run. Each further reset
+	// of the run doubles it.
+	CollectorResetBackoffInitial = time.Minute
+
+	// CollectorResetBackoffMax caps the wait between resets that an unresponsive collector causes.
+	CollectorResetBackoffMax = 5 * time.Minute
+
 	// DefaultChildShutdownTimeout is how long to wait for a child supervisor's done channel
 	// to close after calling Shutdown(). If exceeded, the parent logs a warning and proceeds.
 	DefaultChildShutdownTimeout = 30 * time.Second
