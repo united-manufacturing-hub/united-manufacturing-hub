@@ -1,0 +1,3 @@
+kind: improvements
+body: 'Kafka input (kafka_franz) and Redpanda input (redpanda) can now start a partition with no committed offset from a chosen time. Set `start_offset: timestamp` and the new `start_timestamp` to an RFC 3339 time, and the partition starts from its first record at or after that time, or from its end when no record is that new. Before, `start_offset` offered only `earliest`, `latest` and `committed`'
+time: 2026-12-21T10:00:03.000000+01:00

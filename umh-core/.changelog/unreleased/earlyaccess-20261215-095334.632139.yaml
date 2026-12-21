@@ -1,0 +1,3 @@
+kind: earlyaccess
+body: "Siemens S7 input (s7comm) with `compatibility.correct_counter_timer_reads: true` reads the counter or timer an address names. Without it, addresses such as `C.W5` and `T.W3` read counter 40 and timer 24, as before, and the input logs a warning that names each affected address at startup. Off unless you set it. The flag covers `W` and `I` only: an address such as `C.DW5` still reads counter 40, and the input names it in a warning. Switching it on changes the value of every `W` or `I` counter or timer address with a number other than 0"
+time: 2026-12-15T09:53:34.632139+01:00

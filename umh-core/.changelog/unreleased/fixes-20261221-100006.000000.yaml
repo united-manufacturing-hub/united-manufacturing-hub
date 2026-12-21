@@ -1,0 +1,3 @@
+kind: fixes
+body: 'Kafka input (kafka_franz) and Redpanda input (redpanda) with a consumer group now count a partition that has no committed offset in the input_pending metric from the first record the input fetched from it, and as nothing before that. Before, such a partition counted from the start of the partition log, so an input started from the end of the log (`start_offset: latest`) reported the whole retained log as a backlog it would never read. A partition the input reads from its log start (`start_offset: earliest`) still counts from there'
+time: 2026-12-21T10:00:06.000000+01:00

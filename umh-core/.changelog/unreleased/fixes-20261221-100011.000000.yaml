@@ -1,0 +1,3 @@
+kind: fixes
+body: 'When the processors of a pipeline return more than one batch, an output error that identifies the messages that failed now applies to those messages alone, instead of to every message that shared a batch with them. Before, those other messages were treated as failed as well and delivered again'
+time: 2026-12-21T10:00:11.000000+01:00
