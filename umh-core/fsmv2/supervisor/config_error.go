@@ -53,7 +53,7 @@ func (s *Supervisor[TObserved, TDesired]) loadStoredLifecycleFlags(ctx context.C
 
 	desiredDoc := make(persistence.Document)
 
-	// The stored document misses the deletion mark when a restart re-added the worker after it.
+	// The stored document lacks the deletion mark when the mark's own write failed.
 	if shutdown || s.isDeletionMarked() {
 		desiredDoc[FieldShutdownRequested] = true
 	}

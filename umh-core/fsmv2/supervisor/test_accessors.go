@@ -110,30 +110,6 @@ func (s *Supervisor[TObserved, TDesired]) TestUpdateUserSpec(spec config.UserSpe
 	s.updateUserSpec(spec)
 }
 
-// TestSetPendingRestart marks a worker as pending restart for testing. DO NOT USE in production code.
-func (s *Supervisor[TObserved, TDesired]) TestSetPendingRestart(workerID string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	s.pendingRestart[workerID] = true
-}
-
-// TestSetRestartRequestedAt sets the restart requested timestamp for testing. DO NOT USE in production code.
-func (s *Supervisor[TObserved, TDesired]) TestSetRestartRequestedAt(workerID string, t time.Time) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	s.restartRequestedAt[workerID] = t
-}
-
-// TestIsPendingRestart checks if worker is in pendingRestart map. DO NOT USE in production code.
-func (s *Supervisor[TObserved, TDesired]) TestIsPendingRestart(workerID string) bool {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
-	return s.pendingRestart[workerID]
-}
-
 // TestGetUserSpec returns the current userSpec for testing. DO NOT USE in production code.
 func (s *Supervisor[TObserved, TDesired]) TestGetUserSpec() config.UserSpec {
 	s.mu.RLock()
