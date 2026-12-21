@@ -15,55 +15,13 @@
 package supervisor
 
 import (
-	"context"
-
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/config"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
-	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/persistence"
 )
 
 // This file holds the supervisor's config-error helpers. The "Config errors"
 // section of the package doc explains how the supervisor handles a config
 // error.
-
-// loadStoredLifecycleFlags returns a document holding only the lifecycle
-// flags (ShutdownRequested, Disabled) of the desired state stored for
-// workerID, plus the deletion mark, for a tick that runs on the last good
-// config. It returns nil when
-// the load fails. It never writes to the store.
-func (s *Supervisor[TObserved, TDesired]) loadStoredLifecycleFlags(ctx context.Context, workerID string) persistence.Document {
-	// Load under lifecycleFlagMu, the lock the flag setters and
-	// saveDerivedDesiredState hold around their load and save, so a flag a
-	// setter has committed is the flag read here.
-	s.lifecycleFlagMu.Lock()
-
-	shutdown, disabled, flagErr := s.storedLifecycleFlags(ctx, workerID)
-
-	s.lifecycleFlagMu.Unlock()
-
-	if flagErr != nil {
-		// The caller then reads no flags, the same as for a worker that
-		// never derived.
-		s.logger.SentryWarn(deps.FeatureFSMv2, s.GetHierarchyPathUnlocked(), "stored_desired_state_load_failed",
-			deps.Err(flagErr),
-			deps.String("worker_id", workerID))
-
-		return nil
-	}
-
-	desiredDoc := make(persistence.Document)
-
-	// The stored document lacks the deletion mark when the mark's own write failed.
-	if shutdown || s.isDeletionMarked() {
-		desiredDoc[FieldShutdownRequested] = true
-	}
-
-	if disabled {
-		desiredDoc[FieldDisabled] = true
-	}
-
-	return desiredDoc
-}
 
 // logConfigErrorOnce logs "config_error" at Info for this supervisor's own
 // worker, unless the message equals the last one logged. A successful derive

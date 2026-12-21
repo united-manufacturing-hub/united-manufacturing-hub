@@ -231,9 +231,9 @@
 //
 //   - A worker or child whose config has an error does not start. A running
 //     worker does not take the broken config. It keeps ticking on the desired
-//     state derived from its last good config, so shutdown, removal and its
-//     children keep working. A shutdown or disable requested meanwhile is
-//     read from the stored desired state (loadStoredLifecycleFlags).
+//     state derived from its last good config, so removal and its children
+//     keep working. A deletion or a disable requested meanwhile reaches the
+//     worker through its stored desired state.
 //   - The error is logged once at Info as "config_error" and is never sent to
 //     Sentry. The same message is logged again only after a recovery: a
 //     successful derive, or a successful child create.
