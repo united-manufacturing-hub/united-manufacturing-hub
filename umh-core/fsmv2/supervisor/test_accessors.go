@@ -234,6 +234,14 @@ func (s *Supervisor[TObserved, TDesired]) TestSaveDesired(ctx context.Context, w
 	return err
 }
 
+// TestSetRemovalWaitSince moves the time the removal of workerID started waiting for its children. DO NOT USE in production code.
+func (s *Supervisor[TObserved, TDesired]) TestSetRemovalWaitSince(workerID string, since time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.removalWaitSince[workerID] = since
+}
+
 // TestSetLastCollectorResetAt moves the time of the last reset the collector caused. DO NOT USE in production code.
 func (s *Supervisor[TObserved, TDesired]) TestSetLastCollectorResetAt(at time.Time) {
 	s.mu.Lock()

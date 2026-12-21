@@ -148,6 +148,49 @@ func (s *Supervisor[TObserved, TDesired]) resetForCollector(ctx context.Context,
 	return nil
 }
 
+// removalWaitsForChildren reports whether the removal of workerID waits for
+// the children to finish their cleanup. A deleted child runs its stop states
+// only while this supervisor ticks it, so a removal that ended the children at
+// once would cut their cleanup short. The wait ends when no child is left, or
+// after ChildShutdownTimeout for each level of supervisors below this one; the
+// children still left are then ended without their cleanup.
+func (s *Supervisor[TObserved, TDesired]) removalWaitsForChildren(workerID string) bool {
+	levelsBelow := s.calculateSubtreeHeight() - 1
+	waitLimit := s.childShutdownTimeout * time.Duration(levelsBelow)
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if len(s.children) == 0 {
+		return false
+	}
+
+	// Shutdown has already ended the children, which still stay listed.
+	if !s.started.Load() {
+		return false
+	}
+
+	waitSince, waiting := s.removalWaitSince[workerID]
+	if !waiting {
+		s.removalWaitSince[workerID] = time.Now()
+		s.logger.Debug("worker_removal_waits_for_children",
+			deps.Int("child_count", len(s.children)))
+
+		return true
+	}
+
+	waited := time.Since(waitSince)
+	if waited < waitLimit {
+		return true
+	}
+
+	s.logger.SentryWarn(deps.FeatureFSMv2, s.GetHierarchyPathUnlocked(), "worker_removal_children_timeout",
+		deps.Int("child_count", len(s.children)),
+		deps.Duration("waited", waited))
+
+	return false
+}
+
 // childrenPlan is what one tick does with the supervisor's children.
 type childrenPlan struct {
 	// specs are the children to run; every child they leave out is deleted.
@@ -1269,6 +1312,10 @@ func (s *Supervisor[TObserved, TDesired]) processSignal(ctx context.Context, wor
 		// Normal operation
 		return nil
 	case fsmv2.SignalNeedsRemoval:
+		if s.removalWaitsForChildren(workerID) {
+			return nil
+		}
+
 		s.logger.Debug("worker_removal_signaled")
 
 		s.mu.Lock()
@@ -1342,6 +1389,7 @@ func (s *Supervisor[TObserved, TDesired]) processSignal(ctx context.Context, wor
 		s.mu.Lock()
 		delete(s.workers, workerID)
 		delete(s.removing, workerID)
+		delete(s.removalWaitSince, workerID)
 		// Once the lock is released, an AddWorker can register a worker and
 		// replace s.logger, so read it while the lock is held.
 		logger := s.logger
