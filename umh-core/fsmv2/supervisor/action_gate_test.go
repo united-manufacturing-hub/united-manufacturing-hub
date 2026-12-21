@@ -178,11 +178,11 @@ func newActionGateSupervisorInState(initialState fsmv2.State[any, any], collecte
 
 var _ = Describe("Action gate", func() {
 	DescribeTable("Next runs only on an observation collected after the last action finished",
-		func(stopping bool) {
+		func(deleted bool) {
 			env := &actionGateEnv{}
 			sup := newActionGateSupervisor(env, actionGateSlowAction{env: env}, time.Now, deps.NewNopFSMLogger())
 
-			if stopping {
+			if deleted {
 				Expect(sup.TestRequestShutdown(context.Background(), actionGateWorkerID, "test")).To(Succeed())
 			}
 
@@ -193,7 +193,7 @@ var _ = Describe("Action gate", func() {
 			Eventually(func() int { return len(env.recordedCalls()) }, 2*time.Second, 10*time.Millisecond).Should(BeNumerically(">=", 2))
 
 			calls := env.recordedCalls()
-			Expect(calls[0].stop).To(Equal(stopping))
+			Expect(calls[0].stop).To(Equal(deleted))
 
 			for _, call := range calls[1:] {
 				Expect(call.observedAt).To(BeTemporally(">", env.finishedAt()),
@@ -201,6 +201,7 @@ var _ = Describe("Action gate", func() {
 			}
 		},
 		Entry("a running worker", false),
+		Entry("a deleted worker", true),
 	)
 
 	It("counts an action dropped after three times its timeout as finished", func() {

@@ -354,8 +354,6 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 		workerCtx.mu.Unlock()
 	}
 
-	isShutdownRequested := desired.IsShutdownRequested()
-
 	// I3: Check data freshness BEFORE calling state.Next()
 	// This is the trust boundary: states assume data is always fresh, in a
 	// deleted worker too, because its cleanup acts on what the observation reports.
@@ -418,7 +416,7 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 			deps.Int("resets_in_run", resetsInRun))
 	}
 
-	if !isShutdownRequested && s.actionGateBlocks(workerCtx, collectionStartedAt(observed)) {
+	if s.actionGateBlocks(workerCtx, collectionStartedAt(observed)) {
 		return nil
 	}
 
