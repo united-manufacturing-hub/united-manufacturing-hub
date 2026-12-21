@@ -32,8 +32,8 @@
 // # References
 //
 // fsmv2/doc.go § Parent-child workers points at this package as the
-// despawn example (children are stateless). For the variant where stopped
-// children stay resident (not despawned), see workers/transport.
+// example: the stop states list the children with Enabled=false, so the
+// children stop and are not deleted.
 //
 // See workers/example/doc.go for full example worker documentation.
 package state

@@ -71,9 +71,12 @@ type treeConfig struct {
 	parentChildCount       func() int
 	parentStopKeepsSpecs   bool
 	midSpecs               []config.ChildSpec
+	// parentStoppedTicks makes each new parent worker first list its children disabled, as exampleparent's Stopped state does.
+	parentStoppedTicks int
 
 	restartParent      atomic.Bool
 	restartChildInStop atomic.Bool
+	childSawDisabled   atomic.Bool
 	staleRecovered     atomic.Bool
 	// parentStale makes every parent worker report observations one hour old.
 	parentStale atomic.Bool
@@ -200,9 +203,10 @@ func (w *treeWorker) GetInitialState() fsmv2.State[any, any] {
 }
 
 type treeState struct {
-	worker    *treeWorker
-	stopTicks int
-	rendered  bool
+	worker       *treeWorker
+	stopTicks    int
+	stoppedTicks int
+	rendered     bool
 }
 
 func (s *treeState) String() string { return "tree" }
@@ -254,6 +258,10 @@ func (s *treeState) nextChild(snap fsmv2.Snapshot) fsmv2.NextResult[any, any] {
 		return fsmv2.NextResult[any, any]{Signal: fsmv2.SignalNeedsRemoval, State: s, Reason: "cleaned up"}
 	}
 
+	if snap.Desired.IsDisabled() {
+		cfg.childSawDisabled.Store(true)
+	}
+
 	return fsmv2.NextResult[any, any]{State: s, Reason: "running"}
 }
 
@@ -281,6 +289,12 @@ func (s *treeState) nextParent(snap fsmv2.Snapshot) fsmv2.NextResult[any, any] {
 		return fsmv2.NextResult[any, any]{Signal: fsmv2.SignalNeedsRemoval, State: s, Reason: "stopped", Children: stopChildren}
 	}
 
+	if s.stoppedTicks < cfg.parentStoppedTicks {
+		s.stoppedTicks++
+
+		return fsmv2.NextResult[any, any]{State: s, Reason: "stopped", Children: treeDisabled(cfg.currentSpecs())}
+	}
+
 	if cfg.emptyFirstRender && !s.rendered {
 		s.rendered = true
 
@@ -292,6 +306,16 @@ func (s *treeState) nextParent(snap fsmv2.Snapshot) fsmv2.NextResult[any, any] {
 	}
 
 	return fsmv2.NextResult[any, any]{State: s, Reason: "running", Children: cfg.currentSpecs()}
+}
+
+func treeDisabled(specs []config.ChildSpec) []config.ChildSpec {
+	disabled := make([]config.ChildSpec, 0, len(specs))
+	for _, spec := range specs {
+		spec.Enabled = false
+		disabled = append(disabled, spec)
+	}
+
+	return disabled
 }
 
 func registerTreeWorkerType(cfg *treeConfig, workerType string, kind treeKind) {

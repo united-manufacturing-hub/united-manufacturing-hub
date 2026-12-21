@@ -98,7 +98,7 @@ var CascadeScenario = scenariorunner.Scenario{
 		for _, name := range []string{"child-0", "child-1"} {
 			childRef := dynamicchildren.Ref{WorkerType: "examplefailing", Name: name}
 
-			// AllCyclesComplete stays true until the parent removes the child after RunningDuration.
+			// The parent stops the child after RunningDuration but keeps its worker, so AllCyclesComplete stays true.
 			if err := env.WaitFor(ctx, "the child "+name+" completes all its failure cycles",
 				func(ctx context.Context) (bool, string, error) {
 					obs, err := fsmv2client.Get[example_failing.ExamplefailingStatus](ctx, env.Client, childRef)
