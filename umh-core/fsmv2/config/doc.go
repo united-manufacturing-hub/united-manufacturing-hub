@@ -116,7 +116,7 @@
 //
 // # DesiredState and shutdown control
 //
-// DesiredState includes IsShutdownRequested() for graceful shutdown:
+// DesiredState includes IsShutdownRequested(), which reports a deletion:
 //
 //	type DesiredState struct {
 //	    State            string
@@ -124,10 +124,13 @@
 //	    ChildrenSpecs    []ChildSpec
 //	}
 //
-// The supervisor sets ShutdownRequested when shutdown is initiated. Workers
-// check this flag in their state transitions and complete cleanup states
-// before signaling removal. Parent shutdown propagates ShutdownRequested
-// to all children, so children clean up before parent completes shutdown.
+// The supervisor sets ShutdownRequested only when the owner removes the
+// worker: the parent leaves the child out, or the parent itself is deleted.
+// The flag is never cleared and is written into every later worker of that
+// child. Workers check it in their state transitions and run their cleanup
+// states before signaling removal. A deleted parent deletes all its children,
+// and its removal waits for them to finish their cleanup. A restart, a
+// collector reset and umh-core's exit never set it.
 //
 // # Template expansion
 //

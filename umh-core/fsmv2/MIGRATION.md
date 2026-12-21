@@ -611,7 +611,7 @@ func RenderChildren(cfg MyParentConfig, enabled bool) []config.ChildSpec {
 func (s *RunningState) Next(snapAny any) fsmv2.NextResult[any, any] {
     snap := fsmv2.ConvertWorkerSnapshot[MyParentConfig, MyParentStatus](snapAny)
 
-    // An empty slice removes every child
+    // An empty slice deletes every child: only for children that hold no state
     if snap.ShouldStop() {
         return fsmv2.Transition(&TryingToStopState{}, fsmv2.SignalNone, nil, "stop required: "+snap.StopReason(), []config.ChildSpec{})
     }
@@ -738,7 +738,9 @@ return fsmv2.Transition(s, fsmv2.SignalNone, &SomeAction{}, "reason", nil)
 
 ### Check shutdown first in every state
 
-Every state's Next() method checks for a stop as its first condition. Active states check snap.ShouldStop(), which is true when shutdown is requested and when the parent disabled the worker. Stopped states check snap.IsShutdownRequested first and return SignalNeedsRemoval. They then check snap.IsDisabled and stay stopped. The architecture test rejects an active state whose first condition is not snap.ShouldStop() or snap.IsShutdownRequested || snap.IsDisabled. States that embed helpers.StoppedBase or helpers.StoppingBase are exempt from that rule. The test also rejects a Stopped state that can leave Stopped before its snap.IsDisabled branch, and a snap.IsDisabled branch that does not stay in Stopped.
+Every state's Next() method checks for a stop as its first condition. Active states check snap.ShouldStop(), which is true when the worker is deleted and when the parent disabled the worker. Stopped states check snap.IsShutdownRequested first and return SignalNeedsRemoval. They then check snap.IsDisabled and stay stopped. The architecture test rejects an active state whose first condition is not snap.ShouldStop() or snap.IsShutdownRequested || snap.IsDisabled. States that embed helpers.StoppedBase or helpers.StoppingBase are exempt from that rule. The test also rejects a Stopped state that can leave Stopped before its snap.IsDisabled branch, and a snap.IsDisabled branch that does not stay in Stopped.
+
+`snap.IsShutdownRequested` is true only when the worker is deleted: its parent no longer lists it, or the parent itself is deleted. umh-core's exit, a restart and a collector reset end the worker without running its stop states. Delete what the worker owns, such as a service or files, in the stop states that follow `snap.IsShutdownRequested`; the worker that replaces it after an exit, a restart or a reset takes it over.
 
 **Required pattern:**
 ```go

@@ -29,8 +29,8 @@ const (
 	// FieldWorkerType is the worker type designation.
 	FieldWorkerType = "worker_type"
 
-	// FieldShutdownRequested is the graceful shutdown signal.
-	// Set in desired documents to request FSM shutdown.
+	// FieldShutdownRequested is the deletion mark.
+	// Set in desired documents once the owner removes the worker; never cleared.
 	// PascalCase matches struct tag: `json:"ShutdownRequested"`.
 	FieldShutdownRequested = "ShutdownRequested"
 

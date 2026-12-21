@@ -164,10 +164,10 @@ and "collector is dead, data is hours old". This is required for self-healing.`,
 	"MISSING_IS_SHUTDOWN_REQUESTED": {
 		Name: "DesiredState IsShutdownRequested Method",
 		Why: `Every DesiredState type must implement IsShutdownRequested() bool.
-WHY: This is the coordination mechanism for graceful shutdown. When the
-supervisor needs to stop a worker, it sets shutdown=true in DesiredState.
-States check this method to know when to transition to stopping state.
-Without it, workers cannot respond to shutdown requests.`,
+WHY: This is how a deletion reaches the worker. When the owner removes the
+worker, the supervisor sets shutdown=true in DesiredState and never clears it.
+States check this method to know when to run their cleanup states.
+Without it, workers cannot clean up before they are removed.`,
 		CorrectCode: `type MyDesiredState struct {
     shutdownRequested bool
 }

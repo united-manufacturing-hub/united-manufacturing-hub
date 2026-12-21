@@ -34,7 +34,7 @@
 //   - Hierarchical composition (parent-child worker trees)
 //   - Infrastructure health monitoring with circuit breaker
 //   - Data freshness validation with collector restart
-//   - Graceful shutdown coordination
+//   - Deletion of workers and children, and Shutdown at umh-core's exit
 //
 // The Supervisor does not:
 //   - Execute actions synchronously (delegated to ActionExecutor)
@@ -99,13 +99,16 @@
 // Reconcile children:
 //   - Creates child supervisors for new ChildrenSpecs
 //   - Updates existing children with new UserSpec
-//   - Requests graceful shutdown for removed children
-//   - Removes children after workers complete shutdown
+//   - Deletes every child the parent leaves out, whatever the parent's state
+//   - Deletes every child of a deleted parent
+//   - Leaves the children unchanged until a worker that a restart or a
+//     collector reset created has run Next, whatever DeriveDesiredState lists
+//   - Removes children after their workers finished their cleanup
 //   - Propagates errors (halts reconciliation on failure)
 //
 // Apply disable mapping:
 //   - ChildSpec.Enabled determines whether each child should run
-//   - Enabled=false leaves the child resident in Stopped (not despawned)
+//   - Enabled=false leaves the child resident in Stopped (not deleted)
 //
 // Recursively tick children:
 //   - Ticks all children in hierarchy order
@@ -147,7 +150,8 @@
 //   - Stale threshold: Data older than expected but not yet timeout
 //   - Timeout threshold: Data old enough to indicate collector failure
 //
-// Freshness check skipped during shutdown (collectors already stopped).
+// The freshness check is skipped for a deleted worker: its stop states need
+// only the deletion, not fresh data.
 //
 // On timeout:
 //   - Restarts collector with linear backoff
@@ -157,7 +161,7 @@
 //     run goes to Sentry at once; each further reset waits CollectorResetBackoffInitial,
 //     doubled per reset up to CollectorResetBackoffMax. A fresh observation ends the run.
 //
-// States assume data is fresh except during shutdown.
+// States assume data is fresh, except in a deleted worker.
 //
 // 3. Action-observation gating
 //
@@ -203,7 +207,9 @@
 //   - Normal operation, continue
 //
 // SignalNeedsRemoval:
-//   - Collects final observation, stops collector, cleans up children
+//   - Waits until the children finished their cleanup, for at most
+//     ChildShutdownTimeout per level of supervisors below
+//   - Collects final observation, stops collector, ends the remaining children
 //
 // SignalNeedsRestart:
 //   - Replaces the worker with a new one from the factory at once

@@ -349,10 +349,8 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 		workerCtx.mu.Unlock()
 	}
 
-	// Shutdown bypass: Allow FSM to process shutdown even with stale data.
-	// During graceful shutdown, child supervisors shut down first (correct order),
-	// which causes parent's observation to become stale (collectors can't observe gone children).
-	// The shutdown transition only needs the ShutdownRequested flag, not fresh observation data.
+	// A deleted worker runs its stop states on stale data too: they need only the
+	// deletion, and a deleted parent's observation goes stale while its children are removed.
 	isShutdownRequested := desired.IsShutdownRequested()
 
 	// I3: Check data freshness BEFORE calling state.Next()

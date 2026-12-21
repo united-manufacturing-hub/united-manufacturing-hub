@@ -171,27 +171,38 @@
 //
 // Parents declare children via a package-level RenderChildren function,
 // called from each state's Next(). RenderChildren returns the slice of
-// ChildSpec that should currently exist; the supervisor reconciles spawn,
-// update, and despawn from that slice.
+// ChildSpec that should currently exist; the supervisor creates, updates
+// and deletes children from that slice.
 //
 // Lifecycle:
 //
 //   - Include a child in the slice: the supervisor creates it if absent,
 //     otherwise leaves it running.
-//   - Omit a child from the slice: the supervisor despawns it. Absence is
-//     the despawn signal; there is no separate remove-child call.
+//   - Omit a child from the slice: the supervisor deletes it. The child sees
+//     IsShutdownRequested, cleans up what it owns and is removed. Absence is
+//     the only remove-child signal. An empty slice deletes every child.
 //   - Include a child with Enabled=false: the child stays resident in its
 //     Stopped state without resuming, preserving dependency state (e.g.,
 //     the transport push worker's buffer).
+//
+// A stop state uses Enabled=false for children that hold state, and leaves
+// out children that hold none. A parent leaves children out only while its
+// desired state (UserSpec.State) is stopped, never because its current state
+// is Stopped: a new parent worker starts in Stopped and would delete the
+// children it should take over.
+//
+// A deleted parent deletes every child. A parent worker that a restart or a
+// collector reset created leaves them unchanged until it has run Next,
+// whatever its DeriveDesiredState lists. Otherwise the slice applies, or the
+// DeriveDesiredState list when the worker renders none, whatever state the
+// parent is in.
 //
 // Per-child variables (e.g., DEVICE_ID, INDEX) are passed via UserSpec.Variables;
 // see VariableBundle. See config/childspec.go for the field-level definitions
 // of ChildSpec, Enabled, IsShutdownRequested, and IsDisabled.
 //
-// See workers/example/exampleparent/children.go for the despawn variant
-// (children are stateless, so the empty slice is correct in stop states).
-// See workers/transport/snapshot/children.go for the resident-disable
-// variant (children hold buffers, so Enabled=false keeps them in Stopped).
+// See workers/example/exampleparent/children.go: its stop states list the
+// children with Enabled=false.
 // The matching child-side logic is in workers/example/examplechild/state/state_stopped.go.
 //
 // ## Helper functions
@@ -338,15 +349,22 @@
 //
 // At Stopped, ShouldStop() returns true while IsDisabled is set on the
 // desired state. The worker stays resident in Stopped rather than resuming.
-// This is how parents pause children without despawning. See
+// This is how parents pause children without deleting them. See
 // workers/example/examplechild/state/state_stopped.go for the three-way
 // branch (IsShutdownRequested wins removal, IsDisabled stays resident,
 // otherwise observe the parent and resume when it is Running).
 //
 // ## Shutdown handling
 //
+// IsShutdownRequested means the worker is deleted: its parent left it out, or
+// the parent itself is deleted. The flag stays set for every later worker of
+// that child. A restart, a collector reset and umh-core's exit never set it
+// and run no stop states. A worker stops without being deleted only when it
+// is disabled (IsDisabled, from its parent's Enabled=false) or when the user's
+// config says state: stopped.
+//
 // Active states check snap.ShouldStop() as the first conditional in Next().
-// ShouldStop() is true when shutdown is requested and when the parent disabled
+// ShouldStop() is true when the worker is deleted and when the parent disabled
 // the worker. Stopped states check snap.IsShutdownRequested first and return
 // SignalNeedsRemoval, then check snap.IsDisabled and stay stopped. The
 // architecture test rejects an active state whose first conditional is not
