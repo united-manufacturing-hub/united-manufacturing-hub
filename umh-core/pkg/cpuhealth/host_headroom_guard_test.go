@@ -28,6 +28,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/diagnosis"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 var _ = Describe("the missing guard, and the wrong subtraction", func() {
@@ -66,7 +67,7 @@ var _ = Describe("the missing guard, and the wrong subtraction", func() {
 
 		for i := 0; i < 5; i++ {
 			verdict, _ := Decide(engine, headroomSample(base, i, ScopeHost, 0, 8), env)
-			Expect(verdict.State).To(Equal(StateHealthy), "a box with no declared host-cpu-full signal must not fire the latch")
+			Expect(verdict.State).To(Equal(resourcehealth.StateHealthy), "a box with no declared host-cpu-full signal must not fire the latch")
 		}
 	})
 
@@ -86,7 +87,7 @@ var _ = Describe("the missing guard, and the wrong subtraction", func() {
 			verdict, _ := Decide(engine, smp, env)
 			_, st := engine.Reduction(signalHostCpuFull, instrumentHostHeadroom).Get()
 			Expect(st).To(Equal(diagnosis.StateAbsent), "an affinity-scoped sample must append nothing to host-headroom")
-			Expect(verdict.State).To(Equal(StateHealthy), "the host-cpu-full latch must not fire on an invalid subtraction")
+			Expect(verdict.State).To(Equal(resourcehealth.StateHealthy), "the host-cpu-full latch must not fire on an invalid subtraction")
 		}
 
 		engine2, err := NewEngine(4, 2.0)
@@ -96,7 +97,7 @@ var _ = Describe("the missing guard, and the wrong subtraction", func() {
 			verdict, _ := Decide(engine2, smp, env)
 			_, st := engine2.Reduction(signalHostCpuFull, instrumentHostHeadroom).Get()
 			Expect(st).To(Equal(diagnosis.StateAbsent), "an unestablished scope must withhold host headroom too")
-			Expect(verdict.State).To(Equal(StateHealthy))
+			Expect(verdict.State).To(Equal(resourcehealth.StateHealthy))
 		}
 	})
 

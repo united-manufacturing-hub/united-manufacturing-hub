@@ -59,8 +59,10 @@ const (
 	// timescale monitor.
 	InstanceName = "timescale"
 
-	// pollInterval is the cadence at which the framework calls Poll.
-	pollInterval = 1 * time.Second
+	// PollInterval is the cadence at which the framework calls Poll.
+	// simple.Register also publishes it as this worker's observation interval.
+	// A reading counts as fresh for fsmv2.MaxObservationAge(PollInterval).
+	PollInterval = 1 * time.Second
 )
 
 // Ref is the (WorkerType, Name) pair identifying the timescale monitor child,
@@ -104,6 +106,12 @@ type TimescaleStatus struct {
 	// failed connection check.
 	Summary                   *timescalemetrics.Summary `json:"summary,omitempty"`
 	DatabaseOccupiedDiskBytes *int64                    `json:"databaseOccupiedDiskBytes,omitempty"`
+}
+
+// LatencyMeasured reports whether LatencyMs holds a measurement: Poll measures
+// the latency only when the query succeeds, and leaves it 0 otherwise.
+func (s TimescaleStatus) LatencyMeasured() bool {
+	return s.Auth == models.TimescaleAuthValid
 }
 
 // sharedPool is the one holder every worker instance polls through. The
@@ -486,7 +494,7 @@ func pollAndRecord(ctx context.Context, d Deps, cfg config.HistorianConfig) (Tim
 func init() {
 	simple.Register(simple.MonitorSpec[config.HistorianConfig, TimescaleStatus, Deps]{
 		WorkerType: WorkerType,
-		Interval:   pollInterval,
+		Interval:   PollInterval,
 		Poll:       pollAndRecord,
 		Health:     health,
 		NewDeps:    newDeps,

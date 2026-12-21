@@ -17,6 +17,7 @@ package models
 import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/cpuhealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/memoryhealth"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 // StatusMessage represents the complete system state including core components and plugins.
@@ -63,12 +64,13 @@ const (
 
 // Timescale holds the health verdict and last dialed target for the timescale endpoint.
 type Timescale struct {
-	Health    *Health            `json:"health"`
-	Host      string             `json:"host"`
-	Auth      TimescaleAuthState `json:"auth"`
-	Latency   float64            `json:"latency"`
-	Port      uint16             `json:"port"`
-	Reachable bool               `json:"reachable"`
+	Health *Health `json:"health"`
+	Host   string  `json:"host"`
+	Port   uint16  `json:"port"`
+	// All three are absent when the reading is stale, and Latency also when the check failed.
+	Auth      *TimescaleAuthState `json:"auth,omitempty"`
+	Latency   *float64            `json:"latency,omitempty"`
+	Reachable *bool               `json:"reachable,omitempty"`
 	// TableNames is every table the historian created, so an instance can be
 	// inventoried without opening it. Absent until the first summary read.
 	TableNames []string `json:"tableNames,omitempty"`
@@ -233,9 +235,10 @@ type CPU struct {
 
 // CPUHealth is the wire shape of one CPU health observation: the verdict beside
 // every Details member inline at the same level, with no "details" object
-// wrapping them. The json tags are a wire contract; see Verdict in pkg/cpuhealth.
+// wrapping them. The json tags are a wire contract; see Verdict in
+// pkg/resourcehealth.
 type CPUHealth struct {
-	Verdict cpuhealth.Verdict `json:"verdict"`
+	Verdict resourcehealth.Verdict `json:"verdict"`
 	cpuhealth.Details
 }
 
@@ -255,7 +258,7 @@ type Memory struct {
 // MemoryHealth is the wire shape of one memory health observation: the verdict
 // beside every Details member inline at the same level, like CPUHealth.
 type MemoryHealth struct {
-	Verdict memoryhealth.Verdict `json:"verdict"`
+	Verdict resourcehealth.Verdict `json:"verdict"`
 	memoryhealth.Details
 }
 

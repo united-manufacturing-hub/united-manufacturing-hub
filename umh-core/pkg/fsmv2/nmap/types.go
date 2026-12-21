@@ -78,6 +78,7 @@ const (
 	DialFailureConnectTimeout DialFailure = "connect_timeout"
 	DialFailureRefused        DialFailure = "refused"
 	DialFailureUnreachable    DialFailure = "unreachable"
+	DialFailureReset          DialFailure = "reset"
 	DialFailureUnknown        DialFailure = "unknown"
 )
 

@@ -58,8 +58,7 @@ type ApplicationStatus struct {
 	DynamicChildren []config.ChildSpec `json:"dynamic_children"`
 	// ChildrenCircuitOpen is the count of children with circuit breaker open.
 	ChildrenCircuitOpen int `json:"children_circuit_open"`
-	// ChildrenStale is the count of children whose observations are older than
-	// the stale threshold.
+	// ChildrenStale is the count of children whose ChildInfo.IsStale is true.
 	ChildrenStale int `json:"children_stale"`
 	// RegistryConfigured is true when a non-nil shared registry is published
 	// under the application worker type.

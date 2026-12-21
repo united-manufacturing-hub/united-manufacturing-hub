@@ -322,7 +322,7 @@
 //
 // CollectObservedState():
 //   - Runs in separate goroutine per worker
-//   - Timeout: DefaultObservationTimeout (2.2s)
+//   - Timeout: fsmv2.DefaultObservationTimeout (2.2s)
 //   - Saves observation to database (database handles concurrency)
 //   - Does not modify supervisor state directly
 //

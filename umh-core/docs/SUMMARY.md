@@ -71,6 +71,8 @@
   * [Users and Permissions](management-console/users-and-permissions/README.md)
     * [Location-Based Permissions](management-console/users-and-permissions/location-based-permissions.md)
     * [Managing Access](management-console/users-and-permissions/managing-access.md)
+    * [Invite a Colleague](management-console/users-and-permissions/invite-a-colleague.md)
+      * [Joining a Company Through an Invitation Does Not Work](management-console/users-and-permissions/joining-a-company-through-an-invitation-does-not-work.md)
     * [Roles Reference](management-console/users-and-permissions/roles-reference.md)
     * [Emergency Access](management-console/users-and-permissions/fallback-access.md)
   * [Security](management-console/security/README.md)
@@ -108,12 +110,14 @@
   * [Container Layout](reference/container-layout.md)
   * [State Machines](reference/state-machines.md)
   * [Environment Variables](reference/environment-variables.md)
+  * [Cryptography](reference/cryptography.md)
   * [TLS and Certificates](reference/tls-and-certificates.md)
   * [Variables](reference/variables.md)
   * [HTTP API Reference](reference/http-api/README.md)
     * [Topic Browser GraphQL API](reference/http-api/topic-browser-graphql.md)
   * [Supported Protocols and Systems](reference/supported-protocols-and-systems.md)
 * [UMH Core vs UMH Classic](umh-core-vs-classic-faq.md)
+* [Product Features and Supported Paths](product-features-and-supported-paths.md)
 * [Get Help](get-help.md)
 
 ## UMH Classic

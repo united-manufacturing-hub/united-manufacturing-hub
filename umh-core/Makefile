@@ -40,6 +40,7 @@ help: ## Display available make targets and usage information
 	@echo "   make changelog                          # Add a changelog fragment for your PR"
 	@echo "   make release-changelog VERSION=X.Y.Z    # Batch the fragments into a release (release PRs only)"
 	@echo "   make rebuild-changelog                  # Regenerate CHANGELOG.md after editing .changelog/X.Y.Z.md"
+	@echo "   make lint-changelog-fragments           # Lint .changelog/unreleased like CI does (clones changelog.umh.app on first run)"
 	@echo ""
 	@echo "📖 DOCS COMMANDS:"
 	@echo "   make docs-lint      # Check the docs terminology with Vale (in Docker)"
@@ -90,7 +91,7 @@ REDPANDA_VERSION = 24.3.18
 REDPANDA_BINARIES = bin/redpanda libexec/redpanda
 ## Benthos version is a tag or a sha-<commit hash> (e.g. 0.9.4 or sha-a51a685) to be used in the docker image
 ## Each benthos-umh release opens a PR (author umh-cross-repo-automation) that bumps this value. Review that PR instead of bumping by hand, and add a changelog fragment to it.
-BENTHOS_UMH_VERSION = 0.20.0
+BENTHOS_UMH_VERSION = 0.21.1
 BUF_VERSION = 1.55.1
 PROTOC_GEN_GO_VERSION = 1.36.6
 
@@ -117,10 +118,15 @@ install:
 TOOLS_BIN_DIR := $(CURDIR)/.tools
 CHANGIE := $(TOOLS_BIN_DIR)/changie
 
+# changelog.umh.app holds the changelog scripts; cloned by lint-changelog-fragments on
+# first use. The validate-changelog CI job checks it out at ../changelog-scripts, so
+# the clone never runs there.
+CHANGELOG_SCRIPTS_DIR ?= ../changelog-scripts
+
 $(CHANGIE):
 	@GOBIN=$(TOOLS_BIN_DIR) go install github.com/miniscruff/changie@$(CHANGIE_VERSION)
 
-.PHONY: changelog release-changelog rebuild-changelog
+.PHONY: changelog release-changelog rebuild-changelog lint-changelog-fragments
 
 # Prompts for kind and body and writes a fragment to .changelog/unreleased/.
 changelog: $(CHANGIE)
@@ -139,6 +145,19 @@ endif
 # Regenerates CHANGELOG.md from .changelog/ after a released .changelog/<version>.md was edited.
 rebuild-changelog: $(CHANGIE)
 	@$(CHANGIE) merge
+
+# Lints .changelog/unreleased the way the validate-changelog CI job does. Rejects a
+# markdown heading inside an entry body: changie writes the body's lines as they are,
+# so the heading would become a real one in the released changelog, where nothing can
+# tell it from a legitimate heading. lint-fragments.ts lives in changelog.umh.app and
+# imports its `yaml` devDependency, so the target installs that repository's
+# dependencies before running it.
+lint-changelog-fragments:
+	@test -d $(CHANGELOG_SCRIPTS_DIR) || \
+		git clone --depth 1 git@github.com:united-manufacturing-hub/changelog.umh.app.git $(CHANGELOG_SCRIPTS_DIR)
+	@npm ci --prefix $(CHANGELOG_SCRIPTS_DIR)
+	@$(CHANGELOG_SCRIPTS_DIR)/node_modules/.bin/tsx \
+		$(CHANGELOG_SCRIPTS_DIR)/.github/scripts/lint-fragments.ts --fragments-dir $(CURDIR)/.changelog/unreleased
 
 # Checks the docs terminology with the Vale rules in docs/.vale/. Runs Vale in
 # Docker, so it needs no local install.

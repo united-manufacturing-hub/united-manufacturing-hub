@@ -313,8 +313,9 @@ var _ = Describe("The framework cycle", func() {
 	})
 
 	// A Benthos whose metrics stop arriving counts as stale: the worker
-	// reports degraded after three missed scrapes (3 s).
-	It("degrades on stale metrics after three missed scrapes", func() {
+	// reports degraded once its observation is older than the maximum
+	// observation age of its registered interval.
+	It("degrades on stale metrics once the observation is older than the maximum observation age", func() {
 		s := benthosmetricstest.NewServer()
 		defer s.Close()
 
@@ -355,10 +356,14 @@ var _ = Describe("The framework cycle", func() {
 			return state
 		}
 
-		Expect(stateAt(2*time.Second)).To(Equal(benthosmonitorfsm.OperationalStateActive),
-			"two missed scrapes must not degrade")
-		Expect(stateAt(3500*time.Millisecond)).To(Equal(benthosmonitorfsm.OperationalStateDegraded),
-			"three missed scrapes must degrade")
+		interval, ok := fsmv2.ObservationIntervalFor(WorkerType)
+		Expect(ok).To(BeTrue())
+		maxAge := fsmv2.MaxObservationAge(interval)
+
+		Expect(stateAt(maxAge-interval)).To(Equal(benthosmonitorfsm.OperationalStateActive),
+			"an observation inside the maximum observation age must not degrade")
+		Expect(stateAt(maxAge+interval/2)).To(Equal(benthosmonitorfsm.OperationalStateDegraded),
+			"an observation past the maximum observation age must degrade")
 	})
 
 	// With the flag on, IsMetricsErrorFree reads the failures the worker

@@ -4,6 +4,8 @@ The Topic Browser shows your topics as a tree, with the current value and the re
 
 If the tree stays empty while your instance is producing data, or a topic you expect never appears, see [Topic does not appear in the Topic Browser](topic-does-not-appear-in-the-topic-browser.md). If a value changes at uneven times or its age grows longer than you expect, see [Values are not updating at regular intervals](values-are-not-updating-at-regular-intervals.md).
 
+The Topic Browser is a [product feature](../../product-features-and-supported-paths.md).
+
 ## How live updates work
 
 A topic reaches the tree in three steps:
@@ -94,6 +96,10 @@ A relational topic, for example `_erp.orders`, carries a JSON document. It shows
 Each instance runs its own Topic Browser and reports its own topics, and the Management Console merges them into one tree. When more than one instance reports the same topic, the **Instance** dropdown lists all of them.
 
 ![A topic reported by three instances, one of them offline](../../generated/topic-browser-several-instances.png)
+
+## Export the topics
+
+The download icon next to the topic search exports all topics as a JSON file named `topics-<yyyy-mm-dd-hhmmss>.json`, with the date and time of the download. With an instance filter active, the file contains the topics of the filtered instances.
 
 ## The Topic Browser card
 

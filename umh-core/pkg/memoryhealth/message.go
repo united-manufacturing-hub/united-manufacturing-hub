@@ -22,6 +22,7 @@ import (
 	"strings"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/diagnosis"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 const (
@@ -34,8 +35,8 @@ const (
 
 // ComposeMessage renders a verdict as the memory health message: a headline,
 // then one paragraph per cause, then the Technical Details table.
-func ComposeMessage(verdict Verdict, details Details) string {
-	if verdict.State != StateDegraded || len(verdict.Causes) == 0 {
+func ComposeMessage(verdict resourcehealth.Verdict, details Details) string {
+	if verdict.State != resourcehealth.StateDegraded || len(verdict.Causes) == 0 {
 		return composeHealthy(details)
 	}
 
@@ -149,7 +150,7 @@ func markValue(mark diagnosis.Mark, unit string) string {
 	return strconv.Itoa(int(mark.At))
 }
 
-func technicalDetails(causes []Cause, details Details) string {
+func technicalDetails(causes []resourcehealth.Cause, details Details) string {
 	rules := memoryRules(causes, details)
 
 	lines := make([]string, 0, len(rules))
@@ -160,7 +161,7 @@ func technicalDetails(causes []Cause, details Details) string {
 	return technicalDetailsLabel + strings.Join(lines, "\n")
 }
 
-func memoryRules(causes []Cause, details Details) []memoryRule {
+func memoryRules(causes []resourcehealth.Cause, details Details) []memoryRule {
 	return []memoryRule{
 		{
 			label:                labelInstanceMemory,
@@ -205,7 +206,7 @@ func absentUnless(applies bool, because string) string {
 	return because
 }
 
-func causeHeadline(kind CauseKind) string {
+func causeHeadline(kind resourcehealth.CauseKind) string {
 	switch kind {
 	case CauseKindOomKill:
 		return headlineOomKill
@@ -220,11 +221,11 @@ func causeHeadline(kind CauseKind) string {
 	}
 }
 
-func isFullnessKind(kind CauseKind) bool {
+func isFullnessKind(kind resourcehealth.CauseKind) bool {
 	return kind == CauseKindContainerLimitFull || kind == CauseKindHostMemoryFull
 }
 
-func hasKind(causes []Cause, kind CauseKind) bool {
+func hasKind(causes []resourcehealth.Cause, kind resourcehealth.CauseKind) bool {
 	for _, cause := range causes {
 		if cause.Kind == kind {
 			return true
@@ -234,7 +235,7 @@ func hasKind(causes []Cause, kind CauseKind) bool {
 	return false
 }
 
-func speaksForFullness(cause Cause, causes []Cause) bool {
+func speaksForFullness(cause resourcehealth.Cause, causes []resourcehealth.Cause) bool {
 	if !isFullnessKind(cause.Kind) {
 		return true
 	}
@@ -246,7 +247,7 @@ func speaksForFullness(cause Cause, causes []Cause) bool {
 	return cause.Kind == CauseKindHostMemoryFull
 }
 
-func causeDetails(cause Cause, causes []Cause, details Details) string {
+func causeDetails(cause resourcehealth.Cause, causes []resourcehealth.Cause, details Details) string {
 	switch cause.Kind {
 	case CauseKindOomKill:
 		return fmt.Sprintf(detailOomKill, processCount(cause.Value))
@@ -271,7 +272,7 @@ func causeDetails(cause Cause, causes []Cause, details Details) string {
 // leaves no room to raise the limit, so when both are full only the machine
 // speaks, as in the health paragraphs. A sentence two causes share is shown
 // once.
-func BlockReason(causes []Cause) string {
+func BlockReason(causes []resourcehealth.Cause) string {
 	var sentences []string
 
 	for _, cause := range causes {
@@ -292,7 +293,7 @@ func BlockReason(causes []Cause) string {
 	return strings.Join(sentences, blockJoin)
 }
 
-func blockSentence(cause Cause) string {
+func blockSentence(cause resourcehealth.Cause) string {
 	switch cause.Kind {
 	case CauseKindOomKill:
 		return fmt.Sprintf(blockOomKill, processCount(cause.Value))

@@ -18,7 +18,9 @@ import (
 	"context"
 	"errors"
 	"net"
+	"os"
 	"strconv"
+	"syscall"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -408,6 +410,28 @@ var _ = Describe("Nmap Poll", func() {
 		status, err := fsmv2nmap.Poll(ctx, recordingDeps, newNmapConfig(unresolvableHost, 80))
 		Expect(err).NotTo(HaveOccurred())
 		Expect(status.DialFailure).To(HaveValue(Equal(fsmv2nmap.DialFailureDNSError)))
+		Expect(events).To(BeEmpty())
+	})
+
+	It("records a connection the device resets as reset and reports it nowhere", func() {
+		var events []sentryEvent
+
+		resetError := &net.OpError{Op: "dial", Net: "tcp", Err: os.NewSyscallError("connect", syscall.ECONNRESET)}
+
+		m := map[string]any{}
+
+		var dialer fsmv2nmap.Dialer = &fakeDialer{err: resetError}
+		fsmv2config.SetDependency(m, fsmv2nmap.DialerKey, dialer)
+
+		logger := recordingLogger{FSMLogger: deps.NewNopFSMLogger(), events: &events}
+		recordingDeps := fsmv2nmap.NewDepsForTest(nmapIdentity, deps.NewBaseDependencies(logger, nil, nmapIdentity), m)
+
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+
+		status, err := fsmv2nmap.Poll(ctx, recordingDeps, newNmapConfig("192.168.189.70", 80))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(status.DialFailure).To(HaveValue(Equal(fsmv2nmap.DialFailureReset)))
 		Expect(events).To(BeEmpty())
 	})
 

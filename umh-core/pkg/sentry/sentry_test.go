@@ -48,7 +48,40 @@ var _ = Describe("Sentry Integration", func() {
 
 			Expect(event.Fingerprint).To(ContainElement("trigger: IsBenthosS6Stopped_empty_state"))
 		})
+
+		It("appends the fingerprint keys in a fixed order", func() {
+			context := map[string]interface{}{
+				"trigger":      "ads::symbol_config",
+				"service_type": "benthos",
+				"operation":    "ads_plugin_runtime_error",
+				"fsm_type":     "benthosfsm",
+				"instance_id":  "bridge-1",
+			}
+
+			// Map iteration order is random, so build the event many times.
+			for range 50 {
+				event := createSentryEventWithContext(sentry.LevelError, errors.New("benthos plugin error ads::symbol_config"), context)
+				Expect(event.Fingerprint).To(Equal([]string{
+					"{{ default }}",
+					"level: error",
+					"operation: ads_plugin_runtime_error",
+					"fsm_type: benthosfsm",
+					"service_type: benthos",
+					"trigger: ads::symbol_config",
+				}))
+			}
+		})
 	})
+
+	DescribeTable("getMeaningfulErrorTitle",
+		func(message, title string) {
+			Expect(getMeaningfulErrorTitle(errors.New(message))).To(Equal(title))
+		},
+		Entry("keeps an error kind with :: whole",
+			"benthos plugin error ads::symbol_config", "benthos plugin error ads::symbol_config"),
+		Entry("cuts at a single colon after an error kind",
+			"benthos plugin error ads::symbol_config: detail", "benthos plugin error ads::symbol_config"),
+	)
 
 	It("Manually sends a test message to Sentry", func() {
 		Skip("Skipping Sentry test")

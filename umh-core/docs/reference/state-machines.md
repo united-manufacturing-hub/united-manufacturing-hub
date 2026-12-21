@@ -25,8 +25,8 @@ Each component inherits lifecycle states (`to_be_created`, `creating`, `removing
 
 | State                | Meaning                                    | Enter trigger                                                    | Exit trigger                                       |
 | -------------------- | ------------------------------------------ | ---------------------------------------------------------------- | -------------------------------------------------- |
-| **active**           | CPU < 85 %, RAM < 90 %, Disk < 90 %.       | *metrics\_all\_ok* after monitor start **or** from **degraded**. | *metrics\_not\_ok* → **degraded**                  |
-| ⚠️ **degraded**      | One of the above limits breached for 15 s. | *metrics\_not\_ok*                                               | *metrics\_all\_ok* → **active**                    |
+| **active**           | CPU, memory and disk are healthy. [Container: Container thresholds](../usage/instances/container/README.md#container-thresholds) gives the values. | *metrics\_all\_ok* after monitor start **or** from **degraded**. | *metrics\_not\_ok* → **degraded**                  |
+| ⚠️ **degraded**      | CPU, memory or disk is degraded. New bridges wait to start. | *metrics\_not\_ok*                                               | *metrics\_all\_ok* → **active**                    |
 | monitoring\_stopped  | Watchdog disabled.                         | *stop\_monitoring\_done*                                         | *start\_monitoring* → monitoring\_starting         |
 | monitoring\_starting | Monitor service booting.                   | *start\_monitoring*                                              | *start\_monitoring\_done* → **degraded** (initial) |
 | monitoring\_stopping | Monitor shutting down.                     | *stop\_monitoring*                                               | *stop\_monitoring\_done* → monitoring\_stopped     |
@@ -72,6 +72,3 @@ The Topic Browser service manages real-time topic discovery and caching.
 | Parameter              | Default | Source Const / Env     |
 | ---------------------- | ------- | ---------------------- |
 | Idle window (Redpanda) | 30 s    | `REDPANDA_IDLE_WINDOW` |
-| Container CPU limit    | 85 %    | `CONTAINER_CPU_LIMIT`  |
-| Container RAM limit    | 90 %    | `CONTAINER_RAM_LIMIT`  |
-| Container Disk limit   | 90 %    | `CONTAINER_DISK_LIMIT` |

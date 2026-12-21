@@ -467,7 +467,7 @@ func renderConfig(
 	}
 
 	// Expand the typed write config into a full Benthos service config.
-	// This enforces the UNS input and nodered_js processor, injecting umh_topics directly.
+	// This enforces the UNS input and the processing code's processor, injecting umh_topics directly.
 	write := renderedWriteConfig.ToDataflowComponentServiceConfig(bridgedBy)
 
 	return protocolconverterserviceconfig.ProtocolConverterServiceConfigRuntime{

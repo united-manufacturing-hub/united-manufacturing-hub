@@ -26,6 +26,7 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/diagnosis"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/cpuhealth"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 // stubSampler lets a spec supply its own Sampler instead of the real cgroup one.
@@ -84,7 +85,7 @@ var _ = Describe("CPU monitor worker", func() {
 
 			status, err := Poll(context.Background(), d, CPUConfig{})
 			Expect(err).NotTo(HaveOccurred())
-			Expect(status.Verdict.State).To(Equal(cpuhealth.StateHealthy))
+			Expect(status.Verdict.State).To(Equal(resourcehealth.StateHealthy))
 			Expect(status.Message).NotTo(BeEmpty(), "the status carries the composed customer message")
 		})
 
@@ -108,7 +109,7 @@ var _ = Describe("CPU monitor worker", func() {
 
 			status, err := Poll(context.Background(), d, CPUConfig{})
 			Expect(err).NotTo(HaveOccurred())
-			Expect(status.Verdict.State).To(Equal(cpuhealth.StateDegraded),
+			Expect(status.Verdict.State).To(Equal(resourcehealth.StateDegraded),
 				"a hostile sample must judge degraded, proving the verdict reflects Decide")
 			Expect(status.Message).NotTo(BeEmpty())
 		})
@@ -128,7 +129,7 @@ var _ = Describe("CPU monitor worker", func() {
 			status, err := Poll(context.Background(), d, CPUConfig{})
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("cpu table will not build"))
-			Expect(status.Verdict).To(Equal(cpuhealth.Verdict{}), "no verdict is fabricated from an unbuilt engine")
+			Expect(status.Verdict).To(Equal(resourcehealth.Verdict{}), "no verdict is fabricated from an unbuilt engine")
 		})
 	})
 })

@@ -17,6 +17,7 @@ package container_monitor_test
 import (
 	"context"
 	"errors"
+	"os"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -31,6 +32,7 @@ import (
 	fsmv2memory "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsmv2/memory"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/memoryhealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/container_monitor"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/filesystem"
 )
@@ -86,7 +88,7 @@ var (
 		Source:       memoryhealth.SourceCgroupLimit,
 		AvgUsedBytes: 500,
 		TotalBytes:   1000,
-		Verdict:      memoryhealth.Verdict{State: memoryhealth.StateHealthy},
+		Verdict:      resourcehealth.Verdict{State: resourcehealth.StateHealthy},
 		Details:      memoryhealth.Details{AvgUsedFraction: 0.5, UsedRingActive: true, ContainerUsageReadable: true},
 		Message:      "worker says normal",
 	}
@@ -94,9 +96,9 @@ var (
 		Source:       memoryhealth.SourceCgroupLimit,
 		AvgUsedBytes: 900,
 		TotalBytes:   1000,
-		Verdict: memoryhealth.Verdict{
-			State:  memoryhealth.StateDegraded,
-			Causes: []memoryhealth.Cause{{Kind: memoryhealth.CauseKindContainerLimitFull, Value: 0.9}},
+		Verdict: resourcehealth.Verdict{
+			State:  resourcehealth.StateDegraded,
+			Causes: []resourcehealth.Cause{{Kind: memoryhealth.CauseKindContainerLimitFull, Value: 0.9}},
 		},
 		Details: memoryhealth.Details{AvgUsedFraction: 0.9, UsedRingActive: true, ContainerUsageReadable: true},
 		Message: "worker says critical",
@@ -104,7 +106,7 @@ var (
 	unreadableCgroupWorkerMemory = fsmv2memory.MemoryStatus{
 		Source:     memoryhealth.SourceHostFallbackCgroupUnreadable,
 		TotalBytes: 2000,
-		Verdict:    memoryhealth.Verdict{State: memoryhealth.StateHealthy},
+		Verdict:    resourcehealth.Verdict{State: resourcehealth.StateHealthy},
 		Details: memoryhealth.Details{
 			ContainerUsageReadable: false,
 			AvgHostUsedFraction:    0.25,
@@ -117,7 +119,7 @@ var (
 		Source:       memoryhealth.SourceCgroupLimit,
 		AvgUsedBytes: 500,
 		TotalBytes:   1000,
-		Verdict:      memoryhealth.Verdict{State: memoryhealth.StateHealthy},
+		Verdict:      resourcehealth.Verdict{State: resourcehealth.StateHealthy},
 		Details:      memoryhealth.Details{},
 		Message:      "worker says not measured",
 	}
@@ -132,7 +134,11 @@ func criticalStatus() memoryWorkerStatus {
 }
 
 func freshObservation(status memoryWorkerStatus) *fsmv2.Observation[memoryWorkerStatus] {
-	return &fsmv2.Observation[memoryWorkerStatus]{CollectedAt: time.Now(), Status: status}
+	return observationAged(status, 0)
+}
+
+func observationAged(status memoryWorkerStatus, age time.Duration) *fsmv2.Observation[memoryWorkerStatus] {
+	return &fsmv2.Observation[memoryWorkerStatus]{CollectedAt: time.Now().Add(-age), Status: status}
 }
 
 func publishMemoryClient(stub *memoryStubStateReader) {
@@ -245,6 +251,27 @@ var _ = Describe("the memory seam's worker read", func() {
 		Expect(memory.Health.Message).To(ContainSubstring("store offline"))
 	})
 
+	It("keeps memory health active for a reading one poll interval inside the maximum observation age", func() {
+		oneIntervalInsideTheLimit := fsmv2.MaxObservationAge(fsmv2memory.PollInterval) - fsmv2memory.PollInterval
+		publishMemoryClient(&memoryStubStateReader{observation: observationAged(healthyStatus(), oneIntervalInsideTheLimit)})
+
+		memory, err := newFlaggedService("true").CollectMemoryFromWorker(context.Background())
+
+		Expect(err).ToNot(HaveOccurred())
+		Expect(memory.Health.Category).To(Equal(models.Active))
+	})
+
+	It("reports a reading one poll interval past the maximum observation age as stale", func() {
+		oneIntervalPastTheLimit := fsmv2.MaxObservationAge(fsmv2memory.PollInterval) + fsmv2memory.PollInterval
+		publishMemoryClient(&memoryStubStateReader{observation: observationAged(healthyStatus(), oneIntervalPastTheLimit)})
+
+		memory, err := newFlaggedService("true").CollectMemoryFromWorker(context.Background())
+
+		Expect(err).ToNot(HaveOccurred())
+		Expect(memory.Health.Category).To(Equal(models.Degraded))
+		Expect(memory.Health.Message).To(ContainSubstring("older than " + fsmv2.MaxObservationAge(fsmv2memory.PollInterval).String()))
+	})
+
 	It("returns the context error on a cancelled tick", func() {
 		publishMemoryClient(&memoryStubStateReader{observation: freshObservation(healthyStatus())})
 
@@ -295,6 +322,18 @@ var _ = Describe("GetStatus with USE_FSMV2_MEMORY_MONITOR", func() {
 		Expect(err).ToNot(HaveOccurred())
 		Expect(info.MemoryHealth).To(Equal(models.Active))
 		Expect(info.Memory.CGroupUsedBytes).To(Equal(int64(healthyWorkerMemory.AvgUsedBytes)))
+	})
+
+	It("takes memory health from the worker when the flag is unset", func() {
+		publishMemoryClient(&memoryStubStateReader{observation: freshObservation(criticalStatus())})
+		GinkgoT().Setenv("USE_FSMV2_MEMORY_MONITOR", "")
+		Expect(os.Unsetenv("USE_FSMV2_MEMORY_MONITOR")).To(Succeed())
+
+		info, err := container_monitor.NewContainerMonitorServiceWithPath(filesystem.NewMockFileSystem(), GinkgoT().TempDir()).GetStatus(context.Background())
+
+		Expect(err).ToNot(HaveOccurred())
+		Expect(info.MemoryHealth).To(Equal(models.Degraded))
+		Expect(info.Memory.Health.Message).To(Equal(criticalWorkerMemory.Message))
 	})
 
 	It("ignores the worker when the flag is off", func() {

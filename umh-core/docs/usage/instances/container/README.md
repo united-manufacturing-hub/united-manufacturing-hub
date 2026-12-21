@@ -2,6 +2,8 @@
 
 The container is the Docker container that UMH Core runs in. Its CPU, memory and disk are shared by every bridge, flow and Redpanda. When one of them crosses its threshold, the Container card shows Degraded, and new bridges wait to start.
 
+The container is a [product feature](../../../product-features-and-supported-paths.md).
+
 ## The Container card
 
 The Container card on the instance details page shows the CPU, memory and disk of the container, its CPU architecture and the Hardware ID of the installation.
@@ -31,11 +33,11 @@ The [CPU status](#cpu-status) and its [Technical Details](#cpu-technical-details
 
 The Memory row shows the memory the container uses, the memory it may use, and the percentage. The total is the memory limit of the container. Without a limit, it is the memory of the machine.
 
-With the [memory monitor](memory-health.md) on, the row shows 60-second means. With a memory limit, it shows the container's memory against the limit, for example `670.6 MiB / 680.0 MiB (99% of limit, 60s avg)`. Without a limit, it shows the used memory of the whole machine against the machine's memory, for example `9.8 GiB / 15.6 GiB (63% of host, 60s avg)`. The row reads `N/A` during the first minute after a start, and while the total cannot be read.
+The row shows 60-second means. With a memory limit, it shows the container's memory against the limit, for example `670.6 MiB / 680.0 MiB (99% of limit, 60s avg)`. Without a limit, it shows the used memory of the whole machine against the machine's memory, for example `9.8 GiB / 15.6 GiB (63% of host, 60s avg)`. The row reads `N/A` during the first minute after a start, and while the total cannot be read.
 
-With the memory monitor on, the info button next to the row shows the readings of the container and the machine, which [Memory thresholds](#memory-thresholds) describes. A reading turns red while it degrades the memory. It reads `not yet measured` while its window fills after a start, and `n/a` or `unavailable` when it cannot be measured.
+The info button next to the row shows the readings of the container and the machine, which [Memory thresholds](#memory-thresholds) describes. A reading turns red while it degrades the memory. It reads `not yet measured` while its window fills after a start, and `n/a` or `unavailable` when it cannot be measured.
 
-![The memory info button of the Container card on an instance with a 4 GiB memory limit and the memory monitor on](../images/container-memory-info.png)
+![The memory info button of the Container card on an instance with a 4 GiB memory limit](../images/container-memory-info.png)
 
 While the memory is degraded, the [Memory status](#memory-status) and its [Technical Details](#memory-technical-details) appear in the badge reason of the Container card, after `Memory degraded:`. While the memory is healthy, the badge reason does not show the memory.
 
@@ -51,7 +53,7 @@ The container shows Degraded when the CPU, the memory or the disk is degraded. T
 |---|---|---|
 | Active | The [CPU status](#cpu-status), for example `CPU healthy. …` | CPU, memory and disk are healthy. Without a CPU status, the reason is `Container operating normally`. |
 | Degraded | `CPU degraded: …`, followed by the [CPU status](#cpu-status) | CPU health is degraded. |
-| Degraded | `Memory degraded: Memory utilization critical` | The memory is above its threshold. With the memory monitor, the line gives the [Memory status](#memory-status) instead. |
+| Degraded | `Memory degraded: …`, followed by the [Memory status](#memory-status) | Memory health is degraded. |
 | Degraded | `Disk degraded: Disk utilization critical` | The `/data` volume is above its threshold. |
 | Degraded | `Container degraded` | A resource is degraded but gave no reason. |
 | Neutral | `Container status unknown` | umh-core has no reading of the container yet, for example in the first seconds after a start. |
@@ -94,7 +96,7 @@ A signal that is already past its threshold shows what would clear it instead, f
 
 ### Memory status
 
-With the [memory monitor](memory-health.md) on, the badge reason names why the memory is degraded, for example `Memory degraded: Memory running near its limit`. Each status belongs to one reading in [Memory thresholds](#memory-thresholds).
+The badge reason names why the memory is degraded, for example `Memory degraded: Memory running near its limit`. Each status belongs to one reading in [Memory thresholds](#memory-thresholds).
 
 | Status | Reading | What it means |
 |---|---|---|
@@ -105,7 +107,7 @@ With the [memory monitor](memory-health.md) on, the badge reason names why the m
 
 When several readings degrade the memory, the status names the most urgent one: **Memory ran out** first, then **Memory contention**, then the other two. Below the status, one paragraph per reading gives its value. When the container and the machine are both close to full, one paragraph covers both.
 
-Any other text after `Memory degraded:` means umh-core has had no memory reading for three seconds. New bridges wait until it has one.
+With the memory monitor on, any other text after `Memory degraded:` means umh-core has had no memory reading for 4.4 seconds. New bridges wait until it has one. With the memory monitor turned off, the text reads `Memory utilization critical` while the memory is above 80%. See [Memory Health: With the memory monitor turned off](memory-health.md#with-the-memory-monitor-turned-off).
 
 ### Memory Technical Details
 
@@ -148,9 +150,7 @@ Steal uses the 95th percentile once 20 samples are in, and the mean before that,
 
 ### Memory thresholds
 
-Without the [memory monitor](memory-health.md), the memory degrades above 80% of the total and recovers at or below 80%.
-
-With the [memory monitor](memory-health.md) on, each reading degrades at one value and recovers at a lower one. The first column is the reading's name in Technical Details, the second its row in the info button of the Memory row. [Memory Health](memory-health.md) explains how the readings combine into the memory status.
+Each memory reading degrades at one value and recovers at a lower one. The first column is the reading's name in Technical Details, the second its row in the info button of the Memory row. [Memory Health](memory-health.md) explains how the readings combine into the memory status.
 
 | Reading | Info button row | Measures | Degrades | Recovers | Measured only when |
 |---|---|---|---|---|---|
@@ -178,7 +178,7 @@ The environment variable `USE_FSMV2_MEMORY_MONITOR` changes how umh-core judges 
 | Variable | Default | Effect |
 |---|---|---|
 | `USE_FSMV2_CPU` | none | Ignored from v0.45.4. The CPU status always comes from the CPU health check. On v0.44.46 to v0.45.3, `USE_FSMV2_CPU=false` turns the check off and applies the 70% CPU usage rule instead. Remove the variable from your `docker run` command. |
-| `USE_FSMV2_MEMORY_MONITOR` | `false` | `true` turns on the early access memory monitor, which [Memory Health](memory-health.md) explains. |
+| `USE_FSMV2_MEMORY_MONITOR` | `true` | The memory monitor, which [Memory Health](memory-health.md) explains, is on by default. `false` turns it off and brings back the previous memory reading, which [Memory Health: With the memory monitor turned off](memory-health.md#with-the-memory-monitor-turned-off) describes. |
 
 The CPU health check also runs on an instance started without `AUTH_TOKEN` and `API_URL`.
 
@@ -230,7 +230,7 @@ A gauge whose flag reads 0 is not worth acting on. `cpu_host_headroom_cores` is 
 
 #### Memory monitor gauges
 
-With the [memory monitor](memory-health.md) on, it reports these series, with a `hierarchy_path` that ends in `(memory)`. Without it, they do not exist. Each gauge keeps its last value until the next successful measurement.
+The [memory monitor](memory-health.md) reports these series, with a `hierarchy_path` that ends in `(memory)`. Each gauge keeps its last value until the next successful measurement.
 
 | Name | Type | Reports |
 |---|---|---|

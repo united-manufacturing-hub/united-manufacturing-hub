@@ -22,7 +22,7 @@
           "heading": "## The Topic Browser screen"
         }
       ],
-      "sha256": "b9845c9c46efb0cf3d0cf9422caf7764e08c8e0d5c6f6ac2a5bfd8743b607e8d"
+      "sha256": "e6322b1b538c3c873f7e57dce11605b1eafc43dc0f528385a7eda3ecafca4051"
     },
     {
       "story": "pages-topics--string",
@@ -40,7 +40,7 @@
           "heading": "### History"
         }
       ],
-      "sha256": "0bc5f8d71538dd1cf152f69001ced5b5817aa0b3c0f1dd2457fb630cbad2b76b"
+      "sha256": "01e704894818de6cc990b7541b863679c40cf530a36566e11d9e9aff50c7f59c"
     },
     {
       "story": "pages-topics--relational-topic",
@@ -58,7 +58,7 @@
           "heading": "## Relational topics"
         }
       ],
-      "sha256": "0404d87a4c2a69686b489ccaab132ace3910a53f5e00676568a8d6a2eed7b237"
+      "sha256": "a49e88e0bc826e9f66e89c7b35b12afd4957f912e6dd6f74a9be6c72395b32d1"
     },
     {
       "story": "pages-topics--several-instances",
@@ -80,7 +80,7 @@
           "heading": "## Topics from several instances"
         }
       ],
-      "sha256": "305593f6c60f27c2cca2ba7dafb6e8213996dc59c69b3a19bde7ad3c8d05e68c"
+      "sha256": "5452692bcd6e50703db343d383759612924e8126e99b516d2a18d6bc2b27252b"
     },
     {
       "story": "regions-topics-details--with-bridge",
@@ -95,7 +95,7 @@
           "heading": "### Details"
         }
       ],
-      "sha256": "da93d95e9b74404563c911374e8664a7650d7b0372317a520deb260ca346df1b"
+      "sha256": "63942aa1486024d110ac34f1ff58cf8aab3192c4df65537dd4452465fb7bc12a"
     },
     {
       "story": "regions-topics-sql-query--numbers",
@@ -110,7 +110,7 @@
           "heading": "### SQL query"
         }
       ],
-      "sha256": "44f4cc887869587bf78847289ef61ec1c762a81cbe9b022b9e29a2272f25deba"
+      "sha256": "c3e48d5cff780a1fe70889baa8878aa44c62a174e8e5eeb3ca9118d45188ff11"
     },
     {
       "story": "pages-topics--no-topics",
@@ -128,7 +128,7 @@
           "heading": "# Topic does not appear in the Topic Browser"
         }
       ],
-      "sha256": "2fc154074d9ce5878f07655ec024da9ad4eb50e60c3cd18c1ebea8391a08bc3a"
+      "sha256": "e047577e15cb19e1c735a6979258f236080bc777364994b9670207107ea6a8d6"
     },
     {
       "story": "pages-topics--number-instance-offline",
@@ -150,7 +150,41 @@
           "heading": "### When the instance is offline"
         }
       ],
-      "sha256": "93acdcb06bbd67156d4fec0b6bb66128c94a6f2ebe5ed77df728bc7dc529f690"
+      "sha256": "731286d862137c40d3f23e4da0673f1cb7669cd77dfff057851caf5a1a48d30d"
+    },
+    {
+      "story": "regions-layout-header--with-connection-status",
+      "published": "umh-core/docs/generated/instances-header-connection-status.png",
+      "viewport": {
+        "width": 1440,
+        "height": 300
+      },
+      "element": {
+        "selector": ".header__end"
+      },
+      "referencedBy": [
+        {
+          "page": "usage/instances/README.md",
+          "heading": "## The connection status in the header"
+        }
+      ],
+      "sha256": "3cc70166abb5df61f52c733189e60727c5328e48380881b4c4e4ffbb2a771593"
+    },
+    {
+      "story": "regions-layout-header--with-connection-status-details-open",
+      "published": "umh-core/docs/generated/instances-header-connection-status-details.png",
+      "viewport": {
+        "width": 960,
+        "height": 240
+      },
+      "waitFor": "[role=\"dialog\"]",
+      "referencedBy": [
+        {
+          "page": "usage/instances/README.md",
+          "heading": "## The connection status in the header"
+        }
+      ],
+      "sha256": "f9e0360bdb32383f09dfcf39022a9eb1a728960f2d4464165e88b23bca003f3c"
     }
   ]
 }

@@ -44,6 +44,7 @@ type MockFileSystem struct {
 	GlobFunc            func(ctx context.Context, pattern string) ([]string, error)
 	RenameFunc          func(ctx context.Context, oldPath, newPath string) error
 	SymlinkFunc         func(ctx context.Context, target, linkPath string) error
+	DiskUsageFunc       func(ctx context.Context, path string) (DiskUsage, error)
 	FailureRate         float64 // 0.0 to 1.0
 	DelayRange          time.Duration
 	mutex               sync.Mutex
@@ -509,6 +510,33 @@ func (m *MockFileSystem) Symlink(ctx context.Context, target, linkPath string) e
 	return nil
 }
 
+// DiskUsage returns the used and total bytes of the filesystem that holds path.
+// Without DiskUsageFunc it reports 1 GiB used of 10 GiB total, a disk the
+// container monitor judges Active. Inject DiskUsageFunc to serve a fixed
+// reading or a failure.
+func (m *MockFileSystem) DiskUsage(ctx context.Context, path string) (DiskUsage, error) {
+	if m.DiskUsageFunc != nil {
+		return m.DiskUsageFunc(ctx, path)
+	}
+
+	shouldFail, delay := m.simulateRandomBehavior("DiskUsage:" + path)
+
+	if delay > 0 {
+		select {
+		case <-time.After(delay):
+			// Delay completed
+		case <-ctx.Done():
+			return DiskUsage{}, ctx.Err()
+		}
+	}
+
+	if shouldFail {
+		return DiskUsage{}, errors.New("simulated failure in DiskUsage")
+	}
+
+	return DiskUsage{UsedBytes: 1 << 30, TotalBytes: 10 << 30}, nil
+}
+
 // WithEnsureDirectoryFunc sets a custom implementation for EnsureDirectory.
 func (m *MockFileSystem) WithEnsureDirectoryFunc(fn func(ctx context.Context, path string) error) *MockFileSystem {
 	m.EnsureDirectoryFunc = fn
@@ -624,6 +652,13 @@ func (m *MockFileSystem) WithRenameFunc(fn func(ctx context.Context, oldPath, ne
 // WithSymlinkFunc sets a custom implementation for Symlink.
 func (m *MockFileSystem) WithSymlinkFunc(fn func(ctx context.Context, target, linkPath string) error) *MockFileSystem {
 	m.SymlinkFunc = fn
+
+	return m
+}
+
+// WithDiskUsageFunc sets a custom implementation for DiskUsage.
+func (m *MockFileSystem) WithDiskUsageFunc(fn func(ctx context.Context, path string) (DiskUsage, error)) *MockFileSystem {
+	m.DiskUsageFunc = fn
 
 	return m
 }

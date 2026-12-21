@@ -16,6 +16,8 @@ package container_monitor_test
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -65,18 +67,49 @@ var _ = Describe("Container Monitor Service", func() {
 			})
 
 			It("should contain memory metrics", func() {
+				// The legacy memory reading fills these bytes. The memory monitor is on
+				// by default and this spec publishes no worker, so pin the legacy path.
+				GinkgoT().Setenv("USE_FSMV2_MEMORY_MONITOR", "false")
+				service = container_monitor.NewContainerMonitorServiceWithPath(mockFS, testDataPath)
+
 				status, err := service.GetStatus(ctx)
 				Expect(err).ToNot(HaveOccurred())
 				Expect(status.Memory).ToNot(BeNil())
 				Expect(status.Memory.CGroupTotalBytes).To(BeNumerically(">", 0))
 			})
 
-			It("should contain disk metrics", func() {
-				Skip("Skipping disk metrics test as this cannot be mocked, gopsutil cannot be used with a mock")
+			It("should contain the disk usage of the data path and judge it", func() {
+				nearlyFullDisk := filesystem.DiskUsage{UsedBytes: 95 << 30, TotalBytes: 100 << 30}
+				mockFS.WithDiskUsageFunc(func(_ context.Context, path string) (filesystem.DiskUsage, error) {
+					if path != testDataPath {
+						return filesystem.DiskUsage{}, fmt.Errorf("DiskUsage called for %q, want the data path %q", path, testDataPath)
+					}
+
+					return nearlyFullDisk, nil
+				})
+
 				status, err := service.GetStatus(ctx)
 				Expect(err).ToNot(HaveOccurred())
-				Expect(status.Disk).ToNot(BeNil())
-				Expect(status.Disk.DataPartitionTotalBytes).To(BeNumerically(">", 0))
+				Expect(status.Disk.DataPartitionUsedBytes).To(Equal(int64(nearlyFullDisk.UsedBytes)))
+				Expect(status.Disk.DataPartitionTotalBytes).To(Equal(int64(nearlyFullDisk.TotalBytes)))
+				Expect(status.DiskHealth).To(Equal(models.Degraded))
+			})
+
+			It("should fail when the disk usage of the data path cannot be read", func() {
+				diskReadErr := errors.New("cannot statfs the data path")
+				mockFS.WithDiskUsageFunc(func(_ context.Context, path string) (filesystem.DiskUsage, error) {
+					if path != testDataPath {
+						return filesystem.DiskUsage{}, fmt.Errorf("DiskUsage called for %q, want the data path %q", path, testDataPath)
+					}
+
+					return filesystem.DiskUsage{}, diskReadErr
+				})
+
+				status, err := service.GetStatus(ctx)
+
+				Expect(status).To(BeNil())
+				Expect(err).To(MatchError(diskReadErr))
+				Expect(err.Error()).To(ContainSubstring("failed to get disk metrics"))
 			})
 
 			It("should set architecture from runtime", func() {

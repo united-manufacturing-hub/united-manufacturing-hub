@@ -146,15 +146,15 @@ func main() {
 	// to the default on parse failure); see ENG-4809 for the signature fix.
 	protocolConverterEnabled, _ := env.GetAsBool("USE_FSMV2_PROTOCOL_CONVERTER", false, false)
 
-	memoryMonitorEnabled, _ := env.GetAsBool("USE_FSMV2_MEMORY_MONITOR", false, false)
+	memoryMonitorEnabled := fsmv2MemoryMonitorEnabledFromEnv()
 	configData.Agent.UseFSMv2MemoryMonitor = memoryMonitorEnabled
 
-	// A malformed value reads as false here; the warning below is the one
-	// line the process logs about it, so it appears at start-up even with no
-	// Benthos configured.
+	// A malformed value reads as on here, the default; the warning below is
+	// the one line the process logs about it, so it appears at start-up even
+	// with no Benthos configured.
 	benthosMetricsEnabled, benthosMetricsErr := benthossvc.FSMv2BenthosMetricsEnabled()
 	if benthosMetricsErr != nil {
-		log.Warnf("%v; ignoring it and keeping FSMv1's Benthos monitor", benthosMetricsErr)
+		log.Warnf("%v; ignoring it and using the FSMv2 Benthos metrics worker", benthosMetricsErr)
 	} else if benthosMetricsEnabled {
 		log.Info("USE_FSMV2_BENTHOS_METRICS is on: Benthos instances are monitored by the FSMv2 Benthos metrics worker (in-process scrape, no S6 monitor service)")
 	}
@@ -295,6 +295,15 @@ func main() {
 	<-fsmv2Handle.stopped
 
 	log.Info("umh-core completed")
+}
+
+// fsmv2MemoryMonitorEnabledFromEnv reads USE_FSMV2_MEMORY_MONITOR. The memory
+// monitor is on when the variable is unset; USE_FSMV2_MEMORY_MONITOR=false turns
+// it off and brings back the legacy memory reading.
+func fsmv2MemoryMonitorEnabledFromEnv() bool {
+	enabled, _ := env.GetAsBool("USE_FSMV2_MEMORY_MONITOR", false, true)
+
+	return enabled
 }
 
 // countHistorianBridges returns the number of bridges whose write DFC targets the historian output.
