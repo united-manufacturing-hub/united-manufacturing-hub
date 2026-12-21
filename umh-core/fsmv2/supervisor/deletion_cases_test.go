@@ -16,8 +16,10 @@ package supervisor_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -168,5 +170,58 @@ var _ = Describe("The deletion mark in the desired state a worker collects with"
 
 		Eventually(worker.collectedShutdownFlags, 3*time.Second, 25*time.Millisecond).Should(ContainElement(true),
 			"the desired state the collector passed omits the mark")
+	})
+})
+
+type configErrorDeletionWorker struct {
+	countingDeriveWorker
+	sawDeletion atomic.Bool
+}
+
+func (w *configErrorDeletionWorker) GetInitialState() fsmv2.State[any, any] {
+	return deletionRecordingState{sawDeletion: &w.sawDeletion}
+}
+
+type deletionRecordingState struct {
+	sawDeletion *atomic.Bool
+}
+
+func (s deletionRecordingState) String() string { return "recording" }
+
+func (s deletionRecordingState) LifecyclePhase() config.LifecyclePhase {
+	return config.PhaseRunningHealthy
+}
+
+func (s deletionRecordingState) Next(snapshotAny any) fsmv2.NextResult[any, any] {
+	snap := snapshotAny.(fsmv2.Snapshot)
+	if snap.Desired.IsShutdownRequested() {
+		s.sawDeletion.Store(true)
+	}
+
+	return fsmv2.NextResult[any, any]{State: s, Reason: "recording"}
+}
+
+var _ = Describe("The deletion mark in the desired state a worker's state sees", func() {
+	It("reaches a worker whose config fails to derive and whose stored desired state lacks it", func() {
+		ctx := context.Background()
+		store := newMockTriangularStore()
+		worker := &configErrorDeletionWorker{}
+		s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
+			WorkerType: "test",
+			Store:      store,
+			Logger:     deps.NewNopFSMLogger(),
+		})
+		Expect(s.AddWorker(mockIdentity(), worker)).To(Succeed())
+		Expect(s.TestTick(ctx)).To(Succeed(), "a good tick caches the derive the config-error path falls back to")
+
+		worker.err = &config.ConfigError{Field: "read", Err: errors.New("value is not a number")}
+
+		s.TestUpdateUserSpec(config.UserSpec{Config: "broken"})
+		s.TestMarkDeleted()
+		Expect(s.TestSaveDesired(ctx, "test", mockIdentity().ID, persistence.Document{"id": mockIdentity().ID, supervisor.FieldShutdownRequested: false})).To(Succeed())
+
+		Expect(s.TestTick(ctx)).To(MatchError(ContainSubstring("value is not a number")))
+
+		Expect(worker.sawDeletion.Load()).To(BeTrue(), "the state saw a desired state without the mark")
 	})
 })
