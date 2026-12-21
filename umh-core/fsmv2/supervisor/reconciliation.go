@@ -92,6 +92,61 @@ func (s *Supervisor[TObserved, TDesired]) storedLifecycleFlags(ctx context.Conte
 	return false, false, nil
 }
 
+// collectorResetWait returns the wait after the previous reset of a run that already holds resetsInRun resets.
+func collectorResetWait(resetsInRun int) time.Duration {
+	wait := CollectorResetBackoffInitial
+
+	for range resetsInRun - 1 {
+		wait *= 2
+		if wait >= CollectorResetBackoffMax {
+			return CollectorResetBackoffMax
+		}
+	}
+
+	return wait
+}
+
+// takeCollectorReset records a reset when the wait after the previous reset
+// of the run is over. It returns the resets of the run before this one, and
+// false while the wait lasts.
+func (s *Supervisor[TObserved, TDesired]) takeCollectorReset() (int, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	resetsBefore := s.collectorHealth.resetsInRun
+	if resetsBefore > 0 && time.Since(s.collectorHealth.lastResetAt) < collectorResetWait(resetsBefore) {
+		return resetsBefore, false
+	}
+
+	s.collectorHealth.resetsInRun++
+	s.collectorHealth.lastResetAt = time.Now()
+
+	return resetsBefore, true
+}
+
+// resetForCollector resets workerID for the reset that takeCollectorReset
+// recorded. Only the first reset of a run goes to Sentry.
+func (s *Supervisor[TObserved, TDesired]) resetForCollector(ctx context.Context, workerID string, resetsBefore int) error {
+	maxAttempts := s.collectorHealth.maxRestartAttempts
+
+	if resetsBefore == 0 {
+		maxAttemptsErr := fmt.Errorf("collector unresponsive after %d restart attempts", maxAttempts)
+		s.logger.SentryError(deps.FeatureForWorker(s.workerType), s.GetHierarchyPathUnlocked(), maxAttemptsErr, "collector_unresponsive_max_attempts",
+			deps.Attempts(maxAttempts))
+	} else {
+		s.logger.Info("collector_unresponsive_reset_repeated",
+			deps.Attempts(maxAttempts),
+			deps.Int("resets_in_run", resetsBefore+1),
+			deps.Duration("next_wait", collectorResetWait(resetsBefore+1)))
+	}
+
+	if resetErr := s.handleWorkerRestart(ctx, workerID); resetErr != nil {
+		return fmt.Errorf("collector unresponsive, worker reset failed: %w", resetErr)
+	}
+
+	return errors.New("collector unresponsive, worker reset")
+}
+
 // tickWorker performs one FSM tick for a specific worker.
 func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, workerID string) error {
 	s.logTrace("lifecycle",
@@ -245,21 +300,14 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 			s.mu.RUnlock()
 
 			if restartCount >= s.collectorHealth.maxRestartAttempts {
-				// Max attempts reached - escalate to a reset of the worker (Layer 3)
-				maxAttemptsErr := fmt.Errorf("collector unresponsive after %d restart attempts", s.collectorHealth.maxRestartAttempts)
-				s.logger.SentryError(deps.FeatureForWorker(s.workerType), s.GetHierarchyPathUnlocked(), maxAttemptsErr, "collector_unresponsive_max_attempts",
-					deps.Attempts(s.collectorHealth.maxRestartAttempts))
-
-				if resetErr := s.handleWorkerRestart(ctx, workerID); resetErr != nil {
-					return fmt.Errorf("collector unresponsive, worker reset failed: %w", resetErr)
+				// Max attempts reached - escalate to a reset of the worker (Layer 3), once the backoff allows it
+				resetsBefore, resetDue := s.takeCollectorReset()
+				if resetDue {
+					return s.resetForCollector(ctx, workerID, resetsBefore)
 				}
-
-				return errors.New("collector unresponsive, worker reset")
-			}
-
-			// I4: Safe to restart (restartCount < maxRestartAttempts)
-			// RestartCollector will panic if invariant violated (defensive check)
-			if err := s.restartCollector(ctx, workerID); err != nil {
+			} else if err := s.restartCollector(ctx, workerID); err != nil {
+				// I4: Safe to restart (restartCount < maxRestartAttempts)
+				// RestartCollector will panic if invariant violated (defensive check)
 				s.mu.RLock()
 				restartAttempt := s.collectorHealth.restartCount
 				maxAttempts := s.collectorHealth.maxRestartAttempts
@@ -286,11 +334,23 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 		s.collectorHealth.restartCount = 0
 	}
 
+	// A deleted worker skipped the freshness check, so only a running worker's observation ends the run of resets.
+	resetsInRun := 0
+	if !isShutdownRequested {
+		resetsInRun = s.collectorHealth.resetsInRun
+		s.collectorHealth.resetsInRun = 0
+	}
+
 	s.mu.Unlock()
 
 	if restartCount > 0 {
 		s.logger.Info("collector_recovered",
 			deps.Attempts(restartCount))
+	}
+
+	if resetsInRun > 0 {
+		s.logger.Info("collector_reset_run_ended",
+			deps.Int("resets_in_run", resetsInRun))
 	}
 
 	// Action-observation gating: wait for fresh observation after action enqueued.

@@ -233,3 +233,24 @@ func (s *Supervisor[TObserved, TDesired]) TestSaveDesired(ctx context.Context, w
 
 	return err
 }
+
+// TestSetLastCollectorResetAt moves the time of the last reset the collector caused. DO NOT USE in production code.
+func (s *Supervisor[TObserved, TDesired]) TestSetLastCollectorResetAt(at time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.collectorHealth.lastResetAt = at
+}
+
+// TestCollectorResetsInRun returns the resets the collector caused since the last fresh observation. DO NOT USE in production code.
+func (s *Supervisor[TObserved, TDesired]) TestCollectorResetsInRun() int {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	return s.collectorHealth.resetsInRun
+}
+
+// TestCollectorResetWait exposes collectorResetWait. DO NOT USE in production code.
+func TestCollectorResetWait(resetsInRun int) time.Duration {
+	return collectorResetWait(resetsInRun)
+}

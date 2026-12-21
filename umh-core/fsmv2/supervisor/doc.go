@@ -153,7 +153,9 @@
 //   - Restarts collector with linear backoff
 //   - Max restart attempts: 3 (DefaultMaxRestartAttempts)
 //   - Resets the worker if max attempts exhausted: a new worker from the
-//     factory with a new collector, without stop states
+//     factory with a new collector, without stop states. The first reset of a
+//     run goes to Sentry at once; each further reset waits CollectorResetBackoffInitial,
+//     doubled per reset up to CollectorResetBackoffMax. A fresh observation ends the run.
 //
 // States assume data is fresh except during shutdown.
 //
