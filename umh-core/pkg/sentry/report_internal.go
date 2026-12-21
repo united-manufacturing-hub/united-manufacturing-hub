@@ -47,17 +47,19 @@ var errorLastSent time.Time = time.Now().Add(-time.Hour * 24)
 var errorLastSentMutex sync.Mutex = sync.Mutex{}
 
 // reportError sends an error to Sentry, including a stack trace and a message
-// Afterwards it will report the error to the logger.
+// It always logs the error locally. Only the Sentry event is debounced, so an
+// earlier error cannot hide a later one from the log.
 func reportError(err error, log *zap.SugaredLogger) {
 	errorLastSentMutex.Lock()
 	defer errorLastSentMutex.Unlock()
+
+	log.Error(err)
 
 	// Skip if debouncing is enabled and error was sent recently
 	if shouldDebounceErrors && time.Since(errorLastSent) < time.Hour*2 {
 		return
 	}
 
-	log.Error(err)
 	event := createSentryEvent(sentry.LevelError, err)
 	sendSentryEvent(event)
 
@@ -104,17 +106,19 @@ func reportFatalWithContext(err error, log *zap.SugaredLogger, context map[strin
 }
 
 // reportErrorWithContext sends an error to Sentry with additional context data
-// Afterwards it will report the error to the logger.
+// It always logs the error locally. Only the Sentry event is debounced, so an
+// earlier error cannot hide a later one from the log.
 func reportErrorWithContext(err error, log *zap.SugaredLogger, context map[string]interface{}) {
 	errorLastSentMutex.Lock()
 	defer errorLastSentMutex.Unlock()
+
+	log.Error(err)
 
 	// Skip if debouncing is enabled and error was sent recently
 	if shouldDebounceErrors && time.Since(errorLastSent) < time.Hour*2 {
 		return
 	}
 
-	log.Error(err)
 	event := createSentryEventWithContext(sentry.LevelError, err, context)
 	sendSentryEvent(event)
 

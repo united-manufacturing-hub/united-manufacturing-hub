@@ -119,7 +119,7 @@ var _ = Describe("buildContainer's health message", func() {
 					CPUHealth:     models.Degraded,
 				},
 			},
-		}, "", nil)
+		}, "")
 
 		Expect(err).NotTo(HaveOccurred())
 		Expect(out.Health.Message).To(Equal("CPU degraded: usage 2.1 of 2.0 cores over 60s"))
@@ -138,5 +138,11 @@ var _ = Describe("ContainerFromSnapshot's hardware ID", func() {
 		}, hardwareID, nil)
 
 		Expect(out.Hwid).To(Equal(hardwareID))
+	})
+
+	It("should send no hardware ID before the container has a snapshot", func() {
+		out := ContainerFromSnapshot(nil, hardwareID, nil)
+
+		Expect(out.Hwid).To(BeEmpty())
 	})
 })
