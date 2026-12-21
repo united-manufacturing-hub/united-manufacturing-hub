@@ -16,11 +16,18 @@ package supervisor_test
 
 import (
 	"context"
+	"slices"
+	"sync"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/config"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/persistence"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor"
 )
 
 func treeChildSpecWithConfig(configText string) config.ChildSpec {
@@ -90,5 +97,76 @@ var _ = Describe("Deletion cases", func() {
 		Expect(child.TestGetUserSpec().Config).To(Equal("v2"))
 		Expect(cfg.instanceCount(treeChildName)).To(Equal(2), "the old child is reaped and a new one created")
 		Expect(cfg.stopsOfInstance(treeChildName, 2)).To(BeEmpty(), "only the old child saw the deletion")
+	})
+})
+
+// shutdownCollectingWorker records whether each desired state its CollectObservedState gets has ShutdownRequested.
+type shutdownCollectingWorker struct {
+	parentStopObservedWorker
+
+	mu            sync.Mutex
+	shutdownFlags []bool
+}
+
+func (w *shutdownCollectingWorker) CollectObservedState(ctx context.Context, desired fsmv2.DesiredState) (fsmv2.ObservedState, error) {
+	w.mu.Lock()
+	w.shutdownFlags = append(w.shutdownFlags, desired.IsShutdownRequested())
+	w.mu.Unlock()
+
+	return w.parentStopObservedWorker.CollectObservedState(ctx, desired)
+}
+
+func (w *shutdownCollectingWorker) collectedShutdownFlags() []bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	return slices.Clone(w.shutdownFlags)
+}
+
+var _ = Describe("The deletion mark in the desired state a worker collects with", func() {
+	It("reaches the first collection of a worker added after the mark", func() {
+		const workerType = "deletionaddcollect"
+
+		s := supervisor.NewSupervisor[fsmv2.Observation[parentStopObservedStatus], *config.DesiredState](supervisor.Config{
+			WorkerType: workerType,
+			Store:      supervisor.CreateTestTriangularStoreForWorkerType(workerType),
+			Logger:     deps.NewNopFSMLogger(),
+		})
+		s.TestMarkDeleted()
+
+		worker := &shutdownCollectingWorker{}
+		identity := deps.Identity{ID: "deletion-add-collect", Name: "Deletion Add Collect", WorkerType: workerType}
+		Expect(s.AddWorker(identity, worker)).To(Succeed())
+
+		Expect(worker.collectedShutdownFlags()).To(Equal([]bool{true}), "the desired state AddWorker collected with omits the mark")
+	})
+
+	It("reaches the collector of a worker whose stored desired state lacks it", func() {
+		const (
+			workerType = "deletioncollector"
+			workerID   = "deletion-collector"
+		)
+
+		fsmv2.RegisterObservationInterval(workerType, 20*time.Millisecond)
+
+		store := supervisor.CreateTestTriangularStoreForWorkerType(workerType)
+		s := supervisor.NewSupervisor[fsmv2.Observation[parentStopObservedStatus], *config.DesiredState](supervisor.Config{
+			WorkerType: workerType,
+			Store:      store,
+			Logger:     deps.NewNopFSMLogger(),
+		})
+
+		worker := &shutdownCollectingWorker{}
+		identity := deps.Identity{ID: workerID, Name: "Deletion Collector", WorkerType: workerType}
+		Expect(s.AddWorker(identity, worker)).To(Succeed())
+		s.TestMarkDeleted()
+		Expect(s.TestSaveDesired(context.Background(), workerType, workerID, persistence.Document{"id": workerID, supervisor.FieldShutdownRequested: false})).To(Succeed())
+		s.TestMarkAsStarted()
+		DeferCleanup(func() {
+			_ = s.RemoveWorkerForRestart(context.Background(), workerID)
+		})
+
+		Eventually(worker.collectedShutdownFlags, 3*time.Second, 25*time.Millisecond).Should(ContainElement(true),
+			"the desired state the collector passed omits the mark")
 	})
 })

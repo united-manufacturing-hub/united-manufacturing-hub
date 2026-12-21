@@ -730,6 +730,12 @@ func (s *Supervisor[TObserved, TDesired]) isDeletionMarked() bool {
 	return s.deletionMarked
 }
 
+func setShutdownRequested[TDesired any](desired *TDesired) {
+	if requestable, ok := shutdownRequestable(desired); ok {
+		requestable.SetShutdownRequested(true)
+	}
+}
+
 func shutdownRequestable[TDesired any](desired *TDesired) (fsmv2.ShutdownRequestable, bool) {
 	if requestable, ok := any(*desired).(fsmv2.ShutdownRequestable); ok {
 		return requestable, true
