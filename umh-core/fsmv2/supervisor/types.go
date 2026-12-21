@@ -53,7 +53,7 @@ type SupervisorInterface interface {
 	// Collectors and executors still run in goroutines (they handle async I/O).
 	StartAsChild(ctx context.Context)
 	Shutdown()
-	RequestShutdown(ctx context.Context, reason string) error
+	markDeleted()
 	SetDisabled(ctx context.Context, disabled bool) error
 	ListWorkers() []string
 	tick(ctx context.Context) error
