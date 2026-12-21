@@ -38,6 +38,7 @@ const (
 	treeParentType = "treeparent"
 	treeChildType  = "treechild"
 	treeStaleType  = "treestale"
+	treeMidType    = "treemid"
 	treeRootID     = "root-worker"
 	treeChildName  = "child1"
 )
@@ -49,6 +50,8 @@ const (
 	treeKindChild
 	// treeKindStale reports observations one hour old until staleRecovered is set.
 	treeKindStale
+	// treeKindMid is a parent that renders midSpecs.
+	treeKindMid
 )
 
 type treeStop struct {
@@ -67,6 +70,7 @@ type treeConfig struct {
 	parentWaitsForChildren bool
 	parentChildCount       func() int
 	parentStopKeepsSpecs   bool
+	midSpecs               []config.ChildSpec
 
 	restartParent      atomic.Bool
 	restartChildInStop atomic.Bool
@@ -212,7 +216,24 @@ func (s *treeState) Next(snapshotAny any) fsmv2.NextResult[any, any] {
 		return s.nextParent(snap)
 	}
 
+	if s.worker.kind == treeKindMid {
+		return s.nextMid(snap)
+	}
+
 	return s.nextChild(snap)
+}
+
+// nextMid signals its removal on its first stop tick, so only the removal wait keeps it until its children are gone.
+func (s *treeState) nextMid(snap fsmv2.Snapshot) fsmv2.NextResult[any, any] {
+	cfg := s.worker.cfg
+
+	if snap.Desired.IsShutdownRequested() {
+		cfg.recordStop(s.worker.name, treeStop{instance: s.worker.instance})
+
+		return fsmv2.NextResult[any, any]{Signal: fsmv2.SignalNeedsRemoval, State: s, Reason: "stopped", Children: []config.ChildSpec{}}
+	}
+
+	return fsmv2.NextResult[any, any]{State: s, Reason: "running", Children: cfg.midSpecs}
 }
 
 func (s *treeState) nextChild(snap fsmv2.Snapshot) fsmv2.NextResult[any, any] {

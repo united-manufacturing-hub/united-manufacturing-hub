@@ -44,8 +44,7 @@ const (
 	// CollectorResetBackoffMax caps the wait between resets that an unresponsive collector causes.
 	CollectorResetBackoffMax = 5 * time.Minute
 
-	// DefaultChildShutdownTimeout is how long to wait for a child supervisor's done channel
-	// to close after calling Shutdown(). If exceeded, the parent logs a warning and proceeds.
+	// DefaultChildShutdownTimeout is the default of Config.ChildShutdownTimeout.
 	DefaultChildShutdownTimeout = 30 * time.Second
 
 	// DefaultPanicEscalationWindow is the time window for counting tick panics.

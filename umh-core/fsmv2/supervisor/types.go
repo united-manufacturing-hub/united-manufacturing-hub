@@ -250,8 +250,9 @@ type Config struct {
 	// Optional - defaults to 10 seconds (see DefaultMetricsReportInterval).
 	MetricsReportInterval time.Duration
 
-	// ChildShutdownTimeout is how long to wait for a child supervisor's done channel
-	// to close after calling Shutdown(). If exceeded, the parent logs a warning and proceeds.
+	// ChildShutdownTimeout is how long the removal of a worker waits, for each level of
+	// supervisors below it, for its children to finish their cleanup. After it, the
+	// remaining children are ended without their cleanup and a warning is logged.
 	// Optional - defaults to 30 seconds.
 	ChildShutdownTimeout time.Duration
 
