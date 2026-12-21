@@ -71,6 +71,12 @@ type treeConfig struct {
 	restartParent      atomic.Bool
 	restartChildInStop atomic.Bool
 	staleRecovered     atomic.Bool
+	// parentStale makes every parent worker report observations one hour old.
+	parentStale atomic.Bool
+	// emptyFirstRender makes each parent worker render no children on its first tick.
+	emptyFirstRender bool
+	// parentDesiredSpecs is the ChildrenSpecs list of every parent worker's desired state.
+	parentDesiredSpecs []config.ChildSpec
 }
 
 func newTreeConfig() *treeConfig {
@@ -164,7 +170,9 @@ type treeWorker struct {
 
 func (w *treeWorker) CollectObservedState(context.Context, fsmv2.DesiredState) (fsmv2.ObservedState, error) {
 	collectedAt := time.Now()
-	if w.kind == treeKindStale && !w.cfg.staleRecovered.Load() {
+
+	staleParent := w.kind == treeKindParent && w.cfg.parentStale.Load()
+	if staleParent || (w.kind == treeKindStale && !w.cfg.staleRecovered.Load()) {
 		collectedAt = collectedAt.Add(-time.Hour)
 	}
 
@@ -174,6 +182,10 @@ func (w *treeWorker) CollectObservedState(context.Context, fsmv2.DesiredState) (
 func (w *treeWorker) DeriveDesiredState(spec any) (fsmv2.DesiredState, error) {
 	if userSpec, ok := spec.(config.UserSpec); ok && strings.Contains(userSpec.Config, "{{") {
 		return nil, &config.ConfigError{Field: "config", Err: errors.New(userSpec.Config)}
+	}
+
+	if w.kind == treeKindParent && w.cfg.parentDesiredSpecs != nil {
+		return &config.DesiredState{State: "running", ChildrenSpecs: w.cfg.parentDesiredSpecs}, nil
 	}
 
 	return &config.DesiredState{State: "running"}, nil
@@ -186,6 +198,7 @@ func (w *treeWorker) GetInitialState() fsmv2.State[any, any] {
 type treeState struct {
 	worker    *treeWorker
 	stopTicks int
+	rendered  bool
 }
 
 func (s *treeState) String() string { return "tree" }
@@ -245,6 +258,12 @@ func (s *treeState) nextParent(snap fsmv2.Snapshot) fsmv2.NextResult[any, any] {
 		}
 
 		return fsmv2.NextResult[any, any]{Signal: fsmv2.SignalNeedsRemoval, State: s, Reason: "stopped", Children: stopChildren}
+	}
+
+	if cfg.emptyFirstRender && !s.rendered {
+		s.rendered = true
+
+		return fsmv2.NextResult[any, any]{State: s, Reason: "first render", Children: []config.ChildSpec{}}
 	}
 
 	if cfg.restartParent.CompareAndSwap(true, false) {

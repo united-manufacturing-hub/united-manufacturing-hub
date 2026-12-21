@@ -425,6 +425,7 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 	// Must happen before any early returns to satisfy the every-tick invariant.
 	workerCtx.mu.Lock()
 	workerCtx.lastRenderedChildren = result.Children
+	workerCtx.replacementAwaitingFirstNext = false
 	workerCtx.mu.Unlock()
 
 	hasAction := result.Action != nil
@@ -912,6 +913,10 @@ func (s *Supervisor[TObserved, TDesired]) tick(ctx context.Context) (err error) 
 	// Non-nil (even empty) means use rendered directly.
 	var childrenSpecs []config.ChildSpec
 
+	// awaitingFirstNext is true while a worker that a restart or a reset created
+	// has not run Next, or while a restart's re-add is pending.
+	awaitingFirstNext := false
+
 	s.mu.RLock()
 	renderedCtx, renderedExists := s.workers[firstWorkerID]
 	s.mu.RUnlock()
@@ -919,6 +924,7 @@ func (s *Supervisor[TObserved, TDesired]) tick(ctx context.Context) (err error) 
 	if renderedExists {
 		renderedCtx.mu.RLock()
 		rendered := renderedCtx.lastRenderedChildren
+		awaitingFirstNext = renderedCtx.replacementAwaitingFirstNext
 		renderedCtx.mu.RUnlock()
 
 		if rendered != nil {
@@ -927,12 +933,9 @@ func (s *Supervisor[TObserved, TDesired]) tick(ctx context.Context) (err error) 
 			childrenSpecs = provider.GetChildrenSpecs()
 		}
 	} else if s.reAddPending(firstWorkerID) {
-		// A restart removed the worker and its re-add failed. This tick still
-		// reconciles the children from the cached specs. Later ticks return at the
-		// zero-worker check until the re-add succeeds (ENG-6527).
-		if provider, ok := desired.(config.ChildSpecProvider); ok {
-			childrenSpecs = provider.GetChildrenSpecs()
-		}
+		// A restart removed the worker and its re-add failed. Later ticks return at
+		// the zero-worker check until the re-add succeeds (ENG-6527).
+		awaitingFirstNext = true
 	}
 	// Otherwise this tick removed the worker for good, and the removal shut
 	// its children down. childrenSpecs stays nil, so they are not created
@@ -1003,12 +1006,16 @@ func (s *Supervisor[TObserved, TDesired]) tick(ctx context.Context) (err error) 
 
 	// During shutdown, pass nil so reconcileChildren removes children instead of
 	// re-creating them. This wins over whatever the state machine rendered.
-	if desiredDoc[FieldShutdownRequested] == true {
+	deleteChildren := desiredDoc[FieldShutdownRequested] == true
+	if deleteChildren {
 		childrenSpecs = nil
 	}
 
-	if err := s.reconcileChildren(childrenSpecs, firstWorkerPath); err != nil {
-		return fmt.Errorf("failed to reconcile children: %w", err)
+	leaveChildrenUnchanged := !deleteChildren && awaitingFirstNext
+	if !leaveChildrenUnchanged {
+		if err := s.reconcileChildren(childrenSpecs, firstWorkerPath); err != nil {
+			return fmt.Errorf("failed to reconcile children: %w", err)
+		}
 	}
 
 	// Tick children; errors logged but don't fail parent
