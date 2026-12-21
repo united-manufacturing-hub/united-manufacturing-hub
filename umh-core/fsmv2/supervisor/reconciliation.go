@@ -148,6 +148,30 @@ func (s *Supervisor[TObserved, TDesired]) resetForCollector(ctx context.Context,
 	return nil
 }
 
+// childrenPlan is what one tick does with the supervisor's children.
+type childrenPlan struct {
+	// specs are the children to run; every child they leave out is deleted.
+	specs []config.ChildSpec
+	// unchanged leaves the children as they are, and specs is then nil.
+	unchanged bool
+}
+
+// planChildren decides what one tick does with the children. A deleted
+// supervisor deletes every child. A worker that a restart or a reset created
+// leaves them unchanged until it has run Next. Otherwise the children are the
+// specs.
+func planChildren(deleted bool, awaitingFirstNext bool, specs []config.ChildSpec) childrenPlan {
+	if deleted {
+		return childrenPlan{specs: nil}
+	}
+
+	if awaitingFirstNext {
+		return childrenPlan{unchanged: true}
+	}
+
+	return childrenPlan{specs: specs}
+}
+
 // tickWorker performs one FSM tick for a specific worker.
 func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, workerID string) error {
 	s.logTrace("lifecycle",
@@ -884,23 +908,13 @@ func (s *Supervisor[TObserved, TDesired]) tick(ctx context.Context) (err error) 
 		return deriveErr
 	}
 
-	// desiredDoc holds the lifecycle flags that the shutdown check further
-	// down reads.
-	var desiredDoc persistence.Document
-
+	// On a config error nothing is saved, so the broken config never reaches
+	// the store and the worker runs on the desired state already stored for it.
 	if deriveConfigErr == nil {
 		// Save before tickWorker, which loads the freshest desired state from snapshot
-		var saveErr error
-
-		desiredDoc, saveErr = s.saveDerivedDesiredState(ctx, desired, firstWorkerID, userSpecWithVars)
-		if saveErr != nil {
+		if saveErr := s.saveDerivedDesiredState(ctx, desired, firstWorkerID, userSpecWithVars); saveErr != nil {
 			return saveErr
 		}
-	} else {
-		// The worker runs on the desired state already stored for it, so the
-		// flags come from that stored document. Nothing is saved on this
-		// path, so the broken config never reaches the store.
-		desiredDoc = s.loadStoredLifecycleFlags(ctx, firstWorkerID)
 	}
 
 	// Tick the worker first so its state machine progresses before child reconciliation.
@@ -939,8 +953,7 @@ func (s *Supervisor[TObserved, TDesired]) tick(ctx context.Context) (err error) 
 	}
 	// Otherwise this tick removed the worker for good, and the removal shut
 	// its children down. childrenSpecs stays nil, so they are not created
-	// again. The shutdown check below cannot catch this case: desiredDoc was
-	// read before the tick, and RequestShutdown can land in between.
+	// again.
 
 	// Validate only changed/new ChildrenSpecs before reconciliation (incremental validation)
 	if len(childrenSpecs) > 0 {
@@ -1004,16 +1017,9 @@ func (s *Supervisor[TObserved, TDesired]) tick(ctx context.Context) (err error) 
 		}
 	}
 
-	// During shutdown, pass nil so reconcileChildren removes children instead of
-	// re-creating them. This wins over whatever the state machine rendered.
-	deleteChildren := desiredDoc[FieldShutdownRequested] == true
-	if deleteChildren {
-		childrenSpecs = nil
-	}
-
-	leaveChildrenUnchanged := !deleteChildren && awaitingFirstNext
-	if !leaveChildrenUnchanged {
-		if err := s.reconcileChildren(childrenSpecs, firstWorkerPath); err != nil {
+	plan := planChildren(s.isDeletionMarked(), awaitingFirstNext, childrenSpecs)
+	if !plan.unchanged {
+		if err := s.reconcileChildren(plan.specs, firstWorkerPath); err != nil {
 			return fmt.Errorf("failed to reconcile children: %w", err)
 		}
 	}
@@ -1134,21 +1140,21 @@ func (s *Supervisor[TObserved, TDesired]) deriveDesiredStateCached(
 }
 
 // saveDerivedDesiredState saves desired as the stored desired state of
-// workerID and returns the document it built. The document also carries the
-// merged user spec and the lifecycle flags already stored. Only a failed
-// conversion to a document returns an error. A failed read of the stored
-// flags skips the save for this tick, and is logged like a failed save.
+// workerID. The document also carries the merged user spec and the lifecycle
+// flags already stored. Only a failed conversion to a document returns an
+// error. A failed read of the stored flags skips the save for this tick, and
+// is logged like a failed save.
 func (s *Supervisor[TObserved, TDesired]) saveDerivedDesiredState(
 	ctx context.Context,
 	desired fsmv2.DesiredState,
 	workerID string,
 	userSpec config.UserSpec,
-) (persistence.Document, error) {
+) error {
 	desiredDoc, err := s.toDocument(desired, workerID, "", documentConversion{
 		what: "derived desired state",
 	})
 	if err != nil {
-		return nil, err
+		return err
 	}
 
 	// Store the merged user spec as originalUserSpec so observers can verify variable inheritance.
@@ -1191,7 +1197,7 @@ func (s *Supervisor[TObserved, TDesired]) saveDerivedDesiredState(
 			deps.Err(flagErr),
 			deps.String("worker_id", workerID))
 
-		return desiredDoc, nil
+		return nil
 	}
 
 	// The deletion mark comes from the supervisor, so a failed write of the mark does not lose it.
@@ -1217,7 +1223,7 @@ func (s *Supervisor[TObserved, TDesired]) saveDerivedDesiredState(
 		s.logTrace("derived_desired_state_saved")
 	}
 
-	return desiredDoc, nil
+	return nil
 }
 
 // TickAll performs one FSM tick for all workers in the registry.
