@@ -152,7 +152,8 @@
 // On timeout:
 //   - Restarts collector with linear backoff
 //   - Max restart attempts: 3 (DefaultMaxRestartAttempts)
-//   - Escalates to shutdown if max attempts exhausted
+//   - Resets the worker if max attempts exhausted: a new worker from the
+//     factory with a new collector, without stop states
 //
 // States assume data is fresh except during shutdown.
 //

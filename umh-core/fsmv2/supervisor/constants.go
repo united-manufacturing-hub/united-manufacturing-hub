@@ -29,7 +29,7 @@ const (
 	// DefaultCollectorTimeout is the default age threshold for detecting stale data requiring restart.
 	DefaultCollectorTimeout = 20 * time.Second
 
-	// DefaultMaxRestartAttempts is the default maximum number of collector restart attempts before escalation to graceful shutdown.
+	// DefaultMaxRestartAttempts is the default maximum number of collector restart attempts before the worker is reset.
 	DefaultMaxRestartAttempts = 3
 
 	// DefaultMetricsReportInterval is the default interval for recording hierarchy metrics.

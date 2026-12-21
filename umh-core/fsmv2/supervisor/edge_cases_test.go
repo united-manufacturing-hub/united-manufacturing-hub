@@ -527,65 +527,6 @@ var _ = Describe("Edge Cases", func() {
 		})
 	})
 
-	Describe("Shutdown escalation with SaveDesired error", func() {
-		Context("when max restart attempts reached and SaveDesired fails", func() {
-			It("should log error and return shutdown error", func() {
-				mockStore := newMockTriangularStore()
-
-				identity := mockIdentity()
-				identityDoc := persistence.Document{
-					"id":         identity.ID,
-					"name":       identity.Name,
-					"workerType": identity.WorkerType,
-				}
-				err := mockStore.SaveIdentity(context.Background(), "container", identity.ID, identityDoc)
-				Expect(err).ToNot(HaveOccurred())
-
-				desiredDoc := persistence.Document{
-					"id":                identity.ID,
-					"ShutdownRequested": false,
-				}
-				_, err = mockStore.SaveDesired(context.Background(), "container", identity.ID, desiredDoc)
-				Expect(err).ToNot(HaveOccurred())
-
-				oldTimestamp := time.Now().Add(-30 * time.Second)
-				obs := &mockObservedState{
-					ID:          identity.ID,
-					CollectedAt: oldTimestamp,
-					Desired:     &mockDesiredState{},
-				}
-				_, err = mockStore.SaveObserved(context.Background(), "container", identity.ID, obs)
-				Expect(err).ToNot(HaveOccurred())
-
-				s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-					WorkerType: "container",
-					Store:      mockStore,
-					Logger:     deps.NewNopFSMLogger(),
-					CollectorHealth: supervisor.CollectorHealthConfig{
-						StaleThreshold:     10 * time.Second,
-						Timeout:            20 * time.Second,
-						MaxRestartAttempts: 3,
-					},
-				})
-
-				worker := &mockWorker{
-					observed: obs,
-				}
-				err = s.AddWorker(identity, worker)
-				Expect(err).ToNot(HaveOccurred())
-
-				// Set error AFTER AddWorker (which needs SaveDesired to succeed)
-				mockStore.SaveDesiredErr = errors.New("save failed")
-
-				s.TestSetRestartCount(3)
-
-				err = s.TestTick(context.Background())
-				Expect(err).To(HaveOccurred())
-				Expect(err.Error()).To(ContainSubstring("unresponsive"))
-			})
-		})
-	})
-
 	Describe("Stale data pausing FSM", func() {
 		Context("when data is stale but not timed out", func() {
 			It("should pause FSM without restarting collector", func() {

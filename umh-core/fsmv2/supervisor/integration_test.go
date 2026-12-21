@@ -148,15 +148,18 @@ var _ = Describe("DataFreshness Full Cycle Integration", func() {
 		Expect(err).ToNot(HaveOccurred())
 		Expect(s.TestGetRestartCount()).To(Equal(3))
 
-		// Phase 4: Max restarts exceeded (trigger shutdown)
+		// Phase 4: Max restarts exceeded (reset the worker; a reset needs a started supervisor)
+		s.TestMarkAsStarted()
+		defer s.Shutdown()
+
 		err = s.TestTick(ctx)
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(ContainSubstring("collector unresponsive"))
-		Expect(shutdownRequested).To(BeTrue(), "shutdown should be requested after max restart attempts")
+		Expect(shutdownRequested).To(BeFalse(), "an unresponsive collector resets the worker without a shutdown request")
+		Expect(s.ListWorkers()).To(HaveLen(1), "an unresponsive collector resets the worker instead of removing it")
 
 		// Phase 5: Collector recovers (reset counter)
 		s.TestSetRestartCount(2) // Had previous failures
-		shutdownRequested = false
 
 		snapshotTimestamp = time.Now() // Fresh data!
 
