@@ -309,13 +309,6 @@ func WithMonitorManager(m *benthos_monitor_fsm.BenthosMonitorManager) BenthosSer
 // FSMv1's *s6fsm.S6Manager.
 func WithS6Manager(s6Manager s6Backend) BenthosServiceOption {
 	return func(s *BenthosService) {
-		// a nil *s6fsm.S6Manager in the interface is not == nil, so the "s6 manager not initialized" checks would miss it
-		if fsmv1Manager, isFSMv1 := s6Manager.(*s6fsm.S6Manager); isFSMv1 && fsmv1Manager == nil {
-			s.s6Manager = nil
-
-			return
-		}
-
 		s.s6Manager = s6Manager
 	}
 }
