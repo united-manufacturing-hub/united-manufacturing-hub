@@ -22,7 +22,7 @@
           "heading": "## The Topic Browser screen"
         }
       ],
-      "sha256": "e6322b1b538c3c873f7e57dce11605b1eafc43dc0f528385a7eda3ecafca4051"
+      "sha256": "02fe35e73e8ddbd1fe4e9abb8709b70e7526948bd8277e980f4a0703415c49b9"
     },
     {
       "story": "pages-topics--string",
@@ -40,7 +40,7 @@
           "heading": "### History"
         }
       ],
-      "sha256": "01e704894818de6cc990b7541b863679c40cf530a36566e11d9e9aff50c7f59c"
+      "sha256": "d92b44136fc325b11155d57637725aa05a37e8616617f328aa45ca3e1f56209a"
     },
     {
       "story": "pages-topics--relational-topic",
@@ -58,7 +58,7 @@
           "heading": "## Relational topics"
         }
       ],
-      "sha256": "a49e88e0bc826e9f66e89c7b35b12afd4957f912e6dd6f74a9be6c72395b32d1"
+      "sha256": "6745f6c2865f7b46148afbbc1cabe2d6b096a43e035c019002d19f7a441b96fd"
     },
     {
       "story": "pages-topics--several-instances",
@@ -80,7 +80,7 @@
           "heading": "## Topics from several instances"
         }
       ],
-      "sha256": "5452692bcd6e50703db343d383759612924e8126e99b516d2a18d6bc2b27252b"
+      "sha256": "c6e2120dbeb7b0d78446dc23edc57a25369a98c7ef380e12a7a558d8a580216e"
     },
     {
       "story": "regions-topics-details--with-bridge",
@@ -128,7 +128,7 @@
           "heading": "# Topic does not appear in the Topic Browser"
         }
       ],
-      "sha256": "e047577e15cb19e1c735a6979258f236080bc777364994b9670207107ea6a8d6"
+      "sha256": "9e233f0ad6885aa77fec5632201fb78f3bcda717b25f9b32e200ed824b26db6c"
     },
     {
       "story": "pages-topics--number-instance-offline",
@@ -150,7 +150,7 @@
           "heading": "### When the instance is offline"
         }
       ],
-      "sha256": "731286d862137c40d3f23e4da0673f1cb7669cd77dfff057851caf5a1a48d30d"
+      "sha256": "18583465f39ddeeb73d5458151804d72ecb833669d6a71cb47ab40f4f3403097"
     },
     {
       "story": "regions-layout-header--with-connection-status",
