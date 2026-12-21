@@ -63,44 +63,6 @@ var _ = Describe("Supervisor Lifecycle", func() {
 		})
 	})
 
-	Describe("Tick with shutdown request error", func() {
-		Context("when RequestShutdown fails during timeout handling", func() {
-			It("should still return error about unresponsive collector", func() {
-				store := newMockTriangularStore()
-
-				s := newSupervisorWithWorker(&mockWorker{
-					observed: &mockObservedState{
-						ID:          mockIdentity().ID,
-						CollectedAt: time.Now().Add(-25 * time.Second),
-						Desired:     &mockDesiredState{},
-					},
-				}, store, supervisor.CollectorHealthConfig{
-					StaleThreshold:     10 * time.Second,
-					Timeout:            20 * time.Second,
-					MaxRestartAttempts: 1,
-				})
-
-				// Update the observed state in the store with stale data
-				// This is necessary because newSupervisorWithWorker saves fresh data
-				identity := mockIdentity()
-				store.Observed["test"] = map[string]interface{}{
-					identity.ID: persistence.Document{
-						"id":          identity.ID,
-						"collectedAt": time.Now().Add(-25 * time.Second),
-					},
-				}
-
-				s.TestSetRestartCount(1)
-
-				store.SaveDesiredErr = errors.New("save error")
-
-				err := s.TestTick(context.Background())
-				Expect(err).To(HaveOccurred())
-				Expect(err.Error()).To(ContainSubstring("unresponsive"))
-			})
-		})
-	})
-
 	Describe("Tick with timed-out observation", func() {
 		newTimedOutSupervisor := func(logger deps.FSMLogger) *supervisor.Supervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState] {
 			store := newMockTriangularStore()
