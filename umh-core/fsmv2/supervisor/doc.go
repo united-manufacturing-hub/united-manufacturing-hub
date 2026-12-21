@@ -150,8 +150,8 @@
 //   - Stale threshold: Data older than expected but not yet timeout
 //   - Timeout threshold: Data old enough to indicate collector failure
 //
-// The freshness check is skipped for a deleted worker: its stop states need
-// only the deletion, not fresh data.
+// The check also runs while a worker is deleted, because its cleanup acts on
+// what the observation reports.
 //
 // On timeout:
 //   - Restarts collector with linear backoff
@@ -161,7 +161,7 @@
 //     run goes to Sentry at once; each further reset waits CollectorResetBackoffInitial,
 //     doubled per reset up to CollectorResetBackoffMax. A fresh observation ends the run.
 //
-// States assume data is fresh, except in a deleted worker.
+// States assume data is fresh.
 //
 // 3. Action-observation gating
 //
