@@ -12,6 +12,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+// Package s6 runs s6's commands and reads its files for umh-core. It is the
+// only code that knows s6's programs and file formats.
+//
+// A caller checks every name with NewServiceName or NewFileName, takes its
+// Opener and clock.Clock from FSMv2's dependency map under OpenerKey and
+// ClockKey, and calls Opener.For once with its own identity.
 package s6
 
 import (
