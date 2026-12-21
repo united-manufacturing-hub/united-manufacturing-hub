@@ -27,7 +27,7 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor"
 )
 
-var _ = Describe("PendingRemoval Flag Clearing", func() {
+var _ = Describe("PendingRemoval flag", func() {
 	var (
 		ctx         context.Context
 		parentSuper *supervisor.Supervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState]
@@ -40,7 +40,7 @@ var _ = Describe("PendingRemoval Flag Clearing", func() {
 	})
 
 	Describe("when child with pendingRemoval flag re-appears in specs", func() {
-		It("should clear pendingRemoval flag when child re-appears", func() {
+		It("stays set when a child being removed re-appears in specs", func() {
 			// Create a worker that starts with one child
 			childSpecs := []config.ChildSpec{
 				{
@@ -114,19 +114,16 @@ var _ = Describe("PendingRemoval Flag Clearing", func() {
 			Expect(parentSuper.TestIsPendingRemoval("child1")).To(BeTrue(),
 				"pendingRemoval should be set after manual flag set")
 
-			// Child is still in specs, so the next tick should clear pendingRemoval
-			// (simulating: child was marked for removal, but then config was restored)
+			// The child is still in specs, but its removal was already
+			// requested, so the next tick keeps it pending: the child finishes
+			// its removal and a fresh child is created from the spec later.
 			err = parentSuper.TestTick(ctx)
 			Expect(err).NotTo(HaveOccurred())
 
-			// Verify child still exists
 			children = parentSuper.GetChildren()
-			Expect(children).To(HaveKey("child1"), "child should still exist after re-appearing in specs")
-
-			// THE KEY ASSERTION: pendingRemoval flag should be cleared
-			// because the child is present in the desired specs
-			Expect(parentSuper.TestIsPendingRemoval("child1")).To(BeFalse(),
-				"pendingRemoval flag should be cleared when child re-appears in specs")
+			Expect(children).To(HaveKey("child1"), "the child stays until its workers are removed")
+			Expect(parentSuper.TestIsPendingRemoval("child1")).To(BeTrue(),
+				"a child declared again while its removal runs must finish that removal")
 		})
 	})
 })

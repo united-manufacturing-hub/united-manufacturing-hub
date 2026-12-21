@@ -194,6 +194,11 @@ func (s *Supervisor[TObserved, TDesired]) TestIsPendingRemoval(childName string)
 	return s.pendingRemoval[childName]
 }
 
+// TestChildInfos returns the child infos a parent's ChildrenView is built from. DO NOT USE in production code.
+func (s *Supervisor[TObserved, TDesired]) TestChildInfos() []config.ChildInfo {
+	return s.childInfoSlice()
+}
+
 // TestSetPendingRemovalFlag marks a child as pending removal for testing. DO NOT USE in production code.
 func (s *Supervisor[TObserved, TDesired]) TestSetPendingRemovalFlag(childName string, value bool) {
 	s.mu.Lock()

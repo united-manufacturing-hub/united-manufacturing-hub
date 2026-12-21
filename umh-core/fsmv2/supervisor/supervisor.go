@@ -224,10 +224,13 @@ type Supervisor[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] stru
 	// setter's commit and saves the stale value back over it (ENG-4971). Holding
 	// this mutex across each load-modify-save makes the sequences mutually
 	// exclusive so the explicit setters solely own the flag values.
-	lifecycleFlagMu     sync.Mutex
-	circuitOpen         atomic.Bool
-	panicCircuitOpen    atomic.Bool
-	started             atomic.Bool
+	lifecycleFlagMu  sync.Mutex
+	circuitOpen      atomic.Bool
+	panicCircuitOpen atomic.Bool
+	started          atomic.Bool
+	// removalRequested is set once the parent removes this child. A pending
+	// restart then ends in removal, so the parent can reap the child.
+	removalRequested    atomic.Bool
 	noWorkersWarnedOnce atomic.Bool
 	drainTimedOut       atomic.Bool
 	enableTraceLogging  bool

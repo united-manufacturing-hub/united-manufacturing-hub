@@ -28,8 +28,11 @@ func (s *Supervisor[TObserved, TDesired]) childInfoSlice() []config.ChildInfo {
 	s.mu.RLock()
 
 	childrenCopy := make(map[string]SupervisorInterface, len(s.children))
+	removing := make(map[string]bool, len(s.pendingRemoval))
+
 	for name, child := range s.children {
 		childrenCopy[name] = child
+		removing[name] = s.pendingRemoval[name]
 	}
 
 	s.mu.RUnlock()
@@ -50,6 +53,7 @@ func (s *Supervisor[TObserved, TDesired]) childInfoSlice() []config.ChildInfo {
 			HierarchyPath: child.GetHierarchyPath(),
 			IsStale:       child.IsObservationStale(),
 			IsCircuitOpen: child.IsCircuitOpen(),
+			IsRemoving:    removing[name],
 		})
 	}
 

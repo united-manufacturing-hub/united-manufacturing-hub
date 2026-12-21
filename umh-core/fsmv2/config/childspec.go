@@ -324,6 +324,10 @@ type ChildInfo struct {
 	// Infrastructure status fields (framework-tracked)
 	IsStale       bool // See Supervisor.IsObservationStale
 	IsCircuitOpen bool // True if infrastructure failure detected (circuit breaker open)
+	// IsRemoving is true while the child runs its removal after the parent
+	// stopped declaring it. Declaring it again starts a new child only after
+	// this removal ends.
+	IsRemoving bool
 }
 
 // ChildrenView is the per-tick snapshot of a parent's children. Aggregate

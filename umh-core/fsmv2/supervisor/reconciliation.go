@@ -1201,13 +1201,14 @@ func (s *Supervisor[TObserved, TDesired]) processSignal(ctx context.Context, wor
 	case fsmv2.SignalNeedsRemoval:
 		s.logger.Debug("worker_removal_signaled")
 
-		// During shutdown, demote a pending restart to plain removal so the
-		// shutdown sequence can complete. The lock here ensures that a
+		// During shutdown, or once the parent removes this child, demote a
+		// pending restart to plain removal so the shutdown or the removal can
+		// complete. The lock here ensures that a
 		// concurrent Shutdown() setting started=false is fully visible before
 		// shouldRestart is evaluated.
 		s.mu.Lock()
 
-		shouldRestart := s.started.Load() && s.pendingRestart[workerID]
+		shouldRestart := s.started.Load() && !s.removalRequested.Load() && s.pendingRestart[workerID]
 		if s.pendingRestart[workerID] {
 			// Clean up maps unconditionally so no stale entries remain during drain.
 			delete(s.pendingRestart, workerID)
@@ -1656,19 +1657,23 @@ func (s *Supervisor[TObserved, TDesired]) reconcileChildren(specs []config.Child
 		specNames[spec.Name] = true
 
 		if child, exists := s.children[spec.Name]; exists {
+			// A child declared again while its removal runs finishes the
+			// removal first: its worker was already asked to shut down, so it
+			// must not take the new spec. Phase 2 reaps it, and a later tick
+			// creates a fresh child from the spec.
+			if s.pendingRemoval[spec.Name] {
+				s.logTrace("lifecycle",
+					deps.String("lifecycle_event", "child_readd_waits_for_removal"),
+					deps.String("child_name", spec.Name),
+					deps.String("parent_worker_type", s.workerType))
+
+				continue
+			}
+
 			s.logTrace("lifecycle",
 				deps.String("lifecycle_event", "child_update"),
 				deps.String("child_name", spec.Name),
 				deps.String("parent_worker_type", s.workerType))
-
-			// Clear pendingRemoval if child was marked for removal but re-appeared in specs
-			// This handles the case where a child disappears temporarily (e.g., during restart)
-			// and then re-appears in the desired spec before shutdown completes
-			if s.pendingRemoval[spec.Name] {
-				s.logger.Debug("child_reappeared_clearing_pending_removal",
-					deps.String("child_name", spec.Name))
-				delete(s.pendingRemoval, spec.Name)
-			}
 
 			// Merge parent User variables with child's (child overrides parent)
 			// Direct access is safe here - reconcileChildren holds s.mu.Lock()
@@ -2001,6 +2006,11 @@ func (s *Supervisor[TObserved, TDesired]) applyDisableMapping(ctx context.Contex
 				}
 
 				// Enabled=false + not found = expected during teardown (DEBUG).
+				return
+			}
+
+			// A child being removed keeps the flags it had; its successor gets the spec.
+			if s.pendingRemoval[spec.Name] {
 				return
 			}
 

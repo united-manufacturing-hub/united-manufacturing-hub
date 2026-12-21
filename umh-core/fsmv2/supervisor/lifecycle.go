@@ -702,6 +702,8 @@ func (s *Supervisor[TObserved, TDesired]) requestShutdown(ctx context.Context, w
 // This method is used by parent supervisors to request graceful shutdown of
 // child supervisors when children are removed from ChildrenSpecs.
 func (s *Supervisor[TObserved, TDesired]) RequestShutdown(ctx context.Context, reason string) error {
+	s.removalRequested.Store(true)
+
 	s.mu.RLock()
 
 	workerIDs := make([]string, 0, len(s.workers))
