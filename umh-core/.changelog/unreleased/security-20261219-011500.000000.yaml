@@ -1,4 +1,4 @@
 kind: security
 body: |-
-  github.com/coder/websocket, now v1.8.16 — reachable only through the Nanomsg input and output (nanomsg) with a `ws://` or `wss://` URL: a peer could make the bridge reserve far more memory than its WebSocket handshake carries, until it runs out of memory ([GHSA-33vc-2298-wqj8](https://github.com/coder/websocket/security/advisories/GHSA-33vc-2298-wqj8)).
+  In the bridge (benthos-umh), github.com/coder/websocket, now v1.8.16 — reachable only through the Nanomsg input and output (nanomsg) with a `ws://` or `wss://` URL: a peer could make the bridge reserve far more memory than its WebSocket handshake carries, until it runs out of memory ([CWE-405](https://cwe.mitre.org/data/definitions/405.html), [GHSA-33vc-2298-wqj8](https://github.com/coder/websocket/security/advisories/GHSA-33vc-2298-wqj8)). Affects benthos-umh 0.17.0 through 0.22.0 — every umh-core from 0.45.5 through 0.45.14 bundles such a version. Update now.
 time: 2026-12-19T01:15:00+01:00

@@ -1,3 +1,3 @@
 kind: fixes
-body: 'try_catch processor (try_catch) no longer runs its `catch` processors on messages that did not fail when a processor within it expands one message into several. Before, the `catch` processors then also ran on the messages that had not failed'
+body: 'try_catch processor (try_catch) no longer runs its `catch` processors on messages that did not fail when a processor within it expands one message into several. Before, those messages were also handled as if they had failed'
 time: 2026-12-21T10:00:10.000000+01:00
