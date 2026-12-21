@@ -41,7 +41,7 @@ var _ = Describe("A worker whose collector does not recover", func() {
 		DeferCleanup(root.Shutdown)
 
 		root.TestSetRestartCount(1)
-		_ = root.TestTick(ctx)
+		Expect(root.TestTick(ctx)).To(Succeed(), "a reset is not a tick error, so it does not reach Sentry")
 
 		Expect(cfg.instanceCount("stale")).To(Equal(2), "the reset created a new worker")
 		Expect(cfg.stopsOf("stale")).To(BeEmpty(), "a worker ran its stop for the reset")
