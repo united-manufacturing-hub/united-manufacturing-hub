@@ -215,6 +215,14 @@ type monitorManager interface {
 	Reconcile(ctx context.Context, snapshot fsm.SystemSnapshot, services serviceregistry.Provider) (error, bool)
 }
 
+// s6Backend is the part of an S6 manager that BenthosService uses.
+type s6Backend interface {
+	Reconcile(ctx context.Context, snapshot fsm.SystemSnapshot, services serviceregistry.Provider) (error, bool)
+	GetInstance(name string) (fsm.FSMInstance, bool)
+	GetLastObservedState(serviceName string) (fsm.ObservedState, error)
+	GetCurrentFSMState(serviceName string) (string, error)
+}
+
 // BenthosService is the default implementation of the IBenthosService interface.
 type BenthosService struct {
 	s6Service s6service.Service // S6 service for direct S6 operations
@@ -230,7 +238,7 @@ type BenthosService struct {
 	// every check.
 	metricsStale atomic.Bool
 
-	s6Manager *s6fsm.S6Manager
+	s6Manager s6Backend
 
 	benthosMonitorManager monitorManager
 
@@ -297,9 +305,17 @@ func WithMonitorManager(m *benthos_monitor_fsm.BenthosMonitorManager) BenthosSer
 	}
 }
 
-// WithS6Manager sets a custom S6 manager for the BenthosService.
-func WithS6Manager(s6Manager *s6fsm.S6Manager) BenthosServiceOption {
+// WithS6Manager sets a custom S6 manager for the BenthosService, such as
+// FSMv1's *s6fsm.S6Manager.
+func WithS6Manager(s6Manager s6Backend) BenthosServiceOption {
 	return func(s *BenthosService) {
+		// a nil *s6fsm.S6Manager in the interface is not == nil, so the "s6 manager not initialized" checks would miss it
+		if fsmv1Manager, isFSMv1 := s6Manager.(*s6fsm.S6Manager); isFSMv1 && fsmv1Manager == nil {
+			s.s6Manager = nil
+
+			return
+		}
+
 		s.s6Manager = s6Manager
 	}
 }
