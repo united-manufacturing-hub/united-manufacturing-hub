@@ -241,6 +241,8 @@ func (s *Supervisor[TObserved, TDesired]) Shutdown() {
 	}
 
 	s.started.Store(false)
+	// a re-add after this point would create a worker that the exit then has to end
+	clear(s.pendingReAdds)
 
 	s.logger.Info("supervisor_shutting_down")
 
@@ -744,7 +746,12 @@ func (s *Supervisor[TObserved, TDesired]) handleWorkerRestart(ctx context.Contex
 		// The old worker is gone and the re-add failed. Remember the re-add,
 		// so the tick retries it until it succeeds (retryPendingReAdds).
 		s.mu.Lock()
-		s.pendingReAdds[workerID] = identity
+
+		// Shutdown clears the pending re-adds under s.mu, so an entry written after it would never be retried.
+		if s.started.Load() {
+			s.pendingReAdds[workerID] = identity
+		}
+
 		s.mu.Unlock()
 
 		var cfgErr *config.ConfigError
