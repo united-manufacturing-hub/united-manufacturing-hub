@@ -355,7 +355,7 @@ func (s *Supervisor[TObserved, TDesired]) newCollector(worker fsmv2.Worker, iden
 			return workerCtx.currentState.String()
 		},
 		ShutdownRequestedProvider: func() bool {
-			if s.isStopRequestedByParent() {
+			if s.isDeletionMarked() {
 				return true
 			}
 

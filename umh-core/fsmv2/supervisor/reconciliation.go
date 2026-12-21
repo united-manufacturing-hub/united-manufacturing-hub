@@ -116,7 +116,7 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 		// Worker was removed via SignalNeedsRemoval during concurrent tick.
 		// This race can happen during:
 		// 1. Shutdown() (s.started == false)
-		// 2. RequestShutdown() from reconcileChildren (s.started == true)
+		// 2. a removal after markDeleted() from reconcileChildren (s.started == true)
 		// WorkerIDs are always obtained from iterating s.workers, so
 		// "not found" is only possible due to this benign race condition.
 		s.logger.Debug("tick_worker_skip",
@@ -184,8 +184,8 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 		return fmt.Errorf("failed to load typed desired state: %w", err)
 	}
 
-	// The config-error path saves no desired state, so the parent's stop is also set on the loaded copy.
-	if s.isStopRequestedByParent() {
+	// The config-error path saves no desired state, so the deletion mark is also set on the loaded copy.
+	if s.isDeletionMarked() {
 		if requestable, ok := shutdownRequestable(&desired); ok {
 			requestable.SetShutdownRequested(true)
 		}
@@ -1138,8 +1138,8 @@ func (s *Supervisor[TObserved, TDesired]) saveDerivedDesiredState(
 		return desiredDoc, nil
 	}
 
-	// The parent's stop comes from the supervisor, not from the stored document, which a restart clears.
-	if shutdown || s.isStopRequestedByParent() {
+	// The deletion mark comes from the supervisor, not from the stored document, which a restart clears.
+	if shutdown || s.isDeletionMarked() {
 		desiredDoc[FieldShutdownRequested] = true
 	}
 
@@ -1852,7 +1852,7 @@ func (s *Supervisor[TObserved, TDesired]) reconcileChildren(specs []config.Child
 		s.applyDisableMapping(context.Background(), specs)
 	}
 
-	// Phase 1: Request shutdown for children not in specs (mark as pendingRemoval)
+	// Phase 1: mark the children not in specs deleted (and pendingRemoval)
 	for name := range s.children {
 		if !specNames[name] && !s.pendingRemoval[name] {
 			s.logTrace("lifecycle",
@@ -1866,16 +1866,9 @@ func (s *Supervisor[TObserved, TDesired]) reconcileChildren(specs []config.Child
 			// Mark child as pending removal
 			s.pendingRemoval[name] = true
 
-			child := s.children[name]
-			if child != nil {
-				// Request shutdown - sets ShutdownRequested=true on child's workers
-				// Child continues ticking and will emit SignalNeedsRemoval when ready
-				ctx := context.Background()
-				if err := child.RequestShutdown(ctx, "removed_from_specs"); err != nil {
-					s.logger.SentryWarn(deps.FeatureFSMv2, s.GetHierarchyPathUnlocked(), "child_shutdown_request_failed",
-						deps.Err(err),
-						deps.String("child_name", name))
-				}
+			// The child continues ticking and its workers signal removal when their cleanup is done.
+			if child := s.children[name]; child != nil {
+				child.markDeleted()
 			}
 			// DON'T delete here - wait for child's workers to complete shutdown
 		}

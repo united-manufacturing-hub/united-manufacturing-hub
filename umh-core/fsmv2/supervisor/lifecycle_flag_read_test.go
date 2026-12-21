@@ -114,7 +114,7 @@ var _ = Describe("Supervisor lifecycle flag reads", func() {
 
 		// Store a shutdown request; the worker ignores it, so the flag sits
 		// in the stored document while the supervisor keeps ticking.
-		Expect(s.RequestShutdown(ctx, "flag preservation test")).To(Succeed())
+		s.TestMarkDeleted()
 
 		Eventually(func() bool {
 			doc, err := store.LoadDesired(ctx, "test", "test-worker")

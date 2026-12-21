@@ -74,6 +74,11 @@ func (s *Supervisor[TObserved, TDesired]) TestTick(ctx context.Context) error {
 	return s.tick(ctx)
 }
 
+// TestMarkDeleted exposes markDeleted() for testing. DO NOT USE in production code.
+func (s *Supervisor[TObserved, TDesired]) TestMarkDeleted() {
+	s.markDeleted()
+}
+
 // TestRequestShutdown exposes requestShutdown() for testing. DO NOT USE in production code.
 func (s *Supervisor[TObserved, TDesired]) TestRequestShutdown(ctx context.Context, workerID string, reason string) error {
 	return s.requestShutdown(ctx, workerID, reason)

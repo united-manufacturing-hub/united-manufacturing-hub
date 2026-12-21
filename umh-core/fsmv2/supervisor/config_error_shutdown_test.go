@@ -191,7 +191,7 @@ var _ = Describe("Supervisor shutdown with a config mistake", func() {
 		Expect(storedDoc).To(Equal(goodDoc),
 			"a tick on the cached desired state must not save a new one")
 
-		Expect(s.RequestShutdown(ctx, "test shutdown")).To(Succeed())
+		s.TestMarkDeleted()
 
 		// Removal is a state the worker stays in, so waiting on it cannot pass
 		// on a window: the worker is only gone once the tick that read the
@@ -331,7 +331,7 @@ var _ = Describe("Supervisor shutdown with a config mistake", func() {
 				return recorder.infoCount("config_error")
 			}, 5*time.Second, 10*time.Millisecond).Should(BeNumerically(">=", 1))
 
-			Expect(s.RequestShutdown(ctx, "test shutdown")).To(Succeed())
+			s.TestMarkDeleted()
 
 			// Both the worker and its child go: the child must be dropped on
 			// the shutdown of a broken parent, not respawned from the cached

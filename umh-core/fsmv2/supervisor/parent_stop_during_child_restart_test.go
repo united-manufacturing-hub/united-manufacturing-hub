@@ -108,7 +108,7 @@ var _ = Describe("A supervisor whose parent stops it while its worker restarts",
 
 		cfg.restartParent.Store(true)
 		treeTick(ctx, parent, 1)
-		Expect(parent.RequestShutdown(ctx, "removed_from_specs")).To(Succeed())
+		parent.TestMarkDeleted()
 
 		for range 10 {
 			if cfg.instanceCount("parent") == 2 {
@@ -147,8 +147,8 @@ func (w *parentStopObservedWorker) GetInitialState() fsmv2.State[any, any] {
 	return &supervisor.TestState{}
 }
 
-var _ = Describe("The observation of a worker whose parent stopped its supervisor", func() {
-	It("carries the parent's stop although the stored desired state lacks it", func() {
+var _ = Describe("The observation of a worker whose parent deleted its supervisor", func() {
+	It("carries the deletion although the stored desired state lacks it", func() {
 		const (
 			workerType = "parentstopobserved"
 			workerID   = "parent-stop-observed"
@@ -164,7 +164,7 @@ var _ = Describe("The observation of a worker whose parent stopped its superviso
 			Logger:     deps.NewNopFSMLogger(),
 		})
 
-		Expect(sup.RequestShutdown(ctx, "removed_from_specs")).To(Succeed())
+		sup.TestMarkDeleted()
 
 		identity := deps.Identity{ID: workerID, Name: "Parent Stop Observed", WorkerType: workerType}
 		Expect(sup.AddWorker(identity, &parentStopObservedWorker{})).To(Succeed())
@@ -183,7 +183,7 @@ var _ = Describe("The observation of a worker whose parent stopped its superviso
 			var observed fsmv2.Observation[parentStopObservedStatus]
 			g.Expect(store.LoadObservedTyped(ctx, workerType, workerID, &observed)).To(Succeed())
 			g.Expect(observed.CollectedAt).To(BeTemporally(">", addedAt))
-			g.Expect(observed.ShutdownRequested).To(BeTrue(), "the observation omits the parent's stop")
+			g.Expect(observed.ShutdownRequested).To(BeTrue(), "the observation omits the deletion")
 		}, 3*time.Second, 25*time.Millisecond).Should(Succeed())
 	})
 })
