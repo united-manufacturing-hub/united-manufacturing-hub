@@ -14,7 +14,9 @@
 
 package supervisor
 
-import "time"
+import (
+	"time"
+)
 
 const (
 	// DefaultTickInterval is the default interval between FSM reconciliation ticks.
@@ -29,19 +31,6 @@ const (
 
 	// DefaultMaxRestartAttempts is the default maximum number of collector restart attempts before escalation to graceful shutdown.
 	DefaultMaxRestartAttempts = 3
-
-	// DefaultObservationInterval is the default interval between observation collection attempts.
-	// Invariant I11: ObservationInterval < StaleThreshold so multiple attempts occur before data is marked stale.
-	DefaultObservationInterval = 1 * time.Second
-
-	// MaxCgroupThrottlePeriod is the maximum CPU throttling period for Docker/Kubernetes cgroups.
-	// 200ms buffer (2x default cfs_period_us) accounts for consecutive throttles.
-	// Reference: https://docs.docker.com/config/containers/resource_constraints/
-	MaxCgroupThrottlePeriod = 200 * time.Millisecond
-
-	// DefaultObservationTimeout is the default timeout for observation operations.
-	// Invariant I7: ObservationTimeout < StaleThreshold < CollectorTimeout.
-	DefaultObservationTimeout = DefaultObservationInterval + MaxCgroupThrottlePeriod + 1*time.Second
 
 	// DefaultGracefulShutdownTimeout is the default time to wait for workers to complete graceful shutdown.
 	DefaultGracefulShutdownTimeout = 5 * time.Second

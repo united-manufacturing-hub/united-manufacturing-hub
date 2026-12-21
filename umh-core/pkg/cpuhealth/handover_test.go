@@ -29,6 +29,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/diagnosis"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 var _ = Describe("the handover at twenty samples", func() {
@@ -127,7 +128,7 @@ var _ = Describe("the handover at twenty samples", func() {
 		env := diagnosis.NewEnvironment(HasVirtualization, HasLimit)
 
 		base := time.Now()
-		var verdict Verdict
+		var verdict resourcehealth.Verdict
 		for i := 0; i < 20; i++ {
 			verdict, _ = Decide(engine, Sample{
 				Timestamp:   base.Add(time.Duration(i) * time.Second),

@@ -25,7 +25,7 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/register"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/constants"
-	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/cpuhealth"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/filesystem"
 )
 
@@ -149,7 +149,7 @@ var _ = Describe("a CPU file the worker cannot read", func() {
 			status, err := poll(files)
 
 			Expect(err).NotTo(HaveOccurred())
-			Expect(status.Verdict.State).To(Equal(cpuhealth.StateHealthy))
+			Expect(status.Verdict.State).To(Equal(resourcehealth.StateHealthy))
 		},
 		Entry("every file present, on the first poll after a start", cgroupV2LimitedTo2Cores()),
 		Entry("cpu.pressure missing: pressure is not judged", without(cgroupV2LimitedTo2Cores(), constants.CgroupMountPath+"/cpu.pressure")),

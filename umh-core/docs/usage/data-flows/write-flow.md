@@ -87,7 +87,7 @@ Two more cases lose messages:
 
 The [Historian](../historian/historian-rows-dropped.md) output retries a failed write until it succeeds. It drops only rows that can never be written, such as a value of the wrong data type.
 
-As a provisional path, you can keep the messages that could not be written in a dead-letter queue of your own. Build it with the Redpanda Connect [`fallback` output](https://docs.redpanda.com/redpanda-connect/components/outputs/fallback/). Set `destination.protocol` to `fallback`, and list in `destination.code` the output to the external system first and then an output that stores the failed messages, such as `file`.
+As a [provisional path](../../product-features-and-supported-paths.md#provisional-paths), you can keep the messages that could not be written in a dead-letter queue of your own. Build it with the Redpanda Connect [`fallback` output](https://docs.redpanda.com/redpanda-connect/components/outputs/fallback/). Set `destination.protocol` to `fallback`, and list in `destination.code` the output to the external system first and then an output that stores the failed messages, such as `file`.
 
 ## Topic validation
 
@@ -125,7 +125,11 @@ A new version of a data contract does not reach the write flow on its own. Add t
 
 ## Relational data
 
-A write flow subscribes to relational data, such as production orders, in the built-in `_raw` contract, a supported path. [Data Contracts: Time-series and relational data](../data-modeling/data-contracts.md#time-series-and-relational-data) explains why, and which contracts a write flow cannot subscribe to.
+{% hint style="info" %}
+**Supported path.** We keep writing relational data through `_raw` working, and we do not build new capability on it. See [Product Features and Supported Paths](../../product-features-and-supported-paths.md).
+{% endhint %}
+
+A write flow subscribes to relational data, such as production orders, in the built-in `_raw` contract. [Data Contracts: Time-series and relational data](../data-modeling/data-contracts.md#time-series-and-relational-data) explains why, and which contracts a write flow cannot subscribe to.
 
 This topic pattern subscribes to the production orders at the bridge location:
 

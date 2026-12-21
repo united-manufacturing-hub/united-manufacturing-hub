@@ -288,9 +288,10 @@ var _ = Describe("ActionHistory Integration", func() {
 		It("should wire up ActionHistoryProvider to drain from workerCtx.actionHistory", func() {
 			// Create supervisor and worker
 			sup = supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-				WorkerType: "test",
-				Store:      supervisor.CreateTestTriangularStore(),
-				Logger:     deps.NewNopFSMLogger(),
+				WorkerType:              "test",
+				Store:                   supervisor.CreateTestTriangularStore(),
+				Logger:                  deps.NewNopFSMLogger(),
+				GracefulShutdownTimeout: 100 * time.Millisecond,
 				CollectorHealth: supervisor.CollectorHealthConfig{
 					ObservationTimeout: 5 * time.Second,
 					StaleThreshold:     10 * time.Second,
@@ -322,9 +323,10 @@ var _ = Describe("ActionHistory Integration", func() {
 		It("should wire up ActionHistorySetter to inject into worker deps", func() {
 			// Create supervisor and worker
 			sup = supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-				WorkerType: "test",
-				Store:      supervisor.CreateTestTriangularStore(),
-				Logger:     deps.NewNopFSMLogger(),
+				WorkerType:              "test",
+				Store:                   supervisor.CreateTestTriangularStore(),
+				Logger:                  deps.NewNopFSMLogger(),
+				GracefulShutdownTimeout: 100 * time.Millisecond,
 				CollectorHealth: supervisor.CollectorHealthConfig{
 					ObservationTimeout: 5 * time.Second,
 					StaleThreshold:     10 * time.Second,

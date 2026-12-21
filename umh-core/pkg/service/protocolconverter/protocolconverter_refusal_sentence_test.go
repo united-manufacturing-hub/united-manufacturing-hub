@@ -25,6 +25,7 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsm/container"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/memoryhealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/container_monitor"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/protocolconverter"
 )
@@ -37,9 +38,9 @@ const (
 )
 
 var (
-	throttledCPU = cpuhealth.Verdict{State: cpuhealth.StateDegraded, Causes: []cpuhealth.Cause{{Kind: cpuhealth.CauseKindThrottling}}}
+	throttledCPU = resourcehealth.Verdict{State: resourcehealth.StateDegraded, Causes: []resourcehealth.Cause{{Kind: cpuhealth.CauseKindThrottling}}}
 	cpuDetails   = cpuhealth.Details{CapacityCores: 4}
-	fullLimit    = memoryhealth.Verdict{State: memoryhealth.StateDegraded, Causes: []memoryhealth.Cause{{Kind: memoryhealth.CauseKindContainerLimitFull}}}
+	fullLimit    = resourcehealth.Verdict{State: resourcehealth.StateDegraded, Causes: []resourcehealth.Cause{{Kind: memoryhealth.CauseKindContainerLimitFull}}}
 )
 
 func admitWith(info container_monitor.ServiceInfo) bridgeadmission.Decision {
@@ -113,7 +114,7 @@ var _ = Describe("BridgeAdmission refusal sentence", func() {
 	It("keeps the memory message when the measured verdict is not degraded", func() {
 		decision := admitWith(degradedMemory(&models.Memory{
 			Health:       &models.Health{Message: legacyMemory, Category: models.Degraded},
-			MemoryHealth: &models.MemoryHealth{Verdict: memoryhealth.Verdict{State: memoryhealth.StateHealthy}},
+			MemoryHealth: &models.MemoryHealth{Verdict: resourcehealth.Verdict{State: resourcehealth.StateHealthy}},
 		}))
 
 		Expect(decision.Reason).To(Equal("Memory degraded: " + legacyMemory))

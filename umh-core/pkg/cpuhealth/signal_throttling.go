@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/diagnosis"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 )
 
 // This pair is a ratio on a 0..1 scale with capacity 1.0, marking the
@@ -38,7 +39,7 @@ func throttlingSignal() diagnosis.Signal[Sample] {
 		Tier: tierStarvation,
 		// The kernel is cutting us off at OUR OWN quota, so the cause is inside
 		// this container by definition, whatever the host is doing.
-		Attribution:     blameContainer,
+		Attribution:     resourcehealth.BlameContainer,
 		DemoteSpan:      60 * time.Second,
 		ReleaseOnAbsent: true,
 		Instruments: []diagnosis.Instrument[Sample]{{

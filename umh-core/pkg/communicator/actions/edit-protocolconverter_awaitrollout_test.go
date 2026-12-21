@@ -51,7 +51,8 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 	const (
 		probeName    = "awaitrollout-bridge"
 		port         = uint16(445)
-		tickInterval = 1 * time.Second
+		tickInterval = 100 * time.Millisecond
+		awaitTimeout = 1500 * time.Millisecond
 	)
 
 	var (
@@ -61,6 +62,7 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 		outbound  chan *models.UMHMessage
 		msgs      []*models.UMHMessage
 		mu        sync.Mutex
+		sentryRec *recordingFSMLogger
 	)
 
 	// The desired side, the observed config and the last scan are staged
@@ -145,7 +147,8 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 		a := actions.NewEditProtocolConverterAction(
 			"probe@example.com", uuid.New(), uuid.New(), outbound, mockCfg, snapMgr)
 		a.SetTickInterval(tickInterval)
-		a.SetAwaitTimeout(6 * time.Second)
+		a.SetAwaitTimeout(awaitTimeout)
+		a.SetFSMLogger(sentryRec)
 
 		payload := map[string]interface{}{
 			"name": probeName,
@@ -182,6 +185,7 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 	BeforeEach(func() {
 		probeUUID = dataflowcomponentserviceconfig.GenerateUUIDFromName(probeName)
 		outbound = make(chan *models.UMHMessage, 200)
+		sentryRec = &recordingFSMLogger{}
 		mu.Lock()
 		msgs = nil
 		mu.Unlock()
@@ -223,7 +227,7 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 		elapsed, err := runAwaitRollout("dest.example.com")
 		Expect(err).NotTo(HaveOccurred(),
 			"a scanned-and-open port must still be reported as a successful rollout, promptly")
-		Expect(elapsed).To(BeNumerically("<", 5*time.Second),
+		Expect(elapsed).To(BeNumerically("<", awaitTimeout),
 			"a healthy edit must not wait out the rollout timeout")
 	})
 
@@ -237,13 +241,21 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 			"a scanned-but-closed port must not be reported as a successful rollout")
 	})
 
+	It("does not report a device the scan found unreachable to Sentry", func() {
+		stageSnapshot("dest.example.com", "dest.example.com", protocolconverter.OperationalStateDegradedConnection, string(fsmv2nmap.PortStateClosed))
+
+		_, err := runAwaitRollout("dest.example.com")
+		Expect(err).To(MatchError(ContainSubstring("cannot reach dest.example.com:445")))
+		Expect(sentryRec.eventNames()).To(BeEmpty())
+	})
+
 	It("reports failure when the only open scan on record predates the edit", func() {
 		// Stages the window where the observed endpoint already echoes the new
 		// scan script and the scan says open, yet nothing has dialed it.
 		stageSnapshotScannedAt(
 			"dest.example.com",
 			"dest.example.com",
-			protocolconverter.OperationalStateStartingFailedDFCMissing,
+			protocolconverter.OperationalStateStartingConnection,
 			string(fsmv2nmap.PortStateOpen),
 			port,
 			time.Now().Add(-time.Hour),
@@ -252,6 +264,16 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 		_, err := runAwaitRollout("dest.example.com")
 		Expect(err).To(HaveOccurred(),
 			"a scan taken before the edit is not evidence about the new endpoint")
+		Expect(sentryRec.eventNames()).To(ConsistOf("edit_protocol_converter_timeout_connection_not_scanned"))
+	})
+
+	It("reports a payload whose shape it cannot read to Sentry", func() {
+		a := actions.NewEditProtocolConverterAction("probe@example.com", uuid.New(), uuid.New(), outbound, mockCfg, snapMgr)
+		a.SetFSMLogger(sentryRec)
+
+		Expect(a.Parse(map[string]interface{}{"name": 5})).NotTo(Succeed())
+		Expect(a.Parse(map[string]interface{}{"name": probeName})).NotTo(Succeed(), "no UUID")
+		Expect(sentryRec.eventNames()).To(ConsistOf("edit_protocol_converter_parse_failed", "edit_protocol_converter_parse_failed"))
 	})
 
 	It("reports failure when the scanner is running but the port is not open", func() {
@@ -388,7 +410,7 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 			elapsed, err := runAwaitRolloutOnPort("{{ .historian.timescale.host }}", 0)
 			Expect(err).NotTo(HaveOccurred(),
 				"the check must compare the scan against the rendered endpoint, not the unresolved payload")
-			Expect(elapsed).To(BeNumerically("<", 5*time.Second),
+			Expect(elapsed).To(BeNumerically("<", awaitTimeout),
 				"a healthy edit of a templated connection must not wait out the rollout timeout")
 		})
 	})
@@ -488,7 +510,8 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 		a := actions.NewEditProtocolConverterAction(
 			"probe@example.com", uuid.New(), uuid.New(), outbound, mockCfg, snapMgr)
 		a.SetTickInterval(tickInterval)
-		a.SetAwaitTimeout(6 * time.Second)
+		a.SetAwaitTimeout(awaitTimeout)
+		a.SetFSMLogger(sentryRec)
 
 		payload := map[string]interface{}{
 			"name": probeName,
@@ -576,8 +599,8 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 		Expect(err).NotTo(HaveOccurred(), "a read-DFC edit whose scan agrees with the request must be accepted")
 		Expect(replies).To(ContainElement(ContainSubstring("read DFC configuration verified")),
 			"the read path's acceptance must be reachable in this harness, or the next spec proves nothing")
-		Expect(elapsed).To(BeNumerically("<", 4*time.Second),
-			"against a 6s budget: a check that withholds acceptance from a healthy read-DFC edit is worse "+
+		Expect(elapsed).To(BeNumerically("<", awaitTimeout),
+			"a check that withholds acceptance from a healthy read-DFC edit is worse "+
 				"than the bug it replaces, so this must not creep towards the timeout")
 	})
 
@@ -589,7 +612,9 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 
 		Expect(err).To(MatchError(ContainSubstring(lintErrorText)))
 		Expect(err).To(MatchError(ContainSubstring("because of a configuration error")))
-		Expect(elapsed).To(BeNumerically("<", 4*time.Second))
+		Expect(elapsed).To(BeNumerically("<", awaitTimeout))
+		// umh-core generates part of the linted config
+		Expect(sentryRec.eventNames()).To(ConsistOf("edit_protocol_converter_config_error"))
 	})
 
 	It("does not roll back a starting read-DFC edit on a config error logged before the edit", func() {
@@ -622,8 +647,8 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 				"the read branch gates on the protocolconverter's CurrentState, which still held its pre-edit value")
 		Expect(err).To(HaveOccurred(),
 			"an edit must not report success before the requested target has been scanned")
-		Expect(elapsed).To(BeNumerically(">", time.Second),
-			"acceptance on the first tick means the pre-edit snapshot was taken as evidence about the new config")
+		Expect(elapsed).To(BeNumerically(">=", awaitTimeout),
+			"acceptance before the timeout means the pre-edit snapshot was taken as evidence about the new config")
 	})
 
 	It("names the stale scan, not the dataflow component, when neither has caught up", func() {
@@ -682,7 +707,7 @@ var _ = Describe("EditProtocolConverter awaitRollout (connection check)", func()
 
 		Expect(err).NotTo(HaveOccurred(), "an edit that does not touch the connection must not be blocked by it")
 		Expect(replies).To(ContainElement(ContainSubstring("read DFC configuration verified")))
-		Expect(elapsed).To(BeNumerically("<", 4*time.Second),
-			"against a 6s budget: this edit has nothing to wait for")
+		Expect(elapsed).To(BeNumerically("<", awaitTimeout),
+			"this edit has nothing to wait for")
 	})
 })

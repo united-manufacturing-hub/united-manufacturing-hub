@@ -12,14 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-FROM golang:1.27.5-alpine@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS build
+FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 WORKDIR /app
 COPY go.mod .
 COPY main.go .
 RUN CGO_ENABLED=0 go build -ldflags "-s -w" -o chaos-proxy .
 
-FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS runner
+FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS runner
 RUN adduser -D -u 1000 -s /bin/sh umhuser
-COPY --from=builder /app/chaos-proxy /usr/local/bin/chaos-proxy
+COPY --from=build /app/chaos-proxy /usr/local/bin/chaos-proxy
 USER umhuser
 ENTRYPOINT ["chaos-proxy"]

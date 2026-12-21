@@ -72,6 +72,42 @@ Use one word per concept on every page. Literal UI labels, error messages, YAML 
 
 <!-- vale on -->
 
+### Product features and paths
+
+<!-- vale off -->
+
+| Concept | Use | Instead of |
+|---|---|---|
+| The one way UMH Core intends for a job, which we keep building on | **product feature** | — |
+| A product feature we are still finishing | **early access feature** | preview, beta |
+| A way to do a job that no product feature covers, or that we keep after a feature took over, and that we committed to keep | **supported path** | workaround |
+| A way that works today and that we have not committed to keep | **provisional path** | workaround, temporary solution |
+
+<!-- vale on -->
+
+[Product Features and Supported Paths](product-features-and-supported-paths.md) defines these terms for readers, and is the only page that does. Describe a provisional path on another page only with a good reason: readers need it for a job that no product feature or supported path does yet, such as relational data while data contracts for it are not finished. Call it a provisional path there, link the term to the page, and say what to move to if a supported path exists. "Fallback" has no rule, because it is correct in Emergency Access and in "the FSMv1 fallback is gone". Do not use it to name a path.
+
+Every page that names a component or a part of one states its status, because a reader cannot tell an unlabelled page from one nobody has got to yet. A guide or a troubleshooting page below it has the component's status and does not state it. The one page without a status is `usage/instances/plugins.md`: whether the plugin mechanism itself is early access is a product decision nobody has made, so leave it unlabelled until someone does.
+
+- A product feature gets one plain sentence after the opening prose, such as "Bridges are a [product feature](../../product-features-and-supported-paths.md)." It gets no hint block, because a product feature needs no warning.
+- A supported path or an early access feature gets a `{% hint style="info" %}` block with a bold lead, because each one changes what a reader should build on. Follow the shape `usage/instances/container/memory-health.md` already uses. A supported path the Management Console shows also says that it appears only when **Advanced mode** is on.
+- An early access notice says how to switch the feature on: the switch under **Settings**, **Early Access Features** for the Management Console, the field in the config file or the environment variable for UMH Core.
+
+An early access notice is the exception to the rule for child pages: it repeats on every page of the feature, guides and troubleshooting pages included, because a reader who arrives from search never passes the parent page.
+
+### Checks
+
+<!-- vale off -->
+
+| Concept | Use | Instead of |
+|---|---|---|
+| An action an authenticated user carries out although the system's check on it failed. The check keeps running, and the system keeps reporting that the state is wrong | **forced action** | escape hatch |
+| A setting that turns a check off, so data keeps flowing while the problem is fixed. Whatever it guards shows as degraded while it is in place | **emergency setting** | escape hatch |
+
+<!-- vale on -->
+
+**Save Anyway** in the Management Console is a forced action, not an emergency setting. The page that documents a check documents its emergency setting.
+
 The words in the table that are wrong in every context, and the direction words, are also [Vale](https://vale.sh) rules in `.vale/styles/UMH/`. Change the table and the rules together. To check your pages, run `make docs-lint` from `umh-core`. It runs Vale in Docker. CI adds the same warnings to a pull request, on the lines it adds. Vale flags the direction words, such as sends or receives, only right after a bridge or a flow. Words that are right in some contexts, such as device, endpoint or connection, have no rule. Check them in review.
 
 - The read flow publishes what it reads to the UNS, and the write flow writes to the external system what it subscribed to. "Reads from the PLC" and "writes to the MES" need no direction words.

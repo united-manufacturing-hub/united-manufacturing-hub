@@ -832,7 +832,7 @@ var _ = Describe("BuildRuntimeConfig", func() {
 					ConnectionServiceConfig: createConnectionConfig(),
 					DataflowComponentWriteServiceConfig: dataflowcomponentserviceconfig.DataflowComponentWriteConfigInput{
 						Destination: dataflowcomponentserviceconfig.WriteConfigDestination{Protocol: "stdout"},
-						Processing:  dataflowcomponentserviceconfig.WriteConfigProcessing{Type: "nodered_js", Code: "return msg;"},
+						Processing:  dataflowcomponentserviceconfig.WriteConfigProcessing{Type: "nodered_js", Code: "msg.payload.foo = 'bar';\nreturn msg;"},
 					},
 				},
 			}

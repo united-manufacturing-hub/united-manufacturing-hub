@@ -331,7 +331,7 @@ func (s *Supervisor[TObserved, TDesired]) saveInitialState(ctx context.Context, 
 func (s *Supervisor[TObserved, TDesired]) newCollector(worker fsmv2.Worker, identity deps.Identity, workerLogger deps.FSMLogger, workerCtx *WorkerContext[TObserved, TDesired]) *collection.Collector[TObserved] {
 	// A worker type may register a custom collection cadence (simple.MonitorSpec.Interval);
 	// fall back to the default when it did not.
-	observationInterval := DefaultObservationInterval
+	observationInterval := fsmv2.DefaultObservationInterval
 	if iv, ok := fsmv2.ObservationIntervalFor(s.workerType); ok {
 		observationInterval = iv
 	}
@@ -707,7 +707,7 @@ func (s *Supervisor[TObserved, TDesired]) IsCircuitOpen() bool {
 }
 
 // IsObservationStale implements SupervisorInterface.
-// Returns true if the last observation is older than the stale threshold.
+// Returns true if the last observation is older than maxObservationAgeForParent.
 // Used by ChildInfo to report infrastructure status to parents.
 func (s *Supervisor[TObserved, TDesired]) IsObservationStale() bool {
 	s.mu.RLock()
@@ -728,10 +728,18 @@ func (s *Supervisor[TObserved, TDesired]) IsObservationStale() bool {
 
 		age := time.Since(lastCollectedAt)
 
-		return age > s.collectorHealth.staleThreshold
+		return age > s.maxObservationAgeForParent()
 	}
 
 	return true
+}
+
+// maxObservationAgeForParent returns how old a child's last observation may be
+// before its parent sees it as stale: fsmv2.MaxObservationAgeFor of the worker
+// type, capped at the stale threshold so the parent never sees the child stale
+// later than the child pauses itself.
+func (s *Supervisor[TObserved, TDesired]) maxObservationAgeForParent() time.Duration {
+	return min(fsmv2.MaxObservationAgeFor(s.workerType), s.collectorHealth.staleThreshold)
 }
 
 // updateUserSpec implements SupervisorInterface.

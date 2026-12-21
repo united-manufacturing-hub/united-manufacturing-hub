@@ -29,9 +29,9 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/factory"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/register"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/simple"
-	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/cpuhealth"
 	fsmv2cpu "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/fsmv2/cpu"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/resourcehealth"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/container_monitor"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/filesystem"
 )
@@ -116,7 +116,7 @@ var _ = Describe("CollectCPUFromWorker while the CPU worker is starting up", fun
 		for polls := 1; !result.Details.UsageRingActive; polls++ {
 			Expect(polls).To(BeNumerically("<", 3), "the usage must be measured within three polls")
 
-			Expect(result.Verdict.State == cpuhealth.StateDegraded && len(result.Verdict.Causes) == 0).To(BeFalse(),
+			Expect(result.Verdict.State == resourcehealth.StateDegraded && len(result.Verdict.Causes) == 0).To(BeFalse(),
 				"the stored verdict must not be degraded without a cause")
 
 			Expect(cpu.Health.Category).To(Equal(models.Degraded))

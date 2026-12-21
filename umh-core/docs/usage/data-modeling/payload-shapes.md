@@ -4,6 +4,8 @@
 
 Payload shapes define the value type of a data model field. The three built-in shapes cover time-series data. Custom shapes are deprecated; publish relational data to `_raw` instead.
 
+Payload shapes are a [product feature](../../product-features-and-supported-paths.md).
+
 ## Overview
 
 In the [component chain](README.md#the-component-chain), payload shapes provide the foundation:

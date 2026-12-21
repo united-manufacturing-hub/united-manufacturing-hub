@@ -16,10 +16,13 @@ package models_test
 
 import (
 	"encoding/json"
+	"os"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/models"
+	benthossvc "github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/service/benthos"
 )
 
 var _ = Describe("FeatureUsage", func() {
@@ -61,15 +64,41 @@ var _ = Describe("FeatureUsage", func() {
 		Expect(raw).To(HaveKeyWithValue("fsmv2MemoryMonitorEnabled", true))
 	})
 
-	It("serializes the FSMv2 Benthos metrics flag under the JSON key fsmv2BenthosMetricsEnabled", func() {
-		data, err := json.Marshal(models.FeatureUsage{FSMv2BenthosMetricsEnabled: true})
-		Expect(err).NotTo(HaveOccurred())
+	// The telemetry key must carry what benthossvc.FSMv2BenthosMetricsEnabled()
+	// reads, the function main.go fills this field from: unset reads as on,
+	// false as off.
+	DescribeTable("reporting USE_FSMV2_BENTHOS_METRICS under the JSON key fsmv2BenthosMetricsEnabled",
+		func(value string, want bool) {
+			prior, present := os.LookupEnv("USE_FSMV2_BENTHOS_METRICS")
 
-		var raw map[string]interface{}
-		Expect(json.Unmarshal(data, &raw)).To(Succeed())
+			DeferCleanup(func() {
+				if present {
+					_ = os.Setenv("USE_FSMV2_BENTHOS_METRICS", prior)
+				} else {
+					_ = os.Unsetenv("USE_FSMV2_BENTHOS_METRICS")
+				}
+			})
 
-		Expect(raw).To(HaveKeyWithValue("fsmv2BenthosMetricsEnabled", true))
-	})
+			if value == "" {
+				_ = os.Unsetenv("USE_FSMV2_BENTHOS_METRICS")
+			} else {
+				_ = os.Setenv("USE_FSMV2_BENTHOS_METRICS", value)
+			}
+
+			enabled, err := benthossvc.FSMv2BenthosMetricsEnabled()
+			Expect(err).NotTo(HaveOccurred())
+
+			data, err := json.Marshal(models.FeatureUsage{FSMv2BenthosMetricsEnabled: enabled})
+			Expect(err).NotTo(HaveOccurred())
+
+			var raw map[string]interface{}
+			Expect(json.Unmarshal(data, &raw)).To(Succeed())
+
+			Expect(raw).To(HaveKeyWithValue("fsmv2BenthosMetricsEnabled", want))
+		},
+		Entry("unset reads as on", "", true),
+		Entry("false reads as off", "false", false),
+	)
 
 	It("serializes the historian adoption fields", func() {
 		usage := models.FeatureUsage{

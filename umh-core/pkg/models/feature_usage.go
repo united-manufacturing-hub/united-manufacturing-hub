@@ -41,6 +41,7 @@ type FeatureUsage struct {
 	FSMv2ProtocolConverterEnabled bool `json:"fsmv2ProtocolConverterEnabled"`
 	// FSMv2BenthosMetricsEnabled reports whether USE_FSMV2_BENTHOS_METRICS is
 	// on, so the FSMv2 worker scrapes Benthos instead of the s6 process.
+	// Unset reads as on; false turns it off.
 	FSMv2BenthosMetricsEnabled bool `json:"fsmv2BenthosMetricsEnabled"`
 	FSMv2MemoryMonitorEnabled  bool `json:"fsmv2MemoryMonitorEnabled"`
 	// ResourceLimitBlockingEnabled reports the value of agent.enableResourceLimitBlocking in config.yaml (defaults to true).
