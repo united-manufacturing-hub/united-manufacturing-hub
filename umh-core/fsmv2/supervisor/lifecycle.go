@@ -44,7 +44,7 @@ func (s *Supervisor[TObserved, TDesired]) Start(ctx context.Context) <-chan stru
 	s.ctxMu.Unlock()
 	s.started.Store(true)
 
-	// Store done so Shutdown() can wait for tickLoop to exit in Phase 4.
+	// Store done so Shutdown() can wait for tickLoop to exit.
 	s.tickLoopDone = done
 
 	s.logger.Debug("supervisor_started")
@@ -121,19 +121,13 @@ func (s *Supervisor[TObserved, TDesired]) startWorker(
 }
 
 // Run starts the supervisor and blocks until ctx is canceled or Shutdown is
-// called externally. When ctx is canceled, Run drives a graceful shutdown via
-// Shutdown() before returning. Returns nil on a clean shutdown.
+// called externally. When ctx is canceled, Run calls Shutdown() before
+// returning. It always returns nil.
 //
 // Cancelling ctx does NOT stop the tick loop directly: the loop runs on a
 // context detached from the caller's cancellation (context.WithoutCancel),
 // and the cancel is the trigger for an orderly Shutdown executed against the
-// still-live loop. The drain depends on that liveness — only the tick loop
-// reaps workers that signal removal, so a loop sharing the caller's ctx dies
-// on the first cancel and the drain has nothing to reap until the budget
-// (sampled once at Shutdown entry as base × subtree height) expires
-// (ENG-4971). If a worker never signals removal, the supervisor logs
-// graceful_shutdown_timeout and removes it when the level's drain budget
-// expires.
+// still-live loop (ENG-4971).
 //
 // Run is the recommended entry point for top-level supervisors (e.g.,
 // cmd/main.go). For child supervisors, parents use StartAsChild instead.
@@ -142,17 +136,16 @@ func (s *Supervisor[TObserved, TDesired]) startWorker(
 //
 //	done := s.Start(context.WithoutCancel(ctx)) // tick loop detached from caller cancel
 //	<-ctx.Done()   // OR <-done if an external Shutdown() stops the supervisor first
-//	s.Shutdown()   // graceful drain against the live tick loop
+//	s.Shutdown()   // ends the workers while the tick loop still runs
 //	<-done         // Shutdown waits for tickLoop; this read is a safe no-op
 func (s *Supervisor[TObserved, TDesired]) Run(ctx context.Context) error {
 	// Values are preserved; cancellation AND any caller deadline are discarded.
-	// Shutdown Phase 4 is the sole canceller of the supervisor context (ENG-4971).
+	// Shutdown is the sole canceller of the supervisor context (ENG-4971).
 	done := s.Start(context.WithoutCancel(ctx))
 
 	select {
 	case <-ctx.Done():
 		// External cancellation (e.g., SIGTERM via signal.NotifyContext).
-		// Shutdown drives graceful drain before cancelling the supervisor context.
 		s.Shutdown()
 		// done is already closed when Shutdown returns; this read is a safe no-op.
 		<-done
@@ -160,8 +153,8 @@ func (s *Supervisor[TObserved, TDesired]) Run(ctx context.Context) error {
 		return nil
 	case <-done:
 		// tickLoop exited on its own: an external Shutdown() cancelled the
-		// supervisor context (Phase 4) — the detached loop cannot die via
-		// caller-ctx cancellation. Call Shutdown to clean up executor +
+		// supervisor context; the detached loop cannot end through the
+		// caller's cancellation. Call Shutdown to clean up executor +
 		// collectors (idempotent).
 		s.Shutdown()
 
@@ -209,17 +202,14 @@ func (s *Supervisor[TObserved, TDesired]) tickLoop(ctx context.Context) {
 	}
 }
 
-// Shutdown gracefully shuts down this supervisor and all its workers.
+// Shutdown ends this supervisor and all its workers without running their
+// stop states: umh-core's exit is not a removal, so no worker sees
+// ShutdownRequested and what a worker owns is left for the next start.
 //
 // Phases:
 //  1. Set accepting-work flag to false. Do NOT cancel context.
 //  2. Cascade Shutdown() to children.
-//  3. Drain: request worker shutdown, then wait for tickLoop to reap them
-//     (via SignalNeedsRemoval). Exit on len(workers)==0 or gracefulTimeout.
-//  4. Cancel context. Wait for tickLoop to exit. Stop executor + collectors.
-//
-// s.ctx remains valid until the shutdown sequence completes; workers and
-// actions all share this context throughout.
+//  3. Cancel context. Wait for tickLoop to exit. Stop executor + collectors.
 //
 // Idempotent.
 func (s *Supervisor[TObserved, TDesired]) Shutdown() {
@@ -261,30 +251,7 @@ func (s *Supervisor[TObserved, TDesired]) Shutdown() {
 		childrenToShutdown[name] = child
 	}
 
-	// Get worker IDs under lock
-	workerIDs := make([]string, 0, len(s.workers))
-	for workerID := range s.workers {
-		workerIDs = append(workerIDs, workerID)
-	}
-
-	// Release lock before graceful shutdown operations
 	s.mu.Unlock()
-
-	// Sample the cascaded drain budget once, at entry (doc.go, "Graceful
-	// shutdown budget"): base × subtree height, so a leaf keeps
-	// the base budget and every level above adds one base. Sampling before
-	// Phase 2 matters twice over: the synchronous child drains below spend
-	// from this same budget (Phase 3 arms only the remainder, so per-level
-	// budgets do not sum across a chain), and the tickLoop keeps running
-	// during the drain — its shutdown reap (reconcileChildren with nil specs)
-	// prunes s.children mid-cascade, so a later sample could see a shrunken
-	// tree and undersize the budget. The tree can also GROW between sampling
-	// and Phase 2 — the still-running tickLoop can spawn a child that is
-	// absent from both the childrenToShutdown snapshot and the sampled
-	// height, so its later tick-driven drain eats the Phase-3 remainder
-	// uncounted: a known, bounded residual (deferred to ENG-5141).
-	drainBudget := s.gracefulShutdownTimeout * time.Duration(s.calculateSubtreeHeight())
-	drainStart := time.Now()
 
 	if len(childrenToShutdown) > 0 {
 		s.logger.Debug("graceful_shutdown_children_starting",
@@ -300,15 +267,7 @@ func (s *Supervisor[TObserved, TDesired]) Shutdown() {
 				deps.String("child_name", childName))
 
 			// child.Shutdown() is idempotent (lifecycle.go: see Shutdown's started-flag guard)
-			// and synchronous — bounded by the child's own cascaded drain budget
-			// (gracefulShutdownTimeout × the child's subtree height). Calls
-			// from this cascade and from later tick-driven reconcileChildren(nil) paths
-			// converge on the same early-return — which makes this budget blind to
-			// in-flight reap drains: when a tick-goroutine reap entered the child
-			// first, this call returns immediately while the child's real drain
-			// completes inside the tickLoop, absorbed by the Phase-4 join below.
-			// The post-join budget re-check after Phase 4 is what surfaces that
-			// spend.
+			// and synchronous.
 			child.Shutdown()
 
 			s.logTrace("lifecycle",
@@ -320,145 +279,7 @@ func (s *Supervisor[TObserved, TDesired]) Shutdown() {
 		s.logger.Debug("graceful_shutdown_children_complete")
 	}
 
-	// Phase-2 spend, captured once for both the Phase-3 remainder and the
-	// timeout warn: when child drains pre-spend the budget, the warn must show
-	// how much of the window this level's own workers actually had left —
-	// otherwise an exhausted-by-children level is indistinguishable from a
-	// stuck worker.
-	childDrainElapsed := time.Since(drainStart)
-
-	// Event-name rule, shared by all three warn sites below:
-	// graceful_shutdown_budget_exhausted means the budget was already spent
-	// by child drains before this level's own workers had a window (or, at
-	// the post-join re-check, by drains the Phase-3 timer never saw);
-	// graceful_shutdown_timeout is reserved for a level whose OWN workers
-	// exhausted a budget that was actually available to them. budgetWarned
-	// keeps the post-join re-check from double-reporting an overrun a
-	// drain-loop branch already warned about.
-	budgetWarned := false
-
-	if len(workerIDs) > 0 {
-		s.logger.Debug("graceful_shutdown_workers_starting",
-			deps.Int("worker_count", len(workerIDs)))
-
-		// Capture s.ctx once under ctxMu. The invariant on ctxMu (see Supervisor
-		// definition) covers cancel-vs-use races in getStartedContext; this read
-		// is on the same goroutine that will later cancel ctx in Phase 4, but
-		// locking here keeps the access uniformly disciplined.
-		s.ctxMu.RLock()
-		shutdownCtx := s.ctx
-		s.ctxMu.RUnlock()
-
-		// Request graceful shutdown on all workers
-		for _, workerID := range workerIDs {
-			if err := s.requestShutdown(shutdownCtx, workerID, "supervisor_shutdown"); err != nil {
-				s.logger.SentryWarn(deps.FeatureFSMv2, s.GetHierarchyPath(), "graceful_shutdown_request_failed",
-					deps.Err(err))
-			}
-		}
-
-		ticker := time.NewTicker(drainTickInterval)
-		defer ticker.Stop()
-
-		// Arm what is left of the cascaded budget at arming time — re-measured
-		// here rather than reusing childDrainElapsed, so the per-worker
-		// requestShutdown store round-trips above are also charged against the
-		// budget. The height factor exists because deeper subtrees imply
-		// parent workers whose own graceful stops take intrinsically longer,
-		// and because on the tick-driven removal cascade (reconciliation.go,
-		// the pendingRemoval reap) a child supervisor's full drain genuinely
-		// nests inside this window. A level that exhausts its budget still
-		// warns and breaks out: a spent budget arms a non-positive timer,
-		// which fires immediately.
-		gracefulTimer := time.NewTimer(drainBudget - time.Since(drainStart))
-		defer gracefulTimer.Stop()
-
-		// Phase 3 drain loop intentionally does NOT watch s.ctx.Done() — Phase 4
-		// below is what cancels s.ctx; escaping here would short-circuit the drain.
-		// The forceExit arm gives operators an explicit fast-exit: cmd/main.go
-		// closes the channel on a second SIGTERM (Go's signal.NotifyContext is
-		// single-shot and silently drops repeats). The channel is shared across
-		// all supervisor levels via Config propagation, so closing it breaks the
-		// drain at every level simultaneously. A nil forceExit blocks that case
-		// forever (Go semantics for nil-channel receive), preserving the previous
-		// "drain to gracefulShutdownTimeout" behaviour for callers that don't opt in.
-	drainLoop:
-		for {
-			select {
-			case <-gracefulTimer.C:
-				s.mu.RLock()
-				remainingCount := len(s.workers)
-				s.mu.RUnlock()
-
-				// Event name per the rule above childDrainElapsed: a budget the
-				// children pre-spent is exhaustion, not an own-worker timeout.
-				event := "graceful_shutdown_timeout"
-				if childDrainElapsed >= drainBudget {
-					event = "graceful_shutdown_budget_exhausted"
-				}
-
-				s.logger.SentryWarn(deps.FeatureFSMv2, s.GetHierarchyPath(), event,
-					deps.Duration("timeout", drainBudget),
-					deps.Duration("child_drain_elapsed", childDrainElapsed),
-					deps.Int("remaining_worker_count", remainingCount))
-
-				s.drainTimedOut.Store(true)
-
-				budgetWarned = true
-
-				break drainLoop
-			case <-ticker.C:
-				s.mu.RLock()
-				remaining := len(s.workers)
-				s.mu.RUnlock()
-
-				if remaining == 0 {
-					s.logger.Debug("graceful_shutdown_workers_removed")
-
-					break drainLoop
-				}
-			case <-s.forceExit:
-				s.mu.RLock()
-				remainingCount := len(s.workers)
-				s.mu.RUnlock()
-
-				s.logger.SentryWarn(deps.FeatureFSMv2, s.GetHierarchyPath(), "graceful_shutdown_force_exit",
-					deps.Int("remaining_worker_count", remainingCount))
-
-				// The operator forced the exit; the post-join budget re-check
-				// must not re-report the truncated drain as an overrun.
-				budgetWarned = true
-
-				break drainLoop
-			}
-		}
-	} else if childDrainElapsed >= drainBudget {
-		// No own workers to drain, but the Phase-2 child drains exhausted this
-		// level's budget. Zero workers on a started supervisor is a normal
-		// transient (see tick's no-worker skip in reconciliation.go), so the
-		// exhaustion warn must not hide behind the worker drain: a shutdown
-		// overrun that blows the process's SIGTERM grace would otherwise leave
-		// no Sentry signal at the level that overran. The worker count is
-		// re-read live (mirroring the timer branch): a worker raced in by
-		// handleWorkerRestart after the entry snapshot stays registered and
-		// undrained, and the warn must not claim a clean zero.
-		// Children pre-spent the budget, so the event name is the
-		// exhaustion one (see the rule above childDrainElapsed).
-		s.mu.RLock()
-		remainingCount := len(s.workers)
-		s.mu.RUnlock()
-
-		s.logger.SentryWarn(deps.FeatureFSMv2, s.GetHierarchyPath(), "graceful_shutdown_budget_exhausted",
-			deps.Duration("timeout", drainBudget),
-			deps.Duration("child_drain_elapsed", childDrainElapsed),
-			deps.Int("remaining_worker_count", remainingCount))
-
-		s.drainTimedOut.Store(true)
-
-		budgetWarned = true
-	}
-
-	// Phase 4: Terminate context, wait for tickLoop, stop executor + collectors.
+	// Phase 3: Terminate context, wait for tickLoop, stop executor + collectors.
 	s.ctxMu.Lock()
 
 	if s.ctxCancel != nil {
@@ -477,10 +298,6 @@ func (s *Supervisor[TObserved, TDesired]) Shutdown() {
 	// Wait for metrics reporter to finish (it exits on ctx.Done())
 	s.metricsWg.Wait()
 
-	// Budget re-check after the Phase-4 joins. See recordPostJoinBudgetOverrun
-	// for why post-join bookkeeping is charged one ticker interval of slack.
-	s.recordPostJoinBudgetOverrun(time.Since(drainStart), drainBudget, childDrainElapsed, budgetWarned)
-
 	// Re-acquire lock for cleanup
 	s.mu.Lock()
 
@@ -490,7 +307,7 @@ func (s *Supervisor[TObserved, TDesired]) Shutdown() {
 	workersToStop := slices.Collect(maps.Values(s.workers))
 	s.mu.Unlock()
 
-	// Shutdown remaining per-worker executors and collectors after releasing s.mu, which a running collection asks for.
+	// Each worker's running action is cancelled and awaited, and its collector stopped, after releasing s.mu, which a running collection asks for.
 	shutdownCtx := context.Background()
 
 	for _, workerCtx := range workersToStop {
@@ -502,32 +319,6 @@ func (s *Supervisor[TObserved, TDesired]) Shutdown() {
 
 	s.logTrace("lifecycle",
 		deps.String("lifecycle_event", "shutdown_complete"))
-}
-
-// recordPostJoinBudgetOverrun runs the Phase-4 post-join budget re-check. A
-// child drain entered first by a tick-goroutine reap early-returns in Phase 2
-// and its real spend completes inside the tickLoop, invisible to the Phase-3
-// timer; only totalDrainElapsed, measured after the joins, catches it. The
-// drain ticker observes reaps at drainTickInterval granularity, so a worker
-// reaped just inside the budget still leaves the tickLoop join and
-// metricsWg.Wait to run after the ticker last fired. That join overhead is
-// charged against one ticker interval of slack (postJoinSlack) so post-join
-// bookkeeping on an otherwise clean drain does not report a budget overrun; a
-// genuine overrun (whole seconds at production budgets) still warns.
-// budgetWarned short-circuits the check when a drain phase already warned.
-func (s *Supervisor[TObserved, TDesired]) recordPostJoinBudgetOverrun(totalDrainElapsed, drainBudget, childDrainElapsed time.Duration, budgetWarned bool) {
-	const postJoinSlack = drainTickInterval
-
-	if budgetWarned || totalDrainElapsed <= drainBudget+postJoinSlack {
-		return
-	}
-
-	s.logger.SentryWarn(deps.FeatureFSMv2, s.GetHierarchyPath(), "graceful_shutdown_budget_exhausted",
-		deps.Duration("timeout", drainBudget),
-		deps.Duration("child_drain_elapsed", childDrainElapsed),
-		deps.Duration("total_drain_elapsed", totalDrainElapsed))
-
-	s.drainTimedOut.Store(true)
 }
 
 // DrainOutcomeClean reports whether the most recent Shutdown drained every

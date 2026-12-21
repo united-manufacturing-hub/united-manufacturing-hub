@@ -17,11 +17,9 @@ package scenarios_test
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"os"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -61,26 +59,6 @@ func (b *v2LogBuffer) String() string {
 	defer b.mu.Unlock()
 
 	return b.buf.String()
-}
-
-// logContainsEvent reports whether any JSON log line has the given msg value.
-func logContainsEvent(logOutput, msg string) bool {
-	for _, line := range strings.Split(logOutput, "\n") {
-		if line == "" {
-			continue
-		}
-
-		var entry map[string]interface{}
-		if err := json.Unmarshal([]byte(line), &entry); err != nil {
-			continue
-		}
-
-		if entry["msg"] == msg {
-			return true
-		}
-	}
-
-	return false
 }
 
 // captureStdout sends os.Stdout into a pipe until stop is called, and stop
@@ -390,9 +368,8 @@ var _ = Describe("Scenario framework", func() {
 			"a clean dump run must not report a failure")
 	})
 
-	It("tears down gracefully on a live tick loop when the caller ctx is cancelled mid-run", func() {
-		logBuf := &v2LogBuffer{}
-		logger := deps.NewJSONFSMLogger(logBuf, deps.LevelDebug)
+	It("tears down on a live tick loop when the caller ctx is cancelled mid-run", func() {
+		logger := deps.NewNopFSMLogger()
 		store := scenariorunner.SetupStore(logger)
 
 		cancelMidRun := scenariorunner.Scenario{
@@ -439,13 +416,6 @@ var _ = Describe("Scenario framework", func() {
 
 		Expect(register.GlobalDeps[*dynamicchildren.Registry](configworker.WorkerTypeName)).To(BeNil(),
 			"the deps key must be cleared: ClearGlobalDeps runs only after supDone, so a set key means the supervisor did not exit")
-
-		// The graceful drain must run against a LIVE tick loop. If the tick
-		// loop shared the caller's ctx, the cancel would kill it before
-		// Shutdown, and every drain phase would wait out its timeout and
-		// emit this warning.
-		Expect(logContainsEvent(logBuf.String(), "graceful_shutdown_timeout")).To(BeFalse(),
-			"the supervisor must drain via a live tick loop, not time out against a dead one")
 	})
 
 	It("lists noop in the merged registry and runs a scenario end-to-end on the kernel-only supervisor", func() {

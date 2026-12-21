@@ -96,6 +96,23 @@ func (s actsOnEveryTickState) Next(_ any) fsmv2.NextResult[any, any] {
 	return fsmv2.NextResult[any, any]{Signal: fsmv2.SignalNone, State: s, Action: nextQueueCloseRaceAction(), Reason: "acting"}
 }
 
+type queueCloseRaceRootWorker struct {
+	id            string
+	childrenSpecs []config.ChildSpec
+}
+
+func (w *queueCloseRaceRootWorker) CollectObservedState(_ context.Context, _ fsmv2.DesiredState) (fsmv2.ObservedState, error) {
+	return &supervisor.TestObservedState{ID: w.id, CollectedAt: time.Now(), Desired: &supervisor.TestDesiredState{}}, nil
+}
+
+func (w *queueCloseRaceRootWorker) DeriveDesiredState(_ interface{}) (fsmv2.DesiredState, error) {
+	return &config.DesiredState{State: "running", ChildrenSpecs: w.childrenSpecs}, nil
+}
+
+func (w *queueCloseRaceRootWorker) GetInitialState() fsmv2.State[any, any] {
+	return shutdownHonoringState{}
+}
+
 type lockFreeClosedChannelCounter struct {
 	closedChannelPanics atomic.Int64
 }
@@ -160,7 +177,7 @@ var _ = Describe("Action queue close during a parent's shutdown", func() {
 			WorkerType:    queueCloseRaceRootType,
 			HierarchyPath: "queue-close-race-root-worker(" + queueCloseRaceRootType + ")",
 		}
-		rootWorker := &cascadeTreeWorker{id: rootIdentity.ID, initialState: shutdownHonoringState{}, childrenSpecs: childSpecs}
+		rootWorker := &queueCloseRaceRootWorker{id: rootIdentity.ID, childrenSpecs: childSpecs}
 		Expect(root.AddWorker(rootIdentity, rootWorker)).To(Succeed())
 
 		_, saveErr := triangularStore.SaveDesired(ctx, queueCloseRaceRootType, rootIdentity.ID, persistence.Document{
