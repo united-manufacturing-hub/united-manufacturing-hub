@@ -44,7 +44,7 @@
 //
 // 1. MANDATORY: Supervisor.mu → WorkerContext.mu (violation = immediate deadlock)
 // 2. ADVISORY: Supervisor.mu → Supervisor.ctxMu (ctxMu is independent and can be acquired alone)
-// 3. CRITICAL: Never hold Supervisor.mu while calling child/worker methods
+// 3. CRITICAL: A parent may hold its Supervisor.mu while calling its child supervisors' methods; a child never takes its parent's Supervisor.mu
 // 4. WorkerContext.mu locks are independent (enables parallel worker processing)
 // 5. No code waits for a worker's collector or executor while it holds Supervisor.mu: a running collection asks for it
 package supervisor

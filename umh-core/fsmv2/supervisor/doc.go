@@ -330,7 +330,7 @@
 // Minimal lock duration:
 //   - Hold locks only for data structure access
 //   - Release before I/O operations (database, network)
-//   - Release before calling child methods
+//   - A parent may hold s.mu while it calls its child supervisors' methods (lock rule 3 in supervisor.go)
 //
 // ## Race condition patterns
 //

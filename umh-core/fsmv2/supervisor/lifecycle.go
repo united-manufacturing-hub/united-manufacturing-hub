@@ -378,8 +378,6 @@ func (s *Supervisor[TObserved, TDesired]) calculateHierarchyDepth() int {
 // supervisor's subtree, including itself. A supervisor with no child
 // supervisors has height 1.
 func (s *Supervisor[TObserved, TDesired]) calculateSubtreeHeight() int {
-	// Copy the children under RLock, then recurse unlocked: LOCK ORDER rule 3
-	// (supervisor.go) forbids holding Supervisor.mu across child method calls.
 	s.mu.RLock()
 
 	children := make([]SupervisorInterface, 0, len(s.children))
