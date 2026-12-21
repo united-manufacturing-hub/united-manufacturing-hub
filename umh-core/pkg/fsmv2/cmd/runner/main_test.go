@@ -45,21 +45,13 @@ func TestShutdownExitCode(t *testing.T) {
 			want:   0,
 		},
 		{
-			name:   "clean drain exits zero",
-			result: &scenariorunner.RunResult{ShutdownClean: true},
+			name:   "run without Err exits zero",
+			result: &scenariorunner.RunResult{},
 			want:   0,
 		},
 		{
-			name: "clean drain with Err exits non-zero",
-			result: &scenariorunner.RunResult{
-				ShutdownClean: true,
-				Err:           errors.New("the scenario does not expect this warning: probe"),
-			},
-			want: 1,
-		},
-		{
-			name:   "unclean drain exits non-zero",
-			result: &scenariorunner.RunResult{ShutdownClean: false},
+			name:   "run with Err exits non-zero",
+			result: &scenariorunner.RunResult{Err: errors.New("the scenario does not expect this warning: probe")},
 			want:   1,
 		},
 	}

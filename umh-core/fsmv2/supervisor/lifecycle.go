@@ -321,14 +321,6 @@ func (s *Supervisor[TObserved, TDesired]) Shutdown() {
 		deps.String("lifecycle_event", "shutdown_complete"))
 }
 
-// DrainOutcomeClean reports whether the most recent Shutdown drained every
-// worker within its budget. It is false if any drain phase warned
-// graceful_shutdown_timeout or graceful_shutdown_budget_exhausted. Read it
-// after Shutdown returns.
-func (s *Supervisor[TObserved, TDesired]) DrainOutcomeClean() bool {
-	return !s.drainTimedOut.Load()
-}
-
 // startMetricsReporter starts a goroutine that periodically records hierarchy metrics.
 // Metrics are recorded at the configured metricsReportInterval to avoid excessive Prometheus cardinality.
 // The goroutine stops when the context is cancelled.

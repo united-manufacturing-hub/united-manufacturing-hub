@@ -451,11 +451,10 @@ func newSupervisorWithWorkerAndLogger(worker *mockWorker, customStore storage.Tr
 	}
 
 	s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-		WorkerType:              workerType,
-		Logger:                  logger,
-		CollectorHealth:         cfg,
-		Store:                   triangularStore,
-		GracefulShutdownTimeout: 100 * time.Millisecond, // Short timeout for tests
+		WorkerType:      workerType,
+		Logger:          logger,
+		CollectorHealth: cfg,
+		Store:           triangularStore,
 	})
 
 	err := s.AddWorker(identity, worker)

@@ -68,8 +68,6 @@ var _ = Describe("HandleWorkerRestart TOCTOU Race Conditions", func() {
 						WorkerType: "test",
 						Store:      triangularStore,
 						Logger:     deps.NewNopFSMLogger(),
-						// The replaced worker never stops, so Shutdown always waits out this drain.
-						GracefulShutdownTimeout: 100 * time.Millisecond,
 					})
 
 					identity := deps.Identity{
@@ -159,8 +157,6 @@ var _ = Describe("HandleWorkerRestart TOCTOU Race Conditions", func() {
 						WorkerType: "test",
 						Store:      triangularStore,
 						Logger:     deps.NewNopFSMLogger(),
-						// The replaced worker never stops, so Shutdown always waits out this drain.
-						GracefulShutdownTimeout: 100 * time.Millisecond,
 					})
 
 					identity := deps.Identity{

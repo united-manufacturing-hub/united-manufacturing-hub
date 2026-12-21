@@ -186,14 +186,10 @@ type Supervisor[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] stru
 	// This lock is independent from Supervisor.mu and can be acquired separately.
 	// It can be acquired alone when checking context status, or after Supervisor.mu
 	// if both are needed (advisory order).
-	ctxMu                *lockmanager.Lock
-	deps                 map[string]any
-	validatedSpecHashes  map[string]string                                      // name -> hash of last validated spec
-	disableMappingErrors map[disableMappingSuppressKey]disableMappingErrorEntry // log-flood suppression for disable-mapping errors
-	// forceExit, when non-nil, breaks Phase 3 drain in lifecycle.go. Closed
-	// upstream by cmd/main.go on a second SIGTERM. Propagated to children via
-	// Config so all supervisors observe the same close. See types.go Config.ForceExit.
-	forceExit                <-chan struct{}
+	ctxMu                    *lockmanager.Lock
+	deps                     map[string]any
+	validatedSpecHashes      map[string]string                                      // name -> hash of last validated spec
+	disableMappingErrors     map[disableMappingSuppressKey]disableMappingErrorEntry // log-flood suppression for disable-mapping errors
 	noStateMachineLoggedOnce sync.Map
 	// lastConfigErrorLogged is the last "config_error" message logged for
 	// this supervisor's own worker. A successful derive clears it.
@@ -205,18 +201,17 @@ type Supervisor[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] stru
 	// create attempt failed with a *config.ConfigError. A later successful
 	// create, or a later failure for another reason, removes the name.
 	// Guarded by s.mu.
-	childCreateConfigError  map[string]struct{}
-	userSpec                config.UserSpec
-	workerType              string
-	parentID                string
-	lastUserSpecHash        string
-	collectorHealth         CollectorHealth
-	metricsWg               sync.WaitGroup
-	tickInterval            time.Duration
-	tickCount               uint64
-	gracefulShutdownTimeout time.Duration
-	metricsReportInterval   time.Duration
-	childShutdownTimeout    time.Duration
+	childCreateConfigError map[string]struct{}
+	userSpec               config.UserSpec
+	workerType             string
+	parentID               string
+	lastUserSpecHash       string
+	collectorHealth        CollectorHealth
+	metricsWg              sync.WaitGroup
+	tickInterval           time.Duration
+	tickCount              uint64
+	metricsReportInterval  time.Duration
+	childShutdownTimeout   time.Duration
 	// lifecycleFlagMu serializes the read-modify-write of the lifecycle flags
 	// (ShutdownRequested, Disabled) in the desired-state document. The per-tick
 	// derive carries these flags forward across re-derivation by loading the
@@ -231,7 +226,6 @@ type Supervisor[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] stru
 	panicCircuitOpen    atomic.Bool
 	started             atomic.Bool
 	noWorkersWarnedOnce atomic.Bool
-	drainTimedOut       atomic.Bool
 	enableTraceLogging  bool
 }
 
@@ -291,11 +285,6 @@ func NewSupervisor[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState](c
 
 	lm := lockmanager.NewLockManager()
 
-	gracefulShutdownTimeout := cfg.GracefulShutdownTimeout
-	if gracefulShutdownTimeout == 0 {
-		gracefulShutdownTimeout = DefaultGracefulShutdownTimeout
-	}
-
 	metricsReportInterval := cfg.MetricsReportInterval
 	if metricsReportInterval == 0 {
 		metricsReportInterval = DefaultMetricsReportInterval
@@ -336,15 +325,13 @@ func NewSupervisor[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState](c
 			maxRestartAttempts: maxRestartAttempts,
 			restartCount:       0,
 		},
-		userSpec:                cfg.UserSpec,
-		enableTraceLogging:      cfg.EnableTraceLogging,
-		gracefulShutdownTimeout: gracefulShutdownTimeout,
-		metricsReportInterval:   metricsReportInterval,
-		childShutdownTimeout:    childShutdownTimeout,
-		forceExit:               cfg.ForceExit,
-		deps:                    ensureNonNilDeps(cfg.Dependencies),
-		validatedSpecHashes:     make(map[string]string),
-		disableMappingErrors:    make(map[disableMappingSuppressKey]disableMappingErrorEntry),
+		userSpec:              cfg.UserSpec,
+		enableTraceLogging:    cfg.EnableTraceLogging,
+		metricsReportInterval: metricsReportInterval,
+		childShutdownTimeout:  childShutdownTimeout,
+		deps:                  ensureNonNilDeps(cfg.Dependencies),
+		validatedSpecHashes:   make(map[string]string),
+		disableMappingErrors:  make(map[disableMappingSuppressKey]disableMappingErrorEntry),
 	}
 }
 

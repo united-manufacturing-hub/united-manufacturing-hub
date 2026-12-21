@@ -71,14 +71,13 @@ type fsmv2Supervisor interface {
 // Sentry hooks' goroutines.
 // The returned supervisor has NOT been started yet; the caller is responsible
 // for calling its Run(ctx). Run detaches the tick loop from ctx and treats
-// ctx cancellation (the first SIGTERM here) as the trigger for a graceful
-// drain against the live loop (ENG-4971). Do not substitute Start(ctx), which ties the
+// ctx cancellation (the first SIGTERM here) as the trigger for Shutdown
+// against the live loop (ENG-4971). Do not substitute Start(ctx), which ties the
 // loop's lifetime to the caller's cancel.
 func buildFSMv2Supervisor(
 	configManager config.ConfigManager,
 	memoryMonitorEnabled bool,
 	logger *zap.SugaredLogger,
-	forceExit <-chan struct{},
 	registered []fsmv2config.ChildSpec,
 ) (fsmv2Supervisor, func(), error) {
 	childrenYAML, renderErr := renderSupervisorChildrenYAML(registered)
@@ -106,7 +105,7 @@ func buildFSMv2Supervisor(
 		actions.StopCommunicatorSentryHook()
 	}
 
-	applicationSupervisor, createErr := application.NewApplicationSupervisor(supervisorConfig(store, supervisorLogger, childrenYAML, dependencies, forceExit))
+	applicationSupervisor, createErr := application.NewApplicationSupervisor(supervisorConfig(store, supervisorLogger, childrenYAML, dependencies))
 	if createErr != nil {
 		cleanup()
 
@@ -173,7 +172,6 @@ func supervisorConfig(
 	logger *zap.SugaredLogger,
 	childrenYAML string,
 	dependencies map[string]any,
-	forceExit <-chan struct{},
 ) application.SupervisorConfig {
 	return application.SupervisorConfig{
 		ID:           "application-fsmv2",
@@ -183,19 +181,6 @@ func supervisorConfig(
 		TickInterval: 100 * time.Millisecond,
 		YAMLConfig:   childrenYAML,
 		Dependencies: dependencies,
-		ForceExit:    forceExit,
-		// Each supervisor level may wait up to this base before it gives up on
-		// a stuck child, so a full shutdown can take up to base x tree height
-		// (see fsmv2/supervisor/doc.go, "Graceful shutdown budget"). The
-		// height below the application depends on the children the Management
-		// Console module returns, so umh-core does not set it. The base of 2s
-		// assumes a tree of 4 levels, which gives at most 8s -- inside docker's
-		// default 10s SIGTERM grace, with room for s6 teardown and the
-		// redpanda disk sync. If the tree gets deeper, lower the base. Healthy drains
-		// complete in ticks and never touch the budget; this only shortens how
-		// long a STUCK worker delays shutdown before its level warns and moves
-		// on. The base propagates to every child supervisor unchanged.
-		GracefulShutdownTimeout: 2 * time.Second,
 	}
 }
 
@@ -230,7 +215,6 @@ func startFSMv2Runtime(
 	configData *config.FullConfig,
 	communicationState *communication_state.CommunicationState,
 	log *zap.SugaredLogger,
-	forceExit <-chan struct{},
 ) (fsmv2Handle, error) {
 	// The instance UUID is a placeholder until the Management Console module
 	// reports the one the relay returned at login.
@@ -247,7 +231,7 @@ func startFSMv2Runtime(
 		return fsmv2Handle{}, fmt.Errorf("failed to start the Management Console module: %w", moduleErr)
 	}
 
-	applicationSupervisor, cleanup, buildErr := buildFSMv2SupervisorFn(communicationState.ConfigManager, configData.Agent.UseFSMv2MemoryMonitor, log, forceExit, managementConsole.Children)
+	applicationSupervisor, cleanup, buildErr := buildFSMv2SupervisorFn(communicationState.ConfigManager, configData.Agent.UseFSMv2MemoryMonitor, log, managementConsole.Children)
 	if buildErr != nil {
 		return fsmv2Handle{}, fmt.Errorf("failed to build FSMv2 supervisor: %w", buildErr)
 	}

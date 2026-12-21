@@ -42,11 +42,10 @@ var _ = Describe("Tick Loop Panic Recovery", func() {
 				store := supervisor.CreateTestTriangularStore()
 
 				s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-					WorkerType:              "test",
-					Store:                   store,
-					Logger:                  logger,
-					TickInterval:            50 * time.Millisecond,
-					GracefulShutdownTimeout: 100 * time.Millisecond,
+					WorkerType:   "test",
+					Store:        store,
+					Logger:       logger,
+					TickInterval: 50 * time.Millisecond,
 				})
 
 				identity := supervisor.TestIdentity()
@@ -83,11 +82,10 @@ var _ = Describe("Tick Loop Panic Recovery", func() {
 				store := supervisor.CreateTestTriangularStore()
 
 				s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-					WorkerType:              "test",
-					Store:                   store,
-					Logger:                  logger,
-					TickInterval:            50 * time.Millisecond,
-					GracefulShutdownTimeout: 100 * time.Millisecond,
+					WorkerType:   "test",
+					Store:        store,
+					Logger:       logger,
+					TickInterval: 50 * time.Millisecond,
 				})
 
 				identity := supervisor.TestIdentity()
@@ -117,11 +115,10 @@ var _ = Describe("Tick Loop Panic Recovery", func() {
 				store := supervisor.CreateTestTriangularStore()
 
 				s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-					WorkerType:              "test",
-					Store:                   store,
-					Logger:                  logger,
-					TickInterval:            50 * time.Millisecond,
-					GracefulShutdownTimeout: 100 * time.Millisecond,
+					WorkerType:   "test",
+					Store:        store,
+					Logger:       logger,
+					TickInterval: 50 * time.Millisecond,
 				})
 
 				identity := supervisor.TestIdentity()
@@ -147,11 +144,10 @@ var _ = Describe("Tick Loop Panic Recovery", func() {
 				store := supervisor.CreateTestTriangularStore()
 
 				s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-					WorkerType:              "test",
-					Store:                   store,
-					Logger:                  logger,
-					TickInterval:            50 * time.Millisecond,
-					GracefulShutdownTimeout: 100 * time.Millisecond,
+					WorkerType:   "test",
+					Store:        store,
+					Logger:       logger,
+					TickInterval: 50 * time.Millisecond,
 				})
 
 				identity := supervisor.TestIdentity()
@@ -184,11 +180,10 @@ var _ = Describe("Tick Loop Panic Recovery", func() {
 				store := supervisor.CreateTestTriangularStore()
 
 				s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-					WorkerType:              "test",
-					Store:                   store,
-					Logger:                  logger,
-					TickInterval:            50 * time.Millisecond,
-					GracefulShutdownTimeout: 100 * time.Millisecond,
+					WorkerType:   "test",
+					Store:        store,
+					Logger:       logger,
+					TickInterval: 50 * time.Millisecond,
 				})
 
 				identity := supervisor.TestIdentity()
@@ -217,11 +212,10 @@ var _ = Describe("Tick Loop Panic Recovery", func() {
 				store := supervisor.CreateTestTriangularStore()
 
 				s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-					WorkerType:              "test",
-					Store:                   store,
-					Logger:                  logger,
-					TickInterval:            50 * time.Millisecond,
-					GracefulShutdownTimeout: 100 * time.Millisecond,
+					WorkerType:   "test",
+					Store:        store,
+					Logger:       logger,
+					TickInterval: 50 * time.Millisecond,
 				})
 
 				identity := supervisor.TestIdentity()
@@ -302,11 +296,10 @@ var _ = Describe("Panic Escalation", func() {
 			store := supervisor.CreateTestTriangularStore()
 
 			s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-				WorkerType:              "test",
-				Store:                   store,
-				Logger:                  logger,
-				TickInterval:            50 * time.Millisecond,
-				GracefulShutdownTimeout: 100 * time.Millisecond,
+				WorkerType:   "test",
+				Store:        store,
+				Logger:       logger,
+				TickInterval: 50 * time.Millisecond,
 			})
 
 			identity := supervisor.TestIdentity()
@@ -331,11 +324,10 @@ var _ = Describe("Panic Escalation", func() {
 			store := supervisor.CreateTestTriangularStore()
 
 			s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-				WorkerType:              "test",
-				Store:                   store,
-				Logger:                  logger,
-				TickInterval:            50 * time.Millisecond,
-				GracefulShutdownTimeout: 100 * time.Millisecond,
+				WorkerType:   "test",
+				Store:        store,
+				Logger:       logger,
+				TickInterval: 50 * time.Millisecond,
 			})
 
 			identity := supervisor.TestIdentity()
@@ -368,11 +360,10 @@ var _ = Describe("Panic Escalation", func() {
 			store := supervisor.CreateTestTriangularStore()
 
 			s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-				WorkerType:              "test",
-				Store:                   store,
-				Logger:                  logger,
-				TickInterval:            50 * time.Millisecond,
-				GracefulShutdownTimeout: 100 * time.Millisecond,
+				WorkerType:   "test",
+				Store:        store,
+				Logger:       logger,
+				TickInterval: 50 * time.Millisecond,
 			})
 
 			identity := supervisor.TestIdentity()
@@ -404,11 +395,10 @@ var _ = Describe("Panic Escalation", func() {
 			store := supervisor.CreateTestTriangularStore()
 
 			s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-				WorkerType:              "test",
-				Store:                   store,
-				Logger:                  logger,
-				TickInterval:            50 * time.Millisecond,
-				GracefulShutdownTimeout: 100 * time.Millisecond,
+				WorkerType:   "test",
+				Store:        store,
+				Logger:       logger,
+				TickInterval: 50 * time.Millisecond,
 			})
 
 			identity := supervisor.TestIdentity()
@@ -442,11 +432,10 @@ var _ = Describe("Tick Double Panic", func() {
 		store := supervisor.CreateTestTriangularStore()
 
 		s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-			WorkerType:              "test",
-			Store:                   store,
-			Logger:                  logger,
-			TickInterval:            50 * time.Millisecond,
-			GracefulShutdownTimeout: 100 * time.Millisecond,
+			WorkerType:   "test",
+			Store:        store,
+			Logger:       logger,
+			TickInterval: 50 * time.Millisecond,
 		})
 
 		identity := supervisor.TestIdentity()
@@ -471,11 +460,10 @@ var _ = Describe("IsCircuitOpen Infra Path", func() {
 		store := supervisor.CreateTestTriangularStore()
 
 		s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-			WorkerType:              "test",
-			Store:                   store,
-			Logger:                  logger,
-			TickInterval:            50 * time.Millisecond,
-			GracefulShutdownTimeout: 100 * time.Millisecond,
+			WorkerType:   "test",
+			Store:        store,
+			Logger:       logger,
+			TickInterval: 50 * time.Millisecond,
 		})
 
 		Expect(s.IsCircuitOpen()).To(BeFalse())

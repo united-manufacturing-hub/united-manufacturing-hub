@@ -151,11 +151,10 @@ var _ = Describe("Shutdown and removal", func() {
 			logger := deps.NewJSONFSMLogger(buf, deps.LevelDebug)
 
 			s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-				WorkerType:              workerType,
-				Store:                   triangularStore,
-				Logger:                  logger,
-				TickInterval:            50 * time.Millisecond,
-				GracefulShutdownTimeout: 1 * time.Second,
+				WorkerType:   workerType,
+				Store:        triangularStore,
+				Logger:       logger,
+				TickInterval: 50 * time.Millisecond,
 			})
 
 			// A collection that runs after the worker left the supervisor can be
@@ -213,11 +212,10 @@ var _ = Describe("Shutdown and removal", func() {
 			logger := deps.NewJSONFSMLogger(buf, deps.LevelDebug)
 
 			s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-				WorkerType:              workerType,
-				Store:                   store,
-				Logger:                  logger,
-				TickInterval:            50 * time.Millisecond,
-				GracefulShutdownTimeout: 1 * time.Second,
+				WorkerType:   workerType,
+				Store:        store,
+				Logger:       logger,
+				TickInterval: 50 * time.Millisecond,
 			})
 			defer s.Shutdown()
 

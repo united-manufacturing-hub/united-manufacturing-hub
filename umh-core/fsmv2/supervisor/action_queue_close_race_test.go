@@ -40,7 +40,6 @@ const (
 
 	queueCloseRaceChildCount   = 5
 	queueCloseRaceTickInterval = 100 * time.Microsecond
-	queueCloseRaceDrainBudget  = 50 * time.Millisecond
 	queueCloseRaceNextDelay    = 500 * time.Microsecond
 	queueCloseRaceCollectDelay = 3 * time.Millisecond
 	queueCloseRaceActionDelay  = 5 * time.Millisecond
@@ -157,11 +156,10 @@ var _ = Describe("Action queue close during a parent's shutdown", func() {
 		logWriter := &lockFreeClosedChannelCounter{}
 
 		root := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-			WorkerType:              queueCloseRaceRootType,
-			Store:                   triangularStore,
-			Logger:                  deps.NewJSONFSMLogger(logWriter, deps.LevelWarn),
-			TickInterval:            queueCloseRaceTickInterval,
-			GracefulShutdownTimeout: queueCloseRaceDrainBudget,
+			WorkerType:   queueCloseRaceRootType,
+			Store:        triangularStore,
+			Logger:       deps.NewJSONFSMLogger(logWriter, deps.LevelWarn),
+			TickInterval: queueCloseRaceTickInterval,
 		})
 
 		childSpecs := make([]config.ChildSpec, 0, queueCloseRaceChildCount)

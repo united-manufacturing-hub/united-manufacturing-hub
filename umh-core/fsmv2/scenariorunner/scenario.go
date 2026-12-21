@@ -33,17 +33,12 @@ import (
 
 // RunConfig configures how a scenario is executed.
 type RunConfig struct {
-	Store        storage.TriangularStoreInterface
-	Logger       deps.FSMLogger
-	Scenario     Scenario      // Required: Run rejects a Scenario with no Run func or no Name
-	Duration     time.Duration // 0 means run forever (until context cancelled)
-	TickInterval time.Duration
-	// GracefulShutdownTimeout is the per-level drain base propagated to the
-	// supervisor subtree. Zero falls back to the supervisor default (5s). A
-	// tiny value forces a degraded drain, which is how tests exercise the
-	// ShutdownClean=false path deterministically.
-	GracefulShutdownTimeout time.Duration
-	EnableTraceLogging      bool
+	Store              storage.TriangularStoreInterface
+	Logger             deps.FSMLogger
+	Scenario           Scenario      // Required: Run rejects a Scenario with no Run func or no Name
+	Duration           time.Duration // 0 means run forever (until context cancelled)
+	TickInterval       time.Duration
+	EnableTraceLogging bool
 	// DumpStore prints the store's changes and final state to stdout after the run.
 	DumpStore bool
 
@@ -58,21 +53,19 @@ type RunConfig struct {
 
 // SupervisorConfig is what the runner passes to Root.NewSupervisor.
 type SupervisorConfig struct {
-	Store                   storage.TriangularStoreInterface
-	Logger                  deps.FSMLogger
-	Dependencies            map[string]any
-	ID                      string
-	Name                    string
-	TickInterval            time.Duration
-	GracefulShutdownTimeout time.Duration
-	EnableTraceLogging      bool
+	Store              storage.TriangularStoreInterface
+	Logger             deps.FSMLogger
+	Dependencies       map[string]any
+	ID                 string
+	Name               string
+	TickInterval       time.Duration
+	EnableTraceLogging bool
 }
 
 // Supervisor is the part of the root supervisor the runner uses.
 type Supervisor interface {
 	Start(ctx context.Context) <-chan struct{}
 	Shutdown()
-	DrainOutcomeClean() bool
 }
 
 // Root is the worker tree a run drives, and the registry through which the
