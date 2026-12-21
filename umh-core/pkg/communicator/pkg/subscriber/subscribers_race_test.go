@@ -54,6 +54,7 @@ var _ = Describe("SubscriberHandler Race Condition", func() {
 		handler = subscriber.NewHandler(
 			&mockWatchdog{},
 			uuid.New(),
+			"",
 			time.Minute,
 			time.Minute,
 			config.ReleaseChannelStable,

@@ -19,7 +19,6 @@ import "time"
 // Container monitor constants.
 const (
 	// Hardware information sources.
-	HWIDFilePath  = "/data/hwid"
 	DataMountPath = "/data"
 
 	// CgroupMountPath is the cgroup mount point: the v2 hierarchy itself, or on v1

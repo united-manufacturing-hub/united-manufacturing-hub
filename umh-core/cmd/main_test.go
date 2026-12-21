@@ -203,6 +203,7 @@ var _ = Describe("buildFSMv2Supervisor", func() {
 			logger.For(logger.ComponentCore),
 			nil,
 			nil,
+			"", // hardwareID
 		)
 
 		applicationSupervisor, cleanup, err := buildFSMv2Supervisor(commState.ConfigManager, cfg.Agent.UseFSMv2MemoryMonitor, logger.For(logger.ComponentCore), nil, nil)
@@ -239,6 +240,7 @@ var _ = Describe("buildFSMv2Supervisor", func() {
 			logger.For(logger.ComponentCore),
 			nil,
 			nil,
+			"", // hardwareID
 		)
 
 		ctx, cancel := context.WithCancel(context.Background())
@@ -299,6 +301,7 @@ var _ = Describe("applyAuthenticatedUUID", func() {
 			zaptest.NewLogger(GinkgoT()).Sugar(),
 			nil,
 			nil,
+			"", // hardwareID
 		)
 
 		applyAuthenticatedUUID(authenticatedUUID, cs)

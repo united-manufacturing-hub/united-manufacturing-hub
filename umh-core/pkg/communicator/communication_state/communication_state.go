@@ -63,6 +63,7 @@ type CommunicationState struct {
 	// it is accessed by the generator to generate the topic browser part of the status message
 	TopicBrowserSimulator *topicbrowser.Simulator
 	FeatureUsage          *models.FeatureUsage
+	HardwareID            string
 	ReleaseChannel        config.ReleaseChannel
 	// TopicBrowserSimulatorEnabled tracks whether simulator mode is enabled
 	TopicBrowserSimulatorEnabled bool
@@ -79,6 +80,7 @@ func NewCommunicationState(
 	logger *zap.SugaredLogger,
 	topicBrowserCache *topicbrowser.Cache,
 	featureUsage *models.FeatureUsage,
+	hardwareID string,
 ) *CommunicationState {
 	return &CommunicationState{
 		mu:                    &sync.RWMutex{},
@@ -92,6 +94,7 @@ func NewCommunicationState(
 		Logger:                logger,
 		TopicBrowserCache:     topicBrowserCache,
 		FeatureUsage:          featureUsage,
+		HardwareID:            hardwareID,
 	}
 }
 
@@ -193,6 +196,7 @@ func (c *CommunicationState) InitialiseAndStartSubscriberHandler(ttl time.Durati
 	c.SubscriberHandler = subscriber.NewHandler(
 		c.Watchdog,
 		c.LoginResponse.UUID,
+		c.HardwareID,
 		ttl,
 		cull,
 		c.ReleaseChannel,

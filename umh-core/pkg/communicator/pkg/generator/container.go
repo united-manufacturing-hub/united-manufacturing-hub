@@ -29,13 +29,14 @@ import (
 // a models.Container, returning sensible defaults when inst == nil.
 func ContainerFromSnapshot(
 	inst *fsm.FSMInstanceSnapshot,
+	hardwareID string,
 	log *zap.SugaredLogger,
 ) models.Container {
 	if inst == nil {
 		return defaultContainer()
 	}
 
-	c, err := buildContainer(*inst, log)
+	c, err := buildContainer(*inst, hardwareID, log)
 	if err != nil {
 		log.Error("unable to build container data", zap.Error(err))
 
@@ -50,6 +51,7 @@ func ContainerFromSnapshot(
 // state is of the wrong type.
 func buildContainer(
 	instance fsm.FSMInstanceSnapshot,
+	hardwareID string,
 	_ *zap.SugaredLogger,
 ) (models.Container, error) {
 	snap, ok := instance.LastObservedState.(*container.ContainerObservedStateSnapshot)
@@ -104,7 +106,7 @@ func buildContainer(
 		}
 	}
 
-	out.Hwid = status.Hwid
+	out.Hwid = hardwareID
 	out.Architecture = status.Architecture
 
 	return out, nil

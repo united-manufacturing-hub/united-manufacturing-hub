@@ -62,6 +62,7 @@ var _ = Describe("FSMv2 Direct Channel Mode", func() {
 			handler = subscriber.NewHandler(
 				&mockWatchdog{},
 				uuid.New(),
+				"",
 				time.Minute,
 				time.Minute,
 				config.ReleaseChannelStable,
@@ -137,6 +138,7 @@ var _ = Describe("Status delivery on the FSMv2 outbound channel", func() {
 		handler := subscriber.NewHandler(
 			&mockWatchdog{},
 			instanceUUID,
+			"",
 			time.Minute, // ttl
 			time.Minute, // cull
 			config.ReleaseChannelStable,
