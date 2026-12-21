@@ -24,6 +24,7 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/config"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/persistence"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor"
 )
 
@@ -168,6 +169,11 @@ var _ = Describe("The observation of a worker whose parent deleted its superviso
 
 		identity := deps.Identity{ID: workerID, Name: "Parent Stop Observed", WorkerType: workerType}
 		Expect(sup.AddWorker(identity, &parentStopObservedWorker{})).To(Succeed())
+
+		storedWithoutStop := persistence.Document{"id": workerID, "state": "running", supervisor.FieldShutdownRequested: false}
+		_, err := store.SaveDesired(ctx, workerType, workerID, storedWithoutStop)
+		Expect(err).NotTo(HaveOccurred())
+
 		sup.TestMarkAsStarted()
 		DeferCleanup(func() {
 			_ = sup.RemoveWorkerForRestart(context.Background(), workerID)
@@ -175,7 +181,7 @@ var _ = Describe("The observation of a worker whose parent deleted its superviso
 
 		var stored config.DesiredState
 		Expect(store.LoadDesiredTyped(ctx, workerType, workerID, &stored)).To(Succeed())
-		Expect(stored.IsShutdownRequested()).To(BeFalse(), "the worker was added after the parent's stop")
+		Expect(stored.IsShutdownRequested()).To(BeFalse(), "a restart cleared the stored stop")
 
 		addedAt := time.Now()
 

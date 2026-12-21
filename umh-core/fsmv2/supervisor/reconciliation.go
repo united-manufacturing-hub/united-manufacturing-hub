@@ -186,9 +186,7 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 
 	// The config-error path saves no desired state, so the deletion mark is also set on the loaded copy.
 	if s.isDeletionMarked() {
-		if requestable, ok := shutdownRequestable(&desired); ok {
-			requestable.SetShutdownRequested(true)
-		}
+		setShutdownRequested(&desired)
 	}
 
 	snapshot := &fsmv2.Snapshot{
