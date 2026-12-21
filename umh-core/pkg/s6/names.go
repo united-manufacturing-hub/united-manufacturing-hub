@@ -17,6 +17,7 @@ package s6
 import (
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // maxServiceNameLength is the longest name s6-svscan supervises; it skips a
@@ -79,4 +80,32 @@ func isServiceNameCharacter(character byte) bool {
 	}
 
 	return false
+}
+
+// ErrFileName is the error of NewFileName for a name that is not one path
+// segment.
+var ErrFileName = errors.New("file name is not one path segment")
+
+// A FileName is the name of one file inside a subdirectory of a service
+// directory. Only NewFileName creates one.
+type FileName struct {
+	name string
+}
+
+// NewFileName checks that name is one path segment: not empty, not . or ..,
+// and without / or a NUL byte.
+func NewFileName(name string) (FileName, error) {
+	if name == "" || name == "." || name == ".." {
+		return FileName{}, fmt.Errorf("%w: %q", ErrFileName, name)
+	}
+
+	if strings.ContainsAny(name, "/\x00") {
+		return FileName{}, fmt.Errorf("%w: %q", ErrFileName, name)
+	}
+
+	return FileName{name: name}, nil
+}
+
+func (f FileName) String() string {
+	return f.name
 }

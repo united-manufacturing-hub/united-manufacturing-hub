@@ -50,3 +50,24 @@ var _ = Describe("NewServiceName", func() {
 		Entry("252 characters", strings.Repeat("a", 252), s6.ErrNameTooLong),
 	)
 })
+
+var _ = Describe("NewFileName", func() {
+	It("accepts one path segment", func() {
+		fileName, err := s6.NewFileName("benthos.yaml")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(fileName.String()).To(Equal("benthos.yaml"))
+	})
+
+	DescribeTable("refuses",
+		func(name string) {
+			_, err := s6.NewFileName(name)
+			Expect(err).To(MatchError(s6.ErrFileName))
+		},
+		Entry("an empty name", ""),
+		Entry("a dot", "."),
+		Entry("two dots", ".."),
+		Entry("a slash", "config/benthos.yaml"),
+		Entry("a leading slash", "/etc"),
+		Entry("a NUL byte", "run\x00"),
+	)
+})
