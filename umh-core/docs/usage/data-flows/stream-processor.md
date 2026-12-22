@@ -25,7 +25,7 @@ You need a [data model](../data-modeling/data-models.md) for the result. The Man
 
 To check the result, open the [Topic Browser](../unified-namespace/topic-browser.md) at the location you entered.
 
-A variable is named after the last part of its topic, in lower case and with `_` for every character that a variable name cannot have. When several topics of the instance end in the same part, the parts before it are added until the names differ, for example `ehrenfeldCount` and `frechenCount`.
+A variable is named after the last part of its topic, in lower case and with `_` for every character that a variable name cannot have. When several topics of the instance end in the same part, the parts before it are added until the names differ, for example `ehrenfeldCount` and `frechenCount`. A name that is also a field name in the data model gets `_src` added, such as `temperature_src`.
 
 The **Code** tab shows the same configuration as YAML. There you can name the variables yourself.
 
