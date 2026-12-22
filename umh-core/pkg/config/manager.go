@@ -408,7 +408,7 @@ func (m *FileConfigManager) GetConfig(ctx context.Context, tick uint64) (FullCon
 	// ---------- FAST PATH ----------
 	m.cacheMu.RLock()
 
-	if !m.cacheModTime.IsZero() && info.ModTime().Equal(m.cacheModTime) {
+	if !m.cacheModTime.IsZero() && info.ModTime().Equal(m.cacheModTime) && m.cacheError == nil {
 		cfg := m.cacheConfig.Clone() // Use deep copy to prevent race conditions with slices/maps
 		m.cacheMu.RUnlock()
 
