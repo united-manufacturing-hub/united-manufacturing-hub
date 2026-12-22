@@ -32,6 +32,8 @@ Judge a page by what its reader does and where most of its steps run.
 - **Look-ups**: a look-up about Management Console data, a field you fill in there or a status a card shows, such as Template Variables or CPU Health, sits next to its screen in the User Guide. A look-up about the installation sits in Reference.
 - **Protocols**: the User Guide shows how to use a protocol in the Management Console: create a bridge, pick the protocol, fill in the connection, with one example. It links to the [benthos-umh docs](https://docs.umh.app/benthos-umh) for every field and option and for how the protocol works. Each protocol's reference and explanation live only there.
 
+The sections of the User Guide follow the Management Console's menu, in its order: Instances, Data Flows, Data Modeling (data models and contracts), Topic Browser. Subjects without a menu item of their own that serve several screens come next, such as Unified Namespace and Historian. Accounts and Access comes last. A new menu item gets its place here.
+
 A page sits in one guide, and the other guide links to it.
 
 A page's URL follows `SUMMARY.md`: the group slug, the slugs of its parent pages, then its file name (a `README.md` takes its folder's name). Moving a page to the other guide or under another parent changes its URL. Leave the file where it is, move its line in `SUMMARY.md`, and add a redirect from the old URL to the file in `.gitbook.yaml`. Check the old URL against docs.umh.app.
