@@ -487,3 +487,32 @@ var _ = Describe("Shutdown drain regression", func() {
 		})
 	})
 })
+
+var _ = Describe("Shutdown while a collection runs", func() {
+	It("stops the collector without waiting for its stop timeout", func() {
+		recorder := newRecordingSentryLogger()
+		collectionCount := atomic.Int64{}
+		secondCollectionStarted := make(chan struct{})
+		worker := &mockWorker{collectFunc: func(ctx context.Context) (fsmv2.ObservedState, error) {
+			if collectionCount.Add(1) == 2 {
+				close(secondCollectionStarted)
+				<-ctx.Done()
+				time.Sleep(300 * time.Millisecond)
+			}
+
+			return &supervisor.TestObservedState{ID: "test-worker", CollectedAt: time.Now()}, nil
+		}}
+		sup := newSupervisorWithWorkerAndLogger(worker, nil, supervisor.CollectorHealthConfig{}, recorder)
+		_ = sup.Start(context.Background())
+
+		Eventually(secondCollectionStarted, 10*time.Second).Should(BeClosed())
+
+		shutdownStarted := time.Now()
+
+		sup.Shutdown()
+
+		Expect(time.Since(shutdownStarted)).To(BeNumerically("<", 3*time.Second),
+			"Shutdown must not wait the collector's 5 s stop timeout for a collection that is running")
+		Expect(recorder.sentryWarnEvents()).NotTo(ContainElement("collector_stopped"))
+	})
+})

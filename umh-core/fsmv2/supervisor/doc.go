@@ -347,6 +347,7 @@
 // Lock release before blocking:
 //   - Release s.mu before calling child.Shutdown() (blocks until child stops)
 //   - Release s.mu before waiting on child done channels
+//   - Release s.mu before stopping a worker's collector or executor (a running collection asks for s.mu)
 //
 // Minimal lock duration:
 //   - Hold locks only for data structure access
