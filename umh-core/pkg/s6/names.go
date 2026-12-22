@@ -32,8 +32,13 @@ var (
 	ErrNameTooLong    = fmt.Errorf("service name is longer than %d characters", maxServiceNameLength)
 )
 
+// ErrNameZero is the error of a Library method given a ServiceName that
+// NewServiceName did not create.
+var ErrNameZero = errors.New("service name was not made by NewServiceName")
+
 // A ServiceName is the name of one s6 service directory. Only NewServiceName
-// creates one, so a ServiceName never points outside its own directory.
+// makes a valid one, and a valid ServiceName never points outside its own
+// directory.
 type ServiceName struct {
 	name string
 }
@@ -65,6 +70,12 @@ func NewServiceName(name string) (ServiceName, error) {
 
 func (n ServiceName) String() string {
 	return n.name
+}
+
+// IsValid reports whether n was made by NewServiceName. The zero ServiceName
+// is not valid.
+func (n ServiceName) IsValid() bool {
+	return n.name != ""
 }
 
 func isServiceNameCharacter(character byte) bool {

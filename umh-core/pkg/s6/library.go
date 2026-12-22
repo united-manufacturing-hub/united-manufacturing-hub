@@ -51,7 +51,8 @@ type Opener interface {
 //
 // Every read returns within the read limit, also when the disk hangs; a read
 // that does not returns ErrReadHung. A missing file or directory matches
-// fs.ErrNotExist. A command or a write returns when ctx ends.
+// fs.ErrNotExist. A command or a write returns when ctx ends. Every method
+// that takes a ServiceName fails with ErrNameZero when it is not valid.
 type Library interface {
 	// ReadStatus reads supervise/status of the main or the log supervisor.
 	ReadStatus(ctx context.Context, name ServiceName, supervisor Supervisor) (Status, error)

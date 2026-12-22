@@ -49,6 +49,13 @@ var _ = Describe("NewServiceName", func() {
 		Entry("a non-ASCII letter", "benthos-ä", s6.ErrNameCharacter),
 		Entry("252 characters", strings.Repeat("a", 252), s6.ErrNameTooLong),
 	)
+
+	It("makes a valid ServiceName, and the zero ServiceName is not valid", func() {
+		serviceName, err := s6.NewServiceName("benthos-flow")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(serviceName.IsValid()).To(BeTrue())
+		Expect(s6.ServiceName{}.IsValid()).To(BeFalse())
+	})
 })
 
 var _ = Describe("NewFileName", func() {
