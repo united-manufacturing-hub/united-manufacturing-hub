@@ -60,7 +60,6 @@
   * [Data Models](usage/data-modeling/data-models.md)
   * [Data Contracts](usage/data-modeling/data-contracts.md)
   * [Data Types](usage/data-modeling/data-types.md)
-  * [Calculate New Values with a Data Model](usage/data-modeling/stream-processors.md)
 * [Topic Browser](usage/unified-namespace/topic-browser.md)
   * [Topic Does Not Appear in the Topic Browser](usage/unified-namespace/topic-does-not-appear-in-the-topic-browser.md)
   * [Values Update Irregularly or Show Gaps](usage/unified-namespace/values-are-not-updating-at-regular-intervals.md)

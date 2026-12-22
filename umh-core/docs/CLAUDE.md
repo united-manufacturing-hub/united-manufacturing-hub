@@ -48,7 +48,7 @@ The usage pages mirror the instance details page in the Management Console. That
 
 Subpages follow the component's internal structure in umh-core, the FSMv1 or FSMv2 state machines that run it. The Management Console follows the same structure. For example, a bridge consists of a connection, a read flow and a write flow, and the UI shows each of them. Name a subpage the way the UI names that part. Explain a part that has no subpage through what it does for the user and the metrics it produces.
 
-A component page, such as Bridges, and a part page, such as Read Flow or Write Flow, hold no steps. Pages written before this rule, Stand-alone Flows and both Stream Processors pages among them, still do. Move their steps when you rework the page, and do not copy their shape. Leave out any section that doesn't apply, and keep this order:
+A component page, such as Bridges, and a part page, such as Read Flow or Write Flow, hold no steps. Pages written before this rule, Stand-alone Flows and Stream Processors among them, still do. Move their steps when you rework the page, and do not copy their shape. Leave out any section that doesn't apply, and keep this order:
 
 1. What the component or part is, in the primary reader's words, with no internals.
 2. What the Management Console shows: the card and its fields.
@@ -58,6 +58,8 @@ A component page, such as Bridges, and a part page, such as Read Flow or Write F
 6. `## Reference`, the last section of the page, with these subsections. Only a short list of next steps may follow it.
    - `### Configuration`: the `config.yaml` keys and environment variables. For each, give the default and whether a change needs a restart or a new container (`docker restart` keeps the old environment).
    - `### Metrics`: every series the component or part reports, in a table with its name, type and what it reports, then one or two alert queries and a link to where the series are defined in code. Take the list from the code and check it against the `/metrics` output of a running instance. Link to the "Read the metrics" section of `usage/instances/agent/metrics.md` with a path relative to the current page. The Metrics page sits in the Deployment Guide, so this link crosses guides. Explain the frameworks, the standard series every framework component reports, the `exported_instance` rename, Benthos and the `-1` sub-state once, on the agent Metrics page, and link there.
+
+Define a concept by its purpose, such as "a stream processor reads from the UNS and publishes to the UNS". State a current limit once, on the page of the component that has it, and link there from other pages. Do not mention planned features.
 
 Do not describe known defects on any page. Add the docs update to the ticket that fixes them.
 

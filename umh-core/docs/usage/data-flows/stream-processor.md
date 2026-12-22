@@ -1,81 +1,33 @@
 # Stream Processors
 
-> **Prerequisite:** Understand [Data Flow concepts](README.md) and complete the [Getting Started guide](../../getting-started/).
-
-Stream processors transform data already inside the Unified Namespace, aggregating data from several devices into business KPIs and metrics. They're the third type of data flow, specialized for transforming device models into business models.
+A stream processor reads topics from the [Unified Namespace](../unified-namespace/README.md) (UNS), processes them and publishes the result to the UNS. For example, it adds up the vibration of three machines, or calculates an efficiency from two temperatures.
 
 Stream processors are a [product feature](../../product-features-and-supported-paths.md).
 
-## When to Use
+## When to use a stream processor
 
-Use stream processors for:
-- Aggregating data from multiple devices into KPIs
-- Creating business metrics from raw sensor data
-- Calculating OEE, efficiency, or other derived values
-- Reducing data volume for cloud transmission
+| Task | Use |
+|---|---|
+| Calculate time-series values from one or more topics | A stream processor |
+| Read from or write to an external system | A [bridge](bridges.md) |
+| Process relational data, or publish to more than one location | A [stand-alone flow](stand-alone-flow.md) |
 
-Use bridges instead for:
-- Reading from PLCs and other external systems and publishing to the [Unified Namespace](../unified-namespace/README.md) (UNS)
-- Mapping one external system's addresses to a data model
-- Writing to external systems
+## Create a stream processor
 
-## Creating a Stream Processor
+You need a [data model](../data-modeling/data-models.md) for the result. The Management Console creates its data contract with it.
 
-Stream processors are created through the **Data Flows → Stream** tab:
+1. In the menu, under **Data flows**, select **Stream processor**, then **Add stream processor**.
+2. Enter a **Name**, and select the **Instance** that runs the stream processor and the **Data Contract** of the result.
+3. Under **Location**, enter the location the result is published at.
+4. Under **Topic Selection**, select the source topics. Each one gets a variable name, which you can copy.
+5. Under **Expression Mapping**, enter an expression for each field of the data model, for example `temperature * 1.8 + 32`.
+6. Select **Save & Deploy**.
 
-![Stream Processors List](../data-modeling/images/stream-processors.png)
+To check the result, open the [Topic Browser](../unified-namespace/topic-browser.md) at the location you entered.
 
-### Step 1: General Configuration
+A variable is named after the last part of its topic, in lower case and with `_` for every character that a variable name cannot have. When several topics of the instance end in the same part, the parts before it are added until the names differ, for example `ehrenfeldCount` and `frechenCount`.
 
-Configure basic settings and location hierarchy:
-
-![Stream Processor General Configuration](../data-modeling/images/stream-processors-add.png)
-
-- **Name**: Unique identifier for your processor
-- **Instance**: The UMH Core instance to run on
-- **Data Contract**: Select the output model (creates validated structure)
-- **Location Levels**: Set where in the hierarchy to output data (Level 0-4)
-
-### Step 2: Topic Selection
-
-Select source topics and they'll automatically get variable names:
-
-![Topic Selection and Variable Names](../data-modeling/images/stream-processors-add-topic-expression.png)
-
-- Browse available topics in your UNS
-- Select multiple sources with checkboxes
-- Each variable is named after the last part of its topic, for example `temperature` for a topic ending in `temperature`
-- Use "Show Selected Only" to filter view
-- Copy variable names for use in expressions
-
-Each variable name stands for one selected topic, and the expressions in the next step refer to a source by that name. In Code Mode you can give the sources your own names instead; the examples in [Calculate New Values with a Data Model](../data-modeling/stream-processors.md) use names like `cnc1`.
-
-### Step 3: Expression Mapping
-
-Map source variables to model fields using expressions:
-
-![Expression Mapping](../data-modeling/images/stream-processors-add-topic-expression.png)
-
-- Each field in your data model appears on the right
-- Enter expressions using the source variables
-- Simple passthrough: the variable's name, for example `temperature`
-- Calculations: `temperature * 1.8 + 32` or more complex formulas
-- The expressions support standard mathematical operations
-
-### Step 4: Code Mode (Advanced)
-
-Switch to Code Mode to see or edit the generated YAML configuration:
-
-![Code Mode Configuration](../data-modeling/images/stream-processors-add-code-mode.png)
-
-The UI automatically generates YAML with:
-- **sources**: Your selected topics with location_path templates
-- **mapping**: Field-to-expression mappings
-- Comments explaining the structure
-
-You can switch between UI and Code Mode anytime to fine-tune configurations.
-
-**For detailed configuration instructions**, see [Calculate New Values with a Data Model](../data-modeling/stream-processors.md) in Data Modeling.
+The **Code** tab shows the same configuration as YAML. There you can name the variables yourself.
 
 ## Stream processor states
 
@@ -95,54 +47,65 @@ A stream processor runs one flow, its internal flow, in a Benthos process. In th
 
 [Data Flows thresholds](README.md#data-flows-thresholds) gives the values of the checks, and [A data flow recovers once every check passes](README.md#a-data-flow-recovers-once-every-check-passes) explains which causes clear by themselves.
 
-## How a Stream Processor Works
+## Sources and results
 
-Stream processors subscribe to several UNS topics and publish to a single model-based topic:
+- A source is one topic, not a pattern. Its messages must be [time-series data](../unified-namespace/payload-formats.md).
+- The result is time-series data under a [data contract](../data-modeling/data-contracts.md). Each field is published at `umh.v1.<location>._<model>_<version>.<field>`, for example `umh.v1.acme.cologne.line-a._production_v1.total_vibration`.
+- All fields are published at the location of the stream processor.
+- The UNS output validates the result against the data contract. See [Validation Failures](../data-modeling/data-contracts.md#validation-failures).
 
-```mermaid
-flowchart LR
-    A["Multiple Device Model Topics<br/>(e.g., _pump_v1, _cnc_v1)"] --> B["Stream Processor<br/>(aggregation)"] --> C["Business Model Topic<br/>(e.g., _maintenance_v1)"]
-```
+## Expressions
 
-Example: Combining temperature and pressure from different sensors into a pump model:
-- Input: `enterprise.site._raw.temp_sensor_1`, `enterprise.site._raw.pressure_gauge_2`  
-- Output: `enterprise.site._pump_v1` with calculated efficiency
+An expression is a single JavaScript expression over the variables, without statements such as `var` or `return`:
 
-## Configuration (YAML)
+| Purpose | Expression |
+|---|---|
+| Pass a value on | `temperature` |
+| Calculate | `(outlet - inlet) / inlet * 100` |
+| Decide | `speed > 0 ? 'running' : 'stopped'` |
+| Set a fixed value | `'SN-P42-008'` |
 
-While the UI is the primary way to create stream processors, they're stored as YAML:
+- An expression runs each time one of its variables receives a message. It uses the latest value of the others, and waits until every variable has a value.
+- An expression without variables runs on every message of any source.
+- The latest values are kept in memory. After a restart, an expression waits again until every variable has a value.
+
+## Reference
+
+### Configuration
+
+Stream processors are in `config.yaml` under `streamProcessor:`. [Edit the Config File](../instances/edit-the-config-file.md) explains how to open it.
 
 ```yaml
 streamProcessor:
-  - name: pump_efficiency_calc
+  - name: line-a-metrics
     desiredState: active
     streamProcessorServiceConfig:
+      location:
+        2: line-a
       config:
         model:
-          name: pump
+          name: production
           version: v1
         sources:
-          inlet_temp: "{{ .location_path }}._raw.inlet_temp"
-          outlet_temp: "{{ .location_path }}._raw.outlet_temp"
+          cnc1: "{{ .location_path }}.cnc-01._cnc_v1.vibration"
+          cnc2: "{{ .location_path }}.cnc-02._cnc_v1.vibration"
         mapping:
-          efficiency: "(outlet_temp - inlet_temp) / inlet_temp * 100"
+          total_vibration: "cnc1 + cnc2"
+          average_vibration: "(cnc1 + cnc2) / 2"
 ```
 
-See [Calculate New Values with a Data Model](../data-modeling/stream-processors.md) for detailed YAML structure.
+| Key | Meaning |
+|---|---|
+| `location` | The location levels below the instance's own location, which `agent.location` sets. |
+| `model` | The data model and version of the result. |
+| `sources` | A variable name for each source topic. umh-core adds `umh.v1.` when it is missing, and `{{ .location_path }}` stands for the stream processor's location. |
+| `mapping` | An expression for each field. Nest the keys for a field in a folder. |
+
+To run the same calculation at several locations, put `model`, `sources` and `mapping` under `templates.streamProcessor.<template name>`, and set `templateRef: <template name>` in each stream processor instead of `config`.
 
 **Environment variables:** `USE_FSMV2_BENTHOS_METRICS` (default `true`) makes umh-core read each flow's Benthos metrics itself, so each output and processor error stops counting 10 minutes after it happened; the flow recovers 10 minutes after the last error, without a restart, once its other checks pass. Set it to `false` for the previous monitoring, whose error counts last until the process restarts: see [Error counts with the previous monitoring](data-flow-shows-degraded.md#error-counts-with-the-previous-monitoring). A change needs a new container, because `docker restart` keeps the old environment. [Environment Variables](../../reference/environment-variables.md) lists the values it accepts.
 
-## Key Differences from Other Data Flows
-
-The table below sets stream processors apart from the other two data flow types: what each is for, where it reads from and where it writes.
-
-| Data Flow Type | Purpose | Input Source | Output |
-|----------------|---------|--------------|--------|
-| **Bridges** | Read from and write to external systems | External systems (PLCs, sensors, MES) and UNS topics | UNS topics and external systems |
-| **Stream Processors** | Transform data WITHIN the UNS | UNS topics | UNS model topics |
-| **Stand-alone Flows** | Custom processing | Any input | Any output |
-
-## Metrics
+### Metrics
 
 The Management Console shows each stream processor's message counts. Open the stream processor and select **Metrics** on the Monitoring card. The view shows messages received and sent, errors and latency. Port 8080, umh-core's Prometheus endpoint, does not carry message counts. It carries the stream processor's state and error counts. [Metrics](../instances/agent/metrics.md) explains how to read them, which framework runs stream processors and what the labels and the state values mean.
 
