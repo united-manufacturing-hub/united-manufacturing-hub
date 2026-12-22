@@ -1,12 +1,12 @@
 # FSMv2
 
-The rules every FSMv2 worker follows are on the handbook page [FSMv2 workers](https://engineering.umh.app/engineering/development-process/how-to-build/coding-standards/fsmv2-workers). They say when a worker may report healthy and when a parent goes degraded. Errors follow [Error management](https://engineering.umh.app/engineering/development-process/how-to-build/coding-standards/error-management).
+The rules every FSMv2 worker follows are on the handbook page [FSMv2 workers](https://engineering.umh.app/engineering/development-process/how-to-build/coding-standards/architecture/fsmv2-workers.md). Errors follow [Error management](https://engineering.umh.app/engineering/development-process/how-to-build/coding-standards/architecture/error-management.md).
 
-This file says where the FSMv2 rules for this repository live in the code.
+Start with [`README.md`](README.md). It explains the framework, how to create a worker and which example to copy. This file adds what the README does not say.
 
 ## Architecture test
 
-`../pkg/fsmv2/architecture_test.go` checks the source of every worker against the patterns in `validator/`. A failure names the violating file and line. For a pattern listed in `validator/registry.go`, it also prints why the pattern exists and the correct code. Run it from `umh-core/` after every change to a worker:
+After every change to a worker, run the architecture test from `umh-core/`:
 
 ```bash
 go test -tags=test -count=1 ./pkg/fsmv2/ -ginkgo.focus=Architecture -v
@@ -14,19 +14,14 @@ go test -tags=test -count=1 ./pkg/fsmv2/ -ginkgo.focus=Architecture -v
 
 Do not filter with `-run Architecture`. The whole Ginkgo suite is one Go test, `TestFsmv2`, so that filter runs no specs and still passes.
 
+The test checks the worker patterns only in `../pkg/fsmv2/workers/`. For a worker in another directory under `../pkg/fsmv2/` it checks only the logging and the error messages.
+
 ## Where to read
 
 | Topic | Where |
 |---|---|
-| Framework overview, states, actions, parent and child workers | `doc.go`, `README.md` |
-| A worker to copy | `../pkg/fsmv2/workers/example/examplechild/`, `../pkg/fsmv2/workers/example/exampleparent/` |
-| Returning from `Next()`, reason strings, the children a parent wants | `Transition` and `NextResult` in `api.go`. The architecture test rejects `fsmv2.Result[...]` in state files. |
-| `WorkerBase`, `BindDeps` and the typed deps accessor | `worker_base.go` |
-| Registration and dependencies a parent passes to its children | `register/` |
-| Child specs and `Enabled` | `config/childspec.go` |
-| Observations and worker metrics | `NewObservation` in `observation.go`; the worker-metrics pipeline in [`DEPENDENCIES.md`](DEPENDENCIES.md#worker-metrics) |
-| Supervisor, tick loop, graceful shutdown budget | `supervisor/doc.go` |
-| Dependencies | `DEPENDENCIES.md` |
-| The dependency map: the keys production sets in `cmd/main.go` | `../pkg/fsmv2/DEPENDENCY-MAP.md` |
-| Writing a scenario: mocks, `Run`, what fails a run, running it | `../pkg/fsmv2/scenarios/SCENARIOS.md` |
+| A worker that only polls something and reports health | The package doc of `simple/`. `../pkg/fsmv2/cpu/` is an example. |
+| Dependencies a worker needs, and worker metrics | [`DEPENDENCIES.md`](DEPENDENCIES.md) |
+| Where production sets the dependencies | `../cmd/fsmv2.go` |
+| Writing a scenario | `../pkg/fsmv2/scenarios/SCENARIOS.md` |
 | Porting an FSMv1 component | `MIGRATION.md` |
