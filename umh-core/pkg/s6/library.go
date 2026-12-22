@@ -30,6 +30,9 @@ import (
 // ErrReadHung is the error of a read that did not return within the read limit.
 var ErrReadHung = errors.New("s6 read did not return within the read limit")
 
+// ErrPID is the error of Kill given a PID below 2.
+var ErrPID = errors.New("pid is below 2")
+
 // OpenerKey is the key of the Opener in FSMv2's dependency map.
 var OpenerKey = config.NewDependencyKey[Opener]("s6.opener")
 
@@ -99,7 +102,9 @@ type Library interface {
 	// SvscanCtl runs s6-svscanctl with command on the scan directory.
 	SvscanCtl(ctx context.Context, command ScanCommand) error
 	// Kill sends SIGKILL to pid, a process of the service. A process that has
-	// already exited counts as killed.
+	// already exited counts as killed. It fails with ErrPID for a pid below 2:
+	// kill(2) reads 0 as the caller's process group and -1 as every process,
+	// and PID 1 is s6-svscan.
 	Kill(ctx context.Context, name ServiceName, pid int) error
 }
 
