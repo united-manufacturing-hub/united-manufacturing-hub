@@ -1,0 +1,3 @@
+kind: fixes
+body: 'When umh-core could not read or parse `config.yaml`, it continued with an empty config: a running instance stopped every bridge and stand-alone flow, and at startup umh-core wrote the empty config back over `config.yaml`. umh-core now logs the error, keeps the running flows, and leaves `config.yaml` as it is. Once the file can be read again, umh-core applies it within about two minutes'
+time: 2026-12-22T16:10:00.000000+01:00
