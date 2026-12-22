@@ -12,7 +12,7 @@ In the [component chain](README.md#the-component-chain), models provide the stru
 
 ```mermaid
 flowchart LR
-    A["Payload Shapes"] --> B["Data Models"] --> C["Data Contracts"] --> D["Data Flows"]
+    A["Data Types"] --> B["Data Models"] --> C["Data Contracts"] --> D["Data Flows"]
     B -.- N["Structure defined here"]
 ```
 
@@ -102,7 +102,7 @@ temperature:
 **Characteristics:**
 - Has `_payloadshape` property
 - Creates a topic endpoint that accepts data
-- References a [payload shape](payload-shapes.md) for validation
+- Holds the [data type](data-types.md) that the contract validates
 - Cannot have child elements
 
 ### Folders
@@ -220,5 +220,5 @@ Without a contract, a model is just documentation. With a contract, it becomes v
 ## Next Steps
 
 - [Data Contracts](data-contracts.md) - Make models mandatory
-- [Payload Shapes](payload-shapes.md) - Specify data types for fields
+- [Data Types](data-types.md) - Which values a field accepts
 - [Calculate New Values with a Data Model](stream-processors.md) - Transform device models to business models

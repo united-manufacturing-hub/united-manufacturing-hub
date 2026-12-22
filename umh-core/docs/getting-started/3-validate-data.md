@@ -148,7 +148,7 @@ enterprise.sksk._raw.DB3.I270               [789]     (Unvalidated)
 Building on previous guides, you now understand:
 
 - **Data Models** - Reusable templates defining data structure
-- **Payload Shapes** - Type validation (timeseries-number, etc.)
+- **Data Types** - Which values a field accepts (timeseries-number, etc.)
 - **Schema Validation** - Automatic enforcement at the bridge
 - **Auto-generated Contracts** - Models create contracts like `_cnc_v1`
 - **Validation Errors** - Deployments fail if data doesn't match

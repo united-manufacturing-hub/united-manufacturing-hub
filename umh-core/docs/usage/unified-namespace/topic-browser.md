@@ -66,12 +66,12 @@ The Details tab describes the last message of the topic.
 | Field | Shows |
 |---|---|
 | **Virtual path** | The folders between the data contract and the tag, if the topic has any. |
-| **Payload type** | `Time-Series` for a single value, or `Relational` for a JSON object. [Payload Formats](payload-formats.md) explains both. |
+| **Payload type** | `Time-Series` for a single value, or `Relational` for a JSON object. [Message Format](payload-formats.md) explains both. |
 | **Data type** | `number`, `string`, `boolean`, `JSON` for a relational topic, or `unknown`. |
 | **Value** | The value itself. A relational topic shows no **Value** or **Measured** row. |
 | **Measured** | When the device recorded it. |
 | **Arrived in UMH** | When UMH received it. The gap between the two is your pipeline's latency. |
-| **Metadata** | The Kafka headers of the message, including what produced it, the data contract, the location path and the original tag name. The section is absent when the message carries no headers. [Metadata and Tracing](metadata-and-tracing.md) explains each field. |
+| **Metadata** | The Kafka headers of the message, including what produced it, the data contract, the location path and the original tag name. The section is absent when the message carries no headers. [Message Metadata](metadata-and-tracing.md) explains each field. |
 
 ![The Details tab, showing the fields and the message metadata](../../generated/topic-browser-details-panel.png)
 

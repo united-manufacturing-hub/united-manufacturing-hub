@@ -113,6 +113,6 @@ When the Management Console rejects the topic pattern of a write flow, see [Writ
 
 ## Next Steps
 
-- [Understand payload formats](payload-formats.md) for message structure
+- [Message Format](payload-formats.md) for the content of a message
 - [Connect external systems with bridges](../data-flows/bridges.md)
 - [Explore with Topic Browser](topic-browser.md)

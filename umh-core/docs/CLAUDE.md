@@ -32,7 +32,7 @@ Judge a page by what its reader does and where most of its steps run.
 - **Look-ups**: a look-up about Management Console data, a field you fill in there or a status a card shows, such as Template Variables or CPU Health, sits next to its screen in the User Guide. A look-up about the installation sits in Reference.
 - **Protocols**: the User Guide shows how to use a protocol in the Management Console: create a bridge, pick the protocol, fill in the connection, with one example. It links to the [benthos-umh docs](https://docs.umh.app/benthos-umh) for every field and option and for how the protocol works. Each protocol's reference and explanation live only there.
 
-The sections of the User Guide follow the Management Console's menu, in its order: Instances, Data Flows, Data Modeling (data models and contracts), Topic Browser. Subjects without a menu item of their own that serve several screens come next, such as Unified Namespace and Historian. Accounts and Access comes last. A new menu item gets its place here.
+Each section of the User Guide is an item of the Management Console's menu, in its order: Instances, Data Flows, Data Modeling (data models and contracts), Topic Browser. Accounts and Access comes last and is the only section without a menu item. A page sits where its reader uses it in the Management Console: the Historian below Plugins, because an instance gets it as a plugin, and Topics and Messages below Data Modeling. A new plugin goes below Plugins, and a new menu item gets its own section.
 
 A page sits in one guide, and the other guide links to it.
 
@@ -95,6 +95,17 @@ Use one word per concept on every page. Literal UI labels, error messages, YAML 
 | Picking UNS topics | the write flow **subscribes to** topics | receives |
 | A regular expression over topics | **topic pattern**; a **topic** is one concrete UNS topic | "a topic is a regular expression" |
 | Location | **bridge location** = instance location plus the bridge's levels | agent location; mixing Level and Location |
+
+<!-- vale on -->
+
+### Data modeling
+
+<!-- vale off -->
+
+| Concept | Use | Instead of |
+|---|---|---|
+| Which values a field of a data model accepts, such as `timeseries-number` | **data type** | payload shape; `config.yaml` and error messages still say it, so quote those as code |
+| How a message is built: time-series or relational | **message format** | payload format, payload shape |
 
 <!-- vale on -->
 

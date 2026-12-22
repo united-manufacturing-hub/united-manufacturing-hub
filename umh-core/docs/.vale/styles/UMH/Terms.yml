@@ -26,4 +26,6 @@ swap:
   'topic regex(?:es)?': topic pattern
   'agent location': instance location or bridge location
   'connection checks?': connection probe
+  'payload shapes?': data type or message format
+  'payload formats?': message format
   'network probe': connection probe

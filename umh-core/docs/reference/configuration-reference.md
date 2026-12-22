@@ -140,7 +140,7 @@ UMH Core includes specialized processors for industrial data:
 > **🚧 Roadmap Item**: The current `tag_processor` implementation follows the benthos-umh pattern with tag names in payloads. With the next UMH Core release, `tag_processor` will be updated to align with the new data model where:
 > - Tag names are only in topics (not in payloads)
 > - Metadata is not included in message payloads
-> - Output follows standard [timeseries payload format](../usage/unified-namespace/payload-formats.md)
+> - Output follows standard [time-series message format](../usage/unified-namespace/payload-formats.md)
 
 For current implementation details, see [Benthos-UMH Tag Processor Documentation](https://docs.umh.app/benthos-umh/processing/tag-processor).
 

@@ -95,12 +95,10 @@ By the end, you'll have production-ready data pipelines with validation, organiz
 ## Documentation Structure
 
 * [**User Guide**](usage/about.md) - Use UMH Core through the Management Console
-  * [**Instances**](usage/instances/README.md) - The cards of an instance and its config file
+  * [**Instances**](usage/instances/README.md) - The cards of an instance, its config file and the [Historian](usage/historian/README.md) plugin
   * [**Data Flows**](usage/data-flows/README.md) - Connect external systems and process data
-  * [**Data Modeling**](usage/data-modeling/README.md) - Data models and data contracts
+  * [**Data Modeling**](usage/data-modeling/README.md) - Data models, data contracts, topics and messages
   * [**Topic Browser**](usage/unified-namespace/topic-browser.md) - The topics of your instances and their values
-  * [**Unified Namespace**](usage/unified-namespace/README.md) - How topics are named and what their payloads contain
-  * [**Historian**](usage/historian/README.md) - Store and query time-series data
   * [**Accounts and Access**](management-console/README.md) - Sign-in, users, permissions and billing
 * [**Deployment Guide**](production/about.md) - Plan, install, connect, monitor, secure and assess UMH Core
   * [**Planning and Sizing**](production/plan-and-size.md) - Machines, disk and architecture

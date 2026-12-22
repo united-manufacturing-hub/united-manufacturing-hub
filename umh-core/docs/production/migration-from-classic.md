@@ -98,7 +98,7 @@ protocolConverter:
 | **Configuration** | Direct Benthos config | Embedded within Bridges/Flows |
 | **Output** | Direct Kafka | UNS output (abstracts Kafka) |
 | **Location** | Manual topic construction | Automatic hierarchical path construction (supports ISA-95, KKS, or custom naming) |
-| **Data Modeling** | Single payload format | Structured models + contracts |
+| **Data Modeling** | Single message format | Structured models + contracts |
 | **Database Integration** | Automatic with `_historian` | Manual with specific contracts |
 
 ## Important: No Default Database Integration

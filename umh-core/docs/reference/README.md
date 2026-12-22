@@ -11,7 +11,7 @@ The reference materials include:
 - **[Cryptography](cryptography.md)**: The algorithms the Management Console and umh-core require
 - **[HTTP API](http-api/README.md)**: GraphQL API reference for Topic Browser queries and programmatic access
 
-Three look-ups sit in the User Guide, next to the pages that use them: [Supported Protocols and Systems](supported-protocols-and-systems.md), [Template Variables](variables.md) and [Data Model Type Definitions](data-model-type-definitions.md).
+Two look-ups sit in the User Guide, next to the pages that use them: [Supported Protocols and Systems](supported-protocols-and-systems.md) and [Template Variables](variables.md).
 
 Navigate through these pages to find specific configuration parameters, understand system architecture, or look up technical details for your UMH implementation.
 
