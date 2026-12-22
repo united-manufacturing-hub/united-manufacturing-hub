@@ -162,7 +162,7 @@ flowchart LR
 - **MQTT Subscribe** for an existing MQTT broker
 - [See all 50+ supported protocols →](https://docs.umh.app/benthos-umh/input)
 
-Real hardware uses the address-mapping table instead of the generator. [Set Up a Read Flow](../usage/data-flows/set-up-a-read-flow.md) covers that. The [Bridges reference](../usage/data-flows/bridges.md) covers logs and metrics, and [Enable Debug Logging](../usage/data-flows/enable-debug-logging.md) covers debug logging.
+Real hardware uses the address-mapping table instead of the generator. [Set Up a Read Flow](../usage/data-flows/set-up-a-read-flow.md) covers that. The [Bridges](../usage/data-flows/bridges.md) page covers logs and metrics, and [Enable Debug Logging](../usage/data-flows/enable-debug-logging.md) covers debug logging.
 
 ## Concepts Learned
 
