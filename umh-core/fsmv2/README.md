@@ -69,6 +69,8 @@ See `helpers/base_states.go` for the source. Example: helloworld's `RunningState
 
 Your states handle process deviations: is the port open? Is the sync working? Is the token expired? The supervisor handles instrumentation failures: stale observations, collector crashes, action panics, timeouts. You don't write states for those. In control loop terms, your controller handles the process. The supervisor is the watchdog that monitors the instruments.
 
+`CollectObservedState` therefore reports a failure of the outside world, such as a closed port or a disk read that does not return, as a field of the observation and returns a nil error. An error means the collection itself cannot complete, for example on shutdown. The supervisor treats an error as a broken collector: it reports it to Sentry, pauses the worker, restarts the collector, and after three restarts requests the worker's shutdown. None of this helps against an outside failure. Give an outside call that can hang its own time limit, shorter than `ObservationTimeout` (default 2.2 s), and report the hang as a field too. The simple framework applies the first rule for you: an error from `Poll` becomes a degraded observation with a nil error (`simple/worker.go`).
+
 ---
 
 ## How it works
@@ -122,6 +124,7 @@ FSMv2 implements the same [observe → compare → actuate](#the-control-loop) p
 type Worker interface {
     // Query actual system state (runs in background goroutine, ~1s interval)
     // Must include timestamp for staleness detection
+    // Outside failures are facts in the result; an error means the collection itself failed
     CollectObservedState(ctx context.Context, desired DesiredState) (ObservedState, error)
 
     // Transform user config to desired state (called on config change)
@@ -574,7 +577,7 @@ It("should transition to Running when process is observed", func() {
 | Running but not working | Observation timestamps | Verify `CollectObservedState()` queries actual system |
 | Won't shut down | `snap.ShouldStop()` check | Ensure all states check shutdown first |
 | Action runs multiple times | Action idempotency | Add "already done" check before work |
-| Data considered stale | Circuit breaker metrics | Check observation collection errors |
+| Data considered stale | Circuit breaker metrics, `collector_observation_failed` and `collector_save_failed` logs | Check observation collection errors. An outside failure belongs in the observed state, not in the returned error |
 
 **Performance baseline**: ~4µs per worker per tick, linear O(n) scaling (see benchmark tests).
 
