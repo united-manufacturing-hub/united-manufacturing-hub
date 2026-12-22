@@ -516,6 +516,7 @@ func (c *Collector[TObserved]) collectAndSaveObservedState(ctx context.Context) 
 		observed = c.wrapNewObservation(ctx, observed, frameworkMetrics, actionHistory)
 	}
 
+	// Inject the state name from the same framework metrics read as the time in state, so the two cannot disagree
 	if frameworkMetrics != nil {
 		if setter, ok := observed.(interface {
 			SetState(string) fsmv2.ObservedState
