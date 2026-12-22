@@ -1,5 +1,44 @@
 # Changelog
 
+## [0.45.15]
+
+### Improvements
+
+- Siemens S7 input (s7comm) reads addresses as TIA Portal shows them, such as `DB5.DBD4`, `MW12` or `I0.1`, in capitals or lowercase, and reads LReal, WString, S5Time, Date, TOD, LTOD, DT, LDT and DTL with a `:type=` option, for example `DB5.DBB12:type=LReal`. Dates and times arrive as ISO 8601 text, S5Time as milliseconds. Addresses in the old format, such as `DB1.DW20`, still work; at startup the log names, for each of them, the new-format address to use instead, where one exists. An old address that reads the same bytes as a new-format one is not read, and the log says so; addresses that read some of the same memory are named in a warning at startup. Counters keep the old format only (`C5` is refused); timers can also use the new format (`T3`). An old-format counter or timer address, such as `C.W5` or `T.W3`, reads the wrong counter or timer unless you set the Early access flag `compatibility.correct_counter_timer_reads`. Each message also carries the new metadata field `s7_unified_address` with the address as configured.
+- Updated the bundled Redpanda Connect components from v4.120.0 to v4.123.0. See the [Redpanda Connect v4.121.0](https://github.com/redpanda-data/connect/releases/tag/v4.121.0), [v4.122.0](https://github.com/redpanda-data/connect/releases/tag/v4.122.0) and [v4.123.0](https://github.com/redpanda-data/connect/releases/tag/v4.123.0) release notes for the full list
+- Updated the bundled Redpanda Connect core (redpanda-data/benthos) from v4.85.0 to v4.86.0. See the [Benthos v4.86.0 changelog](https://github.com/redpanda-data/benthos/blob/v4.86.0/CHANGELOG.md) for the full list
+- Kafka input (kafka_franz) and Redpanda input (redpanda) can now start a partition with no committed offset from a chosen time. Set `start_offset: timestamp` and the new `start_timestamp` to an RFC 3339 time, such as `2026-01-01T00:00:00+01:00`, and the partition starts from its first record at or after that time, or from its end when no record is that new. Before, `start_offset` offered only `earliest`, `latest` and `committed`
+- SFTP output (sftp) whose `codec` is `all-bytes` (the default) can now write each message through a temporary file: with `atomic_writes: true`, the output writes a hidden temporary file in the target directory and renames it to the target path, so a reader of the target path never sees an empty or partial file. A reader whose glob pattern also matches dot-prefixed names, such as `/upload/*`, can still see the temporary file itself. Before, a reader watching the target path could see a file before its data was written
+- SFTP output (sftp) whose `codec` is `all-bytes` (the default) now closes the target file after each message, and a message written to a path that already has a file replaces that file. Before, every message was appended to the target file, so all messages of a batch ended up in one file. To keep messages accumulating in one file, set `codec` to `append`, which writes each message to the end of the file
+- Siemens S7 input (s7comm) now stops at startup when an address declares a string longer than 254 characters, such as `DB1.S0.300`; a Siemens string holds at most 254 characters. The startup log names each such address. Shorten its declared string length to at most 254 characters
+
+### Fixes
+
+- OPC UA output (opcua): the read-back, which reads each node again after writing it, acknowledged every message without writing anything to the machine when `handshake.maxWriteAttempts` was 0. That config now refuses to start and names the field; set it to 1 or more. The output also refuses to start with `handshake.readbackTimeoutMs` below 1 or above 3600000 while `handshake.enabled` is true, and with `handshake.timeBetweenRetriesMs` below 0 or above 3600000 while `handshake.maxWriteAttempts` is above 1
+- The Hardware ID on the Container card shows N/A when umh-core cannot create the ID, instead of hwid-12345, a value that every instance with the same failure shared
+- Schema Registry decode processor (schema_registry_decode) now decodes the Debezium Year (io.debezium.time.Year) and MicroTimestamp (io.debezium.time.MicroTimestamp) field types correctly. Before, a Year decoded to January 1 of 1970 plus its value, so a year of 2024 came out as 1 January 3994, and a MicroTimestamp before 1677 or after 2262 overflowed and decoded to a wrong time
+- A processor that reshapes a batch of messages (a `mapping` that deletes messages, `split`, `group_by`, `group_by_value`, `select_parts`) now remembers which source message each returned message came from. Before, a returned message was treated as whichever message sat at its position in the batch, so a later failure was attributed to the wrong source message: that message was delivered again, and the message that had failed was acknowledged without being written
+- try_catch processor (try_catch) no longer runs its `catch` processors on messages that did not fail when a processor within it expands one message into several. Before, those messages were also handled as if they had failed
+- When an output rejects only some messages of a batch, only those messages are now treated as failed. Before, every message that shared a batch with them was treated as failed and delivered again
+- An input with a `batching` policy no longer acknowledges a message that a processor expanded into several when any part but the first is rejected. Before, the input treated the whole original message as delivered and the rejected part was lost
+- A value substituted for `${NAME}` in a config no longer ends the line it is on when it holds a carriage return (U+000D), next line (U+0085), line separator (U+2028) or paragraph separator (U+2029). Before, the rest of such a value was read as config. These characters are now escaped the same way a line feed already was, and a carriage return at the end of a value is removed
+- Memory cache (memory) no longer rejects adding a key whose time to live has expired. Before, a `dedupe` processor that saw the same key again and again treated every message with that key as a duplicate and dropped it forever
+- The output_sent metric now counts all the messages that the archive processor (archive) combined into one. Before, the count was lost inside the processor, so an archived batch counted as a single sent message
+- A value substituted for `${NAME}` in a config that is not valid UTF-8 is now an error. Before, the value was read anyway. Make the value valid UTF-8
+
+### Security updates
+
+Update to reduce your attack surface.
+
+- In the bridge (benthos-umh), github.com/coder/websocket, now v1.8.16 — reachable only through the Nanomsg input and output (nanomsg) with a `ws://` or `wss://` URL: a peer could make the bridge reserve far more memory than its WebSocket handshake carries, until it runs out of memory ([CWE-405](https://cwe.mitre.org/data/definitions/405.html), [GHSA-33vc-2298-wqj8](https://github.com/coder/websocket/security/advisories/GHSA-33vc-2298-wqj8)). Affects benthos-umh 0.17.0 through 0.22.0 — every umh-core from 0.45.5 through 0.45.14 bundles such a version. Update now.
+
+### Early access
+
+Early access features are off by default, aren't available to everyone yet, and can still change or break.
+
+- OPC UA output (opcua): the programmable handshake confirms that the machine acted on a value, not only that the OPC UA server accepted it. You write the handshake your PLC expects, such as raising a request flag and waiting for the machine to confirm, as a short JavaScript script, and the output runs it for every message. A message counts as delivered only when your script reports success. Switch it on by setting `handshake.script`. Without a script, the output checks each write with the read-back as before. See the [OPC UA output docs](https://docs.umh.app/benthos-umh/output/opc-ua-output)
+- Siemens S7 input (s7comm) with `compatibility.correct_counter_timer_reads: true` reads the counter or timer an address names. Without it, addresses such as `C.W5` and `T.W3` read counter 40 and timer 24, as before, and the input logs a warning that names each affected address at startup. Off unless you set it. The flag covers `W` and `I` only: an address such as `C.DW5` still reads counter 40, and the input names it in a warning. Switching it on changes the value of every `W` or `I` counter or timer address with a number other than 0. Read [Counters and timers in the old format](https://docs.umh.app/benthos-umh/input/siemens-s7#counters-and-timers-in-the-old-format) in the Siemens S7 input documentation first
+
 ## [0.45.14]
 
 ### Fixes

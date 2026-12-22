@@ -1,3 +1,0 @@
-kind: fixes
-body: 'When an output rejects only some messages of a batch, only those messages are now treated as failed. Before, every message that shared a batch with them was treated as failed and delivered again'
-time: 2026-12-21T10:00:11.000000+01:00

@@ -1,3 +1,0 @@
-kind: fixes
-body: 'Schema Registry decode processor (schema_registry_decode) now decodes the Debezium Year (io.debezium.time.Year) and MicroTimestamp (io.debezium.time.MicroTimestamp) field types correctly. Before, a Year decoded to January 1 of 1970 plus its value, so a year of 2024 came out as 1 January 3994, and a MicroTimestamp before 1677 or after 2262 overflowed and decoded to a wrong time'
-time: 2026-12-21T10:00:07.000000+01:00

@@ -1,3 +1,0 @@
-kind: fixes
-body: 'The output_sent metric now counts all the messages that the archive processor (archive) combined into one. Before, the count was lost inside the processor, so an archived batch counted as a single sent message'
-time: 2026-12-21T10:00:15.000000+01:00
