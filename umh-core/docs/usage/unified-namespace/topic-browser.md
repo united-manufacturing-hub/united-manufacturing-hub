@@ -2,7 +2,7 @@
 
 The Topic Browser shows your topics as a tree, with the current value and the recent history of the topic you select. Use it to find a data point and to check what it last reported. It runs in the Management Console under **Use** → **Topic browser**. This page is not about the Topic Browser of UMH Classic. To read topics from a program, see [Topic Browser GraphQL API](../../reference/http-api/topic-browser-graphql.md).
 
-If the tree stays empty while your instance is producing data, or a topic you expect never appears, see [Topic does not appear in the Topic Browser](topic-does-not-appear-in-the-topic-browser.md). If a value changes at uneven times or its age grows longer than you expect, see [Values Update Irregularly or Show Gaps](values-are-not-updating-at-regular-intervals.md).
+If the tree stays empty while your instance is producing data, or a topic you expect never appears, see [Topic Does Not Appear in the Topic Browser](topic-does-not-appear-in-the-topic-browser.md). If a value changes at uneven times or its age grows longer than you expect, see [Values Update Irregularly or Show Gaps](values-are-not-updating-at-regular-intervals.md).
 
 The Topic Browser is a [product feature](../../product-features-and-supported-paths.md).
 
@@ -111,7 +111,7 @@ While that process runs, the card's badge reads **Active**. The information icon
 
 ### Configuration
 
-One key controls the Topic Browser, in the `config.yaml` of the instance. [Configuration reference](../../reference/configuration-reference.md) lists it with the rest of `internal` and warns not to edit that section without guidance from UMH support.
+One key controls the Topic Browser, in the `config.yaml` of the instance. [Configuration Reference](../../reference/configuration-reference.md) lists it with the rest of `internal` and warns not to edit that section without guidance from UMH support.
 
 | Key | Default | Effect |
 |---|---|---|

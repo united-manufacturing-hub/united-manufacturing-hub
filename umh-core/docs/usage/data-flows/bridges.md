@@ -36,7 +36,7 @@ Monitor bridge activity in real-time:
 
 ![Bridge Logs](./images/bridges-logs.png)
 
-To log more detail while troubleshooting, see [Enable debug logging](enable-debug-logging.md).
+To log more detail while troubleshooting, see [Enable Debug Logging](enable-debug-logging.md).
 
 ### Metrics view
 
@@ -103,7 +103,7 @@ protocolConverter:
 |---|---|
 | `name` | Unique name of the bridge |
 | `desiredState` | `active` to run immediately, or `stopped` to keep it defined but off. |
-| `debug_level` | `true` logs at the DEBUG level and, for OPC UA, sets the `OPC_DEBUG=debug` environment variable. `false` (default) logs at the INFO level. A change restarts the read flow and the write flow. See [Enable debug logging](enable-debug-logging.md). |
+| `debug_level` | `true` logs at the DEBUG level and, for OPC UA, sets the `OPC_DEBUG=debug` environment variable. `false` (default) logs at the INFO level. A change restarts the read flow and the write flow. See [Enable Debug Logging](enable-debug-logging.md). |
 | `protocolConverterServiceConfig.location` | The bridge's levels. The instance location (`agent.location`) plus these levels is the bridge location. Optional, but useful to identify per-machine data. |
 | `protocolConverterServiceConfig.config.dataflowcomponent_write` | Write flow: subscribes to UNS topics and writes to the external system, set with `source`, `processing` and `destination`. |
 | `protocolConverterServiceConfig.variables` | Optional Go-template variables, referenced via `{{ .VARNAME }}` in the template. See [Template Variables](../../reference/variables.md#user-defined-variables) for details. |

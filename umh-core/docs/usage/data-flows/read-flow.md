@@ -2,7 +2,7 @@
 
 The read flow is the part of a [bridge](bridges.md) that reads from the external system and publishes what it reads to the Unified Namespace (UNS). It reads values from a PLC, an OPC UA server, a Modbus device or an MQTT broker, for example. It supports many more industrial protocols, such as Siemens S7, EtherNet/IP and Beckhoff ADS, and every input that [Benthos-UMH](https://docs.umh.app/benthos-umh/input) offers. It publishes each value as a message on one UNS topic at the bridge location.
 
-A bridge can have only a read flow, only a write flow, or both. The read flow and the write flow start, stop and report their state separately. To configure a read flow in the Management Console, see [Set up a read flow](set-up-a-read-flow.md).
+A bridge can have only a read flow, only a write flow, or both. The read flow and the write flow start, stop and report their state separately. To configure a read flow in the Management Console, see [Set Up a Read Flow](set-up-a-read-flow.md).
 
 The read flow is a [product feature](../../product-features-and-supported-paths.md).
 
@@ -53,7 +53,7 @@ Each message the read flow publishes goes to one UNS topic. [Topic Convention](.
 | `msg.meta.virtual_path` | The virtual path. Optional. |
 | `msg.meta.tag_name` | The name. |
 
-In the Management Console, the address table sets these parts, as described in [Set up a read flow](set-up-a-read-flow.md).
+In the Management Console, the address table sets these parts, as described in [Set Up a Read Flow](set-up-a-read-flow.md).
 
 The `uns` output checks each message against its data contract. [Data Contracts](../data-modeling/data-contracts.md) explains the check.
 

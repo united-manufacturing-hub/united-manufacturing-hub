@@ -27,7 +27,7 @@ The first rule that fits places a page:
 
 Judge a page by what its reader does and where most of its steps run.
 
-- **Troubleshooting**: a symptom in the Management Console or its data goes in the User Guide, below that screen. A cause in the host, the container or the network goes in the Deployment Guide. When a title names both, the cause decides. A moment such as "after deploying" is not a cause.
+- **Troubleshooting**: a symptom in the Management Console or its data goes in the User Guide, below that screen. A cause in the host, the container or the network goes in the Deployment Guide. When a title names both, the cause decides. When the title names only a symptom, the page goes in the User Guide even when the fix runs on the host, such as Container Shows Degraded. A moment such as "after deploying" is not a cause.
 - **Security and accounts**: using or configuring sign-in, users, permissions and credentials goes in the User Guide, also when the reader is a security reviewer. How the product is protected goes in the Deployment Guide, the Management Console included.
 - **Look-ups**: a look-up about Management Console data sits next to its screen in the User Guide. A look-up about the installation sits in Reference.
 - **Protocols**: the User Guide shows how to use a protocol in the Management Console: create a bridge, pick the protocol, fill in the connection, with one example. It links to the [benthos-umh docs](https://docs.umh.app/benthos-umh) for every field and option and for how the protocol works. Each protocol's reference and explanation live only there.
@@ -64,10 +64,10 @@ Document what the reader cannot work out alone. State a general rule with the re
 ### Child pages
 
 - Steps live in a guide, a child of the part the steps change. A guide that changes several parts, such as creating a bridge, is a child of the component. When most of the steps run on the host, the network or the monitoring system, the guide sits in the Deployment Guide, such as Enable CPU Pressure Stats, and the User Guide page links to it.
-- A troubleshooting page is a child of the page whose screen shows the symptom. When its title names a cause in the host, the container or the network, such as Instance Stays Offline Behind a Corporate Firewall, it sits in the Deployment Guide and the page with the symptom links to it.
+- A troubleshooting page is a child of the page whose screen shows the symptom. When its title names a cause in the host, the container or the network, such as Instance Stays Offline Behind a Corporate Firewall, it sits in the Deployment Guide, below the page that covers the cause, and the page with the symptom links to it.
 - A reference child page holds the detail of one part of the page above it that is too long for that page, such as CPU Health below Container. Detail that serves planning or the whole installation, such as Historian Sizing, sits in the Deployment Guide instead. It follows the same rules as a usage page: no steps and no reasoning about why the design is the way it is.
 - The title tells the kind of page, because the sidebar's group headings name the two guides, not kinds of page: a noun is something to understand or look up ("Write Flow", "CPU Health"), an imperative is something to do ("Set Up a Write Flow"), a symptom is something that went wrong ("Bridges Do Not Start").
-- Order the children the same way: parts and reference pages first, then guides, then further explanations, then troubleshooting.
+- Order the children: the guide that creates the whole component, then each part or reference page followed by its guide, then other guides, then further explanations, then troubleshooting.
 
 ## Images
 

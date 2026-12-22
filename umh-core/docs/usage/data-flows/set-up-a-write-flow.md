@@ -16,7 +16,7 @@ Writing to an external system can affect the operation of connected machinery or
 
 Go to **Data Flows** and select the **Bridges** list. Select the bridge to open its overview page. The overview page shows one card each for the connection, the read flow and the write flow.
 
-For a new bridge, follow [Create a bridge](create-a-bridge.md) and pick a template with the **Write Flow** badge, such as **HTTP Client**. Its Step 5 sends you to Steps 3 to 5 here.
+For a new bridge, follow [Create a Bridge](create-a-bridge.md) and pick a template with the **Write Flow** badge, such as **HTTP Client**. Its Step 5 sends you to Steps 3 to 5 here.
 
 ## Step 2: Open the Write Flow tab
 

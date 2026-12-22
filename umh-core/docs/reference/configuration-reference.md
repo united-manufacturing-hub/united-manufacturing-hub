@@ -158,7 +158,7 @@ pipeline:
 **Data Contract Guidelines:**
 - Use `_raw` for simple sensor data and initial device integration
 - Use explicit contracts (e.g., `_temperature`, `_pump`) with [data models](../usage/data-modeling/README.md) for structured enterprise data
-- **Migration from UMH Classic:** See [Migration from UMH Classic to UMH Core](../production/migration-from-classic.md) for `_historian` contract migration instructions
+- **Migration from UMH Classic:** See [Migration from Classic](../production/migration-from-classic.md) for `_historian` contract migration instructions
 
 For detailed documentation, see [Benthos-UMH Tag Processor](https://docs.umh.app/benthos-umh/processing/tag-processor).
 
