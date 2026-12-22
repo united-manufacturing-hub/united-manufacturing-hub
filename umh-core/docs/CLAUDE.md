@@ -22,7 +22,7 @@ The usage pages mirror the instance details page in the Management Console. That
 
 Subpages follow the component's internal structure in umh-core, the FSMv1 or FSMv2 state machines that run it. The Management Console follows the same structure. For example, a bridge consists of a connection, a read flow and a write flow, and the UI shows each of them. Name a subpage the way the UI names that part. Explain a part that has no subpage through what it does for the user and the metrics it produces.
 
-A component page, such as Bridges, and a part page, such as Read Flow or Write Flow, hold no steps. Pages written before this rule, Bridges among them, still do. Move their steps when you rework the page, and do not copy their shape. Leave out any section that doesn't apply, and keep this order:
+A component page, such as Bridges, and a part page, such as Read Flow or Write Flow, hold no steps. Some older pages, such as `usage/data-flows/stand-alone-flow.md`, still do. Move their steps when you rework the page, and do not copy their shape. `usage/instances/container/README.md` shows the shape. Leave out any section that doesn't apply, and keep this order:
 
 1. What the component or part is, in the primary reader's words, with no internals.
 2. What the Management Console shows: the card and its fields.
@@ -51,7 +51,7 @@ Add an image as a Markdown image, `![alt text](path)`, not as an HTML `<figure>`
 
 ## Config snippets
 
-`config.yaml` is parsed strictly: one unknown key rejects the whole file. A few keys are silently ignored in the wrong place instead, such as `debug_level` inside `protocolConverterServiceConfig`. Check every snippet against the structs in `umh-core/pkg/config` on `staging`.
+`config.yaml` is parsed strictly: one unknown key rejects the whole file. Inside the entries of `dataFlow:`, `protocolConverter:` and `streamProcessor:` and inside templates it is not: an unknown or misplaced key there is silently ignored. Check every snippet against the structs in `umh-core/pkg/config` on `staging`.
 
 ## Terms
 
@@ -90,10 +90,8 @@ Use one word per concept on every page. Literal UI labels, error messages, YAML 
 Every page that names a component or a part of one states its status, because a reader cannot tell an unlabelled page from one nobody has got to yet. A guide or a troubleshooting page below it has the component's status and does not state it. The one page without a status is `usage/instances/plugins.md`: whether the plugin mechanism itself is early access is a product decision nobody has made, so leave it unlabelled until someone does.
 
 - A product feature gets one plain sentence after the opening prose, such as "Bridges are a [product feature](../../product-features-and-supported-paths.md)." It gets no hint block, because a product feature needs no warning.
-- A supported path or an early access feature gets a `{% hint style="info" %}` block with a bold lead, because each one changes what a reader should build on. Follow the shape `usage/instances/container/memory-health.md` already uses. A supported path the Management Console shows also says that it appears only when **Advanced mode** is on.
-- An early access notice says how to switch the feature on: the switch under **Settings**, **Early Access Features** for the Management Console, the field in the config file or the environment variable for UMH Core.
-
-An early access notice is the exception to the rule for child pages: it repeats on every page of the feature, guides and troubleshooting pages included, because a reader who arrives from search never passes the parent page.
+- A supported path or an early access feature gets a `{% hint style="info" %}` block with a bold lead, because each one changes what a reader should build on. `usage/data-flows/write-flow.md` shows one for a supported path, `usage/instances/README.md` one for an early access feature. A supported path the Management Console shows also says that it appears only when **Advanced mode** is on.
+- An early access notice says how to switch the feature on. Unlike the other statuses, it repeats on every page of the feature, guides and troubleshooting pages included, because a reader who arrives from search never passes the parent page.
 
 ### Checks
 
@@ -110,7 +108,6 @@ An early access notice is the exception to the rule for child pages: it repeats 
 
 The words in the table that are wrong in every context, and the direction words, are also [Vale](https://vale.sh) rules in `.vale/styles/UMH/`. Change the table and the rules together. To check your pages, run `make docs-lint` from `umh-core`. It runs Vale in Docker. CI adds the same warnings to a pull request, on the lines it adds. Vale flags the direction words, such as sends or receives, only right after a bridge or a flow. Words that are right in some contexts, such as device, endpoint or connection, have no rule. Check them in review.
 
-- The read flow publishes what it reads to the UNS, and the write flow writes to the external system what it subscribed to. "Reads from the PLC" and "writes to the MES" need no direction words.
 - **Instance location** is `agent.location` in `config.yaml`, or the `LOCATION_<n>` environment variables. The bridge's levels are `protocolConverterServiceConfig.location`, set in the **Level _n_** fields of the bridge. They extend the instance location and do not overwrite its levels. A **location path** is the dotted form of a location, such as `acme.cologne.packaging`, and the value of `{{ .location_path }}`.
 - **Destination** and **Output** are two words on purpose. Destination is the visual layer: the **Destination** card of a write flow and the `destination:` key. Input, processing and output are the Redpanda Connect layer, which a user edits in code mode and in Benthos YAML. Do not use one for the other.
 - "Connection" also keeps its network meaning, for example a TCP connection, a database connection or the connection to the Management Console. Only the thing at the other end of it is the external system.
