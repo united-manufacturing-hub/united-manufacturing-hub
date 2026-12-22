@@ -507,8 +507,8 @@ type FrameworkMetrics struct {
 
 	// === State Information ===
 
-	// StateName is the name of the state the other fields of this snapshot were measured for.
-	// The store keeps it only as the observation's state field, so it is empty in a loaded observation.
+	// StateName is the state that StateReason, TimeInCurrentStateMs and StateEnteredAtUnix were measured for.
+	// It is not serialized: the collector writes it into the observation's State field, so a loaded observation has an empty StateName.
 	StateName string `json:"-"`
 
 	// StateReason is a human-readable explanation for the current state.
