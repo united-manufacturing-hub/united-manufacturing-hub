@@ -57,7 +57,7 @@ This section documents umh-core's security features across container security, a
 
 **Implementation**: All services write structured logs to /data/logs/ with S6 supervision, with an ISO 8601 timestamp on every line. FSM state transitions are tracked for all components, with rolling log rotation to manage storage. Logs capture configuration changes, component lifecycle events, and connection status for all industrial protocols and data flows.
 
-**Deployment Considerations**: Current logging tracks system events and component states but does not capture individual user actions performed through the ManagementConsole interface. User-level audit trails for configuration changes are planned for future releases.
+**Deployment Considerations**: Current logging tracks system events and component states but does not capture individual user actions performed through the ManagementConsole interface.
 
 ---
 
@@ -67,7 +67,7 @@ This section documents umh-core's security features across container security, a
 
 **Implementation**: Each umh-core instance authenticates to the ManagementConsole using a unique AUTH_TOKEN shared secret combined with a per-instance InstanceUUID. The AUTH_TOKEN is user-configured with no default values, and ManagementConsole provides the user authentication layer for operator access. TLS encryption protects authentication tokens during transmission to management.umh.app.
 
-**Deployment Considerations**: The current AUTH_TOKEN is instance-level and shared across all components within the container. Future releases will implement per-message authentication to enable fine-grained access control and authorization.
+**Deployment Considerations**: The current AUTH_TOKEN is instance-level and shared across all components within the container.
 
 ---
 
@@ -224,18 +224,6 @@ See [Container Security](#container-security) above for details on non-root exec
 
 **What this means**: All bridges (protocol converters, data flows, stream processors) run as the same Linux user (UID 1000, umhuser). There is no user-level or process-level isolation between different bridges within the container.
 
-### No Per-User Access Control Within Instance
-
-**Category**: Deployment Consideration (planned for future releases)
-
-**Issue**: AUTH_TOKEN authorizes the umh-core instance to communicate with ManagementConsole. Once authorized, any user within that organization can perform all actions on this instance through the ManagementConsole UI. Per-user and per-action access restrictions at the instance level are not currently implemented but are planned for future releases.
-
-### Logs Accessible to All Processes
-
-**Category**: Deployment Consideration (non-root container design)
-
-**Issue**: All processes running as umhuser (UID 1000) can read and potentially modify log files in /data/logs/. This is a consequence of the non-root container design. Customers requiring tamper-proof logs should implement log forwarding to external SIEM systems with append-only storage.
-
 **What this does not mean**: Bridges do not interfere with each other's data processing, as Redpanda isolates message flows by topic. Bridges are not resource-limited together; each bridge can have separate CPU and memory limits configured via s6-softlimit. Data is not shared between bridges, as each benthos instance maintains separate configuration and state.
 
 **Technical constraint**: Per-bridge user isolation is not possible in non-root containers. Process-level user switching requires CAP_SETUID and CAP_SETGID capabilities, which are only available to root processes.
@@ -249,6 +237,22 @@ Because all bridges run as the same user, they share access within the container
 The container boundary remains enforced despite shared user access. Bridges cannot access the host filesystem except through explicitly mounted paths, cannot see host processes, and network isolation applies unless explicitly disabled with host networking mode.
 
 Non-root execution provides security benefits that justify this trade-off. The container cannot escalate to root privileges even if a bridge is compromised. This follows the standard Docker security model with defense in depth. The design is compatible with restricted Kubernetes environments that do not permit privileged containers or special permissions.
+
+---
+
+### No Role Check in the Management Console for Instance Actions
+
+**Category**: Deployment Consideration
+
+**Issue**: AUTH_TOKEN authorizes the umh-core instance to communicate with the Management Console. The Management Console does not check a user's role before it passes the user's action on to the instance, see [Where these roles apply](../../../management-console/users-and-permissions/README.md#where-these-roles-apply). Do not rely on a user's role to limit what they can do on an instance.
+
+---
+
+### Logs Accessible to All Processes
+
+**Category**: Deployment Consideration (non-root container design)
+
+**Issue**: All processes running as umhuser (UID 1000) can read and potentially modify log files in /data/logs/. This is a consequence of the non-root container design. Customers requiring tamper-proof logs should implement log forwarding to external SIEM systems with append-only storage.
 
 ---
 
