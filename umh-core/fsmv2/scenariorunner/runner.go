@@ -152,7 +152,7 @@ func runScenario(ctx context.Context, cfg RunConfig) (*RunResult, error) {
 
 	// Detached from the caller's ctx so cancelling the caller's ctx triggers
 	// teardown (via the selects below) instead of killing the tick loop;
-	// Shutdown cancels the supervisor's own derived context in its final phase.
+	// Shutdown cancels the supervisor's own derived context first.
 	supDone := appSup.Start(context.WithoutCancel(ctx))
 
 	// result is updated by the teardown goroutine before it closes done. The

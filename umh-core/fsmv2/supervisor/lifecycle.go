@@ -126,8 +126,8 @@ func (s *Supervisor[TObserved, TDesired]) startWorker(
 //
 // Cancelling ctx does NOT stop the tick loop directly: the loop runs on a
 // context detached from the caller's cancellation (context.WithoutCancel),
-// and the cancel is the trigger for an orderly Shutdown executed against the
-// still-live loop (ENG-4971).
+// and the cancel is the trigger for Shutdown, which stops the loop before it
+// ends the children and workers (ENG-4971).
 //
 // Run is the recommended entry point for top-level supervisors (e.g.,
 // cmd/main.go). For child supervisors, parents use StartAsChild instead.
@@ -136,7 +136,7 @@ func (s *Supervisor[TObserved, TDesired]) startWorker(
 //
 //	done := s.Start(context.WithoutCancel(ctx)) // tick loop detached from caller cancel
 //	<-ctx.Done()   // OR <-done if an external Shutdown() stops the supervisor first
-//	s.Shutdown()   // ends the workers while the tick loop still runs
+//	s.Shutdown()   // stops the tick loop, then ends the children and workers
 //	<-done         // Shutdown waits for tickLoop; this read is a safe no-op
 func (s *Supervisor[TObserved, TDesired]) Run(ctx context.Context) error {
 	// Values are preserved; cancellation AND any caller deadline are discarded.
@@ -207,9 +207,11 @@ func (s *Supervisor[TObserved, TDesired]) tickLoop(ctx context.Context) {
 // ShutdownRequested and what a worker owns is left for the next start.
 //
 // Phases:
-//  1. Set accepting-work flag to false. Do NOT cancel context.
-//  2. Cascade Shutdown() to children.
-//  3. Cancel context. Wait for tickLoop to exit. Stop executor + collectors.
+//  1. Set accepting-work flag to false.
+//  2. Cancel context. Wait for tickLoop to exit, so no tick reaches a child
+//     whose executor is stopped.
+//  3. Cascade Shutdown() to children.
+//  4. Stop executor + collectors.
 //
 // Idempotent.
 func (s *Supervisor[TObserved, TDesired]) Shutdown() {
@@ -244,7 +246,24 @@ func (s *Supervisor[TObserved, TDesired]) Shutdown() {
 
 	s.logger.Info("supervisor_shutting_down")
 
-	// Extract children before releasing lock to avoid deadlock with child Tick() goroutines.
+	s.mu.Unlock()
+
+	s.ctxMu.Lock()
+
+	if s.ctxCancel != nil {
+		s.ctxCancel()
+		s.ctxCancel = nil // Prevent double-cancel
+	}
+
+	s.ctxMu.Unlock()
+
+	// tickLoopDone is nil for StartAsChild supervisors (no owned tickLoop).
+	if s.tickLoopDone != nil {
+		<-s.tickLoopDone
+	}
+
+	s.mu.Lock()
+
 	childrenToShutdown := make(map[string]SupervisorInterface, len(s.children))
 
 	for name, child := range s.children {
@@ -277,22 +296,6 @@ func (s *Supervisor[TObserved, TDesired]) Shutdown() {
 		}
 
 		s.logger.Debug("graceful_shutdown_children_complete")
-	}
-
-	// Phase 3: Terminate context, wait for tickLoop, stop executor + collectors.
-	s.ctxMu.Lock()
-
-	if s.ctxCancel != nil {
-		s.ctxCancel()
-		s.ctxCancel = nil // Prevent double-cancel
-	}
-
-	s.ctxMu.Unlock()
-
-	// Wait for tickLoop to exit (it exits on ctx.Done()).
-	// tickLoopDone is nil for StartAsChild supervisors (no owned tickLoop).
-	if s.tickLoopDone != nil {
-		<-s.tickLoopDone
 	}
 
 	// Wait for metrics reporter to finish (it exits on ctx.Done())

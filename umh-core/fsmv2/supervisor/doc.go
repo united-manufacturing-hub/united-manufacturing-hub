@@ -217,9 +217,10 @@
 //
 // # Shutdown
 //
-// Shutdown() ends the supervisor's children one after another, then cancels
-// its context, waits for the tick loop and stops each worker: it cancels the
-// running action, waits for it to return and stops the collector. No worker
+// Shutdown() cancels the supervisor's context and waits for the tick loop, so
+// no tick reaches a child whose executor is stopped. It then ends the
+// supervisor's children one after another and stops each worker: it cancels
+// the running action, waits for it to return and stops the collector. No worker
 // sees ShutdownRequested and no stop state runs, because umh-core's exit is
 // not a removal. What a worker owns, such as a service, is left for the worker
 // that the next start creates.
