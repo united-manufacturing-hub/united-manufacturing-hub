@@ -5,8 +5,8 @@ Use UMH through the Management Console. This guide is for the people who connect
 | Section | What you do there |
 | --- | --- |
 | [Instances](instances/README.md) | Read an instance's cards, such as Agent, Container, Communicator and Redpanda, add the [Historian](historian/README.md) plugin, and edit its config file |
-| [Data Flows](data-flows/README.md) | Connect external systems with bridges, and move data with stream processors and stand-alone flows |
-| [Data Modeling](data-modeling/README.md) | Define data models and data contracts, calculate new values from them, and look up how [topics are named and what messages contain](unified-namespace/README.md) |
+| [Data Flows](data-flows/README.md) | Connect external systems with bridges, and process data with stream processors and stand-alone flows |
+| [Data Modeling](data-modeling/README.md) | Define data models and data contracts, and look up how [topics are named and what messages contain](unified-namespace/README.md) |
 | [Topic Browser](unified-namespace/topic-browser.md) | Browse the topics of your instances and their values |
 | [Accounts and Access](../management-console/README.md) | Sign in, invite colleagues, assign roles and manage your plan |
 

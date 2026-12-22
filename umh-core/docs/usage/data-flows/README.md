@@ -15,7 +15,7 @@ Connect the Unified Namespace to one external system each. The [read flow](read-
 Raw Benthos access for custom processing when bridges or stream processors aren't sufficient. Used for external integrations and specialized transformations.
 
 ### [Stream Processors](stream-processor.md)
-Transform existing UNS data into different structures. Part of the [data modeling system](../data-modeling/stream-processors.md) for aggregating device data into business views.
+Read topics from the UNS, process them and publish the result to the UNS. [When to use a stream processor](stream-processor.md#when-to-use-a-stream-processor) compares the three types.
 
 ## The Data Flows card
 

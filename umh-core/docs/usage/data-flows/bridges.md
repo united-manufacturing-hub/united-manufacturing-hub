@@ -71,7 +71,7 @@ A bridge runs its read flow and its write flow, each in its own Benthos process.
 
 **IT protocols (MQTT, HTTP, Kafka) can provide relational data** - when you select "relational" as the data type in the UI, the bridge automatically uses [`nodered_js` processor](https://docs.umh.app/benthos-umh/processing/node-red-javascript-processor) to handle complex business records like work orders or batch reports.
 
-For converting time-series to relational data, see [Stream Processors](stream-processor.md) or use [Stand-alone Flows](stand-alone-flow.md).
+To process data that is already in the UNS, see [When to use a stream processor](stream-processor.md#when-to-use-a-stream-processor).
 
 ## Reference
 
