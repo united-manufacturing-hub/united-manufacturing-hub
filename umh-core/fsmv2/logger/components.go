@@ -74,6 +74,12 @@ const (
 	// Communicator components.
 	ComponentCommunicator = "Communicator"
 
+	// ComponentAudit marks audit records: who did what, when, on the
+	// instance. Audit records are never sampled and go through the same
+	// stream as every other component, so a reader can filter them with
+	// the [Audit] logger name. See ForAudit (ENG-9308).
+	ComponentAudit = "Audit"
+
 	// FSMv2 components.
 	ComponentFSMv2 = "fsmv2"
 )

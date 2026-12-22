@@ -87,7 +87,7 @@ func NewDeleteProtocolConverterAction(userEmail string, actionUUID uuid.UUID, in
 		outboundChannel:       outboundChannel,
 		configManager:         configManager,
 		systemSnapshotManager: systemSnapshotManager,
-		actionLogger:          logger.For(logger.ComponentCommunicator),
+		actionLogger:          logger.For(logger.ComponentCommunicator).With("user", userEmail),
 	}
 }
 

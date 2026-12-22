@@ -115,7 +115,7 @@ func NewDeployDataflowComponentAction(userEmail string, actionUUID uuid.UUID, in
 		instanceUUID:          instanceUUID,
 		outboundChannel:       outboundChannel,
 		configManager:         configManager,
-		actionLogger:          logger.For(logger.ComponentCommunicator),
+		actionLogger:          logger.For(logger.ComponentCommunicator).With("user", userEmail),
 		systemSnapshotManager: systemSnapshotManager,
 	}
 }

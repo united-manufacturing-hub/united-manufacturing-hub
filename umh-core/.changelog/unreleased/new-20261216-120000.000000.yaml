@@ -1,0 +1,4 @@
+kind: new
+body: |-
+  Audit records in the agent log: every action you run from the Management Console now names the account that ran it on the agent's log lines, and each action writes two `[Audit]` records — action received and action finished — with the user, the action type and the outcome. Answer who changed what, and when, with `grep '\[Audit\]' /data/logs/umh-core/current`. The records are written even when `LOGGING_LEVEL` is raised. Log lines that carry a bound field (such as the FSMv2 `worker` field) now show it: the log format used to drop fields that were attached to a logger.
+time: 2026-12-16T12:00:00.000Z

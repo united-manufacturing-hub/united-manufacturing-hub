@@ -63,7 +63,7 @@ func NewSetConfigFileAction(userEmail string, actionUUID uuid.UUID, instanceUUID
 		outboundChannel:       outboundChannel,
 		systemSnapshotManager: systemSnapshotManager,
 		configManager:         configManager,
-		actionLogger:          logger.For(logger.ComponentCommunicator),
+		actionLogger:          logger.For(logger.ComponentCommunicator).With("user", userEmail),
 	}
 }
 

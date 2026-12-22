@@ -70,7 +70,7 @@ func NewGetLogsAction(userEmail string, actionUUID uuid.UUID, instanceUUID uuid.
 		outboundChannel:       outboundChannel,
 		systemSnapshotManager: systemSnapshotManager,
 		configManager:         configManager,
-		actionLogger:          logger.For(logger.ComponentCommunicator),
+		actionLogger:          logger.For(logger.ComponentCommunicator).With("user", userEmail),
 	}
 }
 
