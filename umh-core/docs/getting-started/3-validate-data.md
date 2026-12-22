@@ -164,7 +164,7 @@ You now have a complete data pipeline with:
 **Ready for production?** Check out:
 - [Deployment Guide](../production/about.md) - Sizing, security, monitoring
 - [Data Modeling Deep Dive](../usage/data-modeling/README.md) - Advanced models
-- [Stream Processors](../usage/data-flows/stream-processor.md) - One way to transform device data to business KPIs
+- [Stand-alone Flows](../usage/data-flows/stand-alone-flow.md) - One way to transform device data to business KPIs
 
 ---
 

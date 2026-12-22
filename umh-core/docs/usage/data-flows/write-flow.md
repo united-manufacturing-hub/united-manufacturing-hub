@@ -99,7 +99,7 @@ UMH Core accepts a topic pattern only if it follows three rules:
 2. **The topic pattern names one [data contract](../data-modeling/data-contracts.md), in one or more versions.** The built-in contracts are `_raw` and `_historian`. Any other contract must exist on the instance with a version, such as `_pump_v1`. List several versions explicitly, such as `_pump_v[1-2]`. Each listed version must exist. A wildcard for any contract (`_.*`) or any version (`_pump_v\d+`) is rejected.
 3. **The topic pattern starts with `^`.** `^` ties the pattern to the start of the topic. Without `^`, the pattern also matches topics that contain it anywhere.
 
-Without the emergency setting, data from another location reaches a bridge only if a [stream processor](stream-processor.md) or another flow publishes that data at the bridge location first.
+Without the emergency setting, data from another location reaches a bridge only if another flow, such as a [stand-alone flow](stand-alone-flow.md), publishes that data at the bridge location first.
 
 The diagram shows at which locations a bridge at `acme.cologne.packaging` may subscribe to topics:
 
