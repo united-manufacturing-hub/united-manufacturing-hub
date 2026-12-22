@@ -538,20 +538,16 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 	return nil
 }
 
-func withStateName[TObserved fsmv2.ObservedState](observed TObserved, stateName string) TObserved {
-	setter, ok := any(observed).(interface {
+// withStateName sets the state name through SetState, as the collector does, and returns observed unchanged when it has no SetState.
+func withStateName(observed fsmv2.ObservedState, stateName string) fsmv2.ObservedState {
+	setter, ok := observed.(interface {
 		SetState(string) fsmv2.ObservedState
 	})
 	if !ok {
 		return observed
 	}
 
-	named, isObservedType := setter.SetState(stateName).(TObserved)
-	if !isObservedType {
-		return observed
-	}
-
-	return named
+	return setter.SetState(stateName)
 }
 
 // Tick performs one supervisor tick cycle, integrating all FSMv2 phases.
