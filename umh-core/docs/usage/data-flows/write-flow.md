@@ -8,7 +8,7 @@ The write flow is the part of a [bridge](bridges.md) that subscribes to UNS topi
 - PLCs on the shop floor
 - The [Historian](../historian/README.md)
 
-To configure a write flow in the Management Console, see [Set up a write flow](set-up-a-write-flow.md). When the Management Console rejects your topic patterns, or the bridge shows as degraded, see [Write Flow Topics Rejected](write-flow-topics-rejected.md).
+To configure a write flow in the Management Console, see [Set Up a Write Flow](set-up-a-write-flow.md). When the Management Console rejects your topic patterns, or the bridge shows as degraded, see [Write Flow Topics Rejected](write-flow-topics-rejected.md).
 
 A write flow can lose messages. Before you use one for data that must arrive, such as production orders or quality records, read [What happens when a write fails](#what-happens-when-a-write-fails).
 
@@ -137,7 +137,7 @@ This topic pattern subscribes to the production orders at the bridge location:
 ^umh\.v1\.{{ .location_path }}\._raw\.mes\.order$
 ```
 
-Nothing validates the data in `_raw`, so check in **Processing** that each record has the fields the external system needs. [Set up a write flow](set-up-a-write-flow.md#step-3-pick-the-topics) shows how to pick `_raw` topics.
+Nothing validates the data in `_raw`, so check in **Processing** that each record has the fields the external system needs. [Set Up a Write Flow](set-up-a-write-flow.md#step-3-pick-the-topics) shows how to pick `_raw` topics.
 
 ## Reference
 

@@ -1,6 +1,6 @@
 # umh-core Shared Responsibility
 
-This page says which parts of securing a umh-core deployment are UMH's and which are yours. For the Management Console, which UMH operates, see [Management Console Threat Model](../../../management-console/security/threat-model.md). It is for whoever runs the instance, and for the IT staff who run its host and network. umh-core's security splits at the container boundary: UMH secures the software inside the image, and you secure everything it runs on and everything it connects to. For what the software enforces and the residual risks it leaves, see [umh-core Security Controls](security-controls.md). For the steps on your side, see [Harden the Deployment](hardening.md).
+This page says which parts of securing a umh-core deployment are UMH's and which are yours. It is for whoever runs the instance, and for the IT staff who run its host and network. umh-core's security splits at the container boundary: UMH secures the software inside the image, and you secure everything it runs on and everything it connects to. For what the software enforces and the residual risks it leaves, see [umh-core Security Controls](security-controls.md). For the steps on your side, see [Harden the Deployment](hardening.md). The split for the Management Console, which UMH operates, is on [Management Console Shared Responsibility](../../../management-console/security/shared-responsibility.md).
 
 ## Ours
 

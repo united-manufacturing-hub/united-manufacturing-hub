@@ -48,7 +48,7 @@ Select source topics and they'll automatically get variable names:
 - Use "Show Selected Only" to filter view
 - Copy variable names for use in expressions
 
-Each variable name stands for one selected topic, and the expressions in the next step refer to a source by that name. In Code Mode you can give the sources your own names instead; the examples in the [Stream Processors guide](../data-modeling/stream-processors.md) use names like `cnc1`.
+Each variable name stands for one selected topic, and the expressions in the next step refer to a source by that name. In Code Mode you can give the sources your own names instead; the examples in [Calculate New Values with a Data Model](../data-modeling/stream-processors.md) use names like `cnc1`.
 
 ### Step 3: Expression Mapping
 
@@ -75,7 +75,7 @@ The UI automatically generates YAML with:
 
 You can switch between UI and Code Mode anytime to fine-tune configurations.
 
-**For detailed configuration instructions**, see the [Stream Processors guide](../data-modeling/stream-processors.md) in Data Modeling.
+**For detailed configuration instructions**, see [Calculate New Values with a Data Model](../data-modeling/stream-processors.md) in Data Modeling.
 
 ## Stream processor states
 
@@ -128,7 +128,7 @@ streamProcessor:
           efficiency: "(outlet_temp - inlet_temp) / inlet_temp * 100"
 ```
 
-See the [Stream Processors configuration guide](../data-modeling/stream-processors.md) for detailed YAML structure.
+See [Calculate New Values with a Data Model](../data-modeling/stream-processors.md) for detailed YAML structure.
 
 **Environment variables:** `USE_FSMV2_BENTHOS_METRICS` (default `true`) makes umh-core read each flow's Benthos metrics itself, so each output and processor error stops counting 10 minutes after it happened; the flow recovers 10 minutes after the last error, without a restart, once its other checks pass. Set it to `false` for the previous monitoring, whose error counts last until the process restarts: see [Error counts with the previous monitoring](data-flow-shows-degraded.md#error-counts-with-the-previous-monitoring). A change needs a new container, because `docker restart` keeps the old environment. [Environment Variables](../../reference/environment-variables.md) lists the values it accepts.
 

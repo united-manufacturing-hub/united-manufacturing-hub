@@ -7,7 +7,7 @@ In the Topic Browser, the current value of a topic can change at uneven times, t
 Select the topic and watch the age beside its current value for a minute.
 
 - **The age drops back now and then, at uneven times.** The value updates. Continue with [Check how often the source publishes](#check-how-often-the-source-publishes).
-- **The age keeps growing.** No new value has reached the Topic Browser in that time. If the Topic Browser says that the instance is offline, the values return once it is back online. If the read flow of the tag has a downsampler and the value has not changed, continue with [Check how often the source publishes](#check-how-often-the-source-publishes). Otherwise work through [Topic does not appear in the Topic Browser](topic-does-not-appear-in-the-topic-browser.md), starting at [Check the Topic Browser of the instance](topic-does-not-appear-in-the-topic-browser.md#check-the-topic-browser-of-the-instance). Its checks also apply to a topic that has stopped updating.
+- **The age keeps growing.** No new value has reached the Topic Browser in that time. If the Topic Browser says that the instance is offline, the values return once it is back online. If the read flow of the tag has a downsampler and the value has not changed, continue with [Check how often the source publishes](#check-how-often-the-source-publishes). Otherwise work through [Topic Does Not Appear in the Topic Browser](topic-does-not-appear-in-the-topic-browser.md), starting at [Check the Topic Browser of the instance](topic-does-not-appear-in-the-topic-browser.md#check-the-topic-browser-of-the-instance). Its checks also apply to a topic that has stopped updating.
 
 ## Check how often the source publishes
 
