@@ -45,7 +45,6 @@ redirects:
   usage: usage/about.md
   usage/instances/agent/metrics: usage/instances/agent/metrics.md
   usage/instances/container/enable-cpu-pressure-stats: usage/instances/container/enable-cpu-pressure-stats.md
-  usage/instances/container/cpu-contention-while-cores-are-free: usage/instances/container/cpu-contention-while-cores-are-free.md
   usage/instances/communicator/instance-offline-behind-corporate-firewall: usage/instances/communicator/instance-offline-behind-corporate-firewall.md
   usage/data-flows/bridges/read-flow/set-up-a-read-flow: usage/data-flows/set-up-a-read-flow.md
   usage/data-flows/bridges/write-flow/set-up-a-write-flow: usage/data-flows/set-up-a-write-flow.md

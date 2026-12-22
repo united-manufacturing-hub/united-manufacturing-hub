@@ -86,7 +86,7 @@ Sign up at [management.umh.app](https://management.umh.app) and deploy your firs
 **Prefer step-by-step learning?** Follow our progressive 4-step guide:
 
 1. [**Install UMH Core**](getting-started/README.md) - One Docker command (5 minutes)
-2. [**Connect Your First Data**](getting-started/1-connect-data.md) - Create a Bridge and see data flow (10 minutes)
+2. [**Connect Data**](getting-started/1-connect-data.md) - Create a Bridge and see data flow (10 minutes)
 3. [**Organize Data**](getting-started/2-organize-data.md) - Scale from 1 to 1000s of tags automatically (15 minutes)
 4. [**Validate Data**](getting-started/3-validate-data.md) - Add quality control with Data Models (20 minutes)
 
