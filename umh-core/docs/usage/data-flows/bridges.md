@@ -150,7 +150,7 @@ For the bridge itself, `umh_core_service_current_state` reads 3 when active, 4 w
 
 - Try the [Getting Started guide](../../getting-started/) to create your first bridge
 - Learn about [Data Models](../data-modeling/data-models.md) to structure your data
-- Explore [Metadata and Tracing](../unified-namespace/metadata-and-tracing.md) for debugging
+- Explore [Message Metadata](../unified-namespace/metadata-and-tracing.md) for debugging
 - Use [Stand-alone Flows](stand-alone-flow.md) for custom processing
 - Configure [Stream Processors](stream-processor.md) to transform data
 - Read [Data Flow Shows Degraded](data-flow-shows-degraded.md) when a bridge shows `degraded_dfc`, and [Connection Probe](connection-probe.md#how-the-connection-affects-the-bridge) when it shows `degraded_connection`

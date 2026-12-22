@@ -1,6 +1,6 @@
-# Payload Formats
+# Message Format: Time-Series and Relational
 
-UMH Core supports two payload formats: **Time-Series** for individual sensor readings and **Relational** for structured business data.
+A message has one of two formats: **Time-Series** for individual sensor readings or **Relational** for structured business data.
 
 ## Quick Reference
 
@@ -24,7 +24,7 @@ Individual sensor values with timestamps. One value per message.
 **Requirements:**
 - Must have exactly `timestamp_ms` and `value` keys
 - `timestamp_ms`: Integer or float without fraction
-- `value`: number, boolean, or string (see [Data Model Type Definitions](../../reference/data-model-type-definitions.md))
+- `value`: number, boolean, or string (see [Data Types](../data-modeling/data-types.md))
 - No additional keys allowed
 - Max size: 1MiB
 
@@ -85,7 +85,7 @@ Structured records with multiple fields, such as work orders. Publish relational
 
 ## The "One Tag, One Topic" Rule
 
-Each sensor value gets its own topic. This simplifies addressing, consumption, and debugging.
+Each sensor value gets its own topic, so a consumer subscribes only to the tags it needs and never has to merge values that arrive at different times.
 
 **Instead of:**
 ```
@@ -101,22 +101,6 @@ Payload: {"timestamp_ms": 1733904005123, "value": 23.4}
 Topic: umh.v1.acme.plant._raw.weather.humidity
 Payload: {"timestamp_ms": 1733904005123, "value": 42.1}
 ```
-
-### Why This Matters
-
-| Problem with Multi-Value Payloads | Real-World Impact |
-|-----------------------------------|-------------------|
-| **Timing issues** | Temperature arrives, humidity 100ms later. Do you cache? Wait? How long? |
-| **Merge windows** | Two PLC variables change almost simultaneously but arrive separately |
-| **Clock skew** | Reading 100 tags takes milliseconds - first may change before last is read |
-| **Complex addressing** | Need 3 dimensions: topic × tag name × JSON path |
-| **Testing complexity** | Each edge case (missing key, late field, partial failure) multiplies bugs |
-
-**Benefits of One Tag Per Topic:**
-- **Zero merge logic** - Each value is complete when published
-- **Simple subscriptions** - Subscribe only to tags you need
-- **Clear debugging** - One topic = one data point
-- **Schema simplicity** - Data contract just specifies time-series format
 
 ## Next Steps
 

@@ -8,12 +8,12 @@ Data modeling is a [product feature](../../product-features-and-supported-paths.
 
 ```mermaid
 flowchart LR
-    A["Payload Shapes<br/>(value types)"] --> B["Data Models<br/>(structure)"] --> C["Data Contracts<br/>(enforcement)"] --> D["Data Flows<br/>(execution)"]
+    A["Data Types<br/>(value types)"] --> B["Data Models<br/>(structure)"] --> C["Data Contracts<br/>(enforcement)"] --> D["Data Flows<br/>(execution)"]
 ```
 
 Each component builds on the previous:
-- **[Payload Shapes](payload-shapes.md)** define what types of values are allowed
-- **[Data Models](data-models.md)** use shapes to create hierarchical structure
+- **[Data Types](data-types.md)** define which values a field accepts
+- **[Data Models](data-models.md)** arrange fields into a hierarchy
 - **[Data Contracts](data-contracts.md)** enforce models at runtime
 - **[Data Flows](../data-flows/)** execute with or without contracts
 
@@ -151,9 +151,9 @@ Organizational folders within your data model:
 - **Relational**: Multiple fields in one message
   - Example: Work order with 10 fields
 
-Use data models and their data contracts for time-series data. Publish relational data to `_raw`. Relational data models and custom payload shapes are deprecated: existing ones keep working, but do not create new ones.
+Use data models and their data contracts for time-series data. Publish relational data to `_raw`. Relational data models and custom data types are deprecated: existing ones keep working, but do not create new ones.
 
-See [Payload Formats](../unified-namespace/payload-formats.md) for details.
+See [Message Format](../unified-namespace/payload-formats.md) for details.
 
 ### Processing Methods
 
@@ -266,7 +266,7 @@ _pump_v1.diagnostics.vibration
 
 ## Next Steps
 
-1. **Define value types**: [Payload Shapes](payload-shapes.md)
+1. **Define value types**: [Data Types](data-types.md)
 2. **Create structure**: [Data Models](data-models.md)
 3. **Enforce validation**: [Data Contracts](data-contracts.md)
 4. **Transform data**: [Calculate New Values with a Data Model](stream-processors.md)

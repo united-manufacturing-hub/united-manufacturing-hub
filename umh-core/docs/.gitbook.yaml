@@ -55,6 +55,21 @@ redirects:
   usage/unified-namespace/topic-browser/values-are-not-updating-at-regular-intervals: usage/unified-namespace/values-are-not-updating-at-regular-intervals.md
   usage/historian/sizing: usage/historian/sizing.md
   usage/historian/historian-new-version-not-stored: usage/historian/historian-new-version-not-stored.md
+  usage/historian: usage/historian/README.md
+  usage/historian/bridge: usage/historian/bridge.md
+  usage/historian/bridge/historian-bridge-fails-after-deploying: usage/historian/historian-bridge-fails-after-deploying.md
+  usage/historian/bridge/historian-bridge-topics-rejected: usage/historian/historian-bridge-topics-rejected.md
+  usage/historian/bridge/historian-bridge-writes-no-data: usage/historian/historian-bridge-writes-no-data.md
+  usage/historian/bridge/historian-rows-dropped: usage/historian/historian-rows-dropped.md
+  usage/historian/database-schema: usage/historian/database-schema.md
+  usage/historian/database-schema/historian-sql-query-returns-no-rows: usage/historian/historian-sql-query-returns-no-rows.md
+  usage/historian/how-the-historian-stores-data: usage/historian/how-the-historian-stores-data.md
+  usage/historian/setup: usage/historian/setup.md
+  usage/historian/use-the-historian: usage/historian/use-the-historian.md
+  usage/unified-namespace: usage/unified-namespace/README.md
+  usage/unified-namespace/metadata-and-tracing: usage/unified-namespace/metadata-and-tracing.md
+  usage/unified-namespace/payload-formats: usage/unified-namespace/payload-formats.md
+  usage/unified-namespace/topic-convention: usage/unified-namespace/topic-convention.md
   management-console: management-console/README.md
   management-console/authentication: management-console/authentication/README.md
   management-console/authentication/email-code: management-console/authentication/email-code.md
@@ -84,7 +99,8 @@ redirects:
   production/migration-from-classic: production/migration-from-classic.md
   reference: reference/README.md
   reference/configuration-reference: reference/configuration-reference.md
-  reference/data-model-type-definitions: reference/data-model-type-definitions.md
+  reference/data-model-type-definitions: usage/data-modeling/data-types.md
+  usage/data-modeling/payload-shapes: usage/data-modeling/data-types.md
   reference/container-layout: reference/container-layout.md
   reference/state-machines: reference/state-machines.md
   reference/environment-variables: reference/environment-variables.md

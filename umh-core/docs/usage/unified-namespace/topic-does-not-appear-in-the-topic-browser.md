@@ -39,7 +39,7 @@ If the count keeps rising but errors show, they may concern other topics: one br
 
 If the count of messages sent keeps rising and no errors concern your topic, select **Metrics** on the Topic Browser card. If its counts stand still, the messages are published but the Topic Browser does not read them. Continue with [Restart the instance](#restart-the-instance).
 
-To follow a single message from its device tag to its topic, see [Metadata and Tracing](metadata-and-tracing.md).
+To follow a single message from its device tag to its topic, see [Message Metadata](metadata-and-tracing.md).
 
 ## Check what the tree shows
 

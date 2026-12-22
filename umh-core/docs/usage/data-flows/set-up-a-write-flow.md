@@ -46,7 +46,7 @@ To subscribe to only one level below the bridge location, such as one line, try 
 
 ## Step 4: Shape the message in Processing
 
-To write each message unchanged, keep `return msg;`. The **Processing** card holds JavaScript that runs on every message. `msg.payload` holds the UNS payload, as described in [Payload Formats](../unified-namespace/payload-formats.md). `msg.meta.umh_topic` holds the topic the message came from. Return `msg` to write it, or return `null` to drop it. The [Node-RED JavaScript processor](https://docs.umh.app/benthos-umh/processing/node-red-javascript-processor) page describes the full API of `nodered_js`.
+To write each message unchanged, keep `return msg;`. The **Processing** card holds JavaScript that runs on every message. `msg.payload` holds the UNS payload, as described in [Message Format](../unified-namespace/payload-formats.md). `msg.meta.umh_topic` holds the topic the message came from. Return `msg` to write it, or return `null` to drop it. The [Node-RED JavaScript processor](https://docs.umh.app/benthos-umh/processing/node-red-javascript-processor) page describes the full API of `nodered_js`.
 
 This example turns a time-series message into the JSON body a test MES expects:
 
