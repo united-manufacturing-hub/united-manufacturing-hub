@@ -1,3 +1,0 @@
-kind: improvements
-body: 'SFTP output (sftp) whose `codec` is `all-bytes` (the default) now closes the target file after each message, and a message written to a path that already has a file replaces that file. Before, every message was appended to the target file, so all messages of a batch ended up in one file. To keep messages accumulating in one file, set `codec` to `append`, which writes each message to the end of the file'
-time: 2026-12-21T10:00:05.000000+01:00

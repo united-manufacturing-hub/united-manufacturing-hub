@@ -1,3 +1,0 @@
-kind: fixes
-body: 'A processor that reshapes a batch of messages (a `mapping` that deletes messages, `split`, `group_by`, `group_by_value`, `select_parts`) now remembers which source message each returned message came from. Before, a returned message was treated as whichever message sat at its position in the batch, so a later failure was attributed to the wrong source message: that message was delivered again, and the message that had failed was acknowledged without being written'
-time: 2026-12-21T10:00:08.000000+01:00

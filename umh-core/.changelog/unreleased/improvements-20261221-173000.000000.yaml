@@ -1,3 +1,0 @@
-kind: improvements
-body: Siemens S7 input (s7comm) now stops at startup when an address declares a string longer than 254 characters, such as `DB1.S0.300`; a Siemens string holds at most 254 characters. The startup log names each such address. Shorten its declared string length to at most 254 characters
-time: 2026-12-21T17:30:00.000000+01:00
