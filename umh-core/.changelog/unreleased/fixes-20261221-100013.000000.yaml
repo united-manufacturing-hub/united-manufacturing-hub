@@ -1,0 +1,3 @@
+kind: fixes
+body: 'A value substituted for `${NAME}` in a config no longer ends the line it is on when it holds a carriage return (U+000D), next line (U+0085), line separator (U+2028) or paragraph separator (U+2029). Before, the rest of such a value was read as config. These characters are now escaped the same way a line feed already was, and a carriage return at the end of a value is removed'
+time: 2026-12-21T10:00:13.000000+01:00
