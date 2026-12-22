@@ -40,3 +40,5 @@ redirects:
   production/security/umh-core/deployment-security: production/security/umh-core/security-controls.md
   production/security/deployment-security: production/security/umh-core/security-controls.md
   production/security/deployment-security/network-configuration: production/security/umh-core/network-configuration.md
+  production/security/deployment-security/network-configuration/add-your-corporate-ca: production/security/umh-core/add-your-corporate-ca.md
+  production/security/deployment-security/network-configuration/connect-through-a-proxy: production/security/umh-core/connect-through-a-proxy.md
