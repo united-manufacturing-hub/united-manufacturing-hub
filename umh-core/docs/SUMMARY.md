@@ -35,6 +35,7 @@
     * [Bridges Do Not Start](usage/data-flows/bridges-do-not-start.md)
   * [Stand-alone Flows](usage/data-flows/stand-alone-flow.md)
   * [Stream Processors](usage/data-flows/stream-processor.md)
+  * [Supported Protocols and Systems](reference/supported-protocols-and-systems.md)
   * [Template Variables](reference/variables.md)
   * [Data Flow Shows Degraded](usage/data-flows/data-flow-shows-degraded.md)
   * [Connectors and Processors (benthos-umh)](https://docs.umh.app/benthos-umh)
@@ -133,7 +134,6 @@
   * [Cryptography](reference/cryptography.md)
   * [HTTP API Reference](reference/http-api/README.md)
     * [Topic Browser GraphQL API](reference/http-api/topic-browser-graphql.md)
-  * [Supported Protocols and Systems](reference/supported-protocols-and-systems.md)
 
 ## UMH Classic
 
