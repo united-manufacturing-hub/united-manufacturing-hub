@@ -1,0 +1,3 @@
+kind: fixes
+body: 'OPC UA output (opcua): the read-back, which reads each node again after writing it, acknowledged every message without writing anything to the machine when `handshake.maxWriteAttempts` was 0. That config now refuses to start and names the field; set it to 1 or more. The output also refuses to start with `handshake.readbackTimeoutMs` below 1 or above 3600000 while `handshake.enabled` is true, and with `handshake.timeBetweenRetriesMs` below 0 or above 3600000 while `handshake.maxWriteAttempts` is above 1'
+time: 2026-11-26T16:30:00.000000+01:00

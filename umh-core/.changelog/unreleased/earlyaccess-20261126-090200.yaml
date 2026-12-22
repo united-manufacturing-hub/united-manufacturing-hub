@@ -1,3 +1,0 @@
-kind: earlyaccess
-body: 'OPC UA output (opcua): the programmable handshake confirms that the machine acted on a value, not only that the OPC UA server accepted it. You write the handshake your PLC expects, such as raising a request flag and waiting for the machine to confirm, as a short JavaScript script, and the output runs it for every message. A message counts as delivered only when your script reports success. Switch it on by setting handshake.script. Without a script, the output checks each write with the read-back as before. See the [OPC UA output docs](https://docs.umh.app/benthos-umh/output/opc-ua-output)'
-time: 2026-11-26T09:02:00.000000+00:00
