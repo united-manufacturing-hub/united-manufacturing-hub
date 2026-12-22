@@ -2,32 +2,9 @@
 
 A stream processor reads topics from the [Unified Namespace](../unified-namespace/README.md) (UNS), processes them and publishes the result to the UNS. For example, it adds up the vibration of three machines, or calculates an efficiency from two temperatures.
 
-Stream processors are a [product feature](../../product-features-and-supported-paths.md).
-
-## When to use a stream processor
-
-| Task | Use |
-|---|---|
-| Calculate time-series values from one or more topics | A stream processor |
-| Read from or write to an external system | A [bridge](bridges.md) |
-| Process relational data, or publish to more than one location | A [stand-alone flow](stand-alone-flow.md) |
-
-## Create a stream processor
-
-You need a [data model](../data-modeling/data-models.md) for the result. The Management Console creates its data contract with it.
-
-1. In the menu, under **Data flows**, select **Stream processor**, then **Add stream processor**.
-2. Enter a **Name**, and select the **Instance** that runs the stream processor and the **Data Contract** of the result.
-3. Under **Location**, enter the location the result is published at.
-4. Under **Topic Selection**, select the source topics. Each one gets a variable name, which you can copy.
-5. Under **Expression Mapping**, enter an expression for each field of the data model, for example `temperature * 1.8 + 32`.
-6. Select **Save & Deploy**.
-
-To check the result, open the [Topic Browser](../unified-namespace/topic-browser.md) at the location you entered.
-
-A variable is named after the last part of its topic, in lower case and with `_` for every character that a variable name cannot have. When several topics of the instance end in the same part, the parts before it are added until the names differ, for example `ehrenfeldCount` and `frechenCount`. A name that is also a field name in the data model gets `_src` added, such as `temperature_src`.
-
-The **Code** tab shows the same configuration as YAML. There you can name the variables yourself.
+{% hint style="warning" %}
+Stream processors are deprecated. Existing ones keep working, but do not create new ones. To calculate values from topics in the UNS, use a [stand-alone flow](stand-alone-flow.md) instead.
+{% endhint %}
 
 ## Stream processor states
 
@@ -55,6 +32,8 @@ A stream processor runs one flow, its internal flow, in a Benthos process. In th
 - The UNS output validates the result against the data contract. See [Validation Failures](../data-modeling/data-contracts.md#validation-failures).
 
 ## Expressions
+
+In the Management Console, a variable is named after the last part of its topic, in lower case and with `_` for every character that a variable name cannot have. When several topics of the instance end in the same part, the parts before it are added until the names differ, for example `ehrenfeldCount` and `frechenCount`. A name that is also a field name in the data model gets `_src` added, such as `temperature_src`. On the **Code** tab, you can name the variables yourself.
 
 An expression is a single JavaScript expression over the variables, without statements such as `var` or `return`:
 

@@ -6,7 +6,7 @@ In the example below, three instances connect in a chain: Edge, Plant and Centra
 
 ```mermaid
 flowchart BT
-    C["Central<br/>UMH Core with its Unified Namespace<br/>write flows and stream processors"]
+    C["Central<br/>UMH Core with its Unified Namespace<br/>write flows and stand-alone flows"]
     P["Plant<br/>UMH Core with its Unified Namespace<br/>bridges read from the MES and ERP"]
     E["Edge<br/>UMH Core with its Unified Namespace<br/>bridges read from machines and PLCs"]
     P -->|"instance bridge<br/>Plant opens the connection"| C

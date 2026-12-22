@@ -59,7 +59,7 @@ A component page, such as Bridges, and a part page, such as Read Flow or Write F
    - `### Configuration`: the `config.yaml` keys and environment variables. For each, give the default and whether a change needs a restart or a new container (`docker restart` keeps the old environment).
    - `### Metrics`: every series the component or part reports, in a table with its name, type and what it reports, then one or two alert queries and a link to where the series are defined in code. Take the list from the code and check it against the `/metrics` output of a running instance. Link to the "Read the metrics" section of `usage/instances/agent/metrics.md` with a path relative to the current page. The Metrics page sits in the Deployment Guide, so this link crosses guides. Explain the frameworks, the standard series every framework component reports, the `exported_instance` rename, Benthos and the `-1` sub-state once, on the agent Metrics page, and link there.
 
-Define a concept by its purpose, such as "a stream processor reads from the UNS and publishes to the UNS". State a current limit once, on the page of the component that has it, and link there from other pages. Do not mention planned features.
+Define a concept by its purpose, such as "a bridge connects the UNS to one external system". State a current limit once, on the page of the component that has it, and link there from other pages. Do not mention planned features.
 
 Do not describe known defects on any page. Add the docs update to the ticket that fixes them.
 

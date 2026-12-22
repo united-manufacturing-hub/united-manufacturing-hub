@@ -218,7 +218,7 @@ Configuration questions are covered by the [Configuration Reference](../referenc
 After completing the basic migration:
 
 1. **[Data Modeling](../usage/data-modeling/README.md)** - Implement structured data contracts
-2. **[Stream Processors](../usage/data-flows/stream-processor.md)** - Transform raw data to business models  
+2. **[Stand-alone Flows](../usage/data-flows/stand-alone-flow.md)** - Transform raw data to business models
 3. **[Deployment Guide](../production/about.md)** - Scale and secure your UMH Core deployment 
 
 ### Tag Groups Migration
@@ -269,40 +269,12 @@ dataModels:
           collision:
             _payloadshape: timeseries-boolean
 
-# Core data contract, validates the stream processor's output
+# Core data contract, validates the bridge's output
 dataContracts:
   - name: _cnc-head_v1
     model:
       name: cnc-head
       version: v1
-
-# Core stream processor
-streamProcessor:
-  - name: cnc-head-sp
-    desiredState: active
-    streamProcessorServiceConfig:
-      location:
-        0: corp
-        1: plant
-        2: line
-        3: cnc
-      config:
-        model:
-          name: cnc-head
-          version: v1
-        sources:
-          x_raw: "umh.v1.corp.plant.line.cnc._raw.head_pos_x"
-          y_raw: "umh.v1.corp.plant.line.cnc._raw.head_pos_y"
-          z_raw: "umh.v1.corp.plant.line.cnc._raw.head_pos_z"
-          temp_raw: "umh.v1.corp.plant.line.cnc._raw.head_temperature"
-          collision_raw: "umh.v1.corp.plant.line.cnc._raw.head_collision"
-        mapping:
-          pos:
-            x: "x_raw"
-            y: "y_raw"
-            z: "z_raw"
-          temperature: "temp_raw"
-          collision: "collision_raw"
 
 # Result: Individual topics with virtual paths
 # umh.v1.corp.plant.line.cnc._cnc-head_v1.pos.x
@@ -321,5 +293,5 @@ streamProcessor:
 **Migration Steps:**
 1. **Identify tag groups** in Classic payloads (nested JSON objects)
 2. **Create data models** with folder structures matching groups
-3. **Define stream processors** to map raw inputs to virtual paths
+3. **Set the data contract, virtual path and tag name** of each tag in the [read flow](../usage/data-flows/read-flow.md) of the bridge
 4. **Update consumers** to subscribe to specific virtual path patterns 
