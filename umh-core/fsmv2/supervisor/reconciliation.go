@@ -357,9 +357,11 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 	if setter, ok := snapshot.Observed.(interface {
 		SetFrameworkMetrics(deps.FrameworkMetrics) fsmv2.ObservedState
 	}); ok {
+		frameworkMetrics := *workerCtx.frameworkMetrics()
+
 		// a type that embeds fsmv2.Observation gets the promoted setter, which returns the inner Observation and not TObserved
-		if refreshed, isObservedType := setter.SetFrameworkMetrics(*workerCtx.frameworkMetrics()).(TObserved); isObservedType {
-			snapshot.Observed = refreshed
+		if refreshed, isObservedType := setter.SetFrameworkMetrics(frameworkMetrics).(TObserved); isObservedType {
+			snapshot.Observed = withStateName(refreshed, frameworkMetrics.StateName)
 		}
 	}
 
@@ -534,6 +536,18 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 		deps.String("final_state", finalState))
 
 	return nil
+}
+
+// withStateName sets the state name through SetState, as the collector does, and returns observed unchanged when it has no SetState.
+func withStateName(observed fsmv2.ObservedState, stateName string) fsmv2.ObservedState {
+	setter, ok := observed.(interface {
+		SetState(string) fsmv2.ObservedState
+	})
+	if !ok {
+		return observed
+	}
+
+	return setter.SetState(stateName)
 }
 
 // Tick performs one supervisor tick cycle, integrating all FSMv2 phases.

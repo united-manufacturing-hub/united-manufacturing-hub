@@ -507,6 +507,10 @@ type FrameworkMetrics struct {
 
 	// === State Information ===
 
+	// StateName is the state that StateReason, TimeInCurrentStateMs and StateEnteredAtUnix were measured for.
+	// It is not serialized: the collector writes it into the observation's State field, so a loaded observation has an empty StateName.
+	StateName string `json:"-"`
+
 	// StateReason is a human-readable explanation for the current state.
 	// Set by the supervisor during state transitions from NextResult.Reason.
 	// Useful for understanding WHY the worker is in its current state.

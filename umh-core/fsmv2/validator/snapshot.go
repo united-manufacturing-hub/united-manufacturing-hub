@@ -474,8 +474,8 @@ func checkDesiredStateValues(filename string) []Violation {
 }
 
 // ValidateObservedStateHasSetState checks that ObservedState types have a SetState(string) method.
-// This is required for the StateProvider callback mechanism: the Collector calls StateProvider
-// to get the current FSM state name, then calls SetState on the observed state to inject it.
+// The Collector calls SetState with the state name from the framework metrics it read
+// before the collection.
 // Without this method, the State field in ObservedState would remain empty.
 func ValidateObservedStateHasSetState(baseDir string) []Violation {
 	var violations []Violation
@@ -549,7 +549,7 @@ func checkObservedStateHasSetState(filename string) []Violation {
 				File:    filename,
 				Line:    fset.Position(pos).Line,
 				Type:    "MISSING_SET_STATE_METHOD",
-				Message: fmt.Sprintf("ObservedState %s missing SetState(string) method - required for StateProvider callback", typeName),
+				Message: fmt.Sprintf("ObservedState %s missing SetState(string) method - required for the collector's state name injection", typeName),
 			})
 		}
 	}
