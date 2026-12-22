@@ -4,10 +4,11 @@ Use UMH through the Management Console. This guide is for the people who connect
 
 | Section | What you do there |
 | --- | --- |
-| [Instances](instances/README.md) | Read an instance's cards, such as Agent, Container and Communicator, and edit its config file |
-| [Data Flows](data-flows/README.md) | Connect external systems with bridges, and move data with stand-alone flows and stream processors |
-| [Unified Namespace](unified-namespace/README.md) | Name topics, read payloads and browse them in the Topic Browser |
+| [Instances](instances/README.md) | Read an instance's cards, such as Agent, Container, Communicator and Redpanda, and edit its config file |
+| [Data Flows](data-flows/README.md) | Connect external systems with bridges, and move data with stream processors and stand-alone flows |
 | [Data Modeling](data-modeling/README.md) | Define data models and data contracts, and calculate new values from them |
+| [Topic Browser](unified-namespace/topic-browser.md) | Browse the topics of your instances and their values |
+| [Unified Namespace](unified-namespace/README.md) | Look up how topics are named and what their payloads contain |
 | [Historian](historian/README.md) | Store data in TimescaleDB and query it |
 | [Accounts and Access](../management-console/README.md) | Sign in, invite colleagues, assign roles and manage your plan |
 
