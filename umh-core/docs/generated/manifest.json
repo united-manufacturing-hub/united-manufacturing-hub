@@ -185,6 +185,78 @@
         }
       ],
       "sha256": "f9e0360bdb32383f09dfcf39022a9eb1a728960f2d4464165e88b23bca003f3c"
+    },
+    {
+      "story": "routes-user-management-invite-user-dialog--filled-in",
+      "published": "umh-core/docs/generated/invite-colleague-invite-form.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "element": {
+        "selector": ".action-dialog"
+      },
+      "referencedBy": [
+        {
+          "page": "management-console/users-and-permissions/invite-a-colleague.md",
+          "heading": "## For the Account Owner: inviting a colleague"
+        }
+      ],
+      "sha256": "4b96980d8ad69b26c901bfb06dfe23cd047c9e1cb41f5e69d239ca71d1d957c3"
+    },
+    {
+      "story": "routes-user-management-invite-user-dialog--invite-created",
+      "published": "umh-core/docs/generated/invite-colleague-one-time-passphrase.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "element": {
+        "selector": ".action-dialog"
+      },
+      "referencedBy": [
+        {
+          "page": "management-console/users-and-permissions/invite-a-colleague.md",
+          "heading": "## For the Account Owner: inviting a colleague"
+        }
+      ],
+      "sha256": "0bc3e8f9edcb3c36a861671ecccf770f3018efae883b4bca70f47bfa58621bce"
+    },
+    {
+      "story": "pages-auth--invite-onboarding-filled-in",
+      "published": "umh-core/docs/generated/invite-colleague-complete-sign-up.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "element": {
+        "selector": ".auth-page__window"
+      },
+      "referencedBy": [
+        {
+          "page": "management-console/users-and-permissions/invite-a-colleague.md",
+          "heading": "## For the invited colleague: signing up"
+        }
+      ],
+      "sha256": "73bffd732ca0b46b14b3cdb9f3cd1385eeb606926a3e63a16a9667cd814a7712"
+    },
+    {
+      "story": "pages-auth--unlock",
+      "published": "umh-core/docs/generated/invite-colleague-unlock.png",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "element": {
+        "selector": ".auth-page__window"
+      },
+      "referencedBy": [
+        {
+          "page": "management-console/users-and-permissions/invite-a-colleague.md",
+          "heading": "## For the invited colleague: signing up"
+        }
+      ],
+      "sha256": "bfbe4c5c8cf79bdb8a699881fa31c5cbb0959a28c062ebb089b0a9774606508a"
     }
   ]
 }
