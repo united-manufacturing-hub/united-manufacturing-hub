@@ -15,7 +15,6 @@
 package s6_test
 
 import (
-	"github.com/benbjohnson/clock"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
@@ -43,15 +42,5 @@ var _ = Describe("Dependency keys", func() {
 		Expect(found).To(BeTrue())
 		stored.For("scandir")
 		Expect(opener.identities).To(Equal([]string{"scandir"}))
-	})
-
-	It("ClockKey returns the clock stored under it", func() {
-		dependencies := map[string]any{}
-		mock := clock.NewMock()
-		config.SetDependency[clock.Clock](dependencies, s6.ClockKey, mock)
-
-		stored, found := config.LookupDependency(dependencies, s6.ClockKey)
-		Expect(found).To(BeTrue())
-		Expect(stored).To(BeIdenticalTo(mock))
 	})
 })

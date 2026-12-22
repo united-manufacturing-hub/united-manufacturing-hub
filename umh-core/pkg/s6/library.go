@@ -16,15 +16,13 @@
 // only code that knows s6's programs and file formats.
 //
 // A caller checks every name with NewServiceName or NewFileName, takes its
-// Opener and clock.Clock from FSMv2's dependency map under OpenerKey and
-// ClockKey, and calls Opener.For once with its own identity.
+// Opener from FSMv2's dependency map under OpenerKey, and calls Opener.For
+// once with its own identity.
 package s6
 
 import (
 	"context"
 	"errors"
-
-	"github.com/benbjohnson/clock"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/config"
 )
@@ -32,12 +30,8 @@ import (
 // ErrReadHung is the error of a read that did not return within the read limit.
 var ErrReadHung = errors.New("s6 read did not return within the read limit")
 
-// The keys of the s6 packages in FSMv2's dependency map. Every s6 package
-// reads the time from the clock under ClockKey, so a test can move it.
-var (
-	OpenerKey = config.NewDependencyKey[Opener]("s6.opener")
-	ClockKey  = config.NewDependencyKey[clock.Clock]("s6.clock")
-)
+// OpenerKey is the key of the Opener in FSMv2's dependency map.
+var OpenerKey = config.NewDependencyKey[Opener]("s6.opener")
 
 // An Opener makes Library handles.
 type Opener interface {
