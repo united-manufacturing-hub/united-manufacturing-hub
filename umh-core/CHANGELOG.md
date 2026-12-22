@@ -1,5 +1,73 @@
 # Changelog
 
+## [0.45.14]
+
+### Fixes
+
+- The Management Console no longer flags valid switch, group_by, workflow and reject_errored configurations as invalid: the schemas this release ships describe a list of cases as a list, a workflow's ordered branch tiers as the list of lists they are, and a reject_errored output's child output as an allowed configuration. The ads input is listed as a UMH plugin in the exported schemas again, after the generated plugin registry had missed it.
+
+### Security updates
+
+Update to reduce your attack surface.
+
+- github.com/coder/websocket, now v1.8.16 — reachable only through the Topic Browser GraphQL API, which is Early access and off by default. With it switched on, anyone who can reach its port could exhaust umh-core's memory with crafted WebSocket handshakes ([GHSA-33vc-2298-wqj8](https://github.com/coder/websocket/security/advisories/GHSA-33vc-2298-wqj8)).
+
+### Early access
+
+Early access features are off by default, aren't available to everyone yet, and can still change or break.
+
+- UNS input (uns) with `compatibility.reliable_delivery: true` keeps every message in flight until your pipeline acknowledges it, and redelivers a rejected message until it is accepted instead of losing it. Two cases still lose readings: a processor that merges the batch in front of an output that rejects per message, and a record whose `kafka_key` header is empty or does not match your patterns. Off unless you set it. Enabling it changes the metrics the input emits, refuses some values the default engine accepts and drops keyless records, so read "What changes when you enable it" in the UNS input documentation first
+- OPC UA input (opcua) and UNS input (uns): an unknown key in `compatibility`, such as a misspelled flag, logs a warning that names it and the keys the plugin recognizes. On the OPC UA input this replaces an info line
+
+## [0.45.13]
+
+### New Features
+
+- Memory health on an instance's page now names why memory is degraded and what to do. To go back to the previous memory reading, recreate the container with `-e USE_FSMV2_MEMORY_MONITOR=false`
+  ![Container card showing Memory degraded: Memory running near its limit, with the reason, what to do and the Technical Details](./changelog-images/2026-12-16-memory-health-cause.png)
+
+### Improvements
+
+- Lower CPU overhead per running flow. In a 10-flow test, monitoring overhead per flow dropped about 70%. The `component="benthos_monitor"` series stop appearing, so alerts on them no longer fire; see [Metrics](https://docs.umh.app/usage/instances/agent/metrics#fsmv1-metrics) to move alerts. To keep the previous monitoring, recreate the container with `USE_FSMV2_BENTHOS_METRICS=false`, because `docker restart` keeps the old environment.
+
+### Fixes
+
+- Bridges and stand-alone flows: when a flow was degraded by an error in its logs, the status `found error (clears in …)` could count down to 0s while the flow stayed degraded. The countdown now ends when the flow recovers
+- When umh-core stopped checking the Historian's database connection, the Historian card on the Plugins tab turned degraded but still showed "Reachable: Yes", "Auth: Valid" and the latency of the last check. umh-core now leaves out these three values once the check result is older than 4.4 seconds, and leaves out the latency of a check that failed. With a Management Console release that includes the matching fix, the card shows "—" for each value it does not receive and still shows the database host and port
+- Bridges with a write flow no longer run messages through JavaScript when the processing code is empty or only `return msg;`. This saves CPU per message.
+- Output and processor errors no longer keep a flow degraded until its Benthos process restarts. Each stops counting 10 minutes after it happened, so the flow recovers without a restart 10 minutes after the last error, once its other checks pass. The `component="benthos_monitor"` series stop appearing, so alerts on them no longer fire; see [Metrics](https://docs.umh.app/usage/instances/agent/metrics#fsmv1-metrics) to move alerts. To keep the previous behaviour, recreate the container with `USE_FSMV2_BENTHOS_METRICS=false`, because `docker restart` keeps the old environment. See [Data Flow Shows Degraded](https://docs.umh.app/usage/data-flows/data-flow-shows-degraded).
+- Bridges: improved the connection error shown when a device resets the connection
+
+### Security updates
+
+Update to reduce your attack surface.
+
+- golang.org/x/net, now v0.65.0 in the umh-core binary ([CVE-2026-97044](https://go.dev/issue/82374), [CVE-2026-97047](https://go.dev/issue/82948)). A scan of the binary found no path into the flawed functions, so they were not reachable.
+
+## [0.45.12]
+
+### Fixes
+
+- OPC UA input (opcua) and OPC UA output (opcua): `autoReconnect: false` was ignored — a bridge reconnected whatever the config said. The setting now takes effect. A bridge that sets it stops reconnecting: on an output, one network interruption then stops every later write to the machine until the bridge is restarted; on an input, subscription data stops arriving and a subscribe-timeout warning repeats every 3 seconds. An input still reconnects when a pull-mode read fails and through the `useHeartbeat` watchdog. To keep the behaviour you have now, remove `autoReconnect: false` from the bridge's config, or set it to `true`.
+- OPC UA input (opcua) and OPC UA output (opcua): a bridge that kept failing to connect to a server that accepted the connection but did not answer used up one more CPU core with every attempt, until the bridge was restarted. Failed attempts now cost nothing once they end.
+- OPC UA input (opcua) in subscribe mode: one bad answer from the server could stop data on every subscription until the bridge reconnected; against a server that answers every request at once, the bridge sent requests as fast as it could and kept a CPU core busy; after a reconnect a value could arrive twice; and after a reconnect, a server that stopped answering without closing the connection left the bridge waiting indefinitely, with no error and no reconnect. All four are fixed.
+- OPC UA input (opcua) and OPC UA output (opcua): when the server refused the bridge's periodic security-token renewal, answered it for another secure channel, or never answered it, nothing happened until the old token expired and every request failed. The bridge now reconnects at once, or reports the connection as lost at once when autoReconnect is off.
+- OPC UA input (opcua) and OPC UA output (opcua): when a server refused a connection or faulted the channel, the bridge saw EOF instead of the server's reason, so the logs could not say why a connection failed. The error log now shows the status the server sent, for example Bad_SecurityChecksFailed, and the reads and writes in flight fail with the status the server's error carries.
+- OPC UA input (opcua): a node whose value carried one of the OPC UA built-in type ids 26 through 31, which the standard reserves but requires decoders to accept, failed the whole read with an invalid-type-id error instead of delivering the value. Such a value now arrives as a byte string.
+- OPC UA input (opcua) and OPC UA output (opcua): closing the connection to a server that had stopped reading took up to the request timeout, 10 s by default, before the bridge gave up, delaying every reconnect and shutdown. The connection's reader now stops at once.
+
+### Security updates
+
+Update to reduce your attack surface.
+
+- github.com/dlclark/regexp2, removed and replaced by github.com/dlclark/regexp2/v2 v2.11.0 — reachable only through the Text chunker processor (`text_chunker`) ([CVE-2026-77299](https://www.cve.org/CVERecord?id=CVE-2026-77299), [GHSA-wq9v-j77v-qr26](https://github.com/dlclark/regexp2/security/advisories/GHSA-wq9v-j77v-qr26)).
+- The Go toolchain behind the bridge (benthos-umh), now 1.27.5, fixes six advisories in the standard library: four in the HTTP components (http_client, http, http_server) and the HTTPS proxy they can use (proxy_url) ([CVE-2026-97044](https://go.dev/issue/82374), [CVE-2026-97048](https://go.dev/issue/83243), [CVE-2026-97049](https://go.dev/issue/83244), [CVE-2026-97053](https://go.dev/issue/83349)), one in the JSON parsing a flow does ([CVE-2026-97050](https://go.dev/issue/83251)), and one in net/http's ReverseProxy, which no component in the bridge runs ([CVE-2026-97047](https://go.dev/issue/82948)).
+- In the bridge (benthos-umh), golang.org/x/net, now v0.65.0, fixes the two of those advisories that also live in that module. Its copy reaches the bridge through the Snowflake output (snowflake_put) and Snowflake SQL connections, the GCP and Azure components, and OpenTelemetry's gRPC tracer ([CVE-2026-97044](https://go.dev/issue/82374), [CVE-2026-97047](https://go.dev/issue/82948)).
+- k8s.io/client-go, now v0.37.4 — not reachable through benthos-umh: the Pulsar input and output (pulsar) use it only for AthenZ authentication, and the flaws are in parts the bridge does not contain ([CVE-2026-126533](https://www.cve.org/CVERecord?id=CVE-2026-126533), [CVE-2026-124275](https://www.cve.org/CVERecord?id=CVE-2026-124275)).
+- github.com/gopcua/opcua, now v0.9.5 — reachable through the OPC UA input (opcua) and OPC UA output (opcua): a malicious OPC UA server, or anyone who can answer in its place, could strip the signature and encryption from a bridge's SignAndEncrypt connection, or take the connection over with a certificate of its own ([CWE-295](https://cwe.mitre.org/data/definitions/295.html), [CWE-757](https://cwe.mitre.org/data/definitions/757.html), [GHSA-4p79-qhmm-w2hf](https://github.com/gopcua/opcua/security/advisories/GHSA-4p79-qhmm-w2hf)), and crash the bridge when an input stops or starts a subscription ([GHSA-j7fm-9qq8-2q35](https://github.com/gopcua/opcua/security/advisories/GHSA-j7fm-9qq8-2q35)). Affects benthos-umh 0.21.0 and earlier — every released umh-core to date (through 0.45.11) bundles such a version. Update now. A bridge that pins the server with serverCertificateFingerprint now refuses a server whose certificate has changed; a bridge without the setting still connects. Update the setting after a planned certificate change on the server.
+- github.com/tmc/langchaingo, now v0.1.17 — not reachable through benthos-umh: the Text chunker processor (`text_chunker`) uses only its text splitter, and the flaws are in parts the bridge does not contain ([GHSA-5q23-4rx8-fmjf](https://github.com/tmc/langchaingo/security/advisories/GHSA-5q23-4rx8-fmjf), [GHSA-h8gp-27cm-286g](https://github.com/tmc/langchaingo/security/advisories/GHSA-h8gp-27cm-286g), [GHSA-m7p2-3526-4m7j](https://github.com/tmc/langchaingo/security/advisories/GHSA-m7p2-3526-4m7j), [GHSA-hw6m-pf8v-r48h](https://github.com/tmc/langchaingo/security/advisories/GHSA-hw6m-pf8v-r48h), [GHSA-jfmf-g297-mmh9](https://github.com/tmc/langchaingo/security/advisories/GHSA-jfmf-g297-mmh9)).
+- Text chunker processor (`text_chunker`) with `token_encoding` set no longer downloads its vocabulary from openaipublic.blob.core.windows.net when it starts, so it now starts on a device without internet access, where it used to fail. The built-in encodings are part of the bridge (benthos-umh), and the tokenizer behind this processor makes no outbound request. A firewall rule that allowed that host only for this processor can be removed.
+
 ## [0.45.11]
 
 ### Improvements

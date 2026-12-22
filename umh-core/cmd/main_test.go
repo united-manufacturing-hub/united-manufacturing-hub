@@ -16,6 +16,7 @@ package main
 
 import (
 	"context"
+	"os"
 	"testing"
 	"time"
 
@@ -86,6 +87,26 @@ var _ = Describe("hasRelayCredentials", func() {
 
 		Expect(hasRelayCredentials(cfg)).To(BeFalse())
 	})
+})
+
+var _ = Describe("fsmv2MemoryMonitorEnabledFromEnv", func() {
+	DescribeTable("turns the memory monitor on unless USE_FSMV2_MEMORY_MONITOR says otherwise",
+		func(value string, set bool, expected bool) {
+			// Setenv restores the previous value after the spec, also when the
+			// spec then unsets the variable.
+			GinkgoT().Setenv("USE_FSMV2_MEMORY_MONITOR", value)
+			if !set {
+				Expect(os.Unsetenv("USE_FSMV2_MEMORY_MONITOR")).To(Succeed())
+			}
+
+			Expect(fsmv2MemoryMonitorEnabledFromEnv()).To(Equal(expected))
+		},
+		Entry("unset means on", "", false, true),
+		Entry("empty means on", "", true, true),
+		Entry("true means on", "true", true, true),
+		Entry("false turns it off", "false", true, false),
+		Entry("0 turns it off", "0", true, false),
+	)
 })
 
 var _ = Describe("counting historian bridges", func() {
@@ -182,6 +203,7 @@ var _ = Describe("buildFSMv2Supervisor", func() {
 			logger.For(logger.ComponentCore),
 			nil,
 			nil,
+			"", // hardwareID
 		)
 
 		applicationSupervisor, cleanup, err := buildFSMv2Supervisor(commState.ConfigManager, cfg.Agent.UseFSMv2MemoryMonitor, logger.For(logger.ComponentCore), nil, nil)
@@ -218,6 +240,7 @@ var _ = Describe("buildFSMv2Supervisor", func() {
 			logger.For(logger.ComponentCore),
 			nil,
 			nil,
+			"", // hardwareID
 		)
 
 		ctx, cancel := context.WithCancel(context.Background())
@@ -278,6 +301,7 @@ var _ = Describe("applyAuthenticatedUUID", func() {
 			zaptest.NewLogger(GinkgoT()).Sugar(),
 			nil,
 			nil,
+			"", // hardwareID
 		)
 
 		applyAuthenticatedUUID(authenticatedUUID, cs)

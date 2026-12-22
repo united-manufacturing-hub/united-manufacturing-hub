@@ -166,6 +166,10 @@ func classifyDialError(err error) DialFailure {
 		return DialFailureUnreachable
 	}
 
+	if errors.Is(err, syscall.ECONNRESET) {
+		return DialFailureReset
+	}
+
 	var netError net.Error
 	if errors.As(err, &netError) && netError.Timeout() {
 		return DialFailureConnectTimeout

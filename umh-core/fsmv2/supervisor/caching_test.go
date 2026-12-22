@@ -92,10 +92,11 @@ var _ = Describe("DeriveDesiredState Caching", func() {
 			// Create supervisor with caching test types
 			sup := supervisor.NewSupervisor[*testutil.ObservedState, *testutil.DesiredState](
 				supervisor.Config{
-					WorkerType:   workerType,
-					Store:        store,
-					Logger:       logger,
-					TickInterval: 10 * time.Millisecond,
+					WorkerType:              workerType,
+					Store:                   store,
+					Logger:                  logger,
+					TickInterval:            10 * time.Millisecond,
+					GracefulShutdownTimeout: 100 * time.Millisecond,
 					UserSpec: config.UserSpec{
 						Config: "test config that stays the same",
 						Variables: config.VariableBundle{
@@ -144,10 +145,11 @@ var _ = Describe("DeriveDesiredState Caching", func() {
 
 			sup := supervisor.NewSupervisor[*testutil.ObservedState, *testutil.DesiredState](
 				supervisor.Config{
-					WorkerType:   workerType,
-					Store:        store,
-					Logger:       logger,
-					TickInterval: 10 * time.Millisecond,
+					WorkerType:              workerType,
+					Store:                   store,
+					Logger:                  logger,
+					TickInterval:            10 * time.Millisecond,
+					GracefulShutdownTimeout: 100 * time.Millisecond,
 					UserSpec: config.UserSpec{
 						Config: "initial config",
 					},
@@ -192,10 +194,11 @@ var _ = Describe("DeriveDesiredState Caching", func() {
 
 			sup := supervisor.NewSupervisor[*testutil.ObservedState, *testutil.DesiredState](
 				supervisor.Config{
-					WorkerType:   workerType,
-					Store:        store,
-					Logger:       logger,
-					TickInterval: 10 * time.Millisecond,
+					WorkerType:              workerType,
+					Store:                   store,
+					Logger:                  logger,
+					TickInterval:            10 * time.Millisecond,
+					GracefulShutdownTimeout: 100 * time.Millisecond,
 					UserSpec: config.UserSpec{
 						Config: "same config",
 						Variables: config.VariableBundle{
@@ -245,10 +248,11 @@ var _ = Describe("DeriveDesiredState Caching", func() {
 
 			sup := supervisor.NewSupervisor[*testutil.ObservedState, *testutil.DesiredState](
 				supervisor.Config{
-					WorkerType:   workerType,
-					Store:        store,
-					Logger:       logger,
-					TickInterval: 10 * time.Millisecond,
+					WorkerType:              workerType,
+					Store:                   store,
+					Logger:                  logger,
+					TickInterval:            10 * time.Millisecond,
+					GracefulShutdownTimeout: 100 * time.Millisecond,
 					UserSpec: config.UserSpec{
 						Config: "test config",
 					},

@@ -324,7 +324,6 @@ func (ae *ActionExecutor) EnqueueAction(actionID string, action fsmv2.Action[any
 		timeout:    timeout,
 		generation: gen,
 	}
-	ae.mu.Unlock()
 
 	work := actionWork{
 		actionID:   actionID,
@@ -336,11 +335,12 @@ func (ae *ActionExecutor) EnqueueAction(actionID string, action fsmv2.Action[any
 
 	select {
 	case ae.actionQueue <- work:
+		ae.mu.Unlock()
+
 		metrics.RecordActionQueued(ae.identity.HierarchyPath, action.Name())
 
 		return nil
 	default:
-		ae.mu.Lock()
 		delete(ae.inProgress, actionID)
 		inProgressCount := len(ae.inProgress)
 		ae.mu.Unlock()
@@ -473,6 +473,9 @@ func (ae *ActionExecutor) Shutdown() {
 	ae.stopped = true
 	metricsCancel := ae.metricsCancel
 	cancel := ae.cancel
+	ae.closeOnce.Do(func() {
+		close(ae.actionQueue)
+	})
 	ae.mu.Unlock()
 
 	if metricsCancel != nil {
@@ -480,10 +483,6 @@ func (ae *ActionExecutor) Shutdown() {
 	}
 
 	ae.metricsWg.Wait()
-
-	ae.closeOnce.Do(func() {
-		close(ae.actionQueue)
-	})
 
 	if cancel != nil {
 		cancel()

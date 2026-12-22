@@ -108,6 +108,12 @@ type TimescaleStatus struct {
 	DatabaseOccupiedDiskBytes *int64                    `json:"databaseOccupiedDiskBytes,omitempty"`
 }
 
+// LatencyMeasured reports whether LatencyMs holds a measurement: Poll measures
+// the latency only when the query succeeds, and leaves it 0 otherwise.
+func (s TimescaleStatus) LatencyMeasured() bool {
+	return s.Auth == models.TimescaleAuthValid
+}
+
 // sharedPool is the one holder every worker instance polls through. The
 // framework never closes a pool a worker owns: fsmv2.GracefulShutdowner is
 // declared but never invoked, so a worker is never called at a point where it

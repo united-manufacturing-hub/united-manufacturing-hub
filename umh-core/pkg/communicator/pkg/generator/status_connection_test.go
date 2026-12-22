@@ -70,6 +70,7 @@ func newCollectorForConnection(status managementconsole.StatusFunc) *generator.S
 		nil, // featureUsage
 		func() int { return 1 },
 		status,
+		"", // hardwareID
 	)
 }
 

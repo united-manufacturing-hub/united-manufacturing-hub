@@ -30,7 +30,7 @@ var _ = Describe("Benthos log classification", func() {
 			now := time.Now()
 			logs := []s6service.LogEntry{{Timestamp: now.Add(-time.Minute), Content: line}}
 
-			fine, entry := service.IsLogsFine(logs, now, 5*time.Minute)
+			fine, entry, _ := service.IsLogsFine(logs, now, 5*time.Minute)
 			Expect(fine).To(Equal(wantFine))
 
 			if !wantFine {
@@ -91,7 +91,7 @@ var _ = Describe("Benthos log classification", func() {
 			Content:   `level=error msg="x" error_kind="ads::internal_bug" error_owner=umh`,
 		}}
 
-		fine, _ := service.IsLogsFine(logs, now, 5*time.Minute)
+		fine, _, _ := service.IsLogsFine(logs, now, 5*time.Minute)
 		Expect(fine).To(BeTrue())
 	})
 })

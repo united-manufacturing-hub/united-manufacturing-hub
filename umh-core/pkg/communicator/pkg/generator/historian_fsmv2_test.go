@@ -92,15 +92,23 @@ var _ = Describe("HistorianFromFSMv2", func() {
 		DeferCleanup(func() { fsmv2client.SetClient(previous) })
 	}
 
-	observationAt := func(collectedAt time.Time, degraded bool) *historianObservation {
+	observationOf := func(collectedAt time.Time, result fsmv2historian.TimescaleStatus, degraded bool) *historianObservation {
 		return &historianObservation{
 			CollectedAt: collectedAt,
 			Status: simple.Status[fsmv2historian.TimescaleStatus]{
-				Result:   fsmv2historian.TimescaleStatus{Host: "timescale", Port: 5432, Reachable: !degraded},
+				Result:   result,
 				Reason:   "last poll",
 				Degraded: degraded,
 			},
 		}
+	}
+
+	observationAt := func(collectedAt time.Time, degraded bool) *historianObservation {
+		if degraded {
+			return observationOf(collectedAt, unreachableCheckResult, true)
+		}
+
+		return observationOf(collectedAt, healthyCheckResult, false)
 	}
 
 	It("reports an active historian for a fresh healthy observation", func() {
@@ -112,7 +120,9 @@ var _ = Describe("HistorianFromFSMv2", func() {
 		Expect(result.Timescale.Health.Category).To(Equal(models.Active))
 		Expect(result.Timescale.Health.Message).To(Equal("last poll"))
 		Expect(result.Timescale.Host).To(Equal("timescale"))
-		Expect(result.Timescale.Reachable).To(BeTrue())
+		Expect(result.Timescale.Reachable).To(HaveValue(BeTrue()))
+		Expect(result.Timescale.Auth).To(HaveValue(Equal(models.TimescaleAuthValid)))
+		Expect(result.Timescale.Latency).To(HaveValue(Equal(observedLatencyMilliseconds)))
 	})
 
 	It("reports a degraded historian for a fresh degraded observation", func() {
@@ -123,6 +133,9 @@ var _ = Describe("HistorianFromFSMv2", func() {
 		Expect(result).NotTo(BeNil())
 		Expect(result.Timescale.Health.Category).To(Equal(models.Degraded))
 		Expect(result.Timescale.Health.Message).To(Equal("last poll"))
+		Expect(result.Timescale.Reachable).To(HaveValue(BeFalse()),
+			"a fresh check that found the database down is a result, not an unknown")
+		Expect(result.Timescale.Auth).To(HaveValue(Equal(models.TimescaleAuthUnknown)))
 	})
 
 	It("reports a stale observation as degraded, whatever its last verdict", func() {
@@ -133,6 +146,42 @@ var _ = Describe("HistorianFromFSMv2", func() {
 		Expect(result).NotTo(BeNil())
 		Expect(result.Timescale.Health.Category).To(Equal(models.Degraded))
 		Expect(result.Timescale.Health.Message).To(ContainSubstring(fsmv2.MaxObservationAge(fsmv2historian.PollInterval).String()))
+	})
+
+	It("omits the check result of a stale observation and keeps its target", func() {
+		useStore(&historianStore{obs: observationAt(time.Now().Add(-time.Minute), false)})
+
+		result := generator.HistorianFromFSMv2(context.Background(), log)
+
+		Expect(result).NotTo(BeNil())
+		Expect(result.Timescale.Reachable).To(BeNil(),
+			"the monitor stopped reporting, so nobody checked whether the database answers")
+		Expect(result.Timescale.Auth).To(BeNil())
+		Expect(result.Timescale.Latency).To(BeNil())
+		Expect(result.Timescale.Host).To(Equal("timescale"))
+		Expect(result.Timescale.Port).To(Equal(uint16(5432)))
+	})
+
+	It("omits the latency of a fresh check that did not measure one", func() {
+		useStore(&historianStore{obs: observationAt(time.Now(), true)})
+
+		result := generator.HistorianFromFSMv2(context.Background(), log)
+
+		Expect(result).NotTo(BeNil())
+		Expect(result.Timescale.Latency).To(BeNil(),
+			"the check measures latency only when the query succeeds, so 0 would be a number nobody read")
+	})
+
+	It("omits the latency of a rejected login but keeps that the server answered", func() {
+		useStore(&historianStore{obs: observationOf(time.Now(), rejectedLoginCheckResult, true)})
+
+		result := generator.HistorianFromFSMv2(context.Background(), log)
+
+		Expect(result).NotTo(BeNil())
+		Expect(result.Timescale.Reachable).To(HaveValue(BeTrue()))
+		Expect(result.Timescale.Auth).To(HaveValue(Equal(models.TimescaleAuthInvalid)))
+		Expect(result.Timescale.Latency).To(BeNil(),
+			"the server answered, but the query did not run, so no latency was measured")
 	})
 
 	It("reports an observation just inside the maximum observation age as active", func() {
@@ -226,3 +275,28 @@ var _ = Describe("HistorianFromFSMv2", func() {
 })
 
 var readDatabaseBytes int64 = 900_000_000
+
+const observedLatencyMilliseconds = 12.5
+
+var (
+	healthyCheckResult = fsmv2historian.TimescaleStatus{
+		Host:      "timescale",
+		Port:      5432,
+		Reachable: true,
+		Auth:      models.TimescaleAuthValid,
+		LatencyMs: observedLatencyMilliseconds,
+	}
+	// a network fault: nothing answered, so auth is unverified and no latency was measured
+	unreachableCheckResult = fsmv2historian.TimescaleStatus{
+		Host: "timescale",
+		Port: 5432,
+		Auth: models.TimescaleAuthUnknown,
+	}
+	// the server answered and refused the credentials, so the query never ran
+	rejectedLoginCheckResult = fsmv2historian.TimescaleStatus{
+		Host:      "timescale",
+		Port:      5432,
+		Reachable: true,
+		Auth:      models.TimescaleAuthInvalid,
+	}
+)
