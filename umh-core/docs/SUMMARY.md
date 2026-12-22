@@ -39,7 +39,6 @@
   * [Supported Protocols and Systems](reference/supported-protocols-and-systems.md)
   * [Template Variables](reference/variables.md)
   * [Data Flow Shows Degraded](usage/data-flows/data-flow-shows-degraded.md)
-  * [Connectors and Processors (benthos-umh)](https://docs.umh.app/benthos-umh)
 * [Unified Namespace](usage/unified-namespace/README.md)
   * [Topic Convention](usage/unified-namespace/topic-convention.md)
   * [Payload Formats](usage/unified-namespace/payload-formats.md)
