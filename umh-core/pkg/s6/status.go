@@ -28,7 +28,7 @@ type Status struct {
 	// Finishing is set while the finish script runs after the process exited.
 	Finishing bool
 	// WantUp is set while the supervisor restarts the process when it exits.
-	// It is clear after SvcDown, with DownFile, and after a finish script
+	// It is clear after Stop, with DownFile, and after a finish script
 	// exited 125. A process that is down while WantUp is set is in s6's pause
 	// before its restart.
 	WantUp bool

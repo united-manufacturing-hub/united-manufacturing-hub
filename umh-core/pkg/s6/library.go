@@ -139,10 +139,21 @@ type Library interface {
 	Link(ctx context.Context, requestedBy string, name ServiceName) error
 	Unlink(ctx context.Context, requestedBy string, name ServiceName) error
 
-	// Svc runs s6-svc with command on the main or the log supervisor.
-	Svc(ctx context.Context, name ServiceName, supervisor Supervisor, command SvcCommand) error
-	// SvscanCtl runs s6-svscanctl with command on the scan directory.
-	SvscanCtl(ctx context.Context, command ScanCommand) error
+	// Start starts the process of the main or the log supervisor and keeps
+	// restarting it when it exits (s6-svc -U). It removes DownFile.
+	Start(ctx context.Context, name ServiceName, supervisor Supervisor) error
+	// Stop stops the process with its down signal, SIGTERM by default, and
+	// keeps it stopped (s6-svc -D). It creates DownFile.
+	Stop(ctx context.Context, name ServiceName, supervisor Supervisor) error
+	// KillProcessGroup sends SIGKILL to the process group of the process
+	// (s6-svc -K).
+	KillProcessGroup(ctx context.Context, name ServiceName, supervisor Supervisor) error
+	// Rescan makes s6-svscan scan the scan directory now and start the
+	// supervisors of new links (s6-svscanctl -a).
+	Rescan(ctx context.Context) error
+	// RescanAndPrune also stops the supervisors whose link is gone
+	// (s6-svscanctl -an).
+	RescanAndPrune(ctx context.Context) error
 	// Kill sends SIGKILL to pid, a process of the service. Right before the
 	// signal it checks that pid is still a process of the service, as
 	// Processes counts one; a process that has exited, or whose PID now
@@ -159,32 +170,6 @@ type Supervisor uint8
 const (
 	MainSupervisor Supervisor = iota
 	LogSupervisor
-)
-
-// An SvcCommand is an option of s6-svc.
-type SvcCommand string
-
-// The s6-svc options the library sends.
-const (
-	// SvcUp starts the process, keeps it restarting, and removes DownFile.
-	SvcUp SvcCommand = "-U"
-	// SvcDown stops the process with its down signal, SIGTERM by default,
-	// keeps it down, and creates DownFile.
-	SvcDown SvcCommand = "-D"
-	// SvcKillGroup sends SIGKILL to the process group of the process.
-	SvcKillGroup SvcCommand = "-K"
-)
-
-// A ScanCommand is an option of s6-svscanctl.
-type ScanCommand string
-
-// The s6-svscanctl options the library sends.
-const (
-	// ScanRescan makes s6-svscan scan the scan directory now and start the
-	// supervisors of new links.
-	ScanRescan ScanCommand = "-a"
-	// ScanRescanPrune also stops the supervisors whose link is gone.
-	ScanRescanPrune ScanCommand = "-an"
 )
 
 // A ServiceFile is one file that WriteFile writes into a service directory.
