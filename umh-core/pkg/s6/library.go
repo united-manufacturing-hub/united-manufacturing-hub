@@ -126,16 +126,17 @@ type Library interface {
 	WriteLogLabel(ctx context.Context, name ServiceName, label string) error
 	// LogRunScript returns the run script of the service's log supervisor:
 	// s6-log writes into the same log directory that WriteLogLabel,
-	// RemoveLogDir and LogLabels use, keeps 20 rotated files and rotates at
+	// RemoveLogs and LogLabels use, keeps 20 rotated files and rotates at
 	// maxFileSizeBytes, or at s6-log's default when it is 0; s6-log raises a
 	// size below 4096 to 4096. It fails with ErrLogFileSize for a size below
 	// 0 or above 268435455. It writes nothing; WriteFile writes the script.
 	LogRunScript(name ServiceName, maxFileSizeBytes int64) (string, error)
-	// RemoveServiceDir and RemoveLogDir remove the directory with its files.
+	// RemoveServiceDir removes the service directory and RemoveLogs the
+	// service's log directory, each with its files.
 	// A missing directory counts as removed. The log directory is apart from
 	// the service directory, so the logs stay after RemoveServiceDir.
 	RemoveServiceDir(ctx context.Context, name ServiceName) error
-	RemoveLogDir(ctx context.Context, name ServiceName) error
+	RemoveLogs(ctx context.Context, name ServiceName) error
 	// Link and Unlink add and delete the service's link in the scan
 	// directory; a missing link counts as unlinked. requestedBy is the worker
 	// that asked the scan directory controller for it; the fake library
