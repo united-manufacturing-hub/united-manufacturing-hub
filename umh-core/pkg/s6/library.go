@@ -13,7 +13,9 @@
 // limitations under the License.
 
 // Package s6 runs s6's commands and reads its files for umh-core. It is the
-// only code that knows s6's programs and file formats.
+// only code that knows s6's programs and file formats. Package s6rules defines
+// the format of a config entry name, the text that says which config.yaml entry
+// a service belongs to.
 //
 // A caller checks every name with NewServiceName or NewFileName, looks up the
 // LibraryProvider in FSMv2's dependency map with config.LookupDependency and
@@ -126,7 +128,8 @@ type Library interface {
 	// replaces or truncates an existing file.
 	CreateIfMissing(ctx context.Context, name ServiceName, dir Dir, file FileName) error
 	// WriteConfigEntryName writes the service's config entry name into the
-	// service directory's data/config-entry-name file.
+	// service directory's data/config-entry-name file. Package s6rules builds
+	// it.
 	WriteConfigEntryName(ctx context.Context, name ServiceName, configEntryName string) error
 	// WriteLogConfigEntryName writes the service's config entry name into the
 	// config-entry-name file of its log directory and creates the directory
