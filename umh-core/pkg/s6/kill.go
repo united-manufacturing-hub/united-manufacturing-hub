@@ -61,7 +61,7 @@ func (l *library) Kill(ctx context.Context, name ServiceName, pid int) error {
 // Processes counts one: its working directory is the service directory or
 // the log subdirectory. A PID without a process is none.
 func (l *library) isProcessOf(ctx context.Context, name ServiceName, pid int) (bool, error) {
-	serviceDir, err := l.serviceDir(name)
+	dirs, err := l.supervisorDirs(name)
 	if err != nil {
 		return false, err
 	}
@@ -78,8 +78,6 @@ func (l *library) isProcessOf(ctx context.Context, name ServiceName, pid int) (b
 			return false, err
 		}
 
-		entry := procEntry{cwd: cwd}
-
-		return entry.isIn(serviceDir) || entry.isIn(filepath.Join(serviceDir, "log")), nil
+		return dirs.contains(procEntry{cwd: cwd}), nil
 	})
 }

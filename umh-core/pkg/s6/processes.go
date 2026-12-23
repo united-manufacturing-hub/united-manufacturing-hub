@@ -87,13 +87,13 @@ func lockHolder(path string) (int, error) {
 }
 
 func (l *library) Processes(ctx context.Context, name ServiceName) ([]Process, error) {
-	serviceDir, err := l.serviceDir(name)
+	dirs, err := l.supervisorDirs(name)
 	if err != nil {
 		return nil, err
 	}
 
 	return limitedRead(ctx, l.limiter, filepath.Join(l.paths.ProcRoot, "*", name.String()), func() ([]Process, error) {
-		return l.processesOf(serviceDir)
+		return l.processesOf(name, dirs)
 	})
 }
 
@@ -116,20 +116,52 @@ func (l *library) SupervisorCount(ctx context.Context) (int, error) {
 	})
 }
 
-func (l *library) processesOf(serviceDir string) ([]Process, error) {
+// supervisorDirs are the directories of a service's two supervisors. A
+// process belongs to the service when it works in one of them.
+type supervisorDirs struct {
+	main string
+	log  string
+}
+
+func (l *library) supervisorDirs(name ServiceName) (supervisorDirs, error) {
+	main, err := l.supervisorDir(name, MainSupervisor)
+	if err != nil {
+		return supervisorDirs{}, err
+	}
+
+	log, err := l.supervisorDir(name, LogSupervisor)
+	if err != nil {
+		return supervisorDirs{}, err
+	}
+
+	return supervisorDirs{main: main, log: log}, nil
+}
+
+func (d supervisorDirs) contains(entry procEntry) bool {
+	return entry.isIn(d.main) || entry.isIn(d.log)
+}
+
+func (l *library) serviceLockHolder(name ServiceName, supervisor Supervisor) (int, error) {
+	path, err := l.filePath(name, superviseDir(supervisor), serviceLockFile)
+	if err != nil {
+		return 0, err
+	}
+
+	return lockHolder(path)
+}
+
+func (l *library) processesOf(name ServiceName, dirs supervisorDirs) ([]Process, error) {
 	entries, err := readProcEntries(l.paths.ProcRoot)
 	if err != nil {
 		return nil, err
 	}
 
-	logDir := filepath.Join(serviceDir, "log")
-
-	mainHolder, err := lockHolder(filepath.Join(serviceDir, "supervise", serviceLockFile.String()))
+	mainHolder, err := l.serviceLockHolder(name, MainSupervisor)
 	if err != nil {
 		return nil, err
 	}
 
-	logHolder, err := lockHolder(filepath.Join(logDir, "supervise", serviceLockFile.String()))
+	logHolder, err := l.serviceLockHolder(name, LogSupervisor)
 	if err != nil {
 		return nil, err
 	}
@@ -141,11 +173,11 @@ func (l *library) processesOf(serviceDir string) ([]Process, error) {
 			continue
 		}
 
-		if entry.isIn(serviceDir) {
+		if entry.isIn(dirs.main) {
 			supervisorRoles[entry.pid] = RoleSupervisor
 		}
 
-		if entry.isIn(logDir) {
+		if entry.isIn(dirs.log) {
 			supervisorRoles[entry.pid] = RoleLogSupervisor
 		}
 	}
@@ -153,7 +185,7 @@ func (l *library) processesOf(serviceDir string) ([]Process, error) {
 	var processes []Process
 
 	for _, entry := range entries {
-		if !entry.isIn(serviceDir) && !entry.isIn(logDir) {
+		if !dirs.contains(entry) {
 			continue
 		}
 

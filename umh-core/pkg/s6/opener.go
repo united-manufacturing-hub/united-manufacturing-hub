@@ -87,6 +87,21 @@ func (l *library) serviceDir(name ServiceName) (string, error) {
 	return joinName(l.paths.Repository, name)
 }
 
+// supervisorDir returns the directory a supervisor runs in: the service
+// directory for the main supervisor and its log subdirectory for the log one.
+func (l *library) supervisorDir(name ServiceName, supervisor Supervisor) (string, error) {
+	serviceDir, err := l.serviceDir(name)
+	if err != nil {
+		return "", err
+	}
+
+	if supervisor == LogSupervisor {
+		return filepath.Join(serviceDir, dirPaths[DirLog]), nil
+	}
+
+	return serviceDir, nil
+}
+
 func (l *library) filePath(name ServiceName, dir Dir, file FileName) (string, error) {
 	serviceDir, err := l.serviceDir(name)
 	if err != nil {

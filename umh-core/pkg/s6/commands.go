@@ -18,7 +18,6 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"time"
 )
@@ -53,13 +52,9 @@ func (l *library) RescanAndPrune(ctx context.Context) error {
 // starts with - is never read as an option, and the command reaches the
 // supervisor also after the link is gone.
 func (l *library) svc(ctx context.Context, name ServiceName, supervisor Supervisor, option string) error {
-	target, err := l.serviceDir(name)
+	target, err := l.supervisorDir(name, supervisor)
 	if err != nil {
 		return err
-	}
-
-	if supervisor == LogSupervisor {
-		target = filepath.Join(target, "log")
 	}
 
 	return runCommand(ctx, "s6-svc", option, target)
