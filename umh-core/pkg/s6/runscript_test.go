@@ -99,6 +99,30 @@ var _ = Describe("The log run script", func() {
 		Expect(script).To(ContainSubstring("s6-log n20 T \"/data/logs/benthos-a\"\n"))
 	})
 
+	DescribeTable("refuses a file size that s6-log would not accept",
+		func(size int64) {
+			name, err := s6.NewServiceName("benthos-a")
+			Expect(err).NotTo(HaveOccurred())
+
+			_, err = paths.LogRunScript(name, size)
+
+			Expect(err).To(MatchError(s6.ErrLogFileSize))
+		},
+		Entry("a negative size", int64(-1)),
+		Entry("one byte above s6-log's largest size", int64(268435456)),
+		Entry("a size that does not fit 32 bits", int64(5000000000)),
+	)
+
+	It("accepts s6-log's largest file size", func() {
+		name, err := s6.NewServiceName("benthos-a")
+		Expect(err).NotTo(HaveOccurred())
+
+		script, err := paths.LogRunScript(name, 268435455)
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(script).To(ContainSubstring(" s268435455 "))
+	})
+
 	It("refuses the zero ServiceName", func() {
 		_, err := paths.LogRunScript(s6.ServiceName{}, 0)
 

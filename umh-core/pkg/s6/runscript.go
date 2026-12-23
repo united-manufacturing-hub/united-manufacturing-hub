@@ -17,7 +17,6 @@ package s6
 import (
 	"errors"
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strings"
 )
@@ -29,12 +28,17 @@ import (
 // https://skarnet.org/software/execline/execline.html
 // https://github.com/skarnet/s6/blob/v2.13.1.0/src/supervision/s6-supervise.c#L787
 
-// The reasons RunScript refuses a config.
+// The reasons RunScript and LogRunScript refuse their input.
 var (
 	ErrEmptyCommand    = errors.New("run script has no command")
 	ErrEnvironmentName = errors.New("environment name is not a letter or _ followed by letters, digits or _")
 	ErrScriptValue     = errors.New("run script value holds a NUL byte")
 )
+
+// maxLogFileSizeBytes is the largest size s6-log rotates at; it lowers a larger
+// one to it, and stops on one that does not fit 32 bits.
+// https://github.com/skarnet/s6/blob/v2.13.1.0/src/daemontools-extras/s6-log.c#L808-L812
+const maxLogFileSizeBytes = 268435455
 
 // logArchiveCount is how many rotated log files s6-log keeps, as in FSMv1.
 const logArchiveCount = 20
@@ -100,13 +104,19 @@ func RunScript(config RunScriptConfig) (string, error) {
 
 // LogRunScript returns the log run script of the service name: s6-log writes
 // into the service's log directory under p.LogRoot, keeps 20 rotated files and
-// rotates at maxFileSizeBytes, or at s6-log's default when it is 0.
+// rotates at maxFileSizeBytes, or at s6-log's default when it is 0. s6-log
+// raises a size below 4096 to 4096.
 func (p Paths) LogRunScript(name ServiceName, maxFileSizeBytes int64) (string, error) {
-	if !name.IsValid() {
-		return "", ErrNameZero
+	if maxFileSizeBytes < 0 || maxFileSizeBytes > maxLogFileSizeBytes {
+		return "", fmt.Errorf("%w: %d", ErrLogFileSize, maxFileSizeBytes)
 	}
 
-	logDir, err := quoteExecline(filepath.Join(p.LogRoot, name.String()))
+	logDir, err := joinName(p.LogRoot, name)
+	if err != nil {
+		return "", err
+	}
+
+	quotedLogDir, err := quoteExecline(logDir)
 	if err != nil {
 		return "", err
 	}
@@ -118,8 +128,8 @@ func (p Paths) LogRunScript(name ServiceName, maxFileSizeBytes int64) (string, e
 
 	return "#!/command/execlineb -P\n" +
 		"fdmove -c 2 1\n" +
-		"foreground { mkdir -p " + logDir + " }\n" +
-		"s6-log " + directives + " T " + logDir + "\n", nil
+		"foreground { mkdir -p " + quotedLogDir + " }\n" +
+		"s6-log " + directives + " T " + quotedLogDir + "\n", nil
 }
 
 func quoteExeclineWords(words []string) (string, error) {
