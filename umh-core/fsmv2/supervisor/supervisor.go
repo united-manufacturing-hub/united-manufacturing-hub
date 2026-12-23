@@ -46,6 +46,7 @@
 // 2. ADVISORY: Supervisor.mu → Supervisor.ctxMu (ctxMu is independent and can be acquired alone)
 // 3. CRITICAL: Never hold Supervisor.mu while calling child/worker methods
 // 4. WorkerContext.mu locks are independent (enables parallel worker processing)
+// 5. No code waits for a worker's collector or executor while it holds Supervisor.mu: a running collection asks for it
 package supervisor
 
 import (

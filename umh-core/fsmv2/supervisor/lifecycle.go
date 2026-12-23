@@ -18,6 +18,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
@@ -485,17 +487,18 @@ func (s *Supervisor[TObserved, TDesired]) Shutdown() {
 	// Shutdown action executor (doesn't block)
 	s.actionExecutor.Shutdown()
 
-	// Shutdown remaining per-worker executors and collectors.
+	workersToStop := slices.Collect(maps.Values(s.workers))
+	s.mu.Unlock()
+
+	// Shutdown remaining per-worker executors and collectors after releasing s.mu, which a running collection asks for.
 	shutdownCtx := context.Background()
 
-	for _, workerCtx := range s.workers {
+	for _, workerCtx := range workersToStop {
 		s.logger.Debug("worker_shutting_down",
 			deps.HierarchyPath(workerCtx.identity.HierarchyPath))
 
 		s.stopWorker(shutdownCtx, workerCtx)
 	}
-
-	s.mu.Unlock()
 
 	s.logTrace("lifecycle",
 		deps.String("lifecycle_event", "shutdown_complete"))
