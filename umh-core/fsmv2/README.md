@@ -189,7 +189,7 @@ States return a signal alongside the next state and action:
 |--------|---------|-------------|
 | `SignalNone` | Normal operation | Default for most transitions |
 | `SignalNeedsRemoval` | Ready to be removed | After cleanup complete, parent can delete this worker |
-| `SignalNeedsRestart` | Needs full restart | Unrecoverable error, request supervisor restart with backoff |
+| `SignalNeedsRestart` | Needs full restart | Unrecoverable error: the supervisor replaces the worker with a new one at once, without its stop states |
 
 ### Actions: where I/O happens
 
@@ -498,7 +498,7 @@ Available via `snapshot.Observed.Metrics.Framework`:
 The supervisor handles stale observations:
 1. Data older than 10s → FSM paused with clear logging
 2. Data older than 20s → collector restarted with exponential backoff
-3. Max 3 restart attempts → graceful shutdown requested
+3. Max 3 restart attempts → the worker is reset: a new worker replaces it, without its stop states. Resets back off from 1 to 5 minutes, and only the first reset of a run goes to Sentry
 4. Circuit breaker state → observable via Prometheus
 
 ## Testing

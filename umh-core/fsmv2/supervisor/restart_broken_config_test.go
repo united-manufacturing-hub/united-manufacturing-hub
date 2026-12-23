@@ -125,8 +125,6 @@ var _ = Describe("Supervisor restart with a broken config", func() {
 		worker := &restartBrokenConfigWorker{}
 		Expect(s.AddWorker(identity, worker)).NotTo(HaveOccurred())
 
-		// The real tick loop and collectors drive the multi-tick restart flow
-		// (signal, graceful shutdown, removal, retry).
 		s.Start(ctx)
 		defer s.Shutdown()
 
@@ -137,20 +135,18 @@ var _ = Describe("Supervisor restart with a broken config", func() {
 		}, 5*time.Second, 10*time.Millisecond).Should(BeNumerically(">=", 2),
 			"AddWorker derives once and the tick loop derives again; one means the loop is not running")
 
-		// Break the config and let the worker signal NeedsRestart. Ticks keep
-		// running: the worker's state signals the restart, the graceful
-		// shutdown completes, and the re-derive fails with the config error,
-		// so the restart aborts after the removal.
+		// The restart removes the old worker, and its re-add fails on the config error.
 		s.TestUpdateUserSpec(config.UserSpec{Config: "{{ broken"})
 
-		// The state signals NeedsRestart on its first call after the break,
-		// so the next tick starts the restart flow. The old worker runs its
-		// graceful shutdown and the re-derive fails with the config error,
-		// so the restart aborts after the removal.
 		Eventually(func() int {
 			return len(s.ListWorkers())
 		}, 5*time.Second, 10*time.Millisecond).Should(Equal(0),
 			"the restart flow removes the old worker while the config is broken")
+
+		// The worker count reaches 0 before the failed re-add logs the config error.
+		Eventually(func() int {
+			return recorder.infoCount("config_error")
+		}, 5*time.Second, 10*time.Millisecond).Should(Equal(1))
 
 		// While the config is broken, no Sentry event is logged for the
 		// restart's config error.
@@ -158,8 +154,7 @@ var _ = Describe("Supervisor restart with a broken config", func() {
 			"the restart's config error must not reach Sentry")
 		Expect(recorder.sentryWarnEvents()).To(BeEmpty())
 
-		// The config mistake was logged exactly once.
-		Expect(recorder.infoCount("config_error")).To(Equal(1))
+		Expect(recorder.infoCount("config_error")).To(Equal(1), "the config mistake is logged once")
 
 		// Fixing the config brings the worker back: the supervisor retries
 		// the pending re-add on a later tick and ticks the worker again.

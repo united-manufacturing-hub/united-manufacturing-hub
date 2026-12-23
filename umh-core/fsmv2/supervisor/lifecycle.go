@@ -243,6 +243,8 @@ func (s *Supervisor[TObserved, TDesired]) Shutdown() {
 	}
 
 	s.started.Store(false)
+	// a re-add after this point would create a worker that the exit then has to end
+	clear(s.pendingReAdds)
 
 	s.logger.Info("supervisor_shutting_down")
 
@@ -664,8 +666,9 @@ func (s *Supervisor[TObserved, TDesired]) retryPendingReAdds(ctx context.Context
 	return true
 }
 
-// handleWorkerRestart performs FULL worker recreation after graceful shutdown.
-// Called when SignalNeedsRemoval is received for a worker marked in pendingRestart.
+// handleWorkerRestart replaces the worker with a new one at once: no stop
+// state runs and the new worker sees ShutdownRequested only when the worker is
+// deleted. Called when the worker returns SignalNeedsRestart.
 //
 // This destroys the old worker instance completely (including all dependencies) and
 // creates a fresh worker via the factory. All worker state resets,
@@ -676,11 +679,10 @@ func (s *Supervisor[TObserved, TDesired]) retryPendingReAdds(ctx context.Context
 //
 // Flow:
 //  1. RemoveWorkerForRestart
-//  2. Clear ShutdownRequested in storage (so new worker starts fresh)
-//  3. factory.NewWorkerByType - creates completely new worker instance
-//  4. AddWorker - registers new worker
-//  5. Start collector and executor if supervisor is running
-//  6. Reset health counters for fresh start
+//  2. factory.NewWorkerByType - creates completely new worker instance
+//  3. AddWorker - registers new worker
+//  4. Start collector and executor if supervisor is running
+//  5. Reset health counters for fresh start
 func (s *Supervisor[TObserved, TDesired]) handleWorkerRestart(ctx context.Context, workerID string) error {
 	s.mu.RLock()
 
@@ -733,14 +735,7 @@ func (s *Supervisor[TObserved, TDesired]) handleWorkerRestart(ctx context.Contex
 		return nil
 	}
 
-	// 2. Clear shutdown flag in storage BEFORE creating new worker.
-	if err := s.clearShutdownRequested(ctx, workerID); err != nil {
-		s.logger.SentryWarn(deps.FeatureFSMv2, identity.HierarchyPath, "restart_clear_shutdown_failed",
-			deps.Err(err))
-		// Continue anyway - the new worker might still work
-	}
-
-	// 3. Create fresh worker instance via factory
+	// 2. Create fresh worker instance via factory
 	newWorker, err := factory.NewWorkerByType(s.workerType, identity, s.baseLogger, s.store, s.deps)
 	if err != nil {
 		return fmt.Errorf("failed to create new worker for restart: %w", err)
@@ -749,12 +744,17 @@ func (s *Supervisor[TObserved, TDesired]) handleWorkerRestart(ctx context.Contex
 	s.logger.Debug("worker_restart_new_created",
 		deps.HierarchyPath(identity.HierarchyPath))
 
-	// 4. Add new worker to supervisor (registers worker in the workers map)
+	// 3. Add new worker to supervisor (registers worker in the workers map)
 	if err := s.AddWorker(identity, newWorker); err != nil {
 		// The old worker is gone and the re-add failed. Remember the re-add,
 		// so the tick retries it until it succeeds (retryPendingReAdds).
 		s.mu.Lock()
-		s.pendingReAdds[workerID] = identity
+
+		// Shutdown clears the pending re-adds under s.mu, so an entry written after it would never be retried.
+		if s.started.Load() {
+			s.pendingReAdds[workerID] = identity
+		}
+
 		s.mu.Unlock()
 
 		var cfgErr *config.ConfigError
@@ -769,10 +769,10 @@ func (s *Supervisor[TObserved, TDesired]) handleWorkerRestart(ctx context.Contex
 		return fmt.Errorf("failed to add new worker for restart: %w", err)
 	}
 
-	// 5. Start collector and executor if supervisor is running
+	// 4. Start collector and executor if supervisor is running
 	s.startWorkerProcesses(workerID, identity)
 
-	// 6. Reset health counters for fresh start
+	// 5. Reset health counters for fresh start
 	s.mu.Lock()
 	s.collectorHealth.restartCount = 0
 	s.mu.Unlock()
@@ -869,43 +869,6 @@ func (s *Supervisor[TObserved, TDesired]) SetDisabled(ctx context.Context, disab
 		if err := s.setDisabled(ctx, workerID, disabled); err != nil {
 			return fmt.Errorf("worker %q: %w", workerID, err)
 		}
-	}
-
-	return nil
-}
-
-// clearShutdownRequested clears the ShutdownRequested flag in storage for restart.
-func (s *Supervisor[TObserved, TDesired]) clearShutdownRequested(ctx context.Context, workerID string) error {
-	// Serialize with the per-tick derive's lifecycle-flag carry-forward so the
-	// derive cannot overwrite this clear with a stale value (ENG-4971).
-	// See Supervisor.lifecycleFlagMu.
-	s.lifecycleFlagMu.Lock()
-	defer s.lifecycleFlagMu.Unlock()
-
-	// Load current desired state
-	var desired TDesired
-	if err := s.store.LoadDesiredTyped(ctx, s.workerType, workerID, &desired); err != nil {
-		return fmt.Errorf("load desired for clear shutdown: %w", err)
-	}
-
-	// Clear shutdown flag via interface
-	if sr, ok := any(desired).(fsmv2.ShutdownRequestable); ok {
-		sr.SetShutdownRequested(false)
-	} else if sr, ok := any(&desired).(fsmv2.ShutdownRequestable); ok {
-		sr.SetShutdownRequested(false)
-	} else {
-		return fmt.Errorf("desired state type %T does not implement ShutdownRequestable", desired)
-	}
-
-	desiredDoc, err := s.toDocument(desired, workerID, "", documentConversion{
-		what: "desired state",
-	})
-	if err != nil {
-		return err
-	}
-
-	if _, err := s.store.SaveDesired(ctx, s.workerType, workerID, desiredDoc); err != nil {
-		return fmt.Errorf("save desired: %w", err)
 	}
 
 	return nil

@@ -28,12 +28,11 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor"
 )
 
-var _ = Describe("A parent stops its child while the child's worker restarts", func() {
-	It("lets every child worker the restart creates see the parent's stop", func() {
+var _ = Describe("A deleted child whose worker restarts during its cleanup", func() {
+	It("lets the worker the restart creates see the deletion", func() {
 		ctx := context.Background()
 		cfg := newTreeConfig()
 		cfg.childCleanupTicks = 3
-		cfg.parentStopTicks = 6
 		registerTreeWorkerType(cfg, treeParentType, treeKindParent)
 		registerTreeWorkerType(cfg, treeChildType, treeKindChild)
 		cfg.setSpecs([]config.ChildSpec{treeChildSpec()})
@@ -45,19 +44,17 @@ var _ = Describe("A parent stops its child while the child's worker restarts", f
 		treeTick(ctx, parent, 2)
 		Expect(treeChildOf(parent, treeChildName)).NotTo(BeNil())
 
-		cfg.restartChild.Store(true)
-		treeTick(ctx, parent, 2)
-		Expect(cfg.stopsOf(treeChildName)).NotTo(BeEmpty(), "the child's worker entered its stop for the restart")
-
-		Expect(parent.TestRequestShutdown(ctx, treeRootID, "supervisor_shutdown")).To(Succeed())
+		cfg.restartChildInStop.Store(true)
+		cfg.setSpecs([]config.ChildSpec{})
 		treeTick(ctx, parent, 15)
 
+		Expect(cfg.restartChildInStop.Load()).To(BeFalse(), "the child's worker signalled the restart from its cleanup")
 		Expect(cfg.instanceCount(treeChildName)).To(Equal(2), "the restart created a second child worker")
 		Expect(cfg.instancesWithoutStop(treeChildName)).To(BeEmpty(),
-			"a child worker instance ran without ever seeing the parent's stop")
+			"a child worker instance ran without ever seeing the deletion")
 	})
 
-	It("runs the child again when the parent lists it again before the child's restart ends", func() {
+	It("runs the child again when the parent lists it again before the child's cleanup ends", func() {
 		ctx := context.Background()
 		cfg := newTreeConfig()
 		cfg.childCleanupTicks = 3
@@ -72,26 +69,24 @@ var _ = Describe("A parent stops its child while the child's worker restarts", f
 		treeTick(ctx, parent, 2)
 		Expect(treeChildOf(parent, treeChildName)).NotTo(BeNil())
 
-		cfg.restartChild.Store(true)
-		treeTick(ctx, parent, 1)
-
+		cfg.restartChildInStop.Store(true)
 		cfg.setSpecs([]config.ChildSpec{})
 		treeTick(ctx, parent, 1)
-		Expect(parent.TestIsPendingRemoval(treeChildName)).To(BeTrue(), "the parent asked the child to stop")
+		Expect(parent.TestIsPendingRemoval(treeChildName)).To(BeTrue(), "the parent deleted the child")
 
 		cfg.setSpecs([]config.ChildSpec{treeChildSpec()})
 		treeTick(ctx, parent, 15)
 
 		latest := cfg.instanceCount(treeChildName)
-		Expect(latest).To(BeNumerically(">=", 2), "the restart created another child worker")
+		Expect(latest).To(BeNumerically(">=", 2), "another child worker was created")
 		Expect(cfg.stopsOfInstance(treeChildName, latest)).To(BeEmpty(),
 			"the latest child worker stopped although the parent lists the child again")
 		Expect(treeChildOf(parent, treeChildName).ListWorkers()).To(HaveLen(1))
 	})
 })
 
-var _ = Describe("A supervisor whose parent stops it while its worker restarts", func() {
-	It("stops the children while the new worker stops on a config error", func() {
+var _ = Describe("A deleted supervisor whose worker restarts", func() {
+	It("deletes the children while the new worker stops on a config error", func() {
 		ctx := context.Background()
 		cfg := newTreeConfig()
 		cfg.parentStopTicks = 3
@@ -124,7 +119,7 @@ var _ = Describe("A supervisor whose parent stops it while its worker restarts",
 		parent.TestUpdateUserSpec(config.UserSpec{Config: "{{ broken"})
 		treeTick(ctx, parent, 10)
 
-		Expect(cfg.stopsOfInstance("parent", 2)).NotTo(BeEmpty(), "the second parent worker saw the parent's stop")
+		Expect(cfg.stopsOfInstance("parent", 2)).NotTo(BeEmpty(), "the second parent worker saw the deletion")
 		Expect(cfg.instancesWithoutStop(treeChildName)).To(BeEmpty(),
 			"a child worker ran on without a stop while the parent's worker stopped on a config error")
 	})

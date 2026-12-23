@@ -37,6 +37,7 @@ type treeSupervisor = supervisor.Supervisor[*supervisor.TestObservedState, *supe
 const (
 	treeParentType = "treeparent"
 	treeChildType  = "treechild"
+	treeStaleType  = "treestale"
 	treeRootID     = "root-worker"
 	treeChildName  = "child1"
 )
@@ -46,6 +47,8 @@ type treeKind int
 const (
 	treeKindParent treeKind = iota
 	treeKindChild
+	// treeKindStale reports observations one hour old until staleRecovered is set.
+	treeKindStale
 )
 
 type treeStop struct {
@@ -65,8 +68,9 @@ type treeConfig struct {
 	parentChildCount       func() int
 	parentStopKeepsSpecs   bool
 
-	restartParent atomic.Bool
-	restartChild  atomic.Bool
+	restartParent      atomic.Bool
+	restartChildInStop atomic.Bool
+	staleRecovered     atomic.Bool
 }
 
 func newTreeConfig() *treeConfig {
@@ -159,7 +163,12 @@ type treeWorker struct {
 }
 
 func (w *treeWorker) CollectObservedState(context.Context, fsmv2.DesiredState) (fsmv2.ObservedState, error) {
-	return &supervisor.TestObservedState{ID: w.name, CollectedAt: time.Now()}, nil
+	collectedAt := time.Now()
+	if w.kind == treeKindStale && !w.cfg.staleRecovered.Load() {
+		collectedAt = collectedAt.Add(-time.Hour)
+	}
+
+	return &supervisor.TestObservedState{ID: w.name, CollectedAt: collectedAt}, nil
 }
 
 func (w *treeWorker) DeriveDesiredState(spec any) (fsmv2.DesiredState, error) {
@@ -200,15 +209,15 @@ func (s *treeState) nextChild(snap fsmv2.Snapshot) fsmv2.NextResult[any, any] {
 		cfg.recordStop(s.worker.name, treeStop{instance: s.worker.instance})
 		s.stopTicks++
 
+		if cfg.restartChildInStop.CompareAndSwap(true, false) {
+			return fsmv2.NextResult[any, any]{Signal: fsmv2.SignalNeedsRestart, State: s, Reason: "restart"}
+		}
+
 		if s.stopTicks < cfg.childCleanupTicks {
 			return fsmv2.NextResult[any, any]{State: s, Reason: "cleaning up"}
 		}
 
 		return fsmv2.NextResult[any, any]{Signal: fsmv2.SignalNeedsRemoval, State: s, Reason: "cleaned up"}
-	}
-
-	if cfg.restartChild.CompareAndSwap(true, false) {
-		return fsmv2.NextResult[any, any]{Signal: fsmv2.SignalNeedsRestart, State: s, Reason: "restart"}
 	}
 
 	return fsmv2.NextResult[any, any]{State: s, Reason: "running"}

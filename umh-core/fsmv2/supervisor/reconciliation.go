@@ -92,6 +92,62 @@ func (s *Supervisor[TObserved, TDesired]) storedLifecycleFlags(ctx context.Conte
 	return false, false, nil
 }
 
+// collectorResetWait returns the wait after the previous reset of a run that already holds resetsInRun resets.
+func collectorResetWait(resetsInRun int) time.Duration {
+	wait := CollectorResetBackoffInitial
+
+	for range resetsInRun - 1 {
+		wait *= 2
+		if wait >= CollectorResetBackoffMax {
+			return CollectorResetBackoffMax
+		}
+	}
+
+	return wait
+}
+
+// takeCollectorReset records a reset when the wait after the previous reset
+// of the run is over. It returns the resets of the run before this one, and
+// false while the wait lasts.
+func (s *Supervisor[TObserved, TDesired]) takeCollectorReset() (int, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	resetsBefore := s.collectorHealth.resetsInRun
+	if resetsBefore > 0 && time.Since(s.collectorHealth.lastResetAt) < collectorResetWait(resetsBefore) {
+		return resetsBefore, false
+	}
+
+	s.collectorHealth.resetsInRun++
+	s.collectorHealth.lastResetAt = time.Now()
+
+	return resetsBefore, true
+}
+
+// resetForCollector resets workerID for the reset that takeCollectorReset
+// recorded. Only the first reset of a run goes to Sentry.
+func (s *Supervisor[TObserved, TDesired]) resetForCollector(ctx context.Context, workerID string, resetsBefore int) error {
+	maxAttempts := s.collectorHealth.maxRestartAttempts
+
+	if resetsBefore == 0 {
+		maxAttemptsErr := fmt.Errorf("collector unresponsive after %d restart attempts", maxAttempts)
+		s.logger.SentryError(deps.FeatureForWorker(s.workerType), s.GetHierarchyPathUnlocked(), maxAttemptsErr, "collector_unresponsive_max_attempts",
+			deps.Attempts(maxAttempts))
+	} else {
+		s.logger.Info("collector_unresponsive_reset_repeated",
+			deps.Attempts(maxAttempts),
+			deps.Int("resets_in_run", resetsBefore+1),
+			deps.Duration("next_wait", collectorResetWait(resetsBefore+1)))
+	}
+
+	if resetErr := s.handleWorkerRestart(ctx, workerID); resetErr != nil {
+		return fmt.Errorf("collector unresponsive, worker reset failed: %w", resetErr)
+	}
+
+	// A reset is not returned as an error: the caller would send every reset of the run to Sentry.
+	return nil
+}
+
 // tickWorker performs one FSM tick for a specific worker.
 func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, workerID string) error {
 	s.logTrace("lifecycle",
@@ -245,21 +301,14 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 			s.mu.RUnlock()
 
 			if restartCount >= s.collectorHealth.maxRestartAttempts {
-				// Max attempts reached - escalate to shutdown (Layer 3)
-				maxAttemptsErr := fmt.Errorf("collector unresponsive after %d restart attempts", s.collectorHealth.maxRestartAttempts)
-				s.logger.SentryError(deps.FeatureForWorker(s.workerType), s.GetHierarchyPathUnlocked(), maxAttemptsErr, "collector_unresponsive_max_attempts",
-					deps.Attempts(s.collectorHealth.maxRestartAttempts))
-
-				if shutdownErr := s.requestShutdown(ctx, workerID, maxAttemptsErr.Error()); shutdownErr != nil {
-					s.logger.SentryError(deps.FeatureForWorker(s.workerType), workerCtx.identity.HierarchyPath, shutdownErr, "shutdown_request_failed")
+				// Max attempts reached - escalate to a reset of the worker (Layer 3), once the backoff allows it
+				resetsBefore, resetDue := s.takeCollectorReset()
+				if resetDue {
+					return s.resetForCollector(ctx, workerID, resetsBefore)
 				}
-
-				return errors.New("collector unresponsive, shutdown requested")
-			}
-
-			// I4: Safe to restart (restartCount < maxRestartAttempts)
-			// RestartCollector will panic if invariant violated (defensive check)
-			if err := s.restartCollector(ctx, workerID); err != nil {
+			} else if err := s.restartCollector(ctx, workerID); err != nil {
+				// I4: Safe to restart (restartCount < maxRestartAttempts)
+				// RestartCollector will panic if invariant violated (defensive check)
 				s.mu.RLock()
 				restartAttempt := s.collectorHealth.restartCount
 				maxAttempts := s.collectorHealth.maxRestartAttempts
@@ -286,11 +335,23 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 		s.collectorHealth.restartCount = 0
 	}
 
+	// A deleted worker skipped the freshness check, so only a running worker's observation ends the run of resets.
+	resetsInRun := 0
+	if !isShutdownRequested {
+		resetsInRun = s.collectorHealth.resetsInRun
+		s.collectorHealth.resetsInRun = 0
+	}
+
 	s.mu.Unlock()
 
 	if restartCount > 0 {
 		s.logger.Info("collector_recovered",
 			deps.Attempts(restartCount))
+	}
+
+	if resetsInRun > 0 {
+		s.logger.Info("collector_reset_run_ended",
+			deps.Int("resets_in_run", resetsInRun))
 	}
 
 	// Action-observation gating: wait for fresh observation after action enqueued.
@@ -633,8 +694,6 @@ func (s *Supervisor[TObserved, TDesired]) tick(ctx context.Context) (err error) 
 	if tickCount%heartbeatTickInterval == 0 {
 		s.logHeartbeat()
 	}
-
-	s.checkRestartTimeouts(ctx)
 
 	// PHASE 1: Infrastructure health check
 	s.mu.RLock()
@@ -1108,7 +1167,7 @@ func (s *Supervisor[TObserved, TDesired]) saveDerivedDesiredState(
 	// forward or the disable bit would be clobbered every tick.
 	//
 	// The store full-replaces on write, so this load-and-rewrite races the
-	// explicit setters (requestShutdown / clearShutdownRequested / setDisabled).
+	// explicit setters (requestShutdown / setDisabled).
 	// lifecycleFlagMu serializes them: held across the load and the save, a setter
 	// that commits in between is observed by the load on the next tick instead of
 	// being overwritten by a stale value (ENG-4971).
@@ -1128,7 +1187,7 @@ func (s *Supervisor[TObserved, TDesired]) saveDerivedDesiredState(
 		return desiredDoc, nil
 	}
 
-	// The deletion mark comes from the supervisor, not from the stored document, which a restart clears.
+	// The deletion mark comes from the supervisor, so a failed write of the mark does not lose it.
 	if shutdown || s.isDeletionMarked() {
 		desiredDoc[FieldShutdownRequested] = true
 	}
@@ -1199,31 +1258,6 @@ func (s *Supervisor[TObserved, TDesired]) processSignal(ctx context.Context, wor
 	case fsmv2.SignalNeedsRemoval:
 		s.logger.Debug("worker_removal_signaled")
 
-		// During shutdown, demote a pending restart to plain removal so the
-		// shutdown sequence can complete. The lock here ensures that a
-		// concurrent Shutdown() setting started=false is fully visible before
-		// shouldRestart is evaluated.
-		s.mu.Lock()
-
-		shouldRestart := s.started.Load() && s.pendingRestart[workerID]
-		if s.pendingRestart[workerID] {
-			// Clean up maps unconditionally so no stale entries remain during drain.
-			delete(s.pendingRestart, workerID)
-			delete(s.restartRequestedAt, workerID)
-		}
-
-		s.mu.Unlock()
-
-		if shouldRestart {
-			s.logger.Debug("worker_restarting",
-				deps.HierarchyPath(s.GetHierarchyPathUnlocked()),
-				deps.String("target_worker_id", workerID),
-				deps.Reason("restart requested after graceful shutdown"))
-
-			return s.handleWorkerRestart(ctx, workerID)
-		}
-
-		// Original removal flow continues below...
 		s.mu.Lock()
 
 		workerCtx, exists := s.workers[workerID]
@@ -1311,21 +1345,7 @@ func (s *Supervisor[TObserved, TDesired]) processSignal(ctx context.Context, wor
 			deps.String("target_worker_id", workerID),
 			deps.Reason("worker signaled unrecoverable error"))
 
-		// Mark for restart (will be checked when SignalNeedsRemoval is received)
-		s.mu.Lock()
-		s.pendingRestart[workerID] = true
-		s.restartRequestedAt[workerID] = time.Now()
-		s.mu.Unlock()
-
-		// Request graceful shutdown - worker will go through cleanup states
-		if err := s.requestShutdown(ctx, workerID, "restart_requested"); err != nil {
-			s.logger.SentryWarn(deps.FeatureFSMv2, s.GetHierarchyPathUnlocked(), "restart_shutdown_request_failed",
-				deps.Err(err),
-				deps.String("target_worker_id", workerID))
-			// Continue anyway - we want to restart even if request fails
-		}
-
-		return nil
+		return s.handleWorkerRestart(ctx, workerID)
 	default:
 		unknownSignalErr := fmt.Errorf("unknown signal: %d", signal)
 		s.logger.SentryError(deps.FeatureFSMv2, s.GetHierarchyPathUnlocked(), unknownSignalErr, "unknown_signal_received",
@@ -1353,70 +1373,6 @@ func (s *Supervisor[TObserved, TDesired]) tombstoneWorker(ctx context.Context, w
 		s.logger.SentryWarn(deps.FeatureFSMv2, hierarchyPath, "worker_removal_tombstone_failed",
 			deps.Err(err),
 			deps.String("target_worker_id", workerID))
-	}
-}
-
-// checkRestartTimeouts checks for workers that have been pending restart too long
-// and force-resets them. Called from tick() to handle stuck restart requests.
-func (s *Supervisor[TObserved, TDesired]) checkRestartTimeouts(ctx context.Context) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	for workerID := range s.pendingRestart {
-		requestedAt, exists := s.restartRequestedAt[workerID]
-		if !exists {
-			continue
-		}
-
-		if time.Since(requestedAt) > DefaultGracefulRestartTimeout {
-			s.logger.SentryWarn(deps.FeatureFSMv2, s.GetHierarchyPathUnlocked(), "restart_graceful_timeout",
-				deps.String("target_worker_id", workerID),
-				deps.Duration("timeout", DefaultGracefulRestartTimeout),
-				deps.Duration("waited", time.Since(requestedAt)))
-
-			workerCtx, workerExists := s.workers[workerID]
-			if !workerExists {
-				delete(s.pendingRestart, workerID)
-				delete(s.restartRequestedAt, workerID)
-
-				continue
-			}
-
-			// Force reset (skip waiting for SignalNeedsRemoval)
-			// Acquire workerCtx.mu to safely access/modify currentState.
-			// Lock order: Supervisor.mu (already held) -> WorkerContext.mu
-			workerCtx.mu.Lock()
-
-			fromState := "nil"
-			if workerCtx.currentState != nil {
-				fromState = workerCtx.currentState.String()
-			}
-
-			s.logger.Info("worker_restart_force_reset",
-				deps.HierarchyPath(workerCtx.identity.HierarchyPath),
-				deps.String("from_state", fromState))
-
-			workerCtx.currentState = workerCtx.worker.GetInitialState()
-
-			toState := "nil"
-			if workerCtx.currentState != nil {
-				toState = workerCtx.currentState.String()
-			}
-
-			workerCtx.mu.Unlock()
-
-			if workerCtx.collector != nil {
-				workerCtx.collector.TriggerNow()
-			}
-
-			// Clear pending restart
-			delete(s.pendingRestart, workerID)
-			delete(s.restartRequestedAt, workerID)
-
-			s.logger.Info("worker_restart_force_complete",
-				deps.HierarchyPath(workerCtx.identity.HierarchyPath),
-				deps.String("to_state", toState))
-		}
 	}
 }
 

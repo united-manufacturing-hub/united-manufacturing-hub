@@ -152,7 +152,10 @@
 // On timeout:
 //   - Restarts collector with linear backoff
 //   - Max restart attempts: 3 (DefaultMaxRestartAttempts)
-//   - Escalates to shutdown if max attempts exhausted
+//   - Resets the worker if max attempts exhausted: a new worker from the
+//     factory with a new collector, without stop states. The first reset of a
+//     run goes to Sentry at once; each further reset waits CollectorResetBackoffInitial,
+//     doubled per reset up to CollectorResetBackoffMax. A fresh observation ends the run.
 //
 // States assume data is fresh except during shutdown.
 //
@@ -200,18 +203,12 @@
 //   - Normal operation, continue
 //
 // SignalNeedsRemoval:
-//   - Checks if worker should restart instead (pendingRestart flag)
-//   - If restart: resets state to initial and restarts collector
-//   - If removal: collects final observation, stops collector, cleans up children
+//   - Collects final observation, stops collector, cleans up children
 //
 // SignalNeedsRestart:
-//   - Marks for restart (pendingRestart flag)
-//   - Requests graceful shutdown via requestShutdown()
-//   - Worker goes through shutdown states, emits SignalNeedsRemoval
-//   - On SignalNeedsRemoval: restarts instead of removes
-//
-// Restart timeout: 30 seconds (DefaultGracefulRestartTimeout). If exceeded,
-// force-resets state and restarts collector.
+//   - Replaces the worker with a new one from the factory at once
+//   - No stop state runs, and ShutdownRequested is not set
+//   - A deleted worker's new worker sees ShutdownRequested from the deletion mark
 //
 // See processSignal() in reconciliation.go for implementation.
 //
@@ -263,7 +260,7 @@
 //   - workers map (workerID -> WorkerContext)
 //   - children map (childName -> SupervisorInterface)
 //   - userSpec, globalVars, cachedDesiredState
-//   - pendingRemoval, pendingRestart, restartRequestedAt, removing
+//   - pendingRemoval, removing
 //
 // Read lock: Accessing workers/children without modification
 // Write lock: Adding/removing workers/children, updating configuration

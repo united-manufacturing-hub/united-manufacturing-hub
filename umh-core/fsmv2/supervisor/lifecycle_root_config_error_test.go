@@ -169,16 +169,15 @@ var _ = Describe("Supervisor worker restart logging", func() {
 
 		// The old worker asks for a restart; the replacement's derive then
 		// fails with the config mistake.
-		removalState := &mockState{signal: fsmv2.SignalNeedsRemoval}
-		removalState.nextState = removalState
+		restartState := &mockState{signal: fsmv2.SignalNeedsRestart}
+		restartState.nextState = restartState
 
 		Expect(super.AddWorker(identity, &mockWorker{
 			observed:     createMockObservedStateWithID(identity.ID),
-			initialState: removalState,
+			initialState: restartState,
 		})).NotTo(HaveOccurred())
 
 		super.TestMarkAsStarted()
-		super.TestSetPendingRestart(identity.ID)
 
 		tickErr := super.TestTick(ctx)
 

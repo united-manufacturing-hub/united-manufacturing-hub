@@ -1,0 +1,3 @@
+kind: fixes
+body: Fixed an instance staying offline in the Management Console until umh-core was restarted, after an internal status check stopped responding. umh-core now restarts the affected component by itself.
+time: 2026-12-23T11:53:43.482913+01:00

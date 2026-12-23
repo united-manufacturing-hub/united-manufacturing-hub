@@ -29,15 +29,20 @@ const (
 	// DefaultCollectorTimeout is the default age threshold for detecting stale data requiring restart.
 	DefaultCollectorTimeout = 20 * time.Second
 
-	// DefaultMaxRestartAttempts is the default maximum number of collector restart attempts before escalation to graceful shutdown.
+	// DefaultMaxRestartAttempts is the default maximum number of collector restart attempts before the worker is reset.
 	DefaultMaxRestartAttempts = 3
 
 	// DefaultMetricsReportInterval is the default interval for recording hierarchy metrics.
 	// Longer intervals reduce Prometheus cardinality at the cost of staler metrics.
 	DefaultMetricsReportInterval = 10 * time.Second
 
-	// DefaultGracefulRestartTimeout is how long to wait for graceful restart before force resetting.
-	DefaultGracefulRestartTimeout = 30 * time.Second
+	// CollectorResetBackoffInitial is the wait between the first and the second
+	// reset that an unresponsive collector causes in one run. Each further reset
+	// of the run doubles it.
+	CollectorResetBackoffInitial = time.Minute
+
+	// CollectorResetBackoffMax caps the wait between resets that an unresponsive collector causes.
+	CollectorResetBackoffMax = 5 * time.Minute
 
 	// DefaultChildShutdownTimeout is how long to wait for a child supervisor's done channel
 	// to close after calling Shutdown(). If exceeded, the parent logs a warning and proceeds.

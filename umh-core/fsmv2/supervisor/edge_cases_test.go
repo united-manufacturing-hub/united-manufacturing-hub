@@ -270,7 +270,7 @@ var _ = Describe("Edge Cases", func() {
 		})
 
 		Context("when data times out and restart count is at max", func() {
-			It("should request shutdown", func() {
+			It("should reset the worker", func() {
 				mockStore := newMockTriangularStore()
 
 				identity := mockIdentity()
@@ -317,9 +317,11 @@ var _ = Describe("Edge Cases", func() {
 
 				s.TestSetRestartCount(3)
 
-				err = s.TestTick(context.Background())
-				Expect(err).To(HaveOccurred())
-				Expect(err.Error()).To(ContainSubstring("unresponsive"))
+				s.TestMarkAsStarted()
+				defer s.Shutdown()
+
+				Expect(s.TestTick(context.Background())).To(Succeed(), "a reset is not a tick error, so it does not reach Sentry")
+				Expect(s.ListWorkers()).To(ConsistOf(identity.ID), "the reset replaced the worker instead of removing it")
 			})
 		})
 
@@ -523,65 +525,6 @@ var _ = Describe("Edge Cases", func() {
 				// RequestShutdown should return nil when no desired state exists
 				err = s.TestRequestShutdown(context.Background(), identity.ID, "test reason")
 				Expect(err).ToNot(HaveOccurred())
-			})
-		})
-	})
-
-	Describe("Shutdown escalation with SaveDesired error", func() {
-		Context("when max restart attempts reached and SaveDesired fails", func() {
-			It("should log error and return shutdown error", func() {
-				mockStore := newMockTriangularStore()
-
-				identity := mockIdentity()
-				identityDoc := persistence.Document{
-					"id":         identity.ID,
-					"name":       identity.Name,
-					"workerType": identity.WorkerType,
-				}
-				err := mockStore.SaveIdentity(context.Background(), "container", identity.ID, identityDoc)
-				Expect(err).ToNot(HaveOccurred())
-
-				desiredDoc := persistence.Document{
-					"id":                identity.ID,
-					"ShutdownRequested": false,
-				}
-				_, err = mockStore.SaveDesired(context.Background(), "container", identity.ID, desiredDoc)
-				Expect(err).ToNot(HaveOccurred())
-
-				oldTimestamp := time.Now().Add(-30 * time.Second)
-				obs := &mockObservedState{
-					ID:          identity.ID,
-					CollectedAt: oldTimestamp,
-					Desired:     &mockDesiredState{},
-				}
-				_, err = mockStore.SaveObserved(context.Background(), "container", identity.ID, obs)
-				Expect(err).ToNot(HaveOccurred())
-
-				s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-					WorkerType: "container",
-					Store:      mockStore,
-					Logger:     deps.NewNopFSMLogger(),
-					CollectorHealth: supervisor.CollectorHealthConfig{
-						StaleThreshold:     10 * time.Second,
-						Timeout:            20 * time.Second,
-						MaxRestartAttempts: 3,
-					},
-				})
-
-				worker := &mockWorker{
-					observed: obs,
-				}
-				err = s.AddWorker(identity, worker)
-				Expect(err).ToNot(HaveOccurred())
-
-				// Set error AFTER AddWorker (which needs SaveDesired to succeed)
-				mockStore.SaveDesiredErr = errors.New("save failed")
-
-				s.TestSetRestartCount(3)
-
-				err = s.TestTick(context.Background())
-				Expect(err).To(HaveOccurred())
-				Expect(err.Error()).To(ContainSubstring("unresponsive"))
 			})
 		})
 	})

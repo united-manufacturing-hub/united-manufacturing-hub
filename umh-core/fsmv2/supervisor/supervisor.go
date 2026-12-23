@@ -130,7 +130,7 @@ const (
 // 4-layer defense for data freshness:
 //   - Layer 1: Pause FSM when data is stale (>10s)
 //   - Layer 2: Restart collector when data times out (>20s)
-//   - Layer 3: Request graceful shutdown after max restart attempts
+//   - Layer 3: Reset the worker after max restart attempts
 //   - Layer 4: Logging and metrics
 //
 // Single-node coordination only; distributed deployments require a different storage backend.
@@ -152,15 +152,13 @@ type Supervisor[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] stru
 	//
 	// Lock Order: Must be acquired BEFORE WorkerContext.mu when both are needed.
 	// See package-level LOCK ORDER section for details.
-	mu                 *lockmanager.Lock
-	lockManager        *lockmanager.LockManager
-	freshnessChecker   *health.FreshnessChecker
-	children           map[string]SupervisorInterface
-	pendingRemoval     map[string]bool
-	pendingRestart     map[string]bool
-	restartRequestedAt map[string]time.Time
-	globalVars         map[string]any
-	pendingReAdds      map[string]deps.Identity
+	mu               *lockmanager.Lock
+	lockManager      *lockmanager.LockManager
+	freshnessChecker *health.FreshnessChecker
+	children         map[string]SupervisorInterface
+	pendingRemoval   map[string]bool
+	globalVars       map[string]any
+	pendingReAdds    map[string]deps.Identity
 	// pendingReAddSentrySent holds the worker IDs whose pending re-add has
 	// already sent its one Sentry error. Later retries log at Debug.
 	pendingReAddSentrySent map[string]bool
@@ -215,7 +213,7 @@ type Supervisor[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] stru
 	// lifecycleFlagMu serializes the read-modify-write of the lifecycle flags
 	// (ShutdownRequested, Disabled) in the desired-state document. The per-tick
 	// derive carries these flags forward across re-derivation by loading the
-	// stored value and re-saving it; requestShutdown / clearShutdownRequested /
+	// stored value and re-saving it; requestShutdown /
 	// setDisabled are the explicit setters. The store full-replaces on write, so
 	// without serialization a derive that loads the pre-shutdown value races a
 	// setter's commit and saves the stale value back over it (ENG-4971). Holding
@@ -308,8 +306,6 @@ func NewSupervisor[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState](c
 		freshnessChecker:       freshnessChecker,
 		children:               make(map[string]SupervisorInterface),
 		pendingRemoval:         make(map[string]bool),
-		pendingRestart:         make(map[string]bool),
-		restartRequestedAt:     make(map[string]time.Time),
 		pendingReAdds:          make(map[string]deps.Identity),
 		pendingReAddSentrySent: make(map[string]bool),
 		removing:               make(map[string]chan struct{}),

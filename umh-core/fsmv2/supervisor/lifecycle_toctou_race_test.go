@@ -53,7 +53,7 @@ var _ = Describe("HandleWorkerRestart TOCTOU Race Conditions", func() {
 		Context("when handleWorkerRestart races with RemoveWorkerForRestart", func() {
 			It("should not have data races when accessing worker context after lock release", func() {
 				// This test exposes the race by concurrently:
-				// 1. Triggering handleWorkerRestart (via SignalNeedsRemoval with pendingRestart)
+				// 1. Triggering handleWorkerRestart (via SignalNeedsRestart)
 				// 2. Calling RemoveWorkerForRestart on the same worker
 
 				const numIterations = 50
@@ -76,9 +76,9 @@ var _ = Describe("HandleWorkerRestart TOCTOU Race Conditions", func() {
 						WorkerType: "test",
 					}
 
-					// Create worker with SignalNeedsRemoval to trigger handleWorkerRestart
+					// Create worker with SignalNeedsRestart to trigger handleWorkerRestart
 					stoppedState := &mockState{
-						signal: fsmv2.SignalNeedsRemoval,
+						signal: fsmv2.SignalNeedsRestart,
 					}
 					stoppedState.nextState = stoppedState
 
@@ -94,9 +94,6 @@ var _ = Describe("HandleWorkerRestart TOCTOU Race Conditions", func() {
 
 					// Start the supervisor to enable collector/executor starting
 					supervisorDone := localSupervisor.Start(ctx)
-
-					// Mark worker as pending restart to trigger handleWorkerRestart path
-					localSupervisor.TestSetPendingRestart(workerID)
 
 					// Launch concurrent operations
 					wg.Add(2)
@@ -166,7 +163,7 @@ var _ = Describe("HandleWorkerRestart TOCTOU Race Conditions", func() {
 					}
 
 					stoppedState := &mockState{
-						signal: fsmv2.SignalNeedsRemoval,
+						signal: fsmv2.SignalNeedsRestart,
 					}
 					stoppedState.nextState = stoppedState
 
@@ -181,7 +178,6 @@ var _ = Describe("HandleWorkerRestart TOCTOU Race Conditions", func() {
 					}
 
 					supervisorDone := localSupervisor.Start(ctx)
-					localSupervisor.TestSetPendingRestart(workerID)
 
 					wg.Add(2)
 
