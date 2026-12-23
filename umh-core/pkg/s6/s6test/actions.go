@@ -87,5 +87,10 @@ func (f *Fake) Actions() []Action {
 
 func (f *Fake) record(action Action) {
 	action.Time = f.now
+
+	if f.observe != nil {
+		f.observe(action, f.snapshot())
+	}
+
 	f.actions = append(f.actions, action)
 }

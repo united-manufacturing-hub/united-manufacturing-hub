@@ -86,6 +86,8 @@ type Fake struct {
 	// while nothing waits.
 	changed chan struct{}
 	actions []Action
+	// observe is nil when no observer is set.
+	observe func(action Action, before Snapshot)
 }
 
 // containerState is what a container restart resets.
