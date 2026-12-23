@@ -31,15 +31,16 @@ const (
 	WarningLinkFailed  = "s6_link_failed"
 	// WarningUnknownStatusFormat reports a status file of an unknown size.
 	WarningUnknownStatusFormat = "s6_unknown_status_format"
-	// WarningDirectoriesWithoutLabel reports, once per start, every service
-	// directory that the startup cleanup kept because it has no label.
-	WarningDirectoriesWithoutLabel = "s6_directories_without_label"
-	// WarningDirectoryWithoutLabel reports one such directory found by a later
-	// read. It has its own name because the Sentry hook drops a second warning
-	// of the same name sent shortly after the first.
-	WarningDirectoryWithoutLabel = "s6_directory_without_label"
-	// WarningReadFailed reports a label or another file of one service that the
-	// scan directory worker could not read twice in a row.
+	// WarningDirectoriesWithoutConfigEntryName reports, once per start,
+	// every service directory that the startup cleanup kept because it has no
+	// config entry name.
+	WarningDirectoriesWithoutConfigEntryName = "s6_directories_without_config_entry_name"
+	// WarningDirectoryWithoutConfigEntryName reports one such directory
+	// found by a later read. It has its own name because the Sentry hook drops a
+	// second warning of the same name sent shortly after the first.
+	WarningDirectoryWithoutConfigEntryName = "s6_directory_without_config_entry_name"
+	// WarningReadFailed reports a config entry name or another file of one
+	// service that the scan directory worker could not read twice in a row.
 	WarningReadFailed = "s6_read_failed"
 	// WarningUnregisteredEntry reports a scan directory entry that no s6 worker
 	// registered.

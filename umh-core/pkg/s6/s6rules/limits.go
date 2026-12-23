@@ -14,9 +14,9 @@
 
 // Package s6rules holds the values and names that all code around umh-core's
 // s6 services must use alike: time limits, crash thresholds, the words a flow's
-// status shows, the names of the Sentry warnings, the labels that connect an s6
-// service to its entry in config.yaml, and the rule for which services umh-core
-// handles. It holds no state.
+// status shows, the names of the Sentry warnings, the config entry names that
+// connect an s6 service to its entry in config.yaml, and the rule for which
+// services umh-core handles. It holds no state.
 package s6rules
 
 import "time"
