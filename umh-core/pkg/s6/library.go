@@ -17,7 +17,8 @@
 //
 // A caller checks every name with NewServiceName or NewFileName, looks up the
 // LibraryProvider in FSMv2's dependency map with config.LookupDependency and
-// LibraryProviderKey, and calls its Library method once.
+// LibraryProviderKey, and calls its Library method once. The examples show
+// each task in the order s6 needs its steps.
 package s6
 
 import (
