@@ -33,9 +33,6 @@ const (
 	// DefaultForceCleaningWait is how long a forced cleanup waits for s6 before
 	// it sends SIGKILL itself.
 	DefaultForceCleaningWait = 5 * time.Second
-	// DefaultStaleObservationAfter is the time without a fresh observation of
-	// its s6 worker after which a flow shows as degraded.
-	DefaultStaleObservationAfter = 3 * time.Second
 	// DefaultSvscanReportAfter is how long s6-svscan may leave a link without a
 	// supervisor before it is reported as not responding.
 	DefaultSvscanReportAfter = 30 * time.Second
