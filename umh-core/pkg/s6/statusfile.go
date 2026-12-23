@@ -15,9 +15,11 @@
 package s6
 
 import (
+	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io/fs"
 	"time"
 )
 
@@ -100,4 +102,49 @@ func taiLabelToTime(label []byte) time.Time {
 	unixSeconds := int64(seconds-taiMagic) - taiMinusUTC
 
 	return time.Unix(unixSeconds, int64(nanoseconds)).UTC()
+}
+
+var (
+	statusFileName     = FileName{name: "status"}
+	deathTallyFileName = FileName{name: "death_tally"}
+)
+
+func (l *library) ReadStatus(ctx context.Context, name ServiceName, supervisor Supervisor) (Status, error) {
+	path, err := l.filePath(name, superviseDir(supervisor), statusFileName)
+	if err != nil {
+		return Status{}, err
+	}
+
+	content, err := l.readRegularFile(ctx, path)
+	if err != nil {
+		return Status{}, err
+	}
+
+	return parseStatus(content)
+}
+
+func (l *library) ReadRecentExits(ctx context.Context, name ServiceName) ([]Exit, error) {
+	path, err := l.filePath(name, DirSupervise, deathTallyFileName)
+	if err != nil {
+		return nil, err
+	}
+
+	content, err := l.readRegularFile(ctx, path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	return parseDeathTally(content)
+}
+
+func superviseDir(supervisor Supervisor) Dir {
+	if supervisor == LogSupervisor {
+		return DirLogSupervise
+	}
+
+	return DirSupervise
 }

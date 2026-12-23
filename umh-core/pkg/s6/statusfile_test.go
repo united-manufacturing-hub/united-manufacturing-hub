@@ -15,6 +15,8 @@
 package s6
 
 import (
+	"context"
+	"io/fs"
 	"slices"
 	"time"
 
@@ -99,5 +101,53 @@ var _ = Describe("The death_tally parser", func() {
 		_, err := parseDeathTally(make([]byte, 15))
 
 		Expect(err).To(MatchError(ErrUnknownDeathTallySize))
+	})
+})
+
+var _ = Describe("ReadStatus and ReadRecentExits", func() {
+	ctx := context.Background()
+
+	It("reports a missing supervise/status as fs.ErrNotExist", func() {
+		library, _ := newTestLibrary()
+
+		_, err := library.ReadStatus(ctx, testService, MainSupervisor)
+
+		Expect(err).To(MatchError(fs.ErrNotExist))
+	})
+
+	It("reads the main supervisor's supervise/status and the log supervisor's log/supervise/status", func() {
+		library, paths := newTestLibrary()
+		writeRaw(paths, testService, "supervise/status", statusFile(taiAtTen, 100, 0))
+		writeRaw(paths, testService, "log/supervise/status", statusFile(taiAtTen, 200, 0))
+
+		mainStatus, err := library.ReadStatus(ctx, testService, MainSupervisor)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(mainStatus.PID).To(Equal(100))
+
+		logStatus, err := library.ReadStatus(ctx, testService, LogSupervisor)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(logStatus.PID).To(Equal(200))
+	})
+
+	It("reports a status file of another size as unknown", func() {
+		library, paths := newTestLibrary()
+		writeRaw(paths, testService, "supervise/status", make([]byte, 35))
+
+		_, err := library.ReadStatus(ctx, testService, MainSupervisor)
+
+		Expect(err).To(MatchError(ErrUnknownStatusSize))
+	})
+
+	It("reads the exits from supervise/death_tally, and none when the file is missing", func() {
+		library, paths := newTestLibrary()
+
+		exits, err := library.ReadRecentExits(ctx, testService)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(exits).To(BeEmpty())
+
+		writeRaw(paths, testService, "supervise/death_tally", slices.Concat(taiAtTen, []byte{1, 0}))
+		exits, err = library.ReadRecentExits(ctx, testService)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(exits).To(Equal([]Exit{{Time: tenOClock, ExitCode: 1}}))
 	})
 })
