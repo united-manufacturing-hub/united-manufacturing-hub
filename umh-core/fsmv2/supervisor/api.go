@@ -153,11 +153,14 @@ func (s *Supervisor[TObserved, TDesired]) deriveInitialDesired(worker fsmv2.Work
 }
 
 // collectInitialObservation collects the observed state a worker is added
-// with and stamps a zero CollectedAt with now. AddWorker bypasses the
-// collector, so without a timestamp here checkDataFreshness would treat the
-// first observation as timed out.
+// with, stamps a zero CollectedAt with now and CollectionStartedAt with the
+// start of the collection. AddWorker bypasses the collector, so without a
+// timestamp here checkDataFreshness would treat the first observation as
+// timed out.
 // Caller must hold s.mu.
 func (s *Supervisor[TObserved, TDesired]) collectInitialObservation(ctx context.Context, worker fsmv2.Worker, identity deps.Identity, initialDesired fsmv2.DesiredState) (fsmv2.ObservedState, error) {
+	collectionStartTime := time.Now()
+
 	observed, err := worker.CollectObservedState(ctx, initialDesired)
 	if err != nil {
 		s.logger.SentryError(deps.FeatureFSMv2, identity.HierarchyPath, err, "worker_add_collect_observed_failed")
@@ -174,6 +177,12 @@ func (s *Supervisor[TObserved, TDesired]) collectInitialObservation(ctx context.
 			s.logger.SentryWarn(deps.FeatureFSMv2, identity.HierarchyPath,
 				"worker_add_zero_timestamp_not_settable",
 				deps.String("type", fmt.Sprintf("%T", observed)))
+		}
+
+		if setter, ok := observed.(interface {
+			SetCollectionStartedAt(time.Time) fsmv2.ObservedState
+		}); ok {
+			observed = setter.SetCollectionStartedAt(collectionStartTime)
 		}
 	}
 
@@ -445,14 +454,7 @@ func (s *Supervisor[TObserved, TDesired]) newCollector(worker fsmv2.Worker, iden
 				}
 			}
 		},
-		// Called BEFORE CollectObservedState to drain action history buffer.
-		ActionHistoryProvider: func() []deps.ActionResult {
-			if workerCtx.actionHistory == nil {
-				return nil
-			}
-
-			return workerCtx.actionHistory.Drain()
-		},
+		CollectionStartProvider: workerCtx.actionGate.startCollection,
 		ActionHistorySetter: func(history []deps.ActionResult) {
 			type depsGetter interface {
 				GetDependenciesAny() any
@@ -500,8 +502,6 @@ func (s *Supervisor[TObserved, TDesired]) newCollector(worker fsmv2.Worker, iden
 func (s *Supervisor[TObserved, TDesired]) newWorkerContext(worker fsmv2.Worker, identity deps.Identity, workerLogger deps.FSMLogger, startupCount int64) *WorkerContext[TObserved, TDesired] {
 	executor := execution.NewActionExecutor(10, s.workerType, identity, workerLogger)
 
-	actionHistoryBuffer := deps.NewInMemoryActionHistoryRecorder()
-
 	initialState := worker.GetInitialState()
 
 	// lastLifecyclePhase starts at the worker's initial phase so
@@ -520,7 +520,7 @@ func (s *Supervisor[TObserved, TDesired]) newWorkerContext(worker fsmv2.Worker, 
 		currentStateReason: "initial",
 		lastLifecyclePhase: initialPhase,
 		executor:           executor,
-		actionHistory:      actionHistoryBuffer,
+		actionGate:         newActionGate(deps.NewInMemoryActionHistoryRecorder()),
 		workerMetrics:      metrics.ClaimWorkerMetrics(identity.HierarchyPath),
 		stateEnteredAt:     time.Now(),
 		stateTransitions:   make(map[string]int64),
@@ -531,7 +531,7 @@ func (s *Supervisor[TObserved, TDesired]) newWorkerContext(worker fsmv2.Worker, 
 	}
 
 	executor.SetOnActionComplete(func(result deps.ActionResult) {
-		actionHistoryBuffer.Record(result)
+		workerCtx.actionGate.recordResult(result)
 
 		if workerCtx.collector.IsRunning() {
 			workerCtx.collector.TriggerNow()
@@ -994,7 +994,7 @@ func (s *Supervisor[TObserved, TDesired]) GetDebugInfo() interface{} {
 			TotalTransitions:    workerCtx.totalTransitions,
 			CollectorRestarts:   workerCtx.collectorRestarts,
 			StartupCount:        workerCtx.startupCount,
-			ActionPending:       workerCtx.actionPending,
+			ActionPending:       workerCtx.actionGate.hasPending(),
 		}
 
 		if workerCtx.currentState != nil {

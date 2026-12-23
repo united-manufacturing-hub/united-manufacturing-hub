@@ -165,10 +165,15 @@
 //
 // 3. Action-observation gating
 //
-// Prevents duplicate action execution when ticker fires faster than collector:
-//   - After enqueueing action, sets actionPending flag
-//   - Blocks FSM tick until observation is newer than action timestamp
-//   - Clears actionPending flag when fresh observation arrives
+// State.Next() runs only on an observation whose collection started after the
+// worker's last action finished:
+//   - The action's finish time is recorded in one step with the executor's
+//     completion result, and a collection takes its start time in one step with
+//     the recorded results, so the result appears exactly once, in the first
+//     observation whose collection started after the action finished
+//   - An action the executor drops after three times its timeout counts as finished
+//   - The gate also holds while the worker is deleted; a deleted worker whose
+//     observation stays old is paused and reset by the freshness check
 //
 // The action's effect is observed before re-evaluation.
 //
@@ -186,8 +191,7 @@
 // If action is returned:
 //   - Checks if action already in progress (skip duplicate)
 //   - Gets dependencies from worker via DependencyProvider
-//   - Enqueues action via executor.EnqueueAction()
-//   - Sets action gating (blocks FSM tick until fresh observation)
+//   - Arms the action gate, then enqueues the action via executor.EnqueueAction()
 //
 // Actions execute asynchronously in worker pool. Errors handled via retry.
 //
@@ -283,11 +287,12 @@
 //
 // workerCtx.mu (RWMutex) protects:
 //   - currentState (FSM state)
-//   - actionPending flag (action-observation gating)
-//   - lastActionObsTime (gating timestamp)
 //
 // Read lock: Reading state for logging/queries
-// Write lock: State transitions, setting action gating
+// Write lock: State transitions
+//
+// The action gate (action_gate.go) has its own mutex. It covers the pending
+// action and the action history, and no other lock is taken while it is held.
 //
 // ## Lock-free operations
 //
@@ -429,8 +434,9 @@
 //
 // ## Action-observation gating
 //
-// The actionPending flag prevents duplicate actions when ticker fires faster
-// than collector:
+// The gate prevents a decision on an observation that does not show the
+// worker's last action. An observation newer than the one the action was
+// decided on is not enough: it can be collected while the action still runs.
 //
 // Without gating (incorrect):
 //   - Tick 1: Enqueue ConnectAction, observation timestamp 10:00:00
@@ -438,10 +444,11 @@
 //   - Result: Two concurrent connect attempts
 //
 // With gating (correct):
-//   - Tick 1: Enqueue ConnectAction, set actionPending, lastActionObsTime 10:00:00
-//   - Tick 2: actionPending blocks, skip state.Next()
-//   - Tick 3: Observation arrives (10:00:01 > 10:00:00), clear actionPending
-//   - Tick 4: state.Next() re-evaluated with fresh observation
+//   - Tick 1: Enqueue ConnectAction (it takes 2s), the gate records it as pending
+//   - Ticks 2-n: observations collected from 10:00:00.5 to 10:00:02 arrive, gate blocks
+//   - 10:00:02: ConnectAction finishes, the gate records 10:00:02 as its finish, collector triggered
+//   - Next tick: observation collected from 10:00:02.01 opens the gate
+//   - state.Next() re-evaluated on an observation that shows the connection
 //
 // Action effects are observed before re-evaluation.
 //

@@ -119,7 +119,6 @@ type SupervisorInterface interface {
 // THREAD SAFETY: currentState is protected by mu. Always lock before accessing.
 // tickInProgress prevents concurrent ticks for the same worker.
 type WorkerContext[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] struct {
-	lastActionObsTime time.Time
 	// Supervisor-internal state tracking (copied into FrameworkMetrics before State.Next()).
 	// Workers read via FrameworkMetrics; MetricsRecorder handles worker-written metrics.
 	stateEnteredAt time.Time // When current state was entered
@@ -141,7 +140,7 @@ type WorkerContext[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] s
 	mu            *lockmanager.Lock
 	collector     *collection.Collector[TObserved]
 	executor      *execution.ActionExecutor
-	actionHistory *deps.InMemoryActionHistoryRecorder // Supervisor-owned buffer for action results
+	actionGate    *actionGate
 	workerMetrics *metrics.WorkerMetricsHandle
 
 	// Maps (8 bytes each - pointers internally)
@@ -164,10 +163,9 @@ type WorkerContext[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] s
 	lastRenderedChildren []config.ChildSpec
 
 	// int64 fields (8 bytes each)
-	totalTransitions   int64 // Sum of all stateTransitions values
-	collectorRestarts  int64 // Per-worker collector restarts
-	startupCount       int64 // PERSISTENT: Loaded from CSE, incremented on AddWorker()
-	gatingBlockedCount int64 // Count of ticks blocked by action-observation gating
+	totalTransitions  int64 // Sum of all stateTransitions values
+	collectorRestarts int64 // Per-worker collector restarts
+	startupCount      int64 // PERSISTENT: Loaded from CSE, incremented on AddWorker()
 
 	// lastLifecyclePhase caches the lifecycle phase of the current state.
 	// Used by parent supervisors via GetLifecyclePhase() to classify child health.
@@ -175,9 +173,7 @@ type WorkerContext[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] s
 	lastLifecyclePhase config.LifecyclePhase
 
 	// Smaller types at end
-	tickInProgress      atomic.Bool
-	actionPending       bool
-	gatingExplainedOnce bool // True after first DEBUG log for action-observation gating
+	tickInProgress atomic.Bool
 
 	replacementAwaitingFirstNext bool
 }

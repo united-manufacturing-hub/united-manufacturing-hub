@@ -111,9 +111,12 @@
 //   - Retries continue until the action succeeds or the supervisor shuts down
 //
 // Action-observation gating:
-//   - After enqueueing an action, the supervisor sets the actionPending flag
-//   - The actionPending flag blocks the FSM tick until a fresh observation arrives
-//   - Observation timestamp must be newer than action enqueue time to proceed
+//   - After enqueueing an action, the supervisor calls state.Next() only on an
+//     observation whose collection started after that action finished
+//   - The gate reads CollectionStartedAt, the time the collection started;
+//     CollectedAt stays the time it ended, which the freshness checks read
+//   - The gate also holds while the worker is deleted
+//   - An action dropped after three times its timeout counts as finished
 //
 // Action execution:
 //   - Default timeout: 30 seconds per action attempt
@@ -131,7 +134,7 @@
 //
 //	Tick 1: state.Next() returns ConnectAction → action enqueued
 //	        Action fails → inProgress cleared
-//	Tick 2: actionPending blocks until fresh observation (gating)
+//	Tick 2: gate blocks until an observation collected after the action finished
 //	Tick 3: state.Next() re-evaluates → conditions unchanged → ConnectAction returned
 //	        Action enqueued again → retries naturally via tick loop
 //
@@ -447,6 +450,6 @@
 // Supervisor: Orchestrates the tick loop, executes actions, and manages children.
 // See supervisor/doc.go for details.
 //
-// actionPending: Internal gating flag that blocks FSM tick until fresh
-// observation arrives, preventing duplicate action execution.
+// Action gate: The supervisor's rule that State.Next() runs only on an
+// observation collected after the worker's last action finished.
 package fsmv2

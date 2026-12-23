@@ -12,22 +12,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package supervisor internal test for ENG-4971. When a worker is mid-action at
-// its deletion, actionPending==true blocks the early-return at
-// reconciliation.go:286 so IsShutdownRequested() is never read; the fix adds
-// `&& !isShutdownRequested` to that condition. With a frozen observation
-// timestamp the gating predicate currentObsTime.After(lastActionObsTime) is
-// false forever, so before the fix Next() stayed unreachable and the worker was
-// never reaped. The fix matches the stale-data freshness gate, which already
-// skipped its early-return on shutdown.
-//
-// Two specs constrain the one-line change from both sides: the first proves a
-// mid-action worker reaps once deleted; the second proves the gate still
-// holds without a deletion, so the bypass is the reason the first reaps.
+// ENG-4971: a worker whose action is pending at its deletion is still reaped.
+// ENG-8514: the action gate also holds for a deleted worker, so the worker is
+// reaped once an observation collected after its action has finished arrives.
 package supervisor_test
 
 import (
 	"context"
+	"sync/atomic"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -40,21 +32,12 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor"
 )
 
-// gateNoopAction is a stable-named, instantly-completing action. A state that
-// dispatches it once flips workerCtx.actionPending=true, arming the
-// action-observation gate. Its fixed Name lets HasActionInProgress de-dupe.
 type gateNoopAction struct{}
 
 func (gateNoopAction) Name() string { return "gate-noop-action" }
 
 func (gateNoopAction) Execute(_ context.Context, _ any) error { return nil }
 
-// gatedActionState dispatches gateNoopAction while alive (arming the
-// action-observation gate) and, when ShutdownRequested is observed, returns
-// SignalNeedsRemoval so the supervisor reaps it. The shutdown check is FIRST,
-// so once the bypass makes Next() reachable again removal is the next result.
-// State XOR action holds: the shutdown branch returns a signal with no action;
-// the alive branch returns an action and self-state.
 type gatedActionState struct{}
 
 func (gatedActionState) String() string { return "running" }
@@ -74,9 +57,6 @@ func (s gatedActionState) Next(snapshot any) fsmv2.NextResult[any, any] {
 		}
 	}
 
-	// Alive: dispatch an action every time Next() runs. The frozen observation
-	// timestamp means the gate never clears after the first dispatch, so without
-	// the fix this branch runs exactly once and then Next() is unreachable.
 	return fsmv2.NextResult[any, any]{
 		Signal: fsmv2.SignalNone,
 		State:  s,
@@ -97,7 +77,7 @@ var _ = Describe("Deletion reap past action gating (ENG-4971)", func() {
 		buf = &shutdownTestSyncBuffer{}
 	})
 
-	It("reaps a mid-action worker once it is deleted", func() {
+	It("reaps a mid-action worker after its deletion once an observation collected after the action arrives", func() {
 		triangularStore := supervisor.CreateTestTriangularStoreForWorkerType(workerType)
 		logger := deps.NewJSONFSMLogger(buf, deps.LevelDebug)
 
@@ -114,18 +94,20 @@ var _ = Describe("Deletion reap past action gating (ENG-4971)", func() {
 			WorkerType: workerType,
 		}
 
-		// FROZEN observation timestamp: GetTimestamp() returns the same instant
-		// on every collection, so the gating predicate
-		// currentObsTime.After(lastActionObsTime) is false forever once an
-		// action is pending. The gate then stays armed deterministically, with
-		// no sleep-racing.
 		frozen := time.Now()
+		collectionFrozen := &atomic.Bool{}
+		collectionFrozen.Store(true)
 		worker := &supervisor.TestWorker{
 			InitialState: gatedActionState{},
 			CollectFunc: func(_ context.Context) (fsmv2.ObservedState, error) {
+				collectedAt := time.Now()
+				if collectionFrozen.Load() {
+					collectedAt = frozen
+				}
+
 				return &supervisor.TestObservedState{
 					ID:          workerID,
-					CollectedAt: frozen,
+					CollectedAt: collectedAt,
 					Desired:     &supervisor.TestDesiredState{},
 				}, nil
 			},
@@ -149,10 +131,6 @@ var _ = Describe("Deletion reap past action gating (ENG-4971)", func() {
 		// Worker must be alive first.
 		Eventually(s.TestWorkerCount, 1*time.Second, 10*time.Millisecond).Should(Equal(1))
 
-		// Sequence the action BEFORE the deletion: wait until the worker has
-		// dispatched its action and the gate is pending. The frozen timestamp
-		// guarantees the gate then stays pinned, so this is ordering only, not a
-		// timing race on the outcome.
 		Eventually(func() bool {
 			return containsLogEvent(buf.String(), "action_gating_pending")
 		}, 1*time.Second, 10*time.Millisecond).Should(BeTrue(),
@@ -160,8 +138,11 @@ var _ = Describe("Deletion reap past action gating (ENG-4971)", func() {
 
 		s.TestMarkDeleted()
 
-		// Without the bypass the action gate blocks Next(), the shutdown check
-		// never runs, and the worker is never reaped.
+		Consistently(s.TestWorkerCount, 500*time.Millisecond, 10*time.Millisecond).Should(Equal(1),
+			"Next ran on an observation collected before the action finished")
+
+		collectionFrozen.Store(false)
+
 		Eventually(s.TestWorkerCount, 1*time.Second, 10*time.Millisecond).Should(Equal(0),
 			"expected the mid-action worker to be reaped after its deletion")
 	})

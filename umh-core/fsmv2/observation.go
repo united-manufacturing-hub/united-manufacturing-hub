@@ -150,8 +150,10 @@ func NewObservation[TStatus any](status TStatus) ObservedState {
 // to the same JSON level via custom MarshalJSON/UnmarshalJSON, preserving CSE
 // delta sync granularity.
 type Observation[TStatus any] struct {
-	// CollectedAt is when this observation was taken.
+	// CollectedAt is when the collection of this observation ended.
 	CollectedAt time.Time `json:"collected_at"`
+	// CollectionStartedAt is when the collection of this observation started.
+	CollectionStartedAt time.Time `json:"collection_started_at"`
 	// ChildrenView is the per-tick snapshot of children state for parent
 	// workers. The value round-trips through CSE storage between the collector
 	// goroutine and the reconciler goroutine, so the field MUST stay JSON-
@@ -191,10 +193,11 @@ type Observation[TStatus any] struct {
 // reject TStatus types whose own JSON tags would collide with framework
 // fields, so omitting an entry here would silently allow a collision.
 type observationFrameworkFields struct {
-	CollectedAt       time.Time           `json:"collected_at"`
-	ChildrenView      config.ChildrenView `json:"childrenView"`
-	State             string              `json:"state"`
-	LastActionResults []deps.ActionResult `json:"last_action_results,omitempty"`
+	CollectedAt         time.Time           `json:"collected_at"`
+	CollectionStartedAt time.Time           `json:"collection_started_at"`
+	ChildrenView        config.ChildrenView `json:"childrenView"`
+	State               string              `json:"state"`
+	LastActionResults   []deps.ActionResult `json:"last_action_results,omitempty"`
 	deps.MetricsEmbedder
 	ChildrenHealthy   int        `json:"children_healthy"`
 	ChildrenUnhealthy int        `json:"children_unhealthy"`
@@ -206,15 +209,16 @@ type observationFrameworkFields struct {
 // This is required for CSE delta sync which does field-level comparison.
 func (o Observation[TStatus]) MarshalJSON() ([]byte, error) {
 	fw := observationFrameworkFields{
-		CollectedAt:       o.CollectedAt,
-		ChildrenView:      o.ChildrenView,
-		State:             o.State,
-		ShutdownRequested: o.ShutdownRequested,
-		LastActionResults: o.LastActionResults,
-		ChildrenHealthy:   o.ChildrenHealthy,
-		ChildrenUnhealthy: o.ChildrenUnhealthy,
-		MetricsEmbedder:   o.MetricsEmbedder,
-		DeletedAt:         o.DeletedAt,
+		CollectedAt:         o.CollectedAt,
+		CollectionStartedAt: o.CollectionStartedAt,
+		ChildrenView:        o.ChildrenView,
+		State:               o.State,
+		ShutdownRequested:   o.ShutdownRequested,
+		LastActionResults:   o.LastActionResults,
+		ChildrenHealthy:     o.ChildrenHealthy,
+		ChildrenUnhealthy:   o.ChildrenUnhealthy,
+		MetricsEmbedder:     o.MetricsEmbedder,
+		DeletedAt:           o.DeletedAt,
 	}
 
 	fwBytes, err := json.Marshal(fw)
@@ -256,6 +260,7 @@ func (o *Observation[TStatus]) UnmarshalJSON(data []byte) error {
 	}
 
 	o.CollectedAt = fw.CollectedAt
+	o.CollectionStartedAt = fw.CollectionStartedAt
 	o.ChildrenView = fw.ChildrenView
 	o.State = fw.State
 	o.ShutdownRequested = fw.ShutdownRequested
@@ -281,9 +286,14 @@ func (o *Observation[TStatus]) UnmarshalJSON(data []byte) error {
 // ObservedState interface methods
 // ---------------------------------------------------------------------------
 
-// GetTimestamp returns when this observation was collected.
+// GetTimestamp returns when the collection of this observation ended.
 func (o Observation[TStatus]) GetTimestamp() time.Time {
 	return o.CollectedAt
+}
+
+// GetCollectionStartedAt returns when the collection of this observation started.
+func (o Observation[TStatus]) GetCollectionStartedAt() time.Time {
+	return o.CollectionStartedAt
 }
 
 // LifecyclePhase classifies the observation's State string into one of the
@@ -341,6 +351,15 @@ func (o Observation[TStatus]) SetChildrenView(v config.ChildrenView) ObservedSta
 //	interface{ SetCollectedAt(time.Time) fsmv2.ObservedState }
 func (o Observation[TStatus]) SetCollectedAt(t time.Time) ObservedState {
 	o.CollectedAt = t
+
+	return o
+}
+
+// SetCollectionStartedAt sets when the collection started. Matches collector pattern:
+//
+//	interface{ SetCollectionStartedAt(time.Time) fsmv2.ObservedState }
+func (o Observation[TStatus]) SetCollectionStartedAt(t time.Time) ObservedState {
+	o.CollectionStartedAt = t
 
 	return o
 }
