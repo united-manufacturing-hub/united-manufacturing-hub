@@ -203,15 +203,4 @@ msg.payload = 23.5;
 
 ## Relationship to Stream Processors
 
-Stream processors don't use contracts directly - they reference models:
-
-```yaml
-templates:
-  streamProcessor:
-    pump_aggregator:
-      model:           # Direct model reference
-        name: pump
-        version: v1
-```
-
-However, if a matching contract exists (`_pump_v1`), the stream processor's output will be validated against it automatically.
+[Stream processors](../data-flows/stream-processor.md) are deprecated. In the Management Console, an existing one shows the data contract of its result. In `config.yaml`, the stream processor names the data model and its version instead, and its result is validated against the matching contract, such as `_pump_v1` for version `v1` of `pump`.

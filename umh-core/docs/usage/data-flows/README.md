@@ -4,7 +4,7 @@
 
 Data flows move and transform industrial data in UMH Core. Each data flow runs its flows as Benthos processes, and umh-core checks the health of each process.
 
-Bridges and stream processors are [product features](../../product-features-and-supported-paths.md#product-features). Stand-alone flows are a [supported path](../../product-features-and-supported-paths.md#supported-paths), and the Management Console shows them only when **Advanced mode** is on.
+Bridges are a [product feature](../../product-features-and-supported-paths.md#product-features). Stand-alone flows are a [supported path](../../product-features-and-supported-paths.md#supported-paths), and the Management Console shows them only when **Advanced mode** is on under **Settings**. Stream processors are deprecated.
 
 ## Flow Types
 
@@ -12,10 +12,10 @@ Bridges and stream processors are [product features](../../product-features-and-
 Connect the Unified Namespace to one external system each. The [read flow](read-flow.md) reads from the external system and publishes to the UNS, and the [write flow](write-flow.md) subscribes to UNS topics and writes to the external system. A connection probe checks whether the external system is reachable, and the data is published under the bridge location. Support for 50+ industrial protocols (OPC UA, Modbus, S7) plus IT systems.
 
 ### [Stand-alone Flows](stand-alone-flow.md)
-Raw Benthos access for custom processing when bridges or stream processors aren't sufficient. Used for external integrations and specialized transformations.
+Raw Benthos access for custom processing that bridges don't cover, such as calculating values from topics in the UNS.
 
-### [Stream Processors](stream-processor.md)
-Transform existing UNS data into different structures. Part of the [data modeling system](../data-modeling/stream-processors.md) for aggregating device data into business views.
+### [Stream Processors](stream-processor.md) (deprecated)
+Read topics from the UNS, process them and publish the result to the UNS. Existing ones keep working, but do not create new ones. Use a stand-alone flow instead.
 
 ## The Data Flows card
 

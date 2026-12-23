@@ -76,7 +76,7 @@ Transform device data into business KPIs:
 
 ```mermaid
 flowchart LR
-    A["Multiple _pump_v1"] --> B["Stream Processor"] --> C["_maintenance_v1"] --> D["Enterprise Apps"]
+    A["Multiple _pump_v1"] --> B["Stand-alone Flow"] --> C["_maintenance_v1"] --> D["Enterprise Apps"]
 ```
 
 **Example**: `umh.v1.enterprise.chicago._maintenance_v1.total_running_hours`
@@ -99,7 +99,7 @@ flowchart LR
 
 ### Layer 2: Business Models (Enterprise Metrics)
 Created in TWO ways:
-1. **Aggregation**: Stream processors combine device models into KPIs
+1. **Aggregation**: Stand-alone flows combine device models into KPIs
 2. **Direct**: Bridges read time-series business data from ERP/MES systems
 
 - Creates consistent metrics across sites
@@ -115,7 +115,7 @@ The key: Device models describe equipment internals, business models describe en
 - **Only device models**: Chaos across multiple sites, no standardization
 - **Only business models**: Sites lose control, engineers reject the system
 
-**The success formula:** Sites own their data structure (device models), everyone creates their views (business models). This is why stream processors exist - to bridge these layers without forcing change on sites.
+**The success formula:** Sites own their data structure (device models), everyone creates their views (business models). Stand-alone flows bridge these layers without forcing change on sites.
 
 ## Key Concepts
 
@@ -161,9 +161,8 @@ See [Message Format](../unified-namespace/payload-formats.md) for details.
 - `tag_processor`: For time-series data from PLCs/sensors
 - `nodered_js`: For relational data from ERP/MES systems, published to `_raw`
 
-**In Stream Processors:**
-- JavaScript expressions: For aggregating and transforming data
-- Example: `total: "sensor1 + sensor2 + sensor3"`
+**In Stand-alone Flows:**
+- Any Benthos processor: For aggregating and transforming data that is already in the UNS
 
 ## Choosing Your Data Flow
 
@@ -174,13 +173,13 @@ Based on the external system the bridge reads from, choose the appropriate path:
 | PLC/Sensor | Device Model | `tag_processor` | Direct to _pump_v1 |
 | PLC/Sensor | Raw | `tag_processor` | Direct to _raw (exploration) |
 | ERP/MES | Raw | `nodered_js` | Direct to _raw (relational records) |
-| Multiple Device Models | Business Model | - | Via Stream Processor |
+| Multiple Device Models | Business Model | - | Via Stand-alone Flow |
 
 ### Data Type Alignment
 - **Device Models and Business Models**: time-series data
   - Temperature, pressure, vibration readings
   - Status indicators, counters, running hours
-  - Process with: `tag_processor` in bridges OR aggregate via stream processors
+  - Process with: `tag_processor` in bridges OR aggregate via stand-alone flows
   
 - **Relational data**: `_raw`
   - Work orders, maintenance schedules
@@ -206,10 +205,10 @@ flowchart LR
 ### Pattern 3: Multi-Site Aggregation
 ```mermaid
 flowchart LR
-    A["site1._pump_v1"] --> SP
-    B["site2._pump_v1"] --> SP
-    C["site3._pump_v1"] --> SP
-    SP["Stream Processor<br/>(JavaScript expressions)"] --> D["_maintenance_v1"]
+    A["site1._pump_v1"] --> SF
+    B["site2._pump_v1"] --> SF
+    C["site3._pump_v1"] --> SF
+    SF["Stand-alone Flow"] --> D["_maintenance_v1"]
 ```
 **When**: Creating KPIs from multiple device models
 
@@ -253,7 +252,7 @@ Start with `_raw` for exploration. Add models when:
 Create separate models:
 - `_pump_v1` for older pumps
 - `_pump_v2` for newer pumps with more sensors
-- Stream processors can aggregate both
+- Stand-alone flows can aggregate both
 
 ### What about equipment-specific data?
 
@@ -269,7 +268,7 @@ _pump_v1.diagnostics.vibration
 1. **Define value types**: [Data Types](data-types.md)
 2. **Create structure**: [Data Models](data-models.md)
 3. **Enforce validation**: [Data Contracts](data-contracts.md)
-4. **Transform data**: [Calculate New Values with a Data Model](stream-processors.md)
+4. **Transform data**: [Stand-alone Flows](../data-flows/stand-alone-flow.md)
 
 ## Learn More
 

@@ -221,4 +221,4 @@ Without a contract, a model is just documentation. With a contract, it becomes v
 
 - [Data Contracts](data-contracts.md) - Make models mandatory
 - [Data Types](data-types.md) - Which values a field accepts
-- [Calculate New Values with a Data Model](stream-processors.md) - Transform device models to business models
+- [Stand-alone Flows](../data-flows/stand-alone-flow.md) - Transform device models to business models
