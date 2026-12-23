@@ -37,6 +37,10 @@ var ErrPID = errors.New("pid is below 2")
 // file, such as a FIFO or a symbolic link.
 var ErrNotRegularFile = errors.New("not a regular file")
 
+// ErrLogFileSize is the error of LogRunScript for a file size that s6-log
+// cannot read.
+var ErrLogFileSize = errors.New("log file size is below 0 or above 268435455, which s6-log cannot read")
+
 // OpenerKey is the key of the Opener in FSMv2's dependency map.
 var OpenerKey = config.NewDependencyKey[Opener]("s6.opener")
 
@@ -115,6 +119,13 @@ type Library interface {
 	// WriteLogLabel writes the log label into the service's log directory and
 	// creates the directory when it does not exist.
 	WriteLogLabel(ctx context.Context, name ServiceName, label string) error
+	// LogRunScript returns the run script of the service's log supervisor:
+	// s6-log writes into the same log directory that WriteLogLabel,
+	// RemoveLogDir and LogLabels use, keeps 20 rotated files and rotates at
+	// maxFileSizeBytes, or at s6-log's default when it is 0; s6-log raises a
+	// size below 4096 to 4096. It fails with ErrLogFileSize for a size below
+	// 0 or above 268435455. It writes nothing; WriteFile writes the script.
+	LogRunScript(name ServiceName, maxFileSizeBytes int64) (string, error)
 	// RemoveServiceDir and RemoveLogDir remove the directory with its files.
 	// A missing directory counts as removed. The log directory is apart from
 	// the service directory, so the logs stay after RemoveServiceDir.
