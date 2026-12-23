@@ -50,10 +50,14 @@ type Opener interface {
 // A Library runs s6 commands and reads s6's files for one caller. Each method
 // is one command or one read and holds no rule of its own.
 //
-// Every read returns within the read limit, also when the disk hangs; a read
-// that does not returns ErrReadHung. A missing file or directory matches
-// fs.ErrNotExist. A command or a write returns when ctx ends. Every method
-// that takes a ServiceName fails with ErrNameZero when it is not valid.
+// Every file read returns within the read limit, also when the disk hangs; a
+// file read that does not returns ErrReadHung. The limit applies to each file
+// read, so only ctx bounds a method that reads several files, such as
+// LogLabels. A read or a command returns when ctx ends, with an error that
+// matches ctx.Err(). A missing file or directory matches fs.ErrNotExist. A
+// write or a deletion does not start once ctx has ended, and one that blocks
+// in the kernel returns only when the kernel answers. Every method that takes
+// a ServiceName fails with ErrNameZero when it is not valid.
 type Library interface {
 	// ReadStatus reads supervise/status of the main or the log supervisor.
 	ReadStatus(ctx context.Context, name ServiceName, supervisor Supervisor) (Status, error)
@@ -72,7 +76,8 @@ type Library interface {
 	ReadLabel(ctx context.Context, name ServiceName) (string, error)
 	// LogLabels returns the log label of every log directory, by directory
 	// name; a missing or unreadable log label is empty. It fails when the
-	// log directories cannot be listed.
+	// log directories cannot be listed, with ErrReadHung at the first read
+	// that passes the read limit, and with ctx's error when ctx ends.
 	LogLabels(ctx context.Context) (map[string]string, error)
 	// ServiceDirs, Links and LogDirs list the entries of the service
 	// repository, the scan directory and the log root, unchecked.
