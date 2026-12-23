@@ -33,6 +33,10 @@ var ErrReadHung = errors.New("s6 read did not return within the read limit")
 // ErrPID is the error of Kill given a PID below 2.
 var ErrPID = errors.New("pid is below 2")
 
+// ErrNotRegularFile is the error of a read of a file that is not a regular
+// file, such as a FIFO or a symbolic link.
+var ErrNotRegularFile = errors.New("not a regular file")
+
 // OpenerKey is the key of the Opener in FSMv2's dependency map.
 var OpenerKey = config.NewDependencyKey[Opener]("s6.opener")
 

@@ -97,6 +97,14 @@ func isServiceNameCharacter(character byte) bool {
 // segment.
 var ErrFileName = errors.New("file name is not one path segment")
 
+// The files s6 reads in a service directory and in its log subdirectory:
+// s6-supervise starts RunFile, and while DownFile exists it does not start the
+// service by itself. s6-svc -D creates DownFile and s6-svc -U removes it.
+var (
+	RunFile  = FileName{name: "run"}
+	DownFile = FileName{name: "down"}
+)
+
 // A FileName is the name of one file inside a subdirectory of a service
 // directory. Only NewFileName creates one.
 type FileName struct {
