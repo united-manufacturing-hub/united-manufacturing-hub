@@ -16,6 +16,7 @@ package s6test_test
 
 import (
 	"context"
+	"fmt"
 	"io/fs"
 	"syscall"
 	"time"
@@ -310,6 +311,20 @@ var _ = Describe("The service lock", func() {
 		Expect(fake.KillProcess(serviceA, s6.RoleMain)).To(BeTrue())
 		Expect(mainStarts(fake)).To(Equal([]int{orphanPID, waitingPID}))
 	})
+
+	for _, content := range []string{"", "three\n"} {
+		itInBubble(fmt.Sprintf("is not used when lock-fd holds %q", content), func() {
+			fake, library := newFake(s6test.Settings{})
+			writeServiceFiles(library, serviceA)
+			writeFile(library, serviceA, s6.DirService, "lock-fd", content)
+			linkAndRescan(library, serviceA)
+			Expect(runningPID(library, serviceA)).To(BeZero())
+
+			fake.KillProcess(serviceA, s6.RoleSupervisor)
+			time.Sleep(time.Second)
+			Expect(mainStarts(fake)).To(HaveLen(2))
+		})
+	}
 
 	itInBubble("ends a copy with exit code 0 when it gets the lock while the down file exists", func() {
 		fake, library := newRunningService(s6test.Settings{})

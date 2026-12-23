@@ -219,22 +219,29 @@ func (f *Fake) stopChild(supervisor *supervisorProcess) {
 	}
 }
 
-// timeoutKill returns the content of the timeout-kill file, or 0 when there is
+// timeoutKill returns the time in the timeout-kill file, or 0 when there is
 // none and s6 never sends SIGKILL.
 func (s *supervisorProcess) timeoutKill() time.Duration {
-	timeoutFile, exists := s.process.dir.files[fileOf(s.process.kind, "timeout-kill")]
-	if !exists {
-		return 0
-	}
-
-	firstLine, _, _ := strings.Cut(string(timeoutFile.content), "\n")
-
-	milliseconds, err := strconv.ParseUint(firstLine, 10, 32)
-	if err != nil {
+	milliseconds, isValid := s.readNumber("timeout-kill")
+	if !isValid {
 		return 0
 	}
 
 	return time.Duration(milliseconds) * time.Millisecond
+}
+
+// readNumber returns the number in the first line of a file. s6 treats a file
+// without a valid number as missing.
+func (s *supervisorProcess) readNumber(fileName string) (uint64, bool) {
+	numberFile, exists := s.process.dir.files[fileOf(s.process.kind, fileName)]
+	if !exists {
+		return 0, false
+	}
+
+	firstLine, _, _ := strings.Cut(string(numberFile.content), "\n")
+	number, err := strconv.ParseUint(firstLine, 10, 32)
+
+	return number, err == nil
 }
 
 // beginExit handles the signal that s6-svscan sends at -an: SIGTERM to the
@@ -250,7 +257,7 @@ func (f *Fake) beginExit(supervisor *supervisorProcess) {
 }
 
 func (f *Fake) startChild(supervisor *supervisorProcess) {
-	usesLock := supervisor.hasFile("lock-fd")
+	_, usesLock := supervisor.readNumber("lock-fd")
 	runScript := supervisor.process.dir.files[fileOf(supervisor.process.kind, "run")]
 	canStart := runScript != nil && runScript.executable
 
