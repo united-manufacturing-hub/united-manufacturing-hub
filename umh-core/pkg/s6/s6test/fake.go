@@ -80,19 +80,13 @@ func (f *Fake) Library(identity string) s6.Library {
 // enter locks the fake and brings its state up to the current time.
 func (f *Fake) enter() {
 	f.mutex.Lock()
-	f.now = time.Now()
+	f.advanceTo(time.Now())
 }
 
 // leave lets s6 react to what the caller changed and unlocks the fake.
 func (f *Fake) leave() {
 	f.settle()
 	f.mutex.Unlock()
-}
-
-// settle makes every change that s6 makes at f.now.
-func (f *Fake) settle() {
-	for f.stepSvscan() || f.stepSupervisors() {
-	}
 }
 
 // A handle is the s6.Library of one caller.
