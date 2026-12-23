@@ -17,7 +17,9 @@ package s6test
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -122,6 +124,11 @@ func (f *Fake) processesOf(name string) []s6.Process {
 			continue
 		}
 
+		// the real library leaves out a process whose cwd it cannot read
+		if errorAt(f.files.readErrors, "read", f.workingDirLink(candidate.pid)) != nil {
+			continue
+		}
+
 		listed := s6.Process{
 			PID:               candidate.pid,
 			Role:              s6.RoleOther,
@@ -146,6 +153,10 @@ func (f *Fake) processesOf(name string) []s6.Process {
 	slices.SortFunc(processes, func(a, b s6.Process) int { return cmp.Compare(a.PID, b.PID) })
 
 	return processes
+}
+
+func (f *Fake) workingDirLink(pid int) string {
+	return filepath.Join(f.paths.ProcRoot, strconv.Itoa(pid), "cwd")
 }
 
 func (h *handle) Kill(ctx context.Context, name s6.ServiceName, pid int) error {
@@ -180,14 +191,19 @@ func (h *handle) Kill(ctx context.Context, name s6.ServiceName, pid int) error {
 }
 
 // killTarget returns the process of the service with the PID, or nil when it
-// has exited or the PID belongs to a process of another service.
+// has exited, the PID belongs to a process of another service, or its working
+// directory may not be read.
 func (h *handle) killTarget(ctx context.Context, name s6.ServiceName, pid int) (*process, error) {
 	if pid < 2 {
 		return nil, fmt.Errorf("kill %d: %w", pid, s6.ErrPID)
 	}
 
-	workingDir := filepath.Join(h.fake.paths.ProcRoot, strconv.Itoa(pid), "cwd")
-	if err := h.fake.awaitRead(ctx, workingDir); err != nil {
+	err := h.fake.awaitRead(ctx, h.fake.workingDirLink(pid))
+	if errors.Is(err, fs.ErrPermission) {
+		return nil, nil
+	}
+
+	if err != nil {
 		return nil, fmt.Errorf("kill %d: %w", pid, err)
 	}
 

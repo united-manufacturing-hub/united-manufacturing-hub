@@ -15,6 +15,8 @@
 package s6test_test
 
 import (
+	"path/filepath"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -146,6 +148,26 @@ var _ = Describe("Kill", func() {
 
 		Expect(roles(library, serviceB)).To(HaveLen(4))
 		Expect(actionsOfKind(fake, s6test.ActionProcessExit)).To(BeEmpty())
+	})
+
+	itInBubble("succeeds and ends nothing when the working directory may not be read, and Processes leaves it out", func() {
+		fake, library := newRunningService(s6test.Settings{})
+		pid := runningPID(library, serviceA)
+		workingDir := filepath.Join(s6.DefaultPaths().ProcRoot, strconv.Itoa(pid), "cwd")
+		fake.SetReadError(workingDir, syscall.EACCES)
+
+		Expect(library.Kill(ctx, serviceA, pid)).To(Succeed())
+
+		Expect(runningPID(library, serviceA)).To(Equal(pid))
+		Expect(roles(library, serviceA)).To(HaveLen(3))
+		Expect(roles(library, serviceA)).NotTo(HaveKey(pid))
+	})
+
+	itInBubble("returns any other error of reading the working directory", func() {
+		fake, library := newRunningService(s6test.Settings{})
+		fake.SetReadError(s6.DefaultPaths().ProcRoot, syscall.EIO)
+
+		Expect(library.Kill(ctx, serviceA, runningPID(library, serviceA))).To(MatchError(syscall.EIO))
 	})
 
 	itInBubble("ends a process whose service directory was deleted", func() {
