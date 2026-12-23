@@ -94,12 +94,13 @@ func (f *Fake) filePath(name s6.ServiceName, relativePath string) (string, error
 	return filepath.Join(servicePath, relativePath), nil
 }
 
-// readPath returns what value returns, as one read of path.
-func readPath[T any](ctx context.Context, f *Fake, path string, value func() (T, error)) (T, error) {
+// readPath returns what value returns, as one read of path. A fault of a path
+// in alsoReads hits the read too.
+func readPath[T any](ctx context.Context, f *Fake, path string, value func() (T, error), alsoReads ...string) (T, error) {
 	f.enter()
 	defer f.leave()
 
-	if err := f.awaitRead(ctx, path); err != nil {
+	if err := f.awaitRead(ctx, path, alsoReads...); err != nil {
 		var zero T
 
 		return zero, err

@@ -139,6 +139,28 @@ var _ = Describe("A hung read", func() {
 		Expect(runningPID(library, serviceA)).To(Equal(pid))
 	})
 
+	itInBubble("in the service directory hangs Processes and ReadLink, which read there too", func() {
+		fake, library := newRunningService(s6test.Settings{})
+		fake.SetReadsHang(s6.DefaultPaths().Repository, true)
+
+		started := time.Now()
+
+		_, err := library.Processes(ctx, serviceA)
+		Expect(err).To(MatchError(s6.ErrReadHung))
+		Expect(time.Since(started)).To(Equal(readLimit))
+
+		// a fault elsewhere leaves the path blocked
+		fake.SetReadsHang(s6.DefaultPaths().LogRoot, true)
+
+		_, err = library.Processes(ctx, serviceA)
+		Expect(err).To(MatchError(s6.ErrReadHung))
+		Expect(time.Since(started)).To(Equal(readLimit))
+
+		_, err = library.ReadLink(ctx, serviceA)
+		Expect(err).To(MatchError(s6.ErrReadHung))
+		Expect(library.ReadLink(ctx, serviceB)).To(Equal(s6.LinkState{}))
+	})
+
 	itInBubble("of one log directory's config entry name makes LogConfigEntryNames return ErrReadHung", func() {
 		fake, library := newRunningService(s6test.Settings{BlockingCallsReturnAtOnce: true})
 		fake.SetReadsHang(filepath.Join(s6.DefaultPaths().LogRoot, "benthos-a", "config-entry-name"), true)
@@ -158,6 +180,17 @@ var _ = Describe("A failed read", func() {
 
 		fake.SetReadError(filepath.Dir(configEntryNameFileA), nil)
 		Expect(readConfigEntryNameError(library, serviceA)).NotTo(HaveOccurred())
+	})
+
+	itInBubble("in the service directory fails Processes and ReadLink", func() {
+		fake, library := newRunningService(s6test.Settings{})
+		fake.SetReadError(filepath.Join(s6.DefaultPaths().Repository, "benthos-a"), syscall.EIO)
+
+		_, err := library.Processes(ctx, serviceA)
+		Expect(err).To(MatchError(syscall.EIO))
+
+		_, err = library.ReadLink(ctx, serviceA)
+		Expect(err).To(MatchError(syscall.EIO))
 	})
 
 	itInBubble("of a log directory's config entry name gives an empty config entry name", func() {

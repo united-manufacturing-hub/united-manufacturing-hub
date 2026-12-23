@@ -86,8 +86,14 @@ func (f *Fake) serviceLockHolder(name string, kind s6.Supervisor) int {
 }
 
 func (h *handle) Processes(ctx context.Context, name s6.ServiceName) ([]s6.Process, error) {
-	if !name.IsValid() {
-		return nil, s6.ErrNameZero
+	mainLock, err := h.fake.filePath(name, fileOf(s6.MainSupervisor, serviceLockPath))
+	if err != nil {
+		return nil, err
+	}
+
+	logLock, err := h.fake.filePath(name, fileOf(s6.LogSupervisor, serviceLockPath))
+	if err != nil {
+		return nil, err
 	}
 
 	path := filepath.Join(h.fake.paths.ProcRoot, "*", name.String())
@@ -99,7 +105,7 @@ func (h *handle) Processes(ctx context.Context, name s6.ServiceName) ([]s6.Proce
 		}
 
 		return processes, nil
-	})
+	}, mainLock, logLock)
 }
 
 // processesOf lists the processes as the real library finds them in /proc: by

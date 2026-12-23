@@ -38,8 +38,14 @@ type fileFaults struct {
 	// unknownStatus holds the supervisors whose status file has a size that
 	// the library does not know.
 	unknownStatus map[serviceKey]bool
-	// firstReads holds, per path that hangs, when its first read started.
-	firstReads map[string]time.Time
+	// firstReads holds the first read of each path that hangs.
+	firstReads map[string]hungRead
+}
+
+type hungRead struct {
+	started time.Time
+	// paths are all paths that the read reads.
+	paths []string
 }
 
 func newFileFaults() fileFaults {
@@ -48,7 +54,7 @@ func newFileFaults() fileFaults {
 		readErrors:    map[string]error{},
 		writeErrors:   map[string]error{},
 		unknownStatus: map[serviceKey]bool{},
-		firstReads:    map[string]time.Time{},
+		firstReads:    map[string]hungRead{},
 	}
 }
 
@@ -65,8 +71,8 @@ func (f *Fake) SetReadsHang(path string, hang bool) {
 			f.files.hanging[path] = true
 		}
 
-		for readPath := range f.files.firstReads {
-			if !f.files.readHangs(readPath) {
+		for readPath, read := range f.files.firstReads {
+			if !f.files.readHangs(read.paths) {
 				delete(f.files.firstReads, readPath)
 			}
 		}
@@ -124,14 +130,28 @@ func setError(errorsByPath map[string]error, path string, err error) {
 	}
 }
 
-func (ff *fileFaults) readHangs(path string) bool {
+// readHangs reports whether one of the paths hangs.
+func (ff *fileFaults) readHangs(paths []string) bool {
 	for faultPath := range ff.hanging {
-		if covers(faultPath, path) {
-			return true
+		for _, path := range paths {
+			if covers(faultPath, path) {
+				return true
+			}
 		}
 	}
 
 	return false
+}
+
+// readError returns the error of the first path that has one, or nil.
+func (ff *fileFaults) readError(paths []string) error {
+	for _, path := range paths {
+		if err := errorAt(ff.readErrors, "read", path); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // errorAt returns the error of the longest fault path that covers path.
@@ -157,8 +177,10 @@ func covers(faultPath string, path string) bool {
 }
 
 // awaitRead returns nil once a read of path succeeds. As in the real library,
-// a path with a read that passed the read limit gets no second read.
-func (f *Fake) awaitRead(ctx context.Context, path string) error {
+// a path with a read that passed the read limit gets no second read. The read
+// also reads the paths in alsoReads.
+func (f *Fake) awaitRead(ctx context.Context, path string, alsoReads ...string) error {
+	paths := append([]string{path}, alsoReads...)
 	started := f.now
 	limit := time.NewTimer(f.settings.ReadLimit)
 
@@ -169,17 +191,17 @@ func (f *Fake) awaitRead(ctx context.Context, path string) error {
 			return fmt.Errorf("read %s: %w", path, err)
 		}
 
-		if !f.files.readHangs(path) {
-			return errorAt(f.files.readErrors, "read", path)
+		if !f.files.readHangs(paths) {
+			return f.files.readError(paths)
 		}
 
 		firstRead, exists := f.files.firstReads[path]
 		if !exists {
-			firstRead = started
-			f.files.firstReads[path] = started
+			firstRead = hungRead{started: started, paths: paths}
+			f.files.firstReads[path] = firstRead
 		}
 
-		pathBlocked := started.Sub(firstRead) >= f.settings.ReadLimit
+		pathBlocked := started.Sub(firstRead.started) >= f.settings.ReadLimit
 		limitPassed := f.now.Sub(started) >= f.settings.ReadLimit
 
 		if pathBlocked || limitPassed || f.settings.BlockingCallsReturnAtOnce {

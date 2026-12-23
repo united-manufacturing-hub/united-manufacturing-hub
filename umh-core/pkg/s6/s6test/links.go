@@ -41,12 +41,28 @@ func (h *handle) ReadLink(ctx context.Context, name s6.ServiceName) (s6.LinkStat
 		return s6.LinkState{}, err
 	}
 
-	return readPath(ctx, h.fake, path, func() (s6.LinkState, error) {
-		return s6.LinkState{
-			Exists:       h.fake.links[name.String()],
-			TargetExists: h.fake.linkedDir(name.String()) != nil,
-		}, nil
-	})
+	target, err := h.fake.servicePath(name)
+	if err != nil {
+		return s6.LinkState{}, err
+	}
+
+	h.fake.enter()
+	defer h.fake.leave()
+
+	// the real library reads the target only when the link exists
+	var alsoReads []string
+	if h.fake.links[name.String()] {
+		alsoReads = append(alsoReads, target)
+	}
+
+	if err := h.fake.awaitRead(ctx, path, alsoReads...); err != nil {
+		return s6.LinkState{}, err
+	}
+
+	return s6.LinkState{
+		Exists:       h.fake.links[name.String()],
+		TargetExists: h.fake.linkedDir(name.String()) != nil,
+	}, nil
 }
 
 func (h *handle) Links(ctx context.Context) ([]string, error) {
