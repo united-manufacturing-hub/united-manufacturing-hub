@@ -22,10 +22,16 @@ type Status struct {
 	// started.
 	Stamp time.Time
 	// PID is the supervised process, or 0 when none runs.
-	PID       int
-	Paused    bool
+	PID int
+	// Paused is set while the process is stopped by SIGSTOP.
+	Paused bool
+	// Finishing is set while the finish script runs after the process exited.
 	Finishing bool
-	WantUp    bool
+	// WantUp is set while the supervisor restarts the process when it exits.
+	// It is clear after SvcDown, with DownFile, and after a finish script
+	// exited 125. A process that is down while WantUp is set is in s6's pause
+	// before its restart.
+	WantUp bool
 }
 
 // Exit is one entry of death_tally, in which s6 keeps a service's recent exits.

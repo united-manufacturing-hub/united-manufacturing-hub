@@ -15,9 +15,9 @@
 // Package s6 runs s6's commands and reads its files for umh-core. It is the
 // only code that knows s6's programs and file formats.
 //
-// A caller checks every name with NewServiceName or NewFileName, takes its
-// Opener from FSMv2's dependency map under OpenerKey, and calls Opener.For
-// once with its own identity.
+// A caller checks every name with NewServiceName or NewFileName, looks up its
+// Opener in FSMv2's dependency map with config.LookupDependency and OpenerKey,
+// and calls Opener.For once.
 package s6
 
 import (
@@ -43,36 +43,46 @@ var OpenerKey = config.NewDependencyKey[Opener]("s6.opener")
 // An Opener makes Library handles.
 type Opener interface {
 	// For returns a handle for the caller named identity: an s6 worker's child
-	// name, or scandir, scandirworker or owner/benthos.
+	// name, or scandir, scandirworker or owner/benthos. The fake library
+	// records each call with it; the real library ignores it.
 	For(identity string) Library
 }
 
 // A Library runs s6 commands and reads s6's files for one caller. Each method
 // is one command or one read and holds no rule of its own.
 //
-// Every file read returns within the read limit, also when the disk hangs; a
-// file read that does not returns ErrReadHung. The limit applies to each file
-// read, so only ctx bounds a method that reads several files, such as
-// LogLabels. A read or a command returns when ctx ends, with an error that
-// matches ctx.Err(). A missing file or directory matches fs.ErrNotExist. A
-// write or a deletion does not start once ctx has ended, and one that blocks
-// in the kernel returns only when the kernel answers. Every method that takes
-// a ServiceName fails with ErrNameZero when it is not valid.
+// Every read returns within the read limit, also when the disk hangs, and
+// fails with ErrReadHung after it. Each method reads under one limit, except
+// LogLabels, which reads each label under its own; ctx bounds its whole call.
+// A read or a command returns when ctx ends, with an error that matches
+// ctx.Err(). ReadFile, ReadLabel and ReadStatus fail with an error matching
+// fs.ErrNotExist for a missing file; the other reads return their zero value
+// for a missing file or directory, and only /proc must exist. A write or a
+// deletion does not start once ctx has ended, and one that blocks in the
+// kernel returns only when the kernel answers. Every method that takes a
+// ServiceName fails with ErrNameZero when it is not valid, before anything
+// else.
 type Library interface {
 	// ReadStatus reads supervise/status of the main or the log supervisor.
+	// s6-supervise writes the file, so it is missing until a supervisor has
+	// run, and it keeps the last state after the supervisor stops.
 	ReadStatus(ctx context.Context, name ServiceName, supervisor Supervisor) (Status, error)
 	// ReadDeathTally reads the main process's recent exits, oldest first. A
 	// service without exits has none.
 	ReadDeathTally(ctx context.Context, name ServiceName) ([]Exit, error)
-	// SupervisorRunning reports whether an s6-supervise holds supervise/lock.
+	// SupervisorRunning reports whether an s6-supervise holds supervise/lock;
+	// false when the file is missing.
 	SupervisorRunning(ctx context.Context, name ServiceName, supervisor Supervisor) (bool, error)
 	// LockHolder returns the PID that holds supervise/service-lock, or 0.
 	LockHolder(ctx context.Context, name ServiceName, supervisor Supervisor) (int, error)
+	// ReadFile reads a regular file of the service directory; any other kind
+	// of file, a symbolic link included, fails with ErrNotRegularFile.
 	ReadFile(ctx context.Context, name ServiceName, dir Dir, file FileName) ([]byte, error)
 	ServiceDirExists(ctx context.Context, name ServiceName) (bool, error)
 	// ReadLink reads the service's link in the scan directory.
 	ReadLink(ctx context.Context, name ServiceName) (LinkState, error)
-	// ReadLabel reads the label of the service directory.
+	// ReadLabel reads the label of the service directory, which names the
+	// config entry the service belongs to.
 	ReadLabel(ctx context.Context, name ServiceName) (string, error)
 	// LogLabels returns the log label of every log directory, by directory
 	// name; a missing or unreadable log label is empty. It fails when the
@@ -80,29 +90,40 @@ type Library interface {
 	// that passes the read limit, and with ctx's error when ctx ends.
 	LogLabels(ctx context.Context) (map[string]string, error)
 	// ServiceDirs, Links and LogDirs list the entries of the service
-	// repository, the scan directory and the log root, unchecked.
+	// repository, the scan directory and the log root, unchecked and sorted;
+	// none for a missing directory. A log directory has its service's name.
 	ServiceDirs(ctx context.Context) ([]string, error)
 	Links(ctx context.Context) ([]string, error)
 	LogDirs(ctx context.Context) ([]string, error)
-	// Processes returns the processes of the service: its supervisors and the
-	// processes in its service directory.
+	// Processes returns the processes of the service: every process whose
+	// working directory is the service directory or its log subdirectory, the
+	// supervisors included. It still finds them after the directory was
+	// removed. Of other processes it reads only the working directory.
 	Processes(ctx context.Context, name ServiceName) ([]Process, error)
 	// SupervisorCount counts every s6-supervise process.
 	SupervisorCount(ctx context.Context) (int, error)
 
+	// WriteFile replaces the file through a temporary file and flushes it to
+	// disk, and creates the service directory and the file's subdirectory
+	// when they do not exist.
 	WriteFile(ctx context.Context, name ServiceName, file ServiceFile) error
 	// CreateIfMissing creates an empty file unless it exists. It never
 	// replaces or truncates an existing file.
 	CreateIfMissing(ctx context.Context, name ServiceName, dir Dir, file FileName) error
+	// WriteLabel writes the label of the service directory.
 	WriteLabel(ctx context.Context, name ServiceName, label string) error
 	// WriteLogLabel writes the log label into the service's log directory and
 	// creates the directory when it does not exist.
 	WriteLogLabel(ctx context.Context, name ServiceName, label string) error
+	// RemoveServiceDir and RemoveLogDir remove the directory with its files.
+	// A missing directory counts as removed. The log directory is apart from
+	// the service directory, so the logs stay after RemoveServiceDir.
 	RemoveServiceDir(ctx context.Context, name ServiceName) error
 	RemoveLogDir(ctx context.Context, name ServiceName) error
 	// Link and Unlink add and delete the service's link in the scan
-	// directory. requestedBy is the worker that asked the scan directory
-	// controller for it.
+	// directory; a missing link counts as unlinked. requestedBy is the worker
+	// that asked the scan directory controller for it; the fake library
+	// records it and the real library ignores it.
 	Link(ctx context.Context, requestedBy string, name ServiceName) error
 	Unlink(ctx context.Context, requestedBy string, name ServiceName) error
 
@@ -133,8 +154,12 @@ type SvcCommand string
 
 // The s6-svc options the library sends.
 const (
-	SvcUp        SvcCommand = "-U"
-	SvcDown      SvcCommand = "-D"
+	// SvcUp starts the process, keeps it restarting, and removes DownFile.
+	SvcUp SvcCommand = "-U"
+	// SvcDown stops the process with its down signal, SIGTERM by default,
+	// keeps it down, and creates DownFile.
+	SvcDown SvcCommand = "-D"
+	// SvcKillGroup sends SIGKILL to the process group of the process.
 	SvcKillGroup SvcCommand = "-K"
 )
 
@@ -143,7 +168,10 @@ type ScanCommand string
 
 // The s6-svscanctl options the library sends.
 const (
-	ScanRescan      ScanCommand = "-a"
+	// ScanRescan makes s6-svscan scan the scan directory now and start the
+	// supervisors of new links.
+	ScanRescan ScanCommand = "-a"
+	// ScanRescanPrune also stops the supervisors whose link is gone.
 	ScanRescanPrune ScanCommand = "-an"
 )
 
@@ -170,10 +198,13 @@ const (
 	RoleLogSupervisor ProcessRole = "log-supervisor"
 	RoleMain          ProcessRole = "main"
 	RoleLog           ProcessRole = "log"
-	// RoleWaitingCopy is a child of a supervisor that waits for the service
-	// lock, which an earlier process still holds.
+	// RoleWaitingCopy is a child of a supervisor that holds no service lock:
+	// a copy that waits for the lock an earlier process holds, or, once the
+	// service directory and its lock file are gone, the main process itself.
 	RoleWaitingCopy ProcessRole = "waiting-copy"
-	RoleOther       ProcessRole = "other"
+	// RoleOther is any other process in the service's directories, such as a
+	// process whose supervisor died.
+	RoleOther ProcessRole = "other"
 )
 
 // A Process is one process of a service.
