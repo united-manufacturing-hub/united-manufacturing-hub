@@ -90,7 +90,7 @@ var _ = Describe("s6 commands", func() {
 		Expect(err).To(MatchError(ContainSubstring("unable to control supervise/control")))
 	})
 
-	It("returns when ctx ends, also while a child of the command keeps its output open", func() {
+	It("returns ctx's error when ctx ends, also while a child of the command keeps its output open", func() {
 		library, _ := newTestLibrary()
 
 		installProgram("s6-svscanctl", "sleep 10")
@@ -102,7 +102,7 @@ var _ = Describe("s6 commands", func() {
 
 		err := library.Rescan(timeout)
 
-		Expect(err).To(HaveOccurred())
+		Expect(err).To(MatchError(context.DeadlineExceeded))
 		Expect(time.Since(started)).To(BeNumerically("<", 5*time.Second))
 	})
 })

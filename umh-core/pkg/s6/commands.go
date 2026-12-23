@@ -70,9 +70,18 @@ func runCommand(ctx context.Context, program string, arguments ...string) error 
 	command.WaitDelay = commandWaitDelay
 
 	output, err := command.CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("%s %s: %w: %s", program, strings.Join(arguments, " "), err, strings.TrimSpace(string(output)))
+	if err == nil {
+		return nil
 	}
 
-	return nil
+	commandLine := program + " " + strings.Join(arguments, " ")
+	trimmedOutput := strings.TrimSpace(string(output))
+
+	// Wait returns the killed process's exit error and drops ctx's error
+	// https://github.com/golang/go/blob/go1.27.5/src/os/exec/exec.go#L954-L959
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return fmt.Errorf("%s: %w: %w: %s", commandLine, ctxErr, err, trimmedOutput)
+	}
+
+	return fmt.Errorf("%s: %w: %s", commandLine, err, trimmedOutput)
 }
