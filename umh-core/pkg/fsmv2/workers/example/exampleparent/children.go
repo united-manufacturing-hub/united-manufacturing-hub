@@ -28,9 +28,8 @@ import (
 // No fallback template is injected — ExamplechildConfig has no address or
 // device fields that would consume one.
 //
-// enabled=false here is unused: exampleparent's stop-states pass empty
-// slices directly because the children are stateless. See workers/transport
-// for the variant where stopped children stay resident.
+// The stop states pass enabled=false, so the children stop and are not
+// deleted.
 func RenderChildren(cfg ExampleparentConfig, enabled bool) ([]config.ChildSpec, error) {
 	childWorkerType := cfg.GetChildWorkerType()
 	count := cfg.ChildrenCount

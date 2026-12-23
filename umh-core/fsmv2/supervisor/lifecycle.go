@@ -378,8 +378,6 @@ func (s *Supervisor[TObserved, TDesired]) calculateHierarchyDepth() int {
 // supervisor's subtree, including itself. A supervisor with no child
 // supervisors has height 1.
 func (s *Supervisor[TObserved, TDesired]) calculateSubtreeHeight() int {
-	// Copy the children under RLock, then recurse unlocked: LOCK ORDER rule 3
-	// (supervisor.go) forbids holding Supervisor.mu across child method calls.
 	s.mu.RLock()
 
 	children := make([]SupervisorInterface, 0, len(s.children))
@@ -651,6 +649,8 @@ func (s *Supervisor[TObserved, TDesired]) retryPendingReAdds(ctx context.Context
 		return false
 	}
 
+	s.markReplacementAwaitingFirstNext(workerID)
+
 	// The worker is back: drop the pending entry and its Sentry memory.
 	s.mu.Lock()
 	delete(s.pendingReAdds, workerID)
@@ -664,6 +664,20 @@ func (s *Supervisor[TObserved, TDesired]) retryPendingReAdds(ctx context.Context
 		deps.String("target_worker_id", workerID))
 
 	return true
+}
+
+func (s *Supervisor[TObserved, TDesired]) markReplacementAwaitingFirstNext(workerID string) {
+	s.mu.RLock()
+	workerCtx, exists := s.workers[workerID]
+	s.mu.RUnlock()
+
+	if !exists {
+		return
+	}
+
+	workerCtx.mu.Lock()
+	workerCtx.replacementAwaitingFirstNext = true
+	workerCtx.mu.Unlock()
 }
 
 // handleWorkerRestart replaces the worker with a new one at once: no stop
@@ -768,6 +782,8 @@ func (s *Supervisor[TObserved, TDesired]) handleWorkerRestart(ctx context.Contex
 
 		return fmt.Errorf("failed to add new worker for restart: %w", err)
 	}
+
+	s.markReplacementAwaitingFirstNext(workerID)
 
 	// 4. Start collector and executor if supervisor is running
 	s.startWorkerProcesses(workerID, identity)

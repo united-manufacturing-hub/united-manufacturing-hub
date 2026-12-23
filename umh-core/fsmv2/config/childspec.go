@@ -43,7 +43,8 @@ import (
 // Do not add fields like ShouldRun, IsRunning, Active, or State to your DesiredState.
 //
 // Correct lifecycle control:
-//   - ShutdownRequested: Inherited from this type. Set by supervisor for graceful shutdown.
+//   - ShutdownRequested: Inherited from this type. Set by the supervisor when the
+//     owner removes the worker, and never cleared.
 //   - Disabled: Inherited from this type. Set by the supervisor's disable-mapping pass
 //     from the parent's ChildSpec.Enabled; child workers stay resident in Stopped.
 //
@@ -69,12 +70,14 @@ type BaseDesiredState struct {
 	Disabled          bool `json:"Disabled"          yaml:"Disabled"`          //nolint:tagliatelle // Match JSON field name for API compatibility
 }
 
-// IsShutdownRequested returns whether shutdown has been requested for this worker.
+// IsShutdownRequested returns whether the worker is deleted: its parent left it
+// out, or the parent itself is deleted. A restart, a collector reset and
+// umh-core's exit never set it.
 func (b *BaseDesiredState) IsShutdownRequested() bool {
 	return b.ShutdownRequested
 }
 
-// SetShutdownRequested sets the shutdown requested flag.
+// SetShutdownRequested sets the deletion flag. Only the supervisor calls it.
 // This satisfies the ShutdownRequestable interface.
 func (b *BaseDesiredState) SetShutdownRequested(v bool) {
 	b.ShutdownRequested = v
@@ -421,7 +424,7 @@ func NewChildrenView(children []ChildInfo) ChildrenView {
 // DesiredState remains supported for legacy test helpers (supervisor/testutil) but
 // should not be used in new production workers.
 //
-// The supervisor injects shutdown requests by setting ShutdownRequested = true.
+// The supervisor marks a deleted worker by setting ShutdownRequested = true.
 // Workers must check IsShutdownRequested() first in their State.Next() implementations.
 //
 // # Children Management
@@ -440,11 +443,11 @@ func NewChildrenView(children []ChildInfo) ChildrenView {
 //	    }, nil
 //	}
 //
-// Example with shutdown:
+// Example of a deleted worker:
 //
 //	DesiredState{
-//	    BaseDesiredState: BaseDesiredState{ShutdownRequested: true},  // Triggers shutdown sequence
-//	    ChildrenSpecs:    nil,                                        // Children removed during shutdown
+//	    BaseDesiredState: BaseDesiredState{ShutdownRequested: true},  // Triggers the cleanup states
+//	    ChildrenSpecs:    nil,                                        // Every child is deleted
 //	}
 type DesiredState struct {
 	OriginalUserSpec interface{}      `json:"originalUserSpec,omitempty" yaml:"-"`                       // Captures the input that produced this DesiredState (for debugging/traceability)
@@ -463,10 +466,10 @@ func (d *DesiredState) GetState() string {
 }
 
 // NOTE: IsShutdownRequested() and SetShutdownRequested() are provided by embedded BaseDesiredState.
-// The ShutdownRequested field is the canonical source of truth for shutdown state.
+// The ShutdownRequested field is the canonical source of truth for a deletion.
 //
-// Shutdown flow:
-//  1. Supervisor sets ShutdownRequested = true via SetShutdownRequested()
+// Deletion flow:
+//  1. The owner removes the worker; the supervisor sets ShutdownRequested = true via SetShutdownRequested()
 //  2. State.Next() calls IsShutdownRequested() → returns true
 //  3. State transitions to shutdown/cleanup states
 //  4. Eventually returns SignalNeedsRemoval

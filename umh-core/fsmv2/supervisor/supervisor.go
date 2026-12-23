@@ -44,7 +44,7 @@
 //
 // 1. MANDATORY: Supervisor.mu → WorkerContext.mu (violation = immediate deadlock)
 // 2. ADVISORY: Supervisor.mu → Supervisor.ctxMu (ctxMu is independent and can be acquired alone)
-// 3. CRITICAL: Never hold Supervisor.mu while calling child/worker methods
+// 3. CRITICAL: A parent may hold its Supervisor.mu while calling its child supervisors' methods; a child never takes its parent's Supervisor.mu
 // 4. WorkerContext.mu locks are independent (enables parallel worker processing)
 // 5. No code waits for a worker's collector or executor while it holds Supervisor.mu: a running collection asks for it
 package supervisor
@@ -166,11 +166,13 @@ type Supervisor[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState] stru
 	// removing holds, per worker id, a channel that is closed when the
 	// removal of that worker finishes. The worker stays in workers until its
 	// final observation, and AddWorker waits on this channel for the same id.
-	removing       map[string]chan struct{}
-	healthChecker  *InfrastructureHealthChecker
-	panicTracker   *panicRecovery
-	actionExecutor *execution.ActionExecutor
-	ctxCancel      context.CancelFunc
+	removing map[string]chan struct{}
+	// removalWaitSince holds, per worker id, when its removal started waiting for the children.
+	removalWaitSince map[string]time.Time
+	healthChecker    *InfrastructureHealthChecker
+	panicTracker     *panicRecovery
+	actionExecutor   *execution.ActionExecutor
+	ctxCancel        context.CancelFunc
 	// tickLoopDone is closed when the tickLoop goroutine exits. Stored here so
 	// Shutdown() can wait for tickLoop to fully exit in Phase 4 after ctxCancel().
 	// Nil when Start() has not been called (StartAsChild supervisors have no tickLoop).
@@ -309,6 +311,7 @@ func NewSupervisor[TObserved fsmv2.ObservedState, TDesired fsmv2.DesiredState](c
 		pendingReAdds:          make(map[string]deps.Identity),
 		pendingReAddSentrySent: make(map[string]bool),
 		removing:               make(map[string]chan struct{}),
+		removalWaitSince:       make(map[string]time.Time),
 		createdAt:              time.Now(),
 		parentID:               "",
 		healthChecker:          NewInfrastructureHealthChecker(DefaultMaxInfraRecoveryAttempts, DefaultRecoveryAttemptWindow),
