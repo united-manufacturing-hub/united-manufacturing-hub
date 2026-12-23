@@ -25,37 +25,55 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/s6"
 )
 
-// These examples compile with the tests but do not run: they need s6.
-// The order of the steps is s6's; when and whether to take them is the
-// caller's rule (s6rules), not the library's.
+// These examples compile with the tests but do not run, because they need a
+// running s6. They show the order in which s6 needs the steps. When and
+// whether a caller takes a step (crash loop, stuck stop, cleanup) is a rule
+// of the caller, not of this library.
+//
+// Every example takes a context.Context first. A read returns within the read
+// limit of 500 ms or fails with s6.ErrReadHung; a call returns when ctx ends,
+// with an error that matches ctx.Err().
 
-// The process makes one LibraryProvider and puts it into FSMv2's dependency map; each
-// worker looks it up and takes its own handle.
+// ExampleNewLibraryProvider shows how a worker gets its Library. umh-core makes
+// one LibraryProvider at startup and puts it into FSMv2's dependency map. FSMv2
+// creates the workers, so each worker looks the provider up there and asks it
+// for its own handle, passing its own name. The real library ignores that
+// name; the fake library in the tests records every call with it, so a test
+// can check which worker did what.
 func ExampleNewLibraryProvider() {
+	// at startup, once
 	dependencies := map[string]any{}
 	config.SetDependency(dependencies, s6.LibraryProviderKey, s6.NewLibraryProvider(s6.DefaultPaths()))
 
+	// in each worker, once, when FSMv2 creates it
 	provider, found := config.LookupDependency(dependencies, s6.LibraryProviderKey)
 	if !found {
 		return
 	}
 
+	// an s6 worker passes its child name; the owner, the scan directory
+	// controller and the scan directory worker pass a fixed role name
 	library := provider.Library("owner/benthos")
 	_ = library
 }
 
-// A new service: write its files with a down file, link it into the scan
-// directory, let s6-svscan start its supervisors, then start it with
-// s6-svc -U, which also removes the down file.
+// Example_createAndStartService creates a service and starts it. The order
+// matters: everything is written before the link exists, and the down file
+// keeps s6 from starting the process on its own, so the process starts only
+// at the explicit Start.
 func Example_createAndStartService() {
 	ctx := context.Background()
 	library := s6.NewLibraryProvider(s6.DefaultPaths()).Library("owner/benthos")
 
+	// every name is checked once, at the boundary; the library takes only
+	// checked names, so a name like "../x" never reaches a path
 	name, err := s6.NewServiceName("benthos-a")
 	if err != nil {
 		return
 	}
 
+	// RunScript and LogRunScript only build the script text; WriteFile below
+	// writes it. The main script exits at once while a down file exists.
 	runScript, err := s6.RunScript(s6.RunScriptConfig{
 		Command:          []string{"/usr/local/bin/benthos", "-c", "config/benthos.yaml"},
 		Environment:      map[string]string{"LOG_LEVEL": "info"},
@@ -65,6 +83,7 @@ func Example_createAndStartService() {
 		return
 	}
 
+	// s6-log writes into /data/logs/benthos-a and rotates at 1 MiB
 	logRunScript, err := library.LogRunScript(name, 1<<20)
 	if err != nil {
 		return
@@ -75,25 +94,33 @@ func Example_createAndStartService() {
 		return
 	}
 
+	// a ServiceFile says in which subdirectory of the service directory a
+	// file goes: DirService is the service directory itself, DirLog its log/
+	// subdirectory, DirConfig its config/ subdirectory
 	files := []s6.ServiceFile{
 		{Dir: s6.DirConfig, Name: benthosConfig, Content: []byte("input: {}\n")},
 		{Dir: s6.DirLog, Name: s6.RunFile, Content: []byte(logRunScript), Executable: true},
 		{Dir: s6.DirService, Name: s6.RunFile, Content: []byte(runScript), Executable: true},
 	}
 
-	// WriteFile creates the service directory and its subdirectories.
+	// WriteFile replaces each file through a temporary file, flushes it to
+	// disk, and creates the service directory and its subdirectories
 	for _, file := range files {
 		if err := library.WriteFile(ctx, name, file); err != nil {
 			return
 		}
 	}
 
-	// the down file keeps the supervisor from starting benthos at the rescan
+	// the down file keeps the supervisor from starting benthos when the
+	// rescan below starts the supervisor
 	if err := library.CreateIfMissing(ctx, name, s6.DirService, s6.DownFile); err != nil {
 		return
 	}
 
-	// the labels name the config entry; s6rules defines their format
+	// both copies name the config.yaml entry the service belongs to. The log
+	// directory gets its own copy because it stays after the service
+	// directory is removed. These names become WriteConfigEntryName and
+	// WriteLogConfigEntryName (D-2026-12-23-3).
 	if err := library.WriteConfigEntryName(ctx, name, "dataFlow/a"); err != nil {
 		return
 	}
@@ -102,14 +129,19 @@ func Example_createAndStartService() {
 		return
 	}
 
+	// the link in /run/service makes the service visible to s6-svscan; the
+	// first argument is the worker that asked for it, for the fake's record
 	if err := library.Link(ctx, "owner/benthos", name); err != nil {
 		return
 	}
 
+	// Rescan makes s6-svscan look at /run/service now instead of at its next
+	// scan; it starts one supervisor for the service and one for its log
 	if err := library.Rescan(ctx); err != nil {
 		return
 	}
 
+	// a command to a supervisor that does not run yet fails, so wait for it
 	supervisorStarted := func() (bool, error) {
 		return library.IsSupervisorRunning(ctx, name, s6.MainSupervisor)
 	}
@@ -117,12 +149,14 @@ func Example_createAndStartService() {
 		return
 	}
 
+	// Start removes the down file and starts benthos; s6 restarts it from
+	// now on whenever it exits, until Stop
 	_ = library.Start(ctx, name, s6.MainSupervisor)
 }
 
-// What a caller reads to describe a service. A hung disk is a fact to show,
-// not an error to retry at once: the path gets no new read until the stuck
-// one returns.
+// Example_readServiceState reads what a caller needs to describe a service.
+// Each error is a fact to show: a hung disk is not retried at once, because
+// the library refuses a new read of that path until the stuck one returns.
 func Example_readServiceState() {
 	ctx := context.Background()
 	library := s6.NewLibraryProvider(s6.DefaultPaths()).Library("owner/benthos")
@@ -132,6 +166,7 @@ func Example_readServiceState() {
 		return
 	}
 
+	// the status file is written by the supervisor
 	status, err := library.ReadStatus(ctx, name, s6.MainSupervisor)
 
 	switch {
@@ -150,7 +185,20 @@ func Example_readServiceState() {
 		fmt.Println("stopped")
 	}
 
-	// how often it ended recently is the caller's crash-loop rule
+	// status.PID is what the supervisor last wrote, so it is stale once the
+	// supervisor was killed. RunningProcessPID asks the kernel which process
+	// holds the service lock, and stays correct without a supervisor.
+	pid, err := library.RunningProcessPID(ctx, name, s6.MainSupervisor)
+	if err != nil {
+		return
+	}
+
+	if pid != 0 && pid != status.PID {
+		fmt.Println("process", pid, "runs without its supervisor's record")
+	}
+
+	// the last exits of the main process, oldest first; how many make a crash
+	// loop is the caller's rule
 	exits, err := library.ReadRecentExits(ctx, name)
 	if err != nil {
 		return
@@ -161,8 +209,10 @@ func Example_readServiceState() {
 	}
 }
 
-// Stop a service and remove it. Its log directory under LogRoot stays until
-// RemoveLogs.
+// Example_stopAndRemoveService stops a service and removes it. The process
+// stops first, then the link, then the supervisors, then the directory. The
+// logs stay until RemoveLogs, because they belong to the flow, not to the
+// service directory.
 func Example_stopAndRemoveService() {
 	ctx := context.Background()
 	library := s6.NewLibraryProvider(s6.DefaultPaths()).Library("owner/benthos")
@@ -172,26 +222,28 @@ func Example_stopAndRemoveService() {
 		return
 	}
 
-	// s6-svc -D stops the process and creates the down file
+	// Stop sends SIGTERM and creates the down file, so neither s6 nor a
+	// restarted supervisor starts the process again
 	if err := library.Stop(ctx, name, s6.MainSupervisor); err != nil {
 		return
 	}
 
+	// the stop has ended once no process holds the service lock
 	processStopped := func() (bool, error) {
-		status, err := library.ReadStatus(ctx, name, s6.MainSupervisor)
+		pid, err := library.RunningProcessPID(ctx, name, s6.MainSupervisor)
 
-		return status.PID == 0, err
+		return pid == 0, err
 	}
 	if err := waitUntil(ctx, processStopped); err != nil {
 		return
 	}
 
-	// a missing link counts as removed
+	// a missing link counts as removed, so the call can be repeated
 	if err := library.Unlink(ctx, "owner/benthos", name); err != nil {
 		return
 	}
 
-	// the prune makes s6-svscan stop the supervisors of unlinked services
+	// RescanAndPrune also stops the supervisors whose link is gone
 	if err := library.RescanAndPrune(ctx); err != nil {
 		return
 	}
@@ -210,12 +262,15 @@ func Example_stopAndRemoveService() {
 		return
 	}
 
+	// a missing directory counts as removed too
 	_ = library.RemoveServiceDir(ctx, name)
 }
 
-// Kill what is left of a service whose directory was removed while its
-// processes ran. Processes still finds them: Linux marks their working
-// directory " (deleted)". Supervisors go first, so none restarts a process.
+// Example_killLeftoverProcesses kills what is left of a service whose
+// directory was removed while its processes ran, for example by a crash in
+// the middle of a removal. Processes still finds them, because Linux marks
+// their working directory " (deleted)". Supervisors go first, so none of them
+// restarts a process that was just killed.
 func Example_killLeftoverProcesses() {
 	ctx := context.Background()
 	library := s6.NewLibraryProvider(s6.DefaultPaths()).Library("scandirworker")
@@ -225,6 +280,9 @@ func Example_killLeftoverProcesses() {
 		return
 	}
 
+	// every process whose working directory is the service directory or its
+	// log subdirectory, with its role: supervisor, log supervisor, main, log,
+	// waiting copy or other
 	processes, err := library.Processes(ctx, name)
 	if err != nil {
 		return
@@ -240,7 +298,9 @@ func Example_killLeftoverProcesses() {
 		}
 	}
 
-	// Kill checks again that each PID still belongs to the service
+	// Kill checks again right before the signal that each PID still belongs
+	// to the service, so a PID that the kernel gave to another process in the
+	// meantime is left alone
 	for _, process := range processes {
 		if !isSupervisor(process) {
 			_ = library.Kill(ctx, name, process.PID)
@@ -248,12 +308,16 @@ func Example_killLeftoverProcesses() {
 	}
 }
 
-// Find log directories whose service directory is gone. A log directory has
-// its service's name, so the two listings compare by name.
+// Example_findLogsWithoutService finds log directories whose service
+// directory is gone, as the startup cleanup does after umh-core was down while
+// flows were deleted. A log directory has its service's name, so the two
+// listings compare by name.
 func Example_findLogsWithoutService() {
 	ctx := context.Background()
 	library := s6.NewLibraryProvider(s6.DefaultPaths()).Library("scandirworker")
 
+	// directory names, unchecked: a listing may hold names that
+	// NewServiceName refuses, which a caller skips
 	serviceDirs, err := library.ServiceDirs(ctx)
 	if err != nil {
 		return
@@ -264,15 +328,16 @@ func Example_findLogsWithoutService() {
 		hasService[serviceDir] = true
 	}
 
-	// an empty label is missing or unreadable; a caller keeps such a directory
-	logLabels, err := library.LogConfigEntryNames(ctx)
+	// the label that WriteLogConfigEntryName wrote, by log directory name; an
+	// empty one is missing or unreadable, and a caller keeps such a directory
+	logEntries, err := library.LogConfigEntryNames(ctx)
 	if err != nil {
 		return
 	}
 
-	for logDir, label := range logLabels {
-		if !hasService[logDir] && label != "" {
-			fmt.Println(logDir, "belongs to", label, "and has no service directory")
+	for logDir, entry := range logEntries {
+		if !hasService[logDir] && entry != "" {
+			fmt.Println(logDir, "belonged to", entry, "and has no service directory")
 		}
 	}
 }
