@@ -35,12 +35,12 @@ func ExampleNewLibraryProvider() {
 	dependencies := map[string]any{}
 	config.SetDependency(dependencies, s6.LibraryProviderKey, s6.NewLibraryProvider(s6.DefaultPaths()))
 
-	libraryProvider, found := config.LookupDependency(dependencies, s6.LibraryProviderKey)
+	provider, found := config.LookupDependency(dependencies, s6.LibraryProviderKey)
 	if !found {
 		return
 	}
 
-	library := libraryProvider.Library("owner/benthos")
+	library := provider.Library("owner/benthos")
 	_ = library
 }
 

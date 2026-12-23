@@ -57,9 +57,9 @@ func newLibrary(paths Paths) *library {
 	return &library{paths: paths, limiter: newReadLimiter(readLimit), signal: syscall.Kill}
 }
 
-// NewLibraryProvider returns the LibraryProvider of the library that runs s6 in paths. Its
-// handles share one record of hung reads, so a path that hung for one caller
-// is refused for every caller until its read returns.
+// NewLibraryProvider returns the LibraryProvider of the library that runs s6
+// in paths. Its handles share one record of hung reads, so a path that hung
+// for one caller is refused for every caller until its read returns.
 func NewLibraryProvider(paths Paths) LibraryProvider {
 	return &libraryProvider{library: newLibrary(paths)}
 }
@@ -68,9 +68,9 @@ type libraryProvider struct {
 	library *library
 }
 
-// For returns the shared library; only the fake s6 library uses identity.
-func (o *libraryProvider) Library(_ string) Library {
-	return o.library
+// Library returns the shared library; only the fake s6 library uses identity.
+func (p *libraryProvider) Library(_ string) Library {
+	return p.library
 }
 
 // joinName returns root/name. Every path of a service is built through it, so
