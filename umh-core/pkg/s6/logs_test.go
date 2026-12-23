@@ -32,6 +32,24 @@ func writeLogFile(paths Paths, directory string, file string, content []byte) st
 	return path
 }
 
+// contextEndingAtCall is a context whose Err reports context.Canceled from
+// call number endingCall on, so a test can end ctx between two reads.
+type contextEndingAtCall struct {
+	context.Context
+
+	endingCall int
+	calls      int
+}
+
+func (c *contextEndingAtCall) Err() error {
+	c.calls++
+	if c.calls >= c.endingCall {
+		return context.Canceled
+	}
+
+	return nil
+}
+
 var _ = Describe("Log directories", func() {
 	ctx := context.Background()
 
@@ -67,6 +85,19 @@ var _ = Describe("Log directories", func() {
 		_, err := library.LogConfigEntryNames(ctx)
 
 		Expect(err).To(MatchError(ErrReadHung))
+	})
+
+	It("fails with ctx's error when ctx ends between two label reads", func() {
+		library, paths := newTestLibrary()
+		writeLogFile(paths, "benthos-a", "label", []byte("dataFlow/a"))
+		writeLogFile(paths, "benthos-b", "label", []byte("dataFlow/b"))
+		// call 1 lists the log root, call 2 reads the first label
+		endingContext := &contextEndingAtCall{Context: ctx, endingCall: 3}
+
+		labels, err := library.LogConfigEntryNames(endingContext)
+
+		Expect(err).To(MatchError(context.Canceled))
+		Expect(labels).To(BeNil())
 	})
 
 	It("returns no labels when the log root is missing", func() {
