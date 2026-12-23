@@ -49,8 +49,7 @@ func ExampleNewLibraryProvider() {
 // s6-svc -U, which also removes the down file.
 func Example_createAndStartService() {
 	ctx := context.Background()
-	paths := s6.DefaultPaths()
-	library := s6.NewLibraryProvider(paths).Library("owner/benthos")
+	library := s6.NewLibraryProvider(s6.DefaultPaths()).Library("owner/benthos")
 
 	name, err := s6.NewServiceName("benthos-a")
 	if err != nil {
@@ -66,7 +65,7 @@ func Example_createAndStartService() {
 		return
 	}
 
-	logRunScript, err := paths.LogRunScript(name, 1<<20)
+	logRunScript, err := library.LogRunScript(name, 1<<20)
 	if err != nil {
 		return
 	}

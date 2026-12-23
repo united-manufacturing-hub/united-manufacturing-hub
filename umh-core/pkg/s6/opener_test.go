@@ -156,6 +156,11 @@ var _ = Describe("The s6 library from NewLibraryProvider", func() {
 		Entry("Unlink", func(name s6.ServiceName) error {
 			return library.Unlink(endedContext, "worker", name)
 		}),
+		Entry("LogRunScript", func(name s6.ServiceName) error {
+			_, err := library.LogRunScript(name, 0)
+
+			return err
+		}),
 		Entry("Svc", func(name s6.ServiceName) error {
 			return library.Stop(endedContext, name, s6.MainSupervisor)
 		}),

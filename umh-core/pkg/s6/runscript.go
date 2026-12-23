@@ -102,18 +102,14 @@ func RunScript(config RunScriptConfig) (string, error) {
 	return script.String(), nil
 }
 
-// LogRunScript returns the log run script of the service name: s6-log writes
-// into the service's log directory under p.LogRoot, keeps 20 rotated files and
-// rotates at maxFileSizeBytes, or at s6-log's default when it is 0. s6-log
-// raises a size below 4096 to 4096.
-func (p Paths) LogRunScript(name ServiceName, maxFileSizeBytes int64) (string, error) {
-	if maxFileSizeBytes < 0 || maxFileSizeBytes > maxLogFileSizeBytes {
-		return "", fmt.Errorf("%w: %d", ErrLogFileSize, maxFileSizeBytes)
-	}
-
-	logDir, err := joinName(p.LogRoot, name)
+func (l *library) LogRunScript(name ServiceName, maxFileSizeBytes int64) (string, error) {
+	logDir, err := l.logDir(name)
 	if err != nil {
 		return "", err
+	}
+
+	if maxFileSizeBytes < 0 || maxFileSizeBytes > maxLogFileSizeBytes {
+		return "", fmt.Errorf("%w: %d", ErrLogFileSize, maxFileSizeBytes)
 	}
 
 	quotedLogDir, err := quoteExecline(logDir)
@@ -180,8 +176,4 @@ func isEnvironmentName(name string) bool {
 	}
 
 	return true
-}
-
-func (l *library) LogRunScript(name ServiceName, maxFileSizeBytes int64) (string, error) {
-	return l.paths.LogRunScript(name, maxFileSizeBytes)
 }

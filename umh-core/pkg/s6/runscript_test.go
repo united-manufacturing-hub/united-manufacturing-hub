@@ -74,29 +74,29 @@ var _ = Describe("The main run script", func() {
 })
 
 var _ = Describe("The log run script", func() {
-	paths := s6.Paths{LogRoot: "/data/logs"}
+	library := s6.NewLibraryProvider(s6.Paths{LogRoot: "/test/logs"}).Library("test")
 
-	It("runs s6-log on the service's log directory and has no guard", func() {
+	It("runs s6-log on the log directory under the handle's own log root and has no guard", func() {
 		name, err := s6.NewServiceName("benthos-a")
 		Expect(err).NotTo(HaveOccurred())
 
-		script, err := paths.LogRunScript(name, 1024)
+		script, err := library.LogRunScript(name, 1024)
 
 		Expect(err).NotTo(HaveOccurred())
 		Expect(script).To(Equal("#!/command/execlineb -P\n" +
 			"fdmove -c 2 1\n" +
-			"foreground { mkdir -p \"/data/logs/benthos-a\" }\n" +
-			"s6-log n20 s1024 T \"/data/logs/benthos-a\"\n"))
+			"foreground { mkdir -p \"/test/logs/benthos-a\" }\n" +
+			"s6-log n20 s1024 T \"/test/logs/benthos-a\"\n"))
 	})
 
 	It("leaves the file size to s6-log when it is 0", func() {
 		name, err := s6.NewServiceName("benthos-a")
 		Expect(err).NotTo(HaveOccurred())
 
-		script, err := paths.LogRunScript(name, 0)
+		script, err := library.LogRunScript(name, 0)
 
 		Expect(err).NotTo(HaveOccurred())
-		Expect(script).To(ContainSubstring("s6-log n20 T \"/data/logs/benthos-a\"\n"))
+		Expect(script).To(ContainSubstring("s6-log n20 T \"/test/logs/benthos-a\"\n"))
 	})
 
 	DescribeTable("refuses a file size that s6-log would not accept",
@@ -104,7 +104,7 @@ var _ = Describe("The log run script", func() {
 			name, err := s6.NewServiceName("benthos-a")
 			Expect(err).NotTo(HaveOccurred())
 
-			_, err = paths.LogRunScript(name, size)
+			_, err = library.LogRunScript(name, size)
 
 			Expect(err).To(MatchError(s6.ErrLogFileSize))
 		},
@@ -117,14 +117,14 @@ var _ = Describe("The log run script", func() {
 		name, err := s6.NewServiceName("benthos-a")
 		Expect(err).NotTo(HaveOccurred())
 
-		script, err := paths.LogRunScript(name, 268435455)
+		script, err := library.LogRunScript(name, 268435455)
 
 		Expect(err).NotTo(HaveOccurred())
 		Expect(script).To(ContainSubstring(" s268435455 "))
 	})
 
 	It("refuses the zero ServiceName", func() {
-		_, err := paths.LogRunScript(s6.ServiceName{}, 0)
+		_, err := library.LogRunScript(s6.ServiceName{}, 0)
 
 		Expect(err).To(MatchError(s6.ErrNameZero))
 	})
