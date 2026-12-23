@@ -16,6 +16,7 @@ package s6
 
 import (
 	"path/filepath"
+	"syscall"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/constants"
 )
@@ -48,10 +49,12 @@ func DefaultPaths() Paths {
 type library struct {
 	paths   Paths
 	limiter *readLimiter
+	// signal is syscall.Kill; a test replaces it to see the signals sent.
+	signal func(pid int, signal syscall.Signal) error
 }
 
 func newLibrary(paths Paths) *library {
-	return &library{paths: paths, limiter: newReadLimiter(readLimit)}
+	return &library{paths: paths, limiter: newReadLimiter(readLimit), signal: syscall.Kill}
 }
 
 func (l *library) serviceDir(name ServiceName) string {
