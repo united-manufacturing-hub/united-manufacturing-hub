@@ -75,6 +75,8 @@ type Fake struct {
 	freePIDs []int
 	// pidSources holds the reads that returned a PID to a caller.
 	pidSources map[readPID][]PIDSource
+	// finishExits125 holds the services whose finish script exits with 125.
+	finishExits125 map[string]bool
 	// lastCommands holds the last start or stop command sent to each service.
 	lastCommands map[serviceKey]ActionKind
 	actions      []Action
@@ -83,14 +85,15 @@ type Fake struct {
 // New returns a Fake without services.
 func New(settings Settings) *Fake {
 	return &Fake{
-		settings:     settings.withDefaults(),
-		paths:        s6.DefaultPaths(),
-		serviceDirs:  map[string]*serviceDir{},
-		logDirs:      map[string]*logDir{},
-		links:        map[string]bool{},
-		pidSources:   map[readPID][]PIDSource{},
-		nextPID:      firstPID,
-		lastCommands: map[serviceKey]ActionKind{},
+		settings:       settings.withDefaults(),
+		paths:          s6.DefaultPaths(),
+		serviceDirs:    map[string]*serviceDir{},
+		logDirs:        map[string]*logDir{},
+		links:          map[string]bool{},
+		pidSources:     map[readPID][]PIDSource{},
+		finishExits125: map[string]bool{},
+		nextPID:        firstPID,
+		lastCommands:   map[serviceKey]ActionKind{},
 	}
 }
 

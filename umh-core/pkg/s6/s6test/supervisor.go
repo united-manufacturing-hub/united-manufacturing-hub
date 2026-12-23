@@ -89,6 +89,10 @@ func (f *Fake) stepSupervisors() bool {
 }
 
 func (f *Fake) stepSupervisor(supervisor *supervisorProcess) bool {
+	if !supervisor.isRunning() {
+		return false
+	}
+
 	child := supervisor.child
 
 	switch {
@@ -113,11 +117,21 @@ func (f *Fake) stepSupervisor(supervisor *supervisorProcess) bool {
 	return true
 }
 
+// isRunning reports whether the supervisor handles anything. One that got a
+// SIGKILL no longer does.
+func (s *supervisorProcess) isRunning() bool {
+	return s.process.canRun() && !s.process.exitPending
+}
+
 func (s *supervisorProcess) killIsDue(now time.Time) bool {
 	return !s.killAt.IsZero() && !s.killAt.After(now)
 }
 
 func (f *Fake) considerSupervisor(due *dueTime, supervisor *supervisorProcess) {
+	if !supervisor.isRunning() {
+		return
+	}
+
 	if supervisor.child == nil && supervisor.wantUp {
 		due.consider(supervisor.startAt)
 	}
@@ -195,6 +209,8 @@ func (f *Fake) stopChild(supervisor *supervisorProcess) {
 	}
 
 	f.terminate(supervisor.child)
+	// s6-supervise sends SIGCONT after the SIGTERM
+	supervisor.child.frozen = false
 
 	supervisor.killAt = time.Time{}
 	if timeout := supervisor.timeoutKill(); timeout > 0 {
@@ -271,6 +287,10 @@ func (f *Fake) reapChild(supervisor *supervisorProcess) {
 	supervisor.stamp = f.now
 	supervisor.startAt = f.now.Add(f.settings.RestartDelay)
 	supervisor.killAt = time.Time{}
+
+	if supervisor.process.kind == s6.MainSupervisor && f.finishExits125[supervisor.process.dir.name] {
+		supervisor.wantUp = false
+	}
 
 	files.deathTally = append(files.deathTally, exit)
 	files.deathTally = files.deathTally[max(0, len(files.deathTally)-maxDeathTally):]

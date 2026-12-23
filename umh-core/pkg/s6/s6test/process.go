@@ -52,6 +52,9 @@ type process struct {
 	// exitPending says that the process exits at exit.Time.
 	exitPending bool
 	exit        s6.Exit
+	frozen      bool
+	stuck       bool
+	ignoresTerm bool
 	// ended is set once the process has exited. Its PID stays taken until its
 	// parent reaps it.
 	ended bool
@@ -93,9 +96,9 @@ func (f *Fake) stepProcesses() bool {
 
 func (f *Fake) stepProcess(candidate *process) bool {
 	switch {
-	case candidate.exitPending && !candidate.exit.Time.After(f.now):
+	case candidate.canExit() && !candidate.exit.Time.After(f.now):
 		f.endProcess(candidate, candidate.exit)
-	case candidate.waitsFor != nil && f.lockHolder(candidate.waitsFor) == nil:
+	case candidate.waitsFor != nil && candidate.canRun() && f.lockHolder(candidate.waitsFor) == nil:
 		candidate.holds = candidate.waitsFor
 		candidate.waitsFor = nil
 		f.runScript(candidate)
@@ -106,6 +109,17 @@ func (f *Fake) stepProcess(candidate *process) bool {
 	}
 
 	return true
+}
+
+// canRun reports whether the process executes instructions.
+func (p *process) canRun() bool {
+	return !p.frozen && !p.stuck
+}
+
+// canExit reports whether the process exits once exit.Time has come. A frozen
+// process still ends at a SIGKILL.
+func (p *process) canExit() bool {
+	return p.exitPending && (p.canRun() || !p.stuck && p.exit.Signal == sigkill)
 }
 
 // lockHolder returns the process that holds the lock on lockFile, or nil.
@@ -174,7 +188,7 @@ func (f *Fake) scheduleExit(exiting *process, at time.Time, exit s6.Exit) {
 
 // terminate sends SIGTERM.
 func (f *Fake) terminate(target *process) {
-	if target.exitPending {
+	if target.ignoresTerm || target.exitPending {
 		return
 	}
 

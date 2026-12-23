@@ -61,8 +61,8 @@ type Action struct {
 	Detail string
 	// Supervisor is the supervisor that s6-svc addressed.
 	Supervisor s6.Supervisor
-	// PID and Role are those of the process that started, exited or was
-	// killed. Role is empty when Kill found no such process of the service.
+	// PID and Role are those of the process that started, exited, was
+	// killed or got a fault. Role is empty when Kill found no such process of the service.
 	PID  int
 	Role s6.ProcessRole
 	// PIDSources are the reads from which the caller had the PID that it gave to

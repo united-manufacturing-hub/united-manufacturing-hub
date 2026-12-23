@@ -65,7 +65,7 @@ func (f *Fake) nextDue() dueTime {
 	}
 
 	for _, candidate := range f.processes {
-		if candidate.exitPending {
+		if candidate.canExit() {
 			due.consider(candidate.exit.Time)
 		}
 	}
