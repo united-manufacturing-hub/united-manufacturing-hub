@@ -57,15 +57,46 @@ func newLibrary(paths Paths) *library {
 	return &library{paths: paths, limiter: newReadLimiter(readLimit), signal: syscall.Kill}
 }
 
-func (l *library) serviceDir(name ServiceName) string {
-	return filepath.Join(l.paths.Repository, name.String())
+// NewLibraryProvider returns the LibraryProvider of the library that runs s6 in paths. Its
+// handles share one record of hung reads, so a path that hung for one caller
+// is refused for every caller until its read returns.
+func NewLibraryProvider(paths Paths) LibraryProvider {
+	return &libraryProvider{library: newLibrary(paths)}
+}
+
+type libraryProvider struct {
+	library *library
+}
+
+// For returns the shared library; only the fake s6 library uses identity.
+func (o *libraryProvider) Library(_ string) Library {
+	return o.library
+}
+
+// joinName returns root/name. Every path of a service is built through it, so
+// no path is built from a ServiceName that NewServiceName did not make.
+func joinName(root string, name ServiceName) (string, error) {
+	if !name.IsValid() {
+		return "", ErrNameZero
+	}
+
+	return filepath.Join(root, name.String()), nil
+}
+
+func (l *library) serviceDir(name ServiceName) (string, error) {
+	return joinName(l.paths.Repository, name)
 }
 
 func (l *library) filePath(name ServiceName, dir Dir, file FileName) (string, error) {
+	serviceDir, err := l.serviceDir(name)
+	if err != nil {
+		return "", err
+	}
+
 	relative, err := dir.Path(file)
 	if err != nil {
 		return "", err
 	}
 
-	return filepath.Join(l.serviceDir(name), relative), nil
+	return filepath.Join(serviceDir, relative), nil
 }

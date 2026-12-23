@@ -19,29 +19,43 @@ import (
 	"errors"
 	"io/fs"
 	"os"
-	"path/filepath"
 )
 
 // Link and Unlink ignore requestedBy: only the fake s6 library records it.
 
-func (l *library) linkPath(name ServiceName) string {
-	return filepath.Join(l.paths.ScanDir, name.String())
+func (l *library) linkPath(name ServiceName) (string, error) {
+	return joinName(l.paths.ScanDir, name)
 }
 
 func (l *library) Link(ctx context.Context, _ string, name ServiceName) error {
+	serviceDir, err := l.serviceDir(name)
+	if err != nil {
+		return err
+	}
+
+	link, err := l.linkPath(name)
+	if err != nil {
+		return err
+	}
+
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 
-	return os.Symlink(l.serviceDir(name), l.linkPath(name))
+	return os.Symlink(serviceDir, link)
 }
 
 func (l *library) Unlink(ctx context.Context, _ string, name ServiceName) error {
+	link, err := l.linkPath(name)
+	if err != nil {
+		return err
+	}
+
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 
-	err := os.Remove(l.linkPath(name))
+	err = os.Remove(link)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
@@ -50,7 +64,10 @@ func (l *library) Unlink(ctx context.Context, _ string, name ServiceName) error 
 }
 
 func (l *library) ReadLink(ctx context.Context, name ServiceName) (LinkState, error) {
-	path := l.linkPath(name)
+	path, err := l.linkPath(name)
+	if err != nil {
+		return LinkState{}, err
+	}
 
 	return limitedRead(ctx, l.limiter, path, func() (LinkState, error) {
 		linkExists, err := pathExists(path, os.Lstat)

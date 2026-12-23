@@ -171,3 +171,7 @@ func isEnvironmentName(name string) bool {
 
 	return true
 }
+
+func (l *library) LogRunScript(name ServiceName, maxFileSizeBytes int64) (string, error) {
+	return l.paths.LogRunScript(name, maxFileSizeBytes)
+}

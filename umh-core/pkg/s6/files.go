@@ -49,7 +49,10 @@ func (l *library) ReadConfigEntryName(ctx context.Context, name ServiceName) (st
 }
 
 func (l *library) ServiceDirExists(ctx context.Context, name ServiceName) (bool, error) {
-	path := l.serviceDir(name)
+	path, err := l.serviceDir(name)
+	if err != nil {
+		return false, err
+	}
 
 	return limitedRead(ctx, l.limiter, path, func() (bool, error) {
 		return pathExists(path, os.Stat)
@@ -110,11 +113,16 @@ func (l *library) WriteConfigEntryName(ctx context.Context, name ServiceName, la
 }
 
 func (l *library) RemoveServiceDir(ctx context.Context, name ServiceName) error {
+	path, err := l.serviceDir(name)
+	if err != nil {
+		return err
+	}
+
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 
-	return os.RemoveAll(l.serviceDir(name))
+	return os.RemoveAll(path)
 }
 
 // readRegularFile opens path without blocking and without following a

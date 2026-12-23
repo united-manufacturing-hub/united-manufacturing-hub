@@ -21,12 +21,17 @@ import (
 	"path/filepath"
 )
 
-func (l *library) logDir(name ServiceName) string {
-	return filepath.Join(l.paths.LogRoot, name.String())
+func (l *library) logDir(name ServiceName) (string, error) {
+	return joinName(l.paths.LogRoot, name)
 }
 
 func (l *library) WriteLogConfigEntryName(ctx context.Context, name ServiceName, label string) error {
-	return writeFileSynced(ctx, filepath.Join(l.logDir(name), labelFile.String()), []byte(label), 0o644)
+	logDir, err := l.logDir(name)
+	if err != nil {
+		return err
+	}
+
+	return writeFileSynced(ctx, filepath.Join(logDir, labelFile.String()), []byte(label), 0o644)
 }
 
 func (l *library) LogConfigEntryNames(ctx context.Context) (map[string]string, error) {
@@ -54,9 +59,14 @@ func (l *library) LogDirs(ctx context.Context) ([]string, error) {
 }
 
 func (l *library) RemoveLogs(ctx context.Context, name ServiceName) error {
+	logDir, err := l.logDir(name)
+	if err != nil {
+		return err
+	}
+
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 
-	return os.RemoveAll(l.logDir(name))
+	return os.RemoveAll(logDir)
 }

@@ -21,7 +21,11 @@ import (
 	"syscall"
 )
 
-func (l *library) Kill(_ context.Context, _ ServiceName, pid int) error {
+func (l *library) Kill(_ context.Context, name ServiceName, pid int) error {
+	if !name.IsValid() {
+		return ErrNameZero
+	}
+
 	if pid < 2 {
 		return fmt.Errorf("kill %d: %w", pid, ErrPID)
 	}

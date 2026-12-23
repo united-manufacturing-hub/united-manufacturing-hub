@@ -87,8 +87,13 @@ func lockHolder(path string) (int, error) {
 }
 
 func (l *library) Processes(ctx context.Context, name ServiceName) ([]Process, error) {
+	serviceDir, err := l.serviceDir(name)
+	if err != nil {
+		return nil, err
+	}
+
 	return limitedRead(ctx, l.limiter, filepath.Join(l.paths.ProcRoot, "*", name.String()), func() ([]Process, error) {
-		return l.processesOf(name)
+		return l.processesOf(serviceDir)
 	})
 }
 
@@ -111,13 +116,12 @@ func (l *library) SupervisorCount(ctx context.Context) (int, error) {
 	})
 }
 
-func (l *library) processesOf(name ServiceName) ([]Process, error) {
+func (l *library) processesOf(serviceDir string) ([]Process, error) {
 	entries, err := readProcEntries(l.paths.ProcRoot)
 	if err != nil {
 		return nil, err
 	}
 
-	serviceDir := l.serviceDir(name)
 	logDir := filepath.Join(serviceDir, "log")
 
 	mainHolder, err := lockHolder(filepath.Join(serviceDir, "supervise", serviceLockFile.String()))
