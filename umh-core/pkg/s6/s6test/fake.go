@@ -34,6 +34,7 @@ type Fake struct {
 	// now is the time up to which the state below is current.
 	now         time.Time
 	serviceDirs map[string]*serviceDir
+	logDirs     map[string]*logDir
 	actions     []Action
 }
 
@@ -43,6 +44,7 @@ func New(settings Settings) *Fake {
 		settings:    settings,
 		paths:       s6.DefaultPaths(),
 		serviceDirs: map[string]*serviceDir{},
+		logDirs:     map[string]*logDir{},
 	}
 }
 

@@ -25,10 +25,12 @@ type ActionKind string
 // The kinds of actions, one for each method of s6.Library that changes
 // something.
 const (
-	ActionWriteFile            ActionKind = "write-file"
-	ActionCreateIfMissing      ActionKind = "create-if-missing"
-	ActionWriteConfigEntryName ActionKind = "write-config-entry-name"
-	ActionRemoveServiceDir     ActionKind = "remove-service-dir"
+	ActionWriteFile               ActionKind = "write-file"
+	ActionCreateIfMissing         ActionKind = "create-if-missing"
+	ActionWriteConfigEntryName    ActionKind = "write-config-entry-name"
+	ActionRemoveServiceDir        ActionKind = "remove-service-dir"
+	ActionWriteLogConfigEntryName ActionKind = "write-log-config-entry-name"
+	ActionRemoveLogs              ActionKind = "remove-logs"
 )
 
 // An Action is one change that a handle asked for. Reads are not actions.

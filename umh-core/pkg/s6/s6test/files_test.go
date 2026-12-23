@@ -54,6 +54,17 @@ var callsWithName = map[string]func(library s6.Library, name s6.ServiceName) err
 	"WriteConfigEntryName": func(library s6.Library, name s6.ServiceName) error {
 		return library.WriteConfigEntryName(ctx, name, "dataFlow/a")
 	},
+	"WriteLogConfigEntryName": func(library s6.Library, name s6.ServiceName) error {
+		return library.WriteLogConfigEntryName(ctx, name, "dataFlow/a")
+	},
+	"LogRunScript": func(library s6.Library, name s6.ServiceName) error {
+		_, err := library.LogRunScript(name, -1)
+
+		return err
+	},
+	"RemoveLogs": func(library s6.Library, name s6.ServiceName) error {
+		return library.RemoveLogs(ctx, name)
+	},
 	"RemoveServiceDir": func(library s6.Library, name s6.ServiceName) error {
 		return library.RemoveServiceDir(ctx, name)
 	},
