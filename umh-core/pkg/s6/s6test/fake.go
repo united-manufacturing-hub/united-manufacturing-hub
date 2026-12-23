@@ -22,8 +22,8 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/s6"
 )
 
-// Settings change how the fake models s6. A field that is zero stands for what s6
-// 2.13.1.0 does.
+// Settings change how the fake models s6. A field that is zero stands for what
+// s6 2.13.1.0 does.
 type Settings struct {
 	// RestartDelay is how long a supervisor waits before it starts a process
 	// that exited again, 1 s in s6.
@@ -37,6 +37,15 @@ type Settings struct {
 	// ReusePIDs gives a new process the PID that was freed last. Otherwise PIDs
 	// increase.
 	ReusePIDs bool
+	// ReadLimit is how long one read may hang before it returns s6.ErrReadHung,
+	// 500 ms in the real library.
+	ReadLimit time.Duration
+	// FIFOCapacity is how many bytes a control FIFO holds, 64 KiB on Linux.
+	FIFOCapacity int
+	// BlockingCallsReturnAtOnce makes a read, an s6-svc and an s6-svscanctl
+	// that would block return at once what they return when their time limit
+	// passes, so that no fake time passes.
+	BlockingCallsReturnAtOnce bool
 	// SupervisorRestartDelay is the least time between two starts of the same
 	// supervisor, 1 s in s6.
 	SupervisorRestartDelay time.Duration
@@ -48,6 +57,8 @@ func (s Settings) withDefaults() Settings {
 	s.RestartDelay = cmp.Or(s.RestartDelay, time.Second)
 	s.LockRetryDelay = cmp.Or(s.LockRetryDelay, time.Minute)
 	s.SupervisorRestartDelay = cmp.Or(s.SupervisorRestartDelay, time.Second)
+	s.ReadLimit = cmp.Or(s.ReadLimit, 500*time.Millisecond)
+	s.FIFOCapacity = cmp.Or(s.FIFOCapacity, 64<<10)
 	s.SupervisorLimit = cmp.Or(s.SupervisorLimit, 1000)
 
 	return s
@@ -77,6 +88,12 @@ type Fake struct {
 	pidSources map[readPID][]PIDSource
 	// finishExits125 holds the services whose finish script exits with 125.
 	finishExits125 map[string]bool
+	files          fileFaults
+	// commandsIgnoreCancellation makes every command block.
+	commandsIgnoreCancellation bool
+	// changed is closed when a call that can end a wait is over. It is nil
+	// while nothing waits.
+	changed chan struct{}
 	// lastCommands holds the last start or stop command sent to each service.
 	lastCommands map[serviceKey]ActionKind
 	actions      []Action
@@ -92,6 +109,7 @@ func New(settings Settings) *Fake {
 		links:          map[string]bool{},
 		pidSources:     map[readPID][]PIDSource{},
 		finishExits125: map[string]bool{},
+		files:          newFileFaults(),
 		nextPID:        firstPID,
 		lastCommands:   map[serviceKey]ActionKind{},
 	}
@@ -111,6 +129,7 @@ func (f *Fake) enter() {
 // leave lets s6 react to what the caller changed and unlocks the fake.
 func (f *Fake) leave() {
 	f.settle()
+	f.wakeWaiters()
 	f.mutex.Unlock()
 }
 

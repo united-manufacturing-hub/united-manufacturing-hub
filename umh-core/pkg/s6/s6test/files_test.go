@@ -17,8 +17,6 @@ package s6test_test
 import (
 	"context"
 	"io/fs"
-	"maps"
-	"slices"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -113,7 +111,7 @@ var callsWithName = map[string]func(library s6.Library, name s6.ServiceName) err
 }
 
 var _ = Describe("Every method that takes a ServiceName", func() {
-	for _, method := range slices.Sorted(maps.Keys(callsWithName)) {
+	for _, method := range sortedKeys(callsWithName) {
 		call := callsWithName[method]
 
 		itInBubble(method+" refuses the zero name and changes nothing", func() {

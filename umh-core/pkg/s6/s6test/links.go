@@ -63,11 +63,15 @@ func (h *handle) Link(ctx context.Context, requestedBy string, name s6.ServiceNa
 
 	action := Action{Kind: ActionLink, RequestedBy: requestedBy, Service: name.String()}
 	refusal := func() error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+
 		if h.fake.links[name.String()] {
 			return &fs.PathError{Op: "symlink", Path: path, Err: fs.ErrExist}
 		}
 
-		return ctx.Err()
+		return h.fake.refuseCreate(ctx, path)
 	}
 
 	return h.change(action, refusal, func() {
@@ -76,13 +80,16 @@ func (h *handle) Link(ctx context.Context, requestedBy string, name s6.ServiceNa
 }
 
 func (h *handle) Unlink(ctx context.Context, requestedBy string, name s6.ServiceName) error {
-	if !name.IsValid() {
-		return s6.ErrNameZero
+	path, err := h.fake.linkPath(name)
+	if err != nil {
+		return err
 	}
 
 	action := Action{Kind: ActionUnlink, RequestedBy: requestedBy, Service: name.String()}
 
-	return h.change(action, ctx.Err, func() {
+	refusal := func() error { return h.fake.refuseChange(ctx, path) }
+
+	return h.change(action, refusal, func() {
 		delete(h.fake.links, name.String())
 	})
 }

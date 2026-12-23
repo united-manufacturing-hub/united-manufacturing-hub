@@ -16,6 +16,7 @@ package s6test
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -101,7 +102,7 @@ func (f *Fake) stepSupervisor(supervisor *supervisorProcess) bool {
 	case supervisor.exitRequested:
 		supervisor.exitRequested = false
 		f.beginExit(supervisor)
-	case len(supervisor.control.commands) > 0:
+	case !supervisor.control.isEmpty():
 		f.applySvcCommand(supervisor, supervisor.control.pop())
 	case child == nil && supervisor.exiting:
 		f.endProcess(supervisor.process, s6.Exit{Time: f.now})
@@ -308,6 +309,10 @@ func (h *handle) ReadStatus(ctx context.Context, name s6.ServiceName, kind s6.Su
 		dir, exists := h.fake.serviceDirs[name.String()]
 		if !exists || dir.supervise[kind].status == nil {
 			return s6.Status{}, notExist(path)
+		}
+
+		if h.fake.files.unknownStatus[serviceKey{name: name.String(), kind: kind}] {
+			return s6.Status{}, fmt.Errorf("read %s: %w", path, s6.ErrUnknownStatusSize)
 		}
 
 		status := *dir.supervise[kind].status

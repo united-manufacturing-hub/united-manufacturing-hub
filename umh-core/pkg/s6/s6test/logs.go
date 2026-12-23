@@ -16,6 +16,7 @@ package s6test
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/s6"
@@ -54,7 +55,7 @@ func (h *handle) LogConfigEntryNames(ctx context.Context) (map[string]string, er
 
 	for _, name := range names {
 		configEntryName, err := h.readLogConfigEntryName(ctx, name)
-		if err != nil {
+		if endsConfigEntryNameScan(err) {
 			return nil, err
 		}
 
@@ -62,6 +63,16 @@ func (h *handle) LogConfigEntryNames(ctx context.Context) (map[string]string, er
 	}
 
 	return configEntryNames, nil
+}
+
+// endsConfigEntryNameScan reports whether err ends LogConfigEntryNames. Any
+// other error gives an empty config entry name.
+func endsConfigEntryNameScan(err error) bool {
+	return errors.Is(err, s6.ErrReadHung) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
+}
+
+func (f *Fake) logPath(name s6.ServiceName) (string, error) {
+	return joinName(f.paths.LogRoot, name)
 }
 
 func (h *handle) readLogConfigEntryName(ctx context.Context, name string) (string, error) {
@@ -78,25 +89,29 @@ func (h *handle) readLogConfigEntryName(ctx context.Context, name string) (strin
 }
 
 func (h *handle) WriteLogConfigEntryName(ctx context.Context, name s6.ServiceName, configEntryName string) error {
-	if !name.IsValid() {
-		return s6.ErrNameZero
+	logPath, err := h.fake.logPath(name)
+	if err != nil {
+		return err
 	}
 
 	action := Action{Kind: ActionWriteLogConfigEntryName, Service: name.String(), Detail: configEntryName}
+	refusal := func() error { return h.fake.refuseCreate(ctx, filepath.Join(logPath, configEntryNameFile)) }
 
-	return h.change(action, ctx.Err, func() {
+	return h.change(action, refusal, func() {
 		h.fake.ensureLogDir(name.String()).configEntryName = configEntryName
 	})
 }
 
 func (h *handle) RemoveLogs(ctx context.Context, name s6.ServiceName) error {
-	if !name.IsValid() {
-		return s6.ErrNameZero
+	logPath, err := h.fake.logPath(name)
+	if err != nil {
+		return err
 	}
 
 	action := Action{Kind: ActionRemoveLogs, Service: name.String()}
+	refusal := func() error { return h.fake.refuseChange(ctx, logPath) }
 
-	return h.change(action, ctx.Err, func() {
+	return h.change(action, refusal, func() {
 		delete(h.fake.logDirs, name.String())
 	})
 }

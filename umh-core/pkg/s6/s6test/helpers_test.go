@@ -16,6 +16,8 @@ package s6test_test
 
 import (
 	"context"
+	"maps"
+	"slices"
 
 	. "github.com/onsi/gomega"
 
@@ -38,6 +40,11 @@ func mustServiceName(name string) s6.ServiceName {
 	}
 
 	return serviceName
+}
+
+// sortedKeys gives specs that a map holds the same order in every run.
+func sortedKeys[V any](byKey map[string]V) []string {
+	return slices.Sorted(maps.Keys(byKey))
 }
 
 func mustFileName(name string) s6.FileName {

@@ -46,6 +46,9 @@ type svscan struct {
 	// prunePending is set by -n: after the next successful scan, the
 	// supervisors of inactive services get a signal to exit.
 	prunePending bool
+	frozen       bool
+	// stuck is frozen with an s6-svscanctl that blocks.
+	stuck bool
 }
 
 type scannedService struct {
@@ -62,7 +65,11 @@ type scannedService struct {
 // stepSvscan makes the next change that s6-svscan makes now, and reports
 // whether there was one.
 func (f *Fake) stepSvscan() bool {
-	if len(f.svscan.control.commands) > 0 {
+	if f.svscan.frozen || f.svscan.stuck {
+		return false
+	}
+
+	if !f.svscan.control.isEmpty() {
 		f.applyScanCommand(f.svscan.control.pop())
 
 		return true

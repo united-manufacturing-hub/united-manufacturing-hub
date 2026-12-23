@@ -74,6 +74,10 @@ func (f *Fake) nextDue() dueTime {
 }
 
 func (f *Fake) considerSvscan(due *dueTime) {
+	if f.svscan.frozen || f.svscan.stuck {
+		return
+	}
+
 	if !f.svscan.scanAt.IsZero() {
 		due.consider(f.svscan.scanAt)
 	}

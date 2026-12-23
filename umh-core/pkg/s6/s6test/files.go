@@ -108,15 +108,6 @@ func readPath[T any](ctx context.Context, f *Fake, path string, value func() (T,
 	return value()
 }
 
-// awaitRead returns nil once a read of path can succeed.
-func (f *Fake) awaitRead(ctx context.Context, path string) error {
-	if err := ctx.Err(); err != nil {
-		return &fs.PathError{Op: "read", Path: path, Err: err}
-	}
-
-	return nil
-}
-
 func notExist(path string) error {
 	return &fs.PathError{Op: "open", Path: path, Err: fs.ErrNotExist}
 }
@@ -219,28 +210,40 @@ func (h *handle) WriteConfigEntryName(ctx context.Context, name s6.ServiceName, 
 }
 
 func (h *handle) writeFile(ctx context.Context, name s6.ServiceName, relativePath string, content []byte, action Action) error {
-	if !name.IsValid() {
-		return s6.ErrNameZero
+	path, err := h.fake.filePath(name, relativePath)
+	if err != nil {
+		return err
 	}
 
-	return h.change(action, ctx.Err, func() {
+	refusal := func() error { return h.fake.refuseCreate(ctx, path) }
+
+	return h.change(action, refusal, func() {
 		h.fake.ensureServiceDir(name.String()).files[relativePath] = &file{content: slices.Clone(content)}
 	})
 }
 
 func (h *handle) CreateIfMissing(ctx context.Context, name s6.ServiceName, dir s6.Dir, fileName s6.FileName) error {
-	if !name.IsValid() {
-		return s6.ErrNameZero
+	relativePath, err := dir.Path(fileName)
+	if err != nil {
+		return err
 	}
 
-	relativePath, err := dir.Path(fileName)
+	path, err := h.fake.filePath(name, relativePath)
 	if err != nil {
 		return err
 	}
 
 	action := Action{Kind: ActionCreateIfMissing, Service: name.String(), Detail: relativePath}
 
-	return h.change(action, ctx.Err, func() {
+	refusal := func() error {
+		if dir, dirExists := h.fake.serviceDirs[name.String()]; dirExists && dir.files[relativePath] != nil {
+			return ctx.Err()
+		}
+
+		return h.fake.refuseCreate(ctx, path)
+	}
+
+	return h.change(action, refusal, func() {
 		files := h.fake.ensureServiceDir(name.String()).files
 		if _, exists := files[relativePath]; !exists {
 			files[relativePath] = &file{}
@@ -249,13 +252,15 @@ func (h *handle) CreateIfMissing(ctx context.Context, name s6.ServiceName, dir s
 }
 
 func (h *handle) RemoveServiceDir(ctx context.Context, name s6.ServiceName) error {
-	if !name.IsValid() {
-		return s6.ErrNameZero
+	path, err := h.fake.servicePath(name)
+	if err != nil {
+		return err
 	}
 
 	action := Action{Kind: ActionRemoveServiceDir, Service: name.String()}
+	refusal := func() error { return h.fake.refuseChange(ctx, path) }
 
-	return h.change(action, ctx.Err, func() {
+	return h.change(action, refusal, func() {
 		h.fake.deleteServiceDir(name.String())
 	})
 }

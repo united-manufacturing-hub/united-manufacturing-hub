@@ -47,18 +47,47 @@ var (
 
 // A fifo is the control FIFO of s6-svscan or of one supervisor.
 type fifo struct {
-	commands []s6Command
+	entries []fifoEntry
+	// size is how many bytes entries take.
+	size int
+}
+
+// A fifoEntry is one command. The empty command stands for bytes that s6
+// ignores.
+type fifoEntry struct {
+	command s6Command
+	size    int
 }
 
 func (q *fifo) push(command s6Command) {
-	q.commands = append(q.commands, command)
+	q.add(fifoEntry{command: command, size: commandSize(command)})
+}
+
+// commandSize returns how many bytes a command takes in the FIFO: s6 writes
+// one letter per option.
+func commandSize(command s6Command) int {
+	return len(command.option) - len("-")
+}
+
+func (q *fifo) fill(capacity int) {
+	q.add(fifoEntry{size: capacity - q.size})
+}
+
+func (q *fifo) add(entry fifoEntry) {
+	q.entries = append(q.entries, entry)
+	q.size += entry.size
+}
+
+func (q *fifo) isEmpty() bool {
+	return len(q.entries) == 0
 }
 
 func (q *fifo) pop() s6Command {
-	command := q.commands[0]
-	q.commands = q.commands[1:]
+	first := q.entries[0]
+	q.entries = q.entries[1:]
+	q.size -= first.size
 
-	return command
+	return first.command
 }
 
 // Start sends s6-svc -U.
@@ -86,9 +115,13 @@ func (h *handle) svc(ctx context.Context, name s6.ServiceName, kind s6.Superviso
 
 	action := Action{Kind: command.kind, Service: name.String(), Supervisor: kind}
 	refusal := func() error {
-		var err error
+		err := h.fake.awaitCommand(ctx, func() (bool, error) {
+			var err error
 
-		control, err = h.fake.awaitSupervisorControl(ctx, name, kind)
+			control, err = h.fake.supervisorControl(name, kind)
+
+			return err == nil && h.fake.hasRoom(control, command), err
+		})
 		if err != nil {
 			return fmt.Errorf("s6-svc %s %s: %w", command.option, servicePath, err)
 		}
@@ -106,24 +139,6 @@ func (h *handle) svc(ctx context.Context, name s6.ServiceName, kind s6.Superviso
 	})
 }
 
-func (f *Fake) awaitSupervisorControl(ctx context.Context, name s6.ServiceName, kind s6.Supervisor) (*fifo, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-
-	dir, exists := f.serviceDirs[name.String()]
-	if !exists {
-		return nil, errNotListening
-	}
-
-	supervisor := f.supervisorOf(dir, kind)
-	if supervisor == nil {
-		return nil, errNotListening
-	}
-
-	return &supervisor.control, nil
-}
-
 // Rescan sends s6-svscanctl -a.
 func (h *handle) Rescan(ctx context.Context) error {
 	return h.svscanctl(ctx, rescanCommand)
@@ -136,8 +151,64 @@ func (h *handle) RescanAndPrune(ctx context.Context) error {
 
 func (h *handle) svscanctl(ctx context.Context, command s6Command) error {
 	action := Action{Kind: command.kind}
+	refusal := func() error {
+		err := h.fake.awaitCommand(ctx, func() (bool, error) {
+			return !h.fake.svscan.stuck && h.fake.hasRoom(&h.fake.svscan.control, command), nil
+		})
+		if err != nil {
+			return fmt.Errorf("s6-svscanctl %s %s: %w", command.option, h.fake.paths.ScanDir, err)
+		}
 
-	return h.change(action, ctx.Err, func() {
+		return nil
+	}
+
+	return h.change(action, refusal, func() {
 		h.fake.svscan.control.push(command)
 	})
+}
+
+func (f *Fake) hasRoom(control *fifo, command s6Command) bool {
+	return control.size+commandSize(command) <= f.settings.FIFOCapacity
+}
+
+// awaitCommand returns nil once ready reports true, and an error when ready
+// fails or ctx ends. A command has no limit of its own.
+func (f *Fake) awaitCommand(ctx context.Context, ready func() (bool, error)) error {
+	for {
+		if f.commandsIgnoreCancellation {
+			f.awaitChange(context.WithoutCancel(ctx), nil)
+
+			continue
+		}
+
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+
+		isReady, err := ready()
+		if isReady || err != nil {
+			return err
+		}
+
+		if f.settings.BlockingCallsReturnAtOnce {
+			return context.DeadlineExceeded
+		}
+
+		f.awaitChange(ctx, nil)
+	}
+}
+
+// supervisorControl returns the control FIFO that s6-svc writes to.
+func (f *Fake) supervisorControl(name s6.ServiceName, kind s6.Supervisor) (*fifo, error) {
+	dir, exists := f.serviceDirs[name.String()]
+	if !exists {
+		return nil, errNotListening
+	}
+
+	supervisor := f.supervisorOf(dir, kind)
+	if supervisor == nil {
+		return nil, errNotListening
+	}
+
+	return &supervisor.control, nil
 }
