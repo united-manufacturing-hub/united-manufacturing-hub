@@ -63,7 +63,7 @@ func (l *library) readLockHolder(ctx context.Context, name ServiceName, supervis
 // lockHolder returns the PID that holds a write lock on path, or 0 when none
 // does or the file is missing.
 func lockHolder(path string) (int, error) {
-	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOFOLLOW, 0)
+	file, err := openRegularFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return 0, nil
 	}

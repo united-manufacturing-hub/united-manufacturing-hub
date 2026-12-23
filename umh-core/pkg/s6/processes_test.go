@@ -154,6 +154,18 @@ var _ = Describe("Lock holders", func() {
 		Expect(holder).To(BeZero())
 	})
 
+	It("refuses a lock file that is a symbolic link with ErrNotRegularFile, as every read does", func() {
+		library, paths := newTestLibrary()
+		target := writeRaw(paths, otherService, "supervise/service-lock", nil)
+		link := filepath.Join(paths.Repository, "benthos-a", "supervise", "service-lock")
+		Expect(os.MkdirAll(filepath.Dir(link), 0o755)).To(Succeed())
+		Expect(os.Symlink(target, link)).To(Succeed())
+
+		_, err := library.RunningProcessPID(ctx, testService, MainSupervisor)
+
+		Expect(err).To(MatchError(ErrNotRegularFile))
+	})
+
 	It("reports a running supervisor while a process holds supervise/lock", func() {
 		library, paths := newTestLibrary()
 		startLockHolder(writeRaw(paths, testService, "log/supervise/lock", nil))

@@ -125,33 +125,46 @@ func (l *library) RemoveServiceDir(ctx context.Context, name ServiceName) error 
 	return os.RemoveAll(path)
 }
 
-// readRegularFile opens path without blocking and without following a
-// symbolic link, and reads it only when it is a regular file: opening a FIFO
-// without O_NONBLOCK blocks until a writer opens it.
 func (l *library) readRegularFile(ctx context.Context, path string) ([]byte, error) {
 	return limitedRead(ctx, l.limiter, path, func() ([]byte, error) {
-		file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOFOLLOW, 0)
-		if errors.Is(err, syscall.ELOOP) {
-			return nil, fmt.Errorf("%s: %w", path, ErrNotRegularFile)
-		}
-
+		file, err := openRegularFile(path)
 		if err != nil {
 			return nil, err
 		}
 
 		defer func() { _ = file.Close() }()
 
-		info, err := file.Stat()
-		if err != nil {
-			return nil, err
-		}
-
-		if !info.Mode().IsRegular() {
-			return nil, fmt.Errorf("%s: %w", path, ErrNotRegularFile)
-		}
-
 		return io.ReadAll(file)
 	})
+}
+
+// openRegularFile opens path for reading without blocking and without
+// following a symbolic link, and only when it is a regular file: opening a
+// FIFO without O_NONBLOCK blocks until a writer opens it.
+func openRegularFile(path string) (*os.File, error) {
+	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOFOLLOW, 0)
+	if errors.Is(err, syscall.ELOOP) {
+		return nil, fmt.Errorf("%s: %w", path, ErrNotRegularFile)
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	info, err := file.Stat()
+	if err != nil {
+		_ = file.Close()
+
+		return nil, err
+	}
+
+	if !info.Mode().IsRegular() {
+		_ = file.Close()
+
+		return nil, fmt.Errorf("%s: %w", path, ErrNotRegularFile)
+	}
+
+	return file, nil
 }
 
 func (l *library) listDir(ctx context.Context, path string) ([]string, error) {
