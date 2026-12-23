@@ -85,6 +85,11 @@ func (s *Supervisor[TObserved, TDesired]) AddWorker(identity deps.Identity, work
 		return err
 	}
 
+	// s.mu is held here, and isDeletionMarked would take it again
+	if s.deletionMarked {
+		setShutdownRequested(&initialDesired)
+	}
+
 	observed, err := s.collectInitialObservation(ctx, worker, identity, initialDesired)
 	if err != nil {
 		return err
@@ -355,7 +360,7 @@ func (s *Supervisor[TObserved, TDesired]) newCollector(worker fsmv2.Worker, iden
 			return workerCtx.currentState.String()
 		},
 		ShutdownRequestedProvider: func() bool {
-			if s.isStopRequestedByParent() {
+			if s.isDeletionMarked() {
 				return true
 			}
 
@@ -477,6 +482,11 @@ func (s *Supervisor[TObserved, TDesired]) newCollector(worker fsmv2.Worker, iden
 					deps.Err(err))
 
 				return nil, err
+			}
+
+			// The stored desired state lacks the deletion mark until the next save, for example right after a restart.
+			if s.isDeletionMarked() {
+				setShutdownRequested(&desired)
 			}
 
 			return desired, nil

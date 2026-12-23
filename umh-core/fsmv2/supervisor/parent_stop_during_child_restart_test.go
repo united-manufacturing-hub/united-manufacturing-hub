@@ -24,6 +24,7 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/config"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/deps"
+	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/persistence"
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/fsmv2/supervisor"
 )
 
@@ -108,7 +109,7 @@ var _ = Describe("A supervisor whose parent stops it while its worker restarts",
 
 		cfg.restartParent.Store(true)
 		treeTick(ctx, parent, 1)
-		Expect(parent.RequestShutdown(ctx, "removed_from_specs")).To(Succeed())
+		parent.TestMarkDeleted()
 
 		for range 10 {
 			if cfg.instanceCount("parent") == 2 {
@@ -147,8 +148,8 @@ func (w *parentStopObservedWorker) GetInitialState() fsmv2.State[any, any] {
 	return &supervisor.TestState{}
 }
 
-var _ = Describe("The observation of a worker whose parent stopped its supervisor", func() {
-	It("carries the parent's stop although the stored desired state lacks it", func() {
+var _ = Describe("The observation of a worker whose parent deleted its supervisor", func() {
+	It("carries the deletion although the stored desired state lacks it", func() {
 		const (
 			workerType = "parentstopobserved"
 			workerID   = "parent-stop-observed"
@@ -164,10 +165,15 @@ var _ = Describe("The observation of a worker whose parent stopped its superviso
 			Logger:     deps.NewNopFSMLogger(),
 		})
 
-		Expect(sup.RequestShutdown(ctx, "removed_from_specs")).To(Succeed())
+		sup.TestMarkDeleted()
 
 		identity := deps.Identity{ID: workerID, Name: "Parent Stop Observed", WorkerType: workerType}
 		Expect(sup.AddWorker(identity, &parentStopObservedWorker{})).To(Succeed())
+
+		storedWithoutStop := persistence.Document{"id": workerID, "state": "running", supervisor.FieldShutdownRequested: false}
+		_, err := store.SaveDesired(ctx, workerType, workerID, storedWithoutStop)
+		Expect(err).NotTo(HaveOccurred())
+
 		sup.TestMarkAsStarted()
 		DeferCleanup(func() {
 			_ = sup.RemoveWorkerForRestart(context.Background(), workerID)
@@ -175,7 +181,7 @@ var _ = Describe("The observation of a worker whose parent stopped its superviso
 
 		var stored config.DesiredState
 		Expect(store.LoadDesiredTyped(ctx, workerType, workerID, &stored)).To(Succeed())
-		Expect(stored.IsShutdownRequested()).To(BeFalse(), "the worker was added after the parent's stop")
+		Expect(stored.IsShutdownRequested()).To(BeFalse(), "a restart cleared the stored stop")
 
 		addedAt := time.Now()
 
@@ -183,7 +189,7 @@ var _ = Describe("The observation of a worker whose parent stopped its superviso
 			var observed fsmv2.Observation[parentStopObservedStatus]
 			g.Expect(store.LoadObservedTyped(ctx, workerType, workerID, &observed)).To(Succeed())
 			g.Expect(observed.CollectedAt).To(BeTemporally(">", addedAt))
-			g.Expect(observed.ShutdownRequested).To(BeTrue(), "the observation omits the parent's stop")
+			g.Expect(observed.ShutdownRequested).To(BeTrue(), "the observation omits the deletion")
 		}, 3*time.Second, 25*time.Millisecond).Should(Succeed())
 	})
 })

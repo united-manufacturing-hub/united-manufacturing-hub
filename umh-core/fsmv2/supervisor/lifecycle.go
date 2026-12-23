@@ -698,22 +698,14 @@ func (s *Supervisor[TObserved, TDesired]) requestShutdown(ctx context.Context, w
 	return nil
 }
 
-// RequestShutdown sets ShutdownRequested=true on all workers in this supervisor.
-// Workers continue ticking and can complete their FSM shutdown transitions.
-// This does NOT cancel the context - use Shutdown() for forced stop.
-//
-// This method is used by parent supervisors to request graceful shutdown of
-// child supervisors when children are removed from ChildrenSpecs.
-//
-// The request is also kept on the supervisor until the parent lists the child
-// again, so a worker that a restart or a retried re-add creates afterwards
-// stops as well.
-func (s *Supervisor[TObserved, TDesired]) RequestShutdown(ctx context.Context, reason string) error {
+// markDeleted marks this supervisor deleted, when its parent no longer lists
+// it, and requests a shutdown of every worker it has. The mark is never
+// cleared, so a worker that a restart or a retried re-add creates afterwards
+// sees ShutdownRequested as well. A child that the parent lists again is
+// reaped and created anew.
+func (s *Supervisor[TObserved, TDesired]) markDeleted() {
 	s.mu.Lock()
-	s.stopRequestedByParent = true
-	s.mu.Unlock()
-
-	s.mu.RLock()
+	s.deletionMarked = true
 
 	workerIDs := make([]string, 0, len(s.workers))
 
@@ -721,30 +713,27 @@ func (s *Supervisor[TObserved, TDesired]) RequestShutdown(ctx context.Context, r
 		workerIDs = append(workerIDs, workerID)
 	}
 
-	s.mu.RUnlock()
+	s.mu.Unlock()
 
 	for _, workerID := range workerIDs {
-		if err := s.requestShutdown(ctx, workerID, reason); err != nil {
+		if err := s.requestShutdown(context.Background(), workerID, "removed_from_specs"); err != nil {
 			s.logger.SentryWarn(deps.FeatureFSMv2, s.GetHierarchyPath(), "shutdown_request_failed",
 				deps.Err(err))
 		}
 	}
-
-	return nil
 }
 
-func (s *Supervisor[TObserved, TDesired]) isStopRequestedByParent() bool {
+func (s *Supervisor[TObserved, TDesired]) isDeletionMarked() bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	return s.stopRequestedByParent
+	return s.deletionMarked
 }
 
-func (s *Supervisor[TObserved, TDesired]) clearStopRequestedByParent() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	s.stopRequestedByParent = false
+func setShutdownRequested[TDesired any](desired *TDesired) {
+	if requestable, ok := shutdownRequestable(desired); ok {
+		requestable.SetShutdownRequested(true)
+	}
 }
 
 func shutdownRequestable[TDesired any](desired *TDesired) (fsmv2.ShutdownRequestable, bool) {
