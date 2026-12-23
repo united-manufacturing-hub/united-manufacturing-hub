@@ -64,6 +64,8 @@ func (s Settings) withDefaults() Settings {
 	return s
 }
 
+var _ s6.LibraryProvider = (*Fake)(nil)
+
 // A Fake is an s6.LibraryProvider whose handles share one fake s6 installation.
 // Its methods can be called from several goroutines.
 type Fake struct {
