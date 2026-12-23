@@ -94,11 +94,10 @@ var _ = Describe("Supervisor lifecycle flag reads", func() {
 		recorder := newRecordingSentryLogger()
 		store := &failingLoadStore{TriangularStoreInterface: createTestTriangularStore()}
 		s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-			WorkerType:              "test",
-			Store:                   store,
-			Logger:                  recorder,
-			TickInterval:            20 * time.Millisecond,
-			GracefulShutdownTimeout: 500 * time.Millisecond,
+			WorkerType:   "test",
+			Store:        store,
+			Logger:       recorder,
+			TickInterval: 20 * time.Millisecond,
 		})
 
 		worker := &flagReadWorker{}

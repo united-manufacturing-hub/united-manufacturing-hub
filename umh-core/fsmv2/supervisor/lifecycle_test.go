@@ -38,11 +38,10 @@ var _ = Describe("Supervisor Lifecycle", func() {
 				store := createTestTriangularStore()
 
 				s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-					WorkerType:              "container",
-					Store:                   store,
-					Logger:                  deps.NewNopFSMLogger(),
-					TickInterval:            50 * time.Millisecond,
-					GracefulShutdownTimeout: 100 * time.Millisecond, // Short timeout for tests
+					WorkerType:   "container",
+					Store:        store,
+					Logger:       deps.NewNopFSMLogger(),
+					TickInterval: 50 * time.Millisecond,
 				})
 
 				identity := mockIdentity()
@@ -526,11 +525,10 @@ var _ = Describe("Supervisor Lifecycle", func() {
 				store := createTestTriangularStore()
 
 				s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-					WorkerType:              "container",
-					Store:                   store,
-					Logger:                  deps.NewNopFSMLogger(),
-					TickInterval:            50 * time.Millisecond,
-					GracefulShutdownTimeout: 200 * time.Millisecond,
+					WorkerType:   "container",
+					Store:        store,
+					Logger:       deps.NewNopFSMLogger(),
+					TickInterval: 50 * time.Millisecond,
 				})
 
 				ctx, cancel := context.WithCancel(context.Background())

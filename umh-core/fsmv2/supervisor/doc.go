@@ -215,34 +215,15 @@
 //
 // See processSignal() in reconciliation.go for implementation.
 //
-// # Graceful shutdown budget
+// # Shutdown
 //
-// Each supervisor has a base drain timeout (Config.GracefulShutdownTimeout,
-// default DefaultGracefulShutdownTimeout). Shutdown() samples its subtree
-// height once, at entry, and arms one drain budget of base × height. It then
-// shuts its children down one after another. Each child drains synchronously
-// on its own budget, and that time is spent from the parent's budget. The
-// parent's own workers drain on what remains.
-//
-// A chain of depth N therefore drains within N × base. A wide tree can take
-// longer: sibling subtrees drain in sequence, so their budgets add up. When
-// child drains spend the whole budget, the parent warns
-// graceful_shutdown_budget_exhausted and stops waiting for its own workers.
-// graceful_shutdown_timeout means the level's own workers used up a budget
-// they actually had. A level that runs out of budget always warns and moves
-// on, so shutdown never waits forever.
-//
-// These bounds assume the tree does not grow during shutdown. A child that
-// the tick loop starts after Shutdown() sampled the height is not counted,
-// and its drain spends the parent's remaining budget. ENG-5141 tracks this
-// and the wide-tree case.
-//
-// The process's SIGTERM grace period must cover the whole Shutdown(). For a
-// chain that is base × height. In a wider tree, sibling subtrees drain one
-// after another, so add up their budgets, plus a short teardown per
-// supervisor. cmd/main.go sets the base for production. A second SIGTERM closes
-// Config.ForceExit for an immediate exit. A shutdown test with a parent and a
-// child supervisor needs an Eventually timeout above 2 × base.
+// Shutdown() cancels the supervisor's context and waits for the tick loop, so
+// no tick reaches a child whose executor is stopped. It then ends the
+// supervisor's children one after another and stops each worker: it cancels
+// the running action, waits for it to return and stops the collector. No worker
+// sees ShutdownRequested and no stop state runs, because umh-core's exit is
+// not a removal. What a worker owns, such as a service, is left for the worker
+// that the next start creates.
 //
 // # Config errors
 //

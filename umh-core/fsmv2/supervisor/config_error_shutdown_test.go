@@ -118,11 +118,10 @@ var _ = Describe("Supervisor shutdown with a config mistake", func() {
 
 	newSupervisor := func(recorder *recordingSentryLogger, store *storage.TriangularStore) *supervisor.Supervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState] {
 		return supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-			WorkerType:              parentWorkerType,
-			Store:                   store,
-			Logger:                  recorder,
-			TickInterval:            20 * time.Millisecond,
-			GracefulShutdownTimeout: 500 * time.Millisecond,
+			WorkerType:   parentWorkerType,
+			Store:        store,
+			Logger:       recorder,
+			TickInterval: 20 * time.Millisecond,
 		})
 	}
 
@@ -334,10 +333,8 @@ var _ = Describe("Supervisor shutdown with a config mistake", func() {
 			s.TestMarkDeleted()
 
 			// Both the worker and its child go: the child must be dropped on
-			// the shutdown of a broken parent, not respawned from the cached
-			// children specs. Removing a parent drains its child first, so the
-			// wait allows 15s, more than the 2 × 5s budget that the "Graceful
-			// shutdown budget" section of supervisor/doc.go gives two levels.
+			// the deletion of a broken parent, not respawned from the cached
+			// children specs.
 			Eventually(func() bool {
 				children := s.GetChildren()
 

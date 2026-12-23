@@ -13,18 +13,17 @@
 // limitations under the License.
 
 // Package supervisor internal test for ENG-4971. When a worker is mid-action at
-// Shutdown(), actionPending==true blocks the early-return at
+// its deletion, actionPending==true blocks the early-return at
 // reconciliation.go:286 so IsShutdownRequested() is never read; the fix adds
 // `&& !isShutdownRequested` to that condition. With a frozen observation
 // timestamp the gating predicate currentObsTime.After(lastActionObsTime) is
-// false forever, so before the fix Next() stayed unreachable, the worker was
-// never reaped, and the Shutdown() loop ran its full budget and warned
-// graceful_shutdown_timeout. The fix matches the stale-data freshness gate,
-// which already skipped its early-return on shutdown.
+// false forever, so before the fix Next() stayed unreachable and the worker was
+// never reaped. The fix matches the stale-data freshness gate, which already
+// skipped its early-return on shutdown.
 //
 // Two specs constrain the one-line change from both sides: the first proves a
-// mid-action worker reaps under shutdown; the second proves the gate still
-// holds without shutdown, so the bypass is the reason the first reaps.
+// mid-action worker reaps once deleted; the second proves the gate still
+// holds without a deletion, so the bypass is the reason the first reaps.
 package supervisor_test
 
 import (
@@ -86,10 +85,10 @@ func (s gatedActionState) Next(snapshot any) fsmv2.NextResult[any, any] {
 	}
 }
 
-var _ = Describe("Shutdown reap past action gating (ENG-4971)", func() {
+var _ = Describe("Deletion reap past action gating (ENG-4971)", func() {
 	const (
 		workerType = "container"
-		workerID   = "gated-drain-worker"
+		workerID   = "gated-action-worker"
 	)
 
 	var buf *shutdownTestSyncBuffer
@@ -98,27 +97,20 @@ var _ = Describe("Shutdown reap past action gating (ENG-4971)", func() {
 		buf = &shutdownTestSyncBuffer{}
 	})
 
-	It("reaps a mid-action worker during the Shutdown() loop instead of timing out", func() {
+	It("reaps a mid-action worker once it is deleted", func() {
 		triangularStore := supervisor.CreateTestTriangularStoreForWorkerType(workerType)
 		logger := deps.NewJSONFSMLogger(buf, deps.LevelDebug)
 
-		// Short graceful timeout: without the bypass the Shutdown() loop runs to
-		// this whole budget and warns, because the gate blocks the shutdown check;
-		// with the bypass the worker is reaped within a tick and the warn never
-		// fires.
-		const gracefulTimeout = 500 * time.Millisecond
-
 		s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-			WorkerType:              workerType,
-			Store:                   triangularStore,
-			Logger:                  logger,
-			TickInterval:            20 * time.Millisecond,
-			GracefulShutdownTimeout: gracefulTimeout,
+			WorkerType:   workerType,
+			Store:        triangularStore,
+			Logger:       logger,
+			TickInterval: 20 * time.Millisecond,
 		})
 
 		identity := deps.Identity{
 			ID:         workerID,
-			Name:       "Gated Drain Worker",
+			Name:       "Gated Action Worker",
 			WorkerType: workerType,
 		}
 
@@ -157,7 +149,7 @@ var _ = Describe("Shutdown reap past action gating (ENG-4971)", func() {
 		// Worker must be alive first.
 		Eventually(s.TestWorkerCount, 1*time.Second, 10*time.Millisecond).Should(Equal(1))
 
-		// Sequence the action BEFORE shutdown: wait until the worker has
+		// Sequence the action BEFORE the deletion: wait until the worker has
 		// dispatched its action and the gate is pending. The frozen timestamp
 		// guarantees the gate then stays pinned, so this is ordering only, not a
 		// timing race on the outcome.
@@ -166,29 +158,12 @@ var _ = Describe("Shutdown reap past action gating (ENG-4971)", func() {
 		}, 1*time.Second, 10*time.Millisecond).Should(BeTrue(),
 			"worker never dispatched an action, so the action-gating path under test was never armed")
 
-		s.Shutdown()
+		s.TestMarkDeleted()
 
-		// Assertion 1: worker map empty, so the worker was reaped, not leaked.
 		// Without the bypass the action gate blocks Next(), the shutdown check
-		// never runs, and the worker is left resident when the Shutdown() loop
-		// returns.
-		remaining := s.TestWorkerCount()
-		Expect(remaining).To(Equal(0),
-			"expected the mid-action worker to be reaped during the Shutdown() loop (got %d remaining)", remaining)
-
-		// Assertion 2: the Shutdown() loop exited via the worker-reap branch.
-		// lifecycle.go logs graceful_shutdown_workers_removed only when
-		// remaining==0 is reached before the timer, distinct from the
-		// timeout/forceExit branches. This confirms the reap took the normal
-		// drain-loop path positively, not by inference.
-		Expect(containsLogEvent(buf.String(), "graceful_shutdown_workers_removed")).To(BeTrue(),
-			"expected the Shutdown() loop to exit via the worker-reap branch (remaining==0), confirming the bypass let Next() emit SignalNeedsRemoval")
-
-		// Assertion 3: the timeout warn must NOT fire. The Shutdown() loop logs
-		// graceful_shutdown_timeout and runs its full budget only when a worker
-		// never reaches SignalNeedsRemoval, which is exactly the blocked-gate case.
-		Expect(containsLogEvent(buf.String(), "graceful_shutdown_timeout")).To(BeFalse(),
-			"graceful_shutdown_timeout was logged: the Shutdown() loop timed out because the gated worker never ran its shutdown check")
+		// never runs, and the worker is never reaped.
+		Eventually(s.TestWorkerCount, 1*time.Second, 10*time.Millisecond).Should(Equal(0),
+			"expected the mid-action worker to be reaped after its deletion")
 	})
 
 	It("holds the action gate when no shutdown is requested so the worker does not progress", func() {
@@ -209,7 +184,7 @@ var _ = Describe("Shutdown reap past action gating (ENG-4971)", func() {
 
 		identity := deps.Identity{
 			ID:         workerID,
-			Name:       "Gated Drain Worker",
+			Name:       "Gated Action Worker",
 			WorkerType: workerType,
 		}
 

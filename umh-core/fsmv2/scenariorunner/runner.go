@@ -34,10 +34,6 @@ type RunResult struct {
 	Done <-chan struct{}
 	// Shutdown starts teardown and blocks until Done closes.
 	Shutdown func()
-	// ShutdownClean is the root supervisor's DrainOutcomeClean. Read it after
-	// Done closes.
-	ShutdownClean bool
-
 	// Err is nil, or the first failure postRunFailure found once teardown
 	// finished. Read it after Done closes.
 	Err error
@@ -81,9 +77,8 @@ func Run(ctx context.Context, cfg RunConfig) (*RunResult, error) {
 //
 // The supervisor runs on a context detached from the caller's ctx. The
 // caller's ctx drives Scenario.Run, the Duration wait, and the teardown
-// trigger, but never the tick loop: if the tick loop shared the caller's
-// ctx, cancelling it would stop ticking before Shutdown runs, and the
-// graceful drain would wait out its full timeout against a stopped loop.
+// trigger, but never the tick loop: only Shutdown cancels the tick loop's
+// context, as in Supervisor.Run.
 //
 // Root.CheckIdle catches sequential overlap (a previous run whose teardown
 // has not finished); it does not catch concurrent runScenario calls, because
@@ -140,14 +135,13 @@ func runScenario(ctx context.Context, cfg RunConfig) (*RunResult, error) {
 	runLogger := &recordingLogger{FSMLogger: cfg.Logger, recorder: recorder}
 
 	appSup, err := cfg.Root.NewSupervisor(SupervisorConfig{
-		ID:                      "scenario-" + cfg.Scenario.Name,
-		Name:                    cfg.Scenario.Name,
-		Store:                   cfg.Store,
-		Logger:                  runLogger,
-		TickInterval:            cfg.TickInterval,
-		Dependencies:            scenarioDeps,
-		EnableTraceLogging:      cfg.EnableTraceLogging,
-		GracefulShutdownTimeout: cfg.GracefulShutdownTimeout,
+		ID:                 "scenario-" + cfg.Scenario.Name,
+		Name:               cfg.Scenario.Name,
+		Store:              cfg.Store,
+		Logger:             runLogger,
+		TickInterval:       cfg.TickInterval,
+		Dependencies:       scenarioDeps,
+		EnableTraceLogging: cfg.EnableTraceLogging,
 	})
 	if err != nil {
 		cfg.Root.Clear()
@@ -158,14 +152,13 @@ func runScenario(ctx context.Context, cfg RunConfig) (*RunResult, error) {
 
 	// Detached from the caller's ctx so cancelling the caller's ctx triggers
 	// teardown (via the selects below) instead of killing the tick loop;
-	// Shutdown cancels the supervisor's own derived context in its final phase.
+	// Shutdown cancels the supervisor's own derived context first.
 	supDone := appSup.Start(context.WithoutCancel(ctx))
 
-	// result is updated by the teardown goroutine before it closes done, so a
-	// caller that reads result.ShutdownClean after <-result.Done observes the
-	// supervisor's drain outcome. The close(done) at the end of the goroutine
-	// establishes the happens-before edge: the field write precedes the close,
-	// and the caller's receive synchronizes-with it.
+	// result is updated by the teardown goroutine before it closes done. The
+	// close(done) at the end of the goroutine establishes the happens-before
+	// edge: the field write precedes the close, and the caller's receive
+	// synchronizes-with it.
 	result := &RunResult{}
 
 	// teardown is the single cleanup path: Shutdown is idempotent, so every
@@ -175,10 +168,6 @@ func runScenario(ctx context.Context, cfg RunConfig) (*RunResult, error) {
 		recorder.teardownStarted.Store(true)
 		appSup.Shutdown()
 		<-supDone
-		// DrainOutcomeClean is valid only after supDone: the drain budget is
-		// spent during Shutdown's synchronous phases, which complete before
-		// the tick loop signals supDone.
-		result.ShutdownClean = appSup.DrainOutcomeClean()
 		// Root.Clear strictly after supDone: clearing earlier changes what the
 		// root's workers observe mid-shutdown.
 		cfg.Root.Clear()

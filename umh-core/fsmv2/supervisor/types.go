@@ -224,16 +224,6 @@ type Config struct {
 	// Optional - defaults to nil.
 	Dependencies map[string]any
 
-	// ForceExit, when non-nil, lets operators short-circuit the Phase 3 worker drain.
-	// Closing the channel signals every supervisor watching it (parent and children
-	// share the same channel via Config propagation) to break out of the drain loop
-	// and proceed to Phase 4 (ctx cancel). Intended use: cmd/main.go closes the
-	// channel on a second SIGTERM/SIGINT, since Go's signal.NotifyContext is
-	// single-shot and silently drops subsequent signals. Optional - nil means the
-	// drain loop runs to gracefulShutdownTimeout as before (the select arm blocks
-	// forever on a nil channel).
-	ForceExit <-chan struct{}
-
 	// UserSpec provides initial user configuration for the supervisor.
 	// This is optional for supervisors created by parents (they receive config via updateUserSpec).
 	// For root supervisors (like application supervisors), this provides the initial configuration.
@@ -250,13 +240,6 @@ type Config struct {
 	// TickInterval is how often supervisor evaluates FSM state transitions.
 	// Optional - defaults to DefaultTickInterval (1 second).
 	TickInterval time.Duration
-
-	// GracefulShutdownTimeout is how long to wait for workers to complete graceful shutdown.
-	// During shutdown, the supervisor requests graceful shutdown on all workers and waits
-	// for them to be removed from the workers map (by emitting SignalNeedsRemoval).
-	// If this timeout is reached, the supervisor proceeds with forced shutdown.
-	// Optional - defaults to 5 seconds.
-	GracefulShutdownTimeout time.Duration
 
 	// MetricsReportInterval is how often hierarchy metrics are recorded.
 	// Longer intervals reduce Prometheus cardinality at the cost of staler metrics.

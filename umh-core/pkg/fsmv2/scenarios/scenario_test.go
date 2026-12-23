@@ -17,11 +17,9 @@ package scenarios_test
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"os"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -61,26 +59,6 @@ func (b *v2LogBuffer) String() string {
 	defer b.mu.Unlock()
 
 	return b.buf.String()
-}
-
-// logContainsEvent reports whether any JSON log line has the given msg value.
-func logContainsEvent(logOutput, msg string) bool {
-	for _, line := range strings.Split(logOutput, "\n") {
-		if line == "" {
-			continue
-		}
-
-		var entry map[string]interface{}
-		if err := json.Unmarshal([]byte(line), &entry); err != nil {
-			continue
-		}
-
-		if entry["msg"] == msg {
-			return true
-		}
-	}
-
-	return false
 }
 
 // captureStdout sends os.Stdout into a pipe until stop is called, and stop
@@ -390,9 +368,8 @@ var _ = Describe("Scenario framework", func() {
 			"a clean dump run must not report a failure")
 	})
 
-	It("tears down gracefully on a live tick loop when the caller ctx is cancelled mid-run", func() {
-		logBuf := &v2LogBuffer{}
-		logger := deps.NewJSONFSMLogger(logBuf, deps.LevelDebug)
+	It("tears down on a live tick loop when the caller ctx is cancelled mid-run", func() {
+		logger := deps.NewNopFSMLogger()
 		store := scenariorunner.SetupStore(logger)
 
 		cancelMidRun := scenariorunner.Scenario{
@@ -439,13 +416,6 @@ var _ = Describe("Scenario framework", func() {
 
 		Expect(register.GlobalDeps[*dynamicchildren.Registry](configworker.WorkerTypeName)).To(BeNil(),
 			"the deps key must be cleared: ClearGlobalDeps runs only after supDone, so a set key means the supervisor did not exit")
-
-		// The graceful drain must run against a LIVE tick loop. If the tick
-		// loop shared the caller's ctx, the cancel would kill it before
-		// Shutdown, and every drain phase would wait out its timeout and
-		// emit this warning.
-		Expect(logContainsEvent(logBuf.String(), "graceful_shutdown_timeout")).To(BeFalse(),
-			"the supervisor must drain via a live tick loop, not time out against a dead one")
 	})
 
 	It("lists noop in the merged registry and runs a scenario end-to-end on the kernel-only supervisor", func() {
@@ -519,101 +489,6 @@ var _ = Describe("Scenario framework", func() {
 		// otherwise the next scenario inherits a stale registry.
 		Expect(register.GlobalDeps[*dynamicchildren.Registry](configworker.WorkerTypeName)).To(BeNil(),
 			"the runner must ClearGlobalDeps the configworker key during teardown")
-	})
-
-	It("reports ShutdownClean=true after a clean run", func() {
-		// The runner exposes the supervisor's drain outcome so the CLI can
-		// exit non-zero on a degraded shutdown. A clean run must surface
-		// true and never the zero-value false, which would prove the field
-		// is unwired rather than genuinely clean.
-		logger := deps.NewNopFSMLogger()
-		store := scenariorunner.SetupStore(logger)
-
-		cleanRun := scenariorunner.Scenario{
-			Name:        "clean-shutdown",
-			Description: "test-local Run for the ShutdownClean plumbing",
-			Run: func(_ context.Context, _ scenariorunner.Env) error {
-				return nil
-			},
-		}
-
-		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-		defer cancel()
-
-		result, err := scenarios.Run(ctx, scenariorunner.RunConfig{
-			Scenario:     cleanRun,
-			Duration:     2 * time.Second,
-			TickInterval: 50 * time.Millisecond,
-			Logger:       logger,
-			Store:        store,
-		})
-		Expect(err).NotTo(HaveOccurred())
-		Eventually(result.Done, "55s").Should(BeClosed())
-
-		Expect(result.ShutdownClean).To(BeTrue(),
-			"a clean run must report ShutdownClean=true, proving the field is wired to the supervisor's drain outcome")
-	})
-
-	It("reports ShutdownClean=false when a run's drain budget is exhausted", func() {
-		logger := deps.NewNopFSMLogger()
-		store := scenariorunner.SetupStore(logger)
-
-		degradedDrain := scenariorunner.Scenario{
-			Name:        "degraded-drain",
-			Description: "test-local Run that leaves a helloworld worker running, so the drain has a worker to stop",
-			// The 10ms GracefulShutdownTimeout below makes the drain log both warnings on every run.
-			// Each child supervisor logs graceful_shutdown_timeout.
-			// Its 10ms timer fires before the drain first checks for stopped workers, which happens after 100ms.
-			// The parent's budget is twice the timeout, 20ms, and its two children use all of it.
-			// So the parent logs graceful_shutdown_budget_exhausted.
-			ExpectedWarnings: []string{
-				"graceful_shutdown_timeout",
-				"graceful_shutdown_budget_exhausted",
-			},
-			Run: func(ctx context.Context, env scenariorunner.Env) error {
-				ref := dynamicchildren.Ref{WorkerType: "helloworld", Name: "hello-1"}
-
-				env.Step("create a helloworld child")
-
-				if err := env.Client.Upsert(ref, map[string]any{"state": "running"}); err != nil {
-					return err
-				}
-
-				return env.WaitFor(ctx, "the helloworld child reaches Running",
-					func(ctx context.Context) (bool, string, error) {
-						obs, err := fsmv2client.Get[hello_world.HelloworldStatus](ctx, env.Client, ref)
-						if err != nil {
-							if errors.Is(err, fsmv2client.ErrNotFound) {
-								return false, "the child has not published an observation yet", nil
-							}
-
-							return false, "", err
-						}
-
-						return obs.State == "Running", "state=" + obs.State, nil
-					})
-			},
-		}
-
-		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-		defer cancel()
-
-		result, err := scenarios.Run(ctx, scenariorunner.RunConfig{
-			Scenario:     degradedDrain,
-			Duration:     time.Second,
-			TickInterval: 50 * time.Millisecond,
-			Logger:       logger,
-			Store:        store,
-
-			GracefulShutdownTimeout: 10 * time.Millisecond,
-		})
-		Expect(err).NotTo(HaveOccurred())
-		Eventually(result.Done, "55s").Should(BeClosed())
-
-		Expect(result.ShutdownClean).To(BeFalse(),
-			"a run whose graceful drain budget is exhausted must report ShutdownClean=false")
-		Expect(result.Err).NotTo(HaveOccurred(),
-			"the drain warnings are in ExpectedWarnings, so they must not fail the run")
 	})
 
 	It("tears down and clears the deps key when Run fails", func() {

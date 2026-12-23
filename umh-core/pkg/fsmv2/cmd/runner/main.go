@@ -209,24 +209,15 @@ func main() {
 		zap.String("name", *scenarioName),
 	)
 
-	// A degraded shutdown (the supervisor warned graceful_shutdown_timeout or
-	// graceful_shutdown_budget_exhausted) must surface as a non-zero exit so an
-	// outer harness/CI does not read it as success. A clean run returns
-	// normally so the deferred teardown (logger.Sync, cancels, close(runDone))
-	// still runs; os.Exit would skip those.
+	// A failed run must surface as a non-zero exit so an outer harness/CI does
+	// not read it as success. A clean run returns normally so the deferred
+	// teardown (logger.Sync, cancels, close(runDone)) still runs; os.Exit would
+	// skip those.
 	if code := shutdownExitCode(result); code != 0 {
-		if !result.ShutdownClean {
-			logger.Sugar().Warnw("scenario_shutdown_unclean",
-				"scenario", *scenarioName,
-				"exit_code", code)
-		}
-
-		if result.Err != nil {
-			logger.Sugar().Warnw("scenario_run_failed",
-				"scenario", *scenarioName,
-				"error", result.Err,
-				"exit_code", code)
-		}
+		logger.Sugar().Warnw("scenario_run_failed",
+			"scenario", *scenarioName,
+			"error", result.Err,
+			"exit_code", code)
 
 		_ = logger.Sync()
 		//nolint:gocritic // exitAfterDefer: logger.Sync ran above, and the other defers do not matter once the process exits.
@@ -249,10 +240,6 @@ func shutdownExitCode(result *scenariorunner.RunResult) int {
 	}
 
 	if result.Err != nil {
-		return 1
-	}
-
-	if !result.ShutdownClean {
 		return 1
 	}
 

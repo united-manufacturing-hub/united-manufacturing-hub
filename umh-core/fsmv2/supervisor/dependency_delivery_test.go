@@ -125,11 +125,10 @@ var _ = Describe("dependency delivery from the supervisor", func() {
 		ctx := context.Background()
 		store := newMockTriangularStore()
 		s := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-			WorkerType:              deliveryRestartType,
-			Logger:                  deps.NewNopFSMLogger(),
-			Store:                   store,
-			GracefulShutdownTimeout: 100 * time.Millisecond,
-			Dependencies:            supervisorDeps,
+			WorkerType:   deliveryRestartType,
+			Logger:       deps.NewNopFSMLogger(),
+			Store:        store,
+			Dependencies: supervisorDeps,
 		})
 
 		// processSignal rebuilds a worker that signals removal while pending restart.

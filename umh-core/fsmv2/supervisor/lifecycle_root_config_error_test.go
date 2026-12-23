@@ -76,11 +76,10 @@ var _ = Describe("Supervisor root tick loop logging", func() {
 		// it.
 		configRecorder := newRecordingSentryLogger()
 		configSuper := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-			WorkerType:              "test",
-			Store:                   createTestTriangularStore(),
-			Logger:                  configRecorder,
-			TickInterval:            20 * time.Millisecond,
-			GracefulShutdownTimeout: 100 * time.Millisecond,
+			WorkerType:   "test",
+			Store:        createTestTriangularStore(),
+			Logger:       configRecorder,
+			TickInterval: 20 * time.Millisecond,
 		})
 
 		configWorker := &countingDeriveWorker{}
@@ -116,11 +115,10 @@ var _ = Describe("Supervisor root tick loop logging", func() {
 		// still sends it to Sentry.
 		plainRecorder := newRecordingSentryLogger()
 		plainSuper := supervisor.NewSupervisor[*supervisor.TestObservedState, *supervisor.TestDesiredState](supervisor.Config{
-			WorkerType:              "test",
-			Store:                   createTestTriangularStore(),
-			Logger:                  plainRecorder,
-			TickInterval:            20 * time.Millisecond,
-			GracefulShutdownTimeout: 100 * time.Millisecond,
+			WorkerType:   "test",
+			Store:        createTestTriangularStore(),
+			Logger:       plainRecorder,
+			TickInterval: 20 * time.Millisecond,
 		})
 
 		plainWorker := &countingDeriveWorker{}

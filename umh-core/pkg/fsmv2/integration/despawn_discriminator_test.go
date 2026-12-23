@@ -102,10 +102,9 @@ var _ = Describe("Despawn discriminator: non-nil empty ChildSpec slice despawns 
 		)
 
 		parentSup := supervisor.NewSupervisor[*supervisor.TestObservedState, *fsmv2.WrappedDesiredState[exampleparent.ExampleparentConfig]](supervisor.Config{
-			WorkerType:              "despawn-phase-parent",
-			Store:                   store,
-			Logger:                  deps.NewNopFSMLogger(),
-			GracefulShutdownTimeout: 10 * time.Second,
+			WorkerType: "despawn-phase-parent",
+			Store:      store,
+			Logger:     deps.NewNopFSMLogger(),
 		})
 
 		identity := deps.Identity{
