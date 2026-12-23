@@ -511,6 +511,8 @@ The supervisor handles stale observations:
 3. Max 3 restart attempts → the worker is reset: a new worker replaces it, without its stop states. Resets back off from 1 to 5 minutes, and only the first reset of a run goes to Sentry
 4. Circuit breaker state → observable via Prometheus
 
+These steps also apply while a worker is deleted, because its cleanup acts on what the observation reports.
+
 ## Testing
 
 ### Local runner

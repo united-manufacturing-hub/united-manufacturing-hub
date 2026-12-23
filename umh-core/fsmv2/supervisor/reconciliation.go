@@ -354,14 +354,12 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 		workerCtx.mu.Unlock()
 	}
 
-	// A deleted worker runs its stop states on stale data too: they need only the
-	// deletion, and a deleted parent's observation goes stale while its children are removed.
 	isShutdownRequested := desired.IsShutdownRequested()
 
 	// I3: Check data freshness BEFORE calling state.Next()
-	// This is the trust boundary: states assume data is always fresh
-	// EXCEPT when shutdown is requested - shutdown doesn't need fresh observation
-	if !isShutdownRequested && !s.checkDataFreshness(observationTimestamp, workerCtx.identity.HierarchyPath) {
+	// This is the trust boundary: states assume data is always fresh, in a
+	// deleted worker too, because its cleanup acts on what the observation reports.
+	if !s.checkDataFreshness(observationTimestamp, workerCtx.identity.HierarchyPath) {
 		if s.freshnessChecker.IsTimeout(observationTimestamp) {
 			// I4: Check if we've exhausted restart attempts
 			// Acquire lock to read mutable collectorHealth fields (restartCount)
@@ -405,12 +403,8 @@ func (s *Supervisor[TObserved, TDesired]) tickWorker(ctx context.Context, worker
 		s.collectorHealth.restartCount = 0
 	}
 
-	// A deleted worker skipped the freshness check, so only a running worker's observation ends the run of resets.
-	resetsInRun := 0
-	if !isShutdownRequested {
-		resetsInRun = s.collectorHealth.resetsInRun
-		s.collectorHealth.resetsInRun = 0
-	}
+	resetsInRun := s.collectorHealth.resetsInRun
+	s.collectorHealth.resetsInRun = 0
 
 	s.mu.Unlock()
 
