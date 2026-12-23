@@ -20,6 +20,7 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/s6"
 )
@@ -30,6 +31,8 @@ const configEntryNameFile = "config-entry-name"
 // configEntryNamePath is where the real library keeps the config entry name
 // in a service directory.
 const configEntryNamePath = "data/" + configEntryNameFile
+
+const logDirPrefix = "log/"
 
 // A file is one version of a file. A write replaces the file as a rename does,
 // so a pointer to a file identifies it as an inode does.
@@ -51,6 +54,18 @@ func (f *Fake) ensureServiceDir(name string) *serviceDir {
 	}
 
 	return dir
+}
+
+// hasLogDir reports whether dir has a log subdirectory. The fake has no empty
+// directories, so it does once a file is in it.
+func (d *serviceDir) hasLogDir() bool {
+	for path := range d.files {
+		if strings.HasPrefix(path, logDirPrefix) {
+			return true
+		}
+	}
+
+	return false
 }
 
 func (f *Fake) servicePath(name s6.ServiceName) (string, error) {

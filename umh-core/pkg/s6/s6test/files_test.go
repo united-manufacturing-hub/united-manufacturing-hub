@@ -54,6 +54,22 @@ var callsWithName = map[string]func(library s6.Library, name s6.ServiceName) err
 	"WriteConfigEntryName": func(library s6.Library, name s6.ServiceName) error {
 		return library.WriteConfigEntryName(ctx, name, "dataFlow/a")
 	},
+	"ReadLink": func(library s6.Library, name s6.ServiceName) error {
+		_, err := library.ReadLink(ctx, name)
+
+		return err
+	},
+	"Link": func(library s6.Library, name s6.ServiceName) error {
+		return library.Link(ctx, "worker", name)
+	},
+	"Unlink": func(library s6.Library, name s6.ServiceName) error {
+		return library.Unlink(ctx, "worker", name)
+	},
+	"IsSupervisorRunning": func(library s6.Library, name s6.ServiceName) error {
+		_, err := library.IsSupervisorRunning(ctx, name, s6.MainSupervisor)
+
+		return err
+	},
 	"WriteLogConfigEntryName": func(library s6.Library, name s6.ServiceName) error {
 		return library.WriteLogConfigEntryName(ctx, name, "dataFlow/a")
 	},

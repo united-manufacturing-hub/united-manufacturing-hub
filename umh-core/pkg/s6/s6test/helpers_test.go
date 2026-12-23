@@ -49,6 +49,21 @@ func mustFileName(name string) s6.FileName {
 	return fileName
 }
 
+// writeServiceFiles writes the files that every service of umh-core has.
+func writeServiceFiles(library s6.Library, name s6.ServiceName) {
+	writeFile(library, name, s6.DirService, "run", "#!/command/execlineb -P\nbenthos\n")
+	writeFile(library, name, s6.DirService, "lock-fd", "3\n")
+	writeFile(library, name, s6.DirLog, "run", "#!/command/execlineb -P\ns6-log\n")
+	writeFile(library, name, s6.DirLog, "lock-fd", "3\n")
+	Expect(library.CreateIfMissing(ctx, name, s6.DirSupervise, mustFileName("service-lock"))).To(Succeed())
+	Expect(library.CreateIfMissing(ctx, name, s6.DirLogSupervise, mustFileName("service-lock"))).To(Succeed())
+}
+
+func linkAndRescan(library s6.Library, name s6.ServiceName) {
+	Expect(library.Link(ctx, workerIdentity, name)).To(Succeed())
+	Expect(library.Rescan(ctx)).To(Succeed())
+}
+
 func newFake(settings s6test.Settings) (*s6test.Fake, s6.Library) {
 	fake := s6test.New(settings)
 

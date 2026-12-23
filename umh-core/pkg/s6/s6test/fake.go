@@ -15,14 +15,29 @@
 package s6test
 
 import (
+	"cmp"
 	"sync"
 	"time"
 
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/s6"
 )
 
-// Settings change how the fake models s6.
-type Settings struct{}
+// Settings change how the fake models s6. A field that is zero stands for what s6
+// 2.13.1.0 does.
+type Settings struct {
+	// SupervisorRestartDelay is the least time between two starts of the same
+	// supervisor, 1 s in s6.
+	SupervisorRestartDelay time.Duration
+	// SupervisorLimit is how many supervisors s6-svscan runs, 1000 in s6.
+	SupervisorLimit int
+}
+
+func (s Settings) withDefaults() Settings {
+	s.SupervisorRestartDelay = cmp.Or(s.SupervisorRestartDelay, time.Second)
+	s.SupervisorLimit = cmp.Or(s.SupervisorLimit, 1000)
+
+	return s
+}
 
 // A Fake is an s6.LibraryProvider whose handles share one fake s6 installation.
 // Its methods can be called from several goroutines.
@@ -35,16 +50,25 @@ type Fake struct {
 	now         time.Time
 	serviceDirs map[string]*serviceDir
 	logDirs     map[string]*logDir
-	actions     []Action
+	// links holds the names in the scan directory.
+	links       map[string]bool
+	svscan      svscan
+	supervisors []*supervisorProcess
+	// processes holds every running process, oldest first.
+	processes []*process
+	nextPID   int
+	actions   []Action
 }
 
 // New returns a Fake without services.
 func New(settings Settings) *Fake {
 	return &Fake{
-		settings:    settings,
+		settings:    settings.withDefaults(),
 		paths:       s6.DefaultPaths(),
 		serviceDirs: map[string]*serviceDir{},
 		logDirs:     map[string]*logDir{},
+		links:       map[string]bool{},
+		nextPID:     firstPID,
 	}
 }
 
@@ -59,8 +83,16 @@ func (f *Fake) enter() {
 	f.now = time.Now()
 }
 
+// leave lets s6 react to what the caller changed and unlocks the fake.
 func (f *Fake) leave() {
+	f.settle()
 	f.mutex.Unlock()
+}
+
+// settle makes every change that s6 makes at f.now.
+func (f *Fake) settle() {
+	for f.stepSvscan() || f.stepSupervisors() {
+	}
 }
 
 // A handle is the s6.Library of one caller.
