@@ -72,9 +72,10 @@ type Library interface {
 	// s6-supervise writes the file, so it is missing until a supervisor has
 	// run, and it keeps the last state after the supervisor stops.
 	ReadStatus(ctx context.Context, name ServiceName, supervisor Supervisor) (Status, error)
-	// ReadDeathTally reads the main process's recent exits, oldest first. A
-	// service without exits has none.
-	ReadDeathTally(ctx context.Context, name ServiceName) ([]Exit, error)
+	// ReadRecentExits reads the main process's recent exits, oldest first,
+	// from supervise/death_tally; s6 keeps the last 100. A service without
+	// exits has none.
+	ReadRecentExits(ctx context.Context, name ServiceName) ([]Exit, error)
 	// SupervisorRunning reports whether an s6-supervise holds supervise/lock;
 	// false when the file is missing.
 	SupervisorRunning(ctx context.Context, name ServiceName, supervisor Supervisor) (bool, error)
