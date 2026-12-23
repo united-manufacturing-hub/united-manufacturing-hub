@@ -50,35 +50,52 @@ func recordedArguments(record string) []string {
 	return strings.Split(strings.TrimSuffix(string(content), "\n"), "\n")
 }
 
+func mainSupervisorDir(paths Paths) string {
+	return filepath.Join(paths.Repository, "benthos-a")
+}
+
+func logSupervisorDir(paths Paths) string {
+	return filepath.Join(paths.Repository, "benthos-a", "log")
+}
+
 var _ = Describe("s6 commands", func() {
 	ctx := context.Background()
 
-	It("runs s6-svc on the main supervisor with the service directory's absolute path", func() {
-		library, paths := newTestLibrary()
-		record := installRecordingProgram("s6-svc")
+	DescribeTable("runs s6-svc with the option of each method, on the supervisor's directory by its absolute path",
+		func(call func(Library) error, supervisorDir func(Paths) string, option string) {
+			library, paths := newTestLibrary()
+			record := installRecordingProgram("s6-svc")
 
-		Expect(library.Stop(ctx, testService, MainSupervisor)).To(Succeed())
+			Expect(call(library)).To(Succeed())
 
-		Expect(recordedArguments(record)).To(Equal([]string{"-D", filepath.Join(paths.Repository, "benthos-a")}))
-	})
+			Expect(recordedArguments(record)).To(Equal([]string{option, supervisorDir(paths)}))
+		},
+		Entry("Start on the main supervisor", func(library Library) error {
+			return library.Start(ctx, testService, MainSupervisor)
+		}, mainSupervisorDir, "-U"),
+		Entry("Stop on the main supervisor", func(library Library) error {
+			return library.Stop(ctx, testService, MainSupervisor)
+		}, mainSupervisorDir, "-D"),
+		Entry("KillProcessGroup on the main supervisor", func(library Library) error {
+			return library.KillProcessGroup(ctx, testService, MainSupervisor)
+		}, mainSupervisorDir, "-K"),
+		Entry("Start on the log supervisor", func(library Library) error {
+			return library.Start(ctx, testService, LogSupervisor)
+		}, logSupervisorDir, "-U"),
+	)
 
-	It("runs s6-svc on the log supervisor with the log subdirectory", func() {
-		library, paths := newTestLibrary()
-		record := installRecordingProgram("s6-svc")
+	DescribeTable("runs s6-svscanctl with the option of each method, on the scan directory",
+		func(call func(Library) error, option string) {
+			library, paths := newTestLibrary()
+			record := installRecordingProgram("s6-svscanctl")
 
-		Expect(library.Start(ctx, testService, LogSupervisor)).To(Succeed())
+			Expect(call(library)).To(Succeed())
 
-		Expect(recordedArguments(record)).To(Equal([]string{"-U", filepath.Join(paths.Repository, "benthos-a", "log")}))
-	})
-
-	It("runs s6-svscanctl on the scan directory", func() {
-		library, paths := newTestLibrary()
-		record := installRecordingProgram("s6-svscanctl")
-
-		Expect(library.RescanAndPrune(ctx)).To(Succeed())
-
-		Expect(recordedArguments(record)).To(Equal([]string{"-an", paths.ScanDir}))
-	})
+			Expect(recordedArguments(record)).To(Equal([]string{option, paths.ScanDir}))
+		},
+		Entry("Rescan", func(library Library) error { return library.Rescan(ctx) }, "-a"),
+		Entry("RescanAndPrune", func(library Library) error { return library.RescanAndPrune(ctx) }, "-an"),
+	)
 
 	It("returns the error of a command that fails, with its output", func() {
 		library, _ := newTestLibrary()

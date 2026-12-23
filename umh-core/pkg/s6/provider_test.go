@@ -161,8 +161,14 @@ var _ = Describe("The s6 library from NewLibraryProvider", func() {
 
 			return err
 		}),
-		Entry("Svc", func(name s6.ServiceName) error {
+		Entry("Start", func(name s6.ServiceName) error {
+			return library.Start(endedContext, name, s6.MainSupervisor)
+		}),
+		Entry("Stop", func(name s6.ServiceName) error {
 			return library.Stop(endedContext, name, s6.MainSupervisor)
+		}),
+		Entry("KillProcessGroup", func(name s6.ServiceName) error {
+			return library.KillProcessGroup(endedContext, name, s6.MainSupervisor)
 		}),
 		Entry("Kill", func(name s6.ServiceName) error {
 			exited := exec.Command("true")
