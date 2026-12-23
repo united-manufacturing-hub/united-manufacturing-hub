@@ -136,6 +136,10 @@ func (h *handle) change(action Action, refusal func() error, apply func()) error
 }
 
 func (h *handle) ReadFile(ctx context.Context, name s6.ServiceName, dir s6.Dir, fileName s6.FileName) ([]byte, error) {
+	if !name.IsValid() {
+		return nil, s6.ErrNameZero
+	}
+
 	relativePath, err := dir.Path(fileName)
 	if err != nil {
 		return nil, err
@@ -198,6 +202,10 @@ func sortedNames[V any](byName map[string]V) []string {
 }
 
 func (h *handle) WriteFile(ctx context.Context, name s6.ServiceName, serviceFile s6.ServiceFile) error {
+	if !name.IsValid() {
+		return s6.ErrNameZero
+	}
+
 	relativePath, err := serviceFile.Dir.Path(serviceFile.Name)
 	if err != nil {
 		return err
@@ -231,6 +239,10 @@ func (h *handle) writeFile(ctx context.Context, name s6.ServiceName, relativePat
 }
 
 func (h *handle) CreateIfMissing(ctx context.Context, name s6.ServiceName, dir s6.Dir, fileName s6.FileName) error {
+	if !name.IsValid() {
+		return s6.ErrNameZero
+	}
+
 	relativePath, err := dir.Path(fileName)
 	if err != nil {
 		return err

@@ -124,6 +124,17 @@ var _ = Describe("Every method that takes a ServiceName", func() {
 	}
 })
 
+var _ = Describe("A call with the zero name and an unusable file name", func() {
+	itInBubble("fails with ErrNameZero", func() {
+		_, library := newFake(s6test.Settings{})
+
+		_, err := library.ReadFile(ctx, s6.ServiceName{}, s6.DirService, s6.FileName{})
+		Expect(err).To(MatchError(s6.ErrNameZero))
+		Expect(library.WriteFile(ctx, s6.ServiceName{}, s6.ServiceFile{})).To(MatchError(s6.ErrNameZero))
+		Expect(library.CreateIfMissing(ctx, s6.ServiceName{}, s6.DirService, s6.FileName{})).To(MatchError(s6.ErrNameZero))
+	})
+})
+
 var _ = Describe("Service files", func() {
 	itInBubble("reads back what was written, until the service directory is removed", func() {
 		_, library := newFake(s6test.Settings{})
