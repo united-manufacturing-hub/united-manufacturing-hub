@@ -51,14 +51,16 @@ type readResult[T any] struct {
 
 type pendingRead[T any] struct {
 	result chan readResult[T]
-	// abandoned is guarded by the limiter's mutex.
-	abandoned bool
+	// finished and blocked are guarded by the limiter's mutex. blocked is set
+	// once the read passed the limit, so the read counts in blockedReads.
+	finished bool
+	blocked  bool
 }
 
-// limitedRead runs read and returns its result, or ErrReadHung once the read
-// limit passes or ctx ends, whichever comes first. path names what read reads;
-// a path whose earlier read passed the limit and has not returned yet gets
-// ErrReadHung at once, without a new read.
+// limitedRead runs read and returns its result. It returns ErrReadHung once
+// the read limit passes, and an error wrapping ctx.Err() when ctx ends first.
+// path names what read reads; a path whose earlier read passed the limit and
+// has not returned yet gets ErrReadHung at once, without a new read.
 func limitedRead[T any](ctx context.Context, limiter *readLimiter, path string, read func() (T, error)) (T, error) {
 	var zero T
 
@@ -73,17 +75,24 @@ func limitedRead[T any](ctx context.Context, limiter *readLimiter, path string, 
 	pending := &pendingRead[T]{result: make(chan readResult[T], 1)}
 	go runRead(limiter, path, pending, read)
 
-	timer := time.NewTimer(limiter.limit)
-	defer timer.Stop()
+	// The read counts as blocked when the limit passes, also when ctx ended
+	// first and the caller returned, so a hung path still gets no second read.
+	limitPassed := make(chan struct{})
+	limitTimer := time.AfterFunc(limiter.limit, func() {
+		markBlocked(limiter, path, pending)
+		close(limitPassed)
+	})
 
 	select {
 	case result := <-pending.result:
-		return result.value, result.err
-	case <-timer.C:
-	case <-ctx.Done():
-	}
+		limitTimer.Stop()
 
-	return abandonRead(limiter, path, pending)
+		return result.value, result.err
+	case <-limitPassed:
+		return takeResultOr(limiter, pending, fmt.Errorf("read %s: %w", path, ErrReadHung))
+	case <-ctx.Done():
+		return takeResultOr(limiter, pending, fmt.Errorf("read %s: %w", path, ctx.Err()))
+	}
 }
 
 func runRead[T any](limiter *readLimiter, path string, pending *pendingRead[T], read func() (T, error)) {
@@ -92,16 +101,31 @@ func runRead[T any](limiter *readLimiter, path string, pending *pendingRead[T], 
 	limiter.mutex.Lock()
 	defer limiter.mutex.Unlock()
 
+	pending.finished = true
+
 	pending.result <- readResult[T]{value: value, err: err}
 
-	if pending.abandoned {
+	if pending.blocked {
 		limiter.releaseLocked(path)
 	}
 }
 
-// abandonRead returns the result when the read finished while the caller's
-// timer fired; otherwise it counts the read as blocked.
-func abandonRead[T any](limiter *readLimiter, path string, pending *pendingRead[T]) (T, error) {
+// markBlocked counts the read in blockedReads unless it has returned.
+func markBlocked[T any](limiter *readLimiter, path string, pending *pendingRead[T]) {
+	limiter.mutex.Lock()
+	defer limiter.mutex.Unlock()
+
+	if pending.finished {
+		return
+	}
+
+	pending.blocked = true
+	limiter.blockedReads[path]++
+}
+
+// takeResultOr returns the read's result when it returned while the limit
+// passed or ctx ended, and otherwise failure.
+func takeResultOr[T any](limiter *readLimiter, pending *pendingRead[T], failure error) (T, error) {
 	limiter.mutex.Lock()
 	defer limiter.mutex.Unlock()
 
@@ -111,12 +135,9 @@ func abandonRead[T any](limiter *readLimiter, path string, pending *pendingRead[
 	default:
 	}
 
-	pending.abandoned = true
-	limiter.blockedReads[path]++
-
 	var zero T
 
-	return zero, fmt.Errorf("read %s: %w", path, ErrReadHung)
+	return zero, failure
 }
 
 func (l *readLimiter) isBlocked(path string) bool {

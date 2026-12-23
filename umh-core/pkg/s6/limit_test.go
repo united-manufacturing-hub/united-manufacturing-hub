@@ -96,8 +96,47 @@ func TestAReadEndsAtAContextDeadlineBeforeTheLimit(t *testing.T) {
 
 		_, err := limitedRead(ctx, limiter, statusPath, sleepingRead(2*time.Second))
 
-		g.Expect(err).To(MatchError(ErrReadHung))
+		g.Expect(err).To(MatchError(context.DeadlineExceeded))
+		g.Expect(err).NotTo(MatchError(ErrReadHung))
 		g.Expect(time.Since(started)).To(Equal(100 * time.Millisecond))
+	})
+}
+
+func TestAReadEndedByCtxBeforeTheLimitDoesNotRefuseTheNextRead(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		g := NewWithT(t)
+		limiter := newTestLimiter(t)
+
+		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+		defer cancel()
+
+		_, err := limitedRead(ctx, limiter, statusPath, sleepingRead(300*time.Millisecond))
+		g.Expect(err).To(MatchError(context.DeadlineExceeded))
+
+		content, err := limitedRead(t.Context(), limiter, statusPath, sleepingRead(0))
+		g.Expect(err).NotTo(HaveOccurred())
+		g.Expect(content).To(Equal("content"))
+	})
+}
+
+func TestAReadEndedByCtxCountsAsHungOnceItPassesTheLimit(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		g := NewWithT(t)
+		limiter := newTestLimiter(t)
+
+		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+		defer cancel()
+
+		_, err := limitedRead(ctx, limiter, statusPath, sleepingRead(2*time.Second))
+		g.Expect(err).To(MatchError(context.DeadlineExceeded))
+
+		time.Sleep(testReadLimit)
+		synctest.Wait()
+
+		secondRead := &countingRead{}
+		_, err = limitedRead(t.Context(), limiter, statusPath, secondRead.read)
+		g.Expect(err).To(MatchError(ErrReadHung))
+		g.Expect(secondRead.calls.Load()).To(BeZero())
 	})
 }
 
