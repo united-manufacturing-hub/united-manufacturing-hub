@@ -86,7 +86,7 @@ The AUTH_TOKEN is passed as an environment variable at the first container start
 
 ### R4 No role check in the Management Console for instance actions
 
-`AUTH_TOKEN` authorizes the umh-core instance to communicate with the Management Console. The Management Console does not check a user's role before it passes the user's action on to the instance, see [Where these roles apply](../../../management-console/users-and-permissions/README.md#where-these-roles-apply). Do not rely on a user's role to limit what they can do on an instance.
+`AUTH_TOKEN` authorizes the umh-core instance to communicate with the Management Console. The Management Console does not check a user's role before it passes the user's action on to the instance, see [Where these roles apply](../../../management-console/users-and-permissions/README.md#where-these-roles-apply). When [end-to-end encryption](../../../management-console/security/end-to-end-encryption.md) is on for your company, the instance checks the role itself before it acts on an encrypted command. Without it, do not rely on a user's role to limit what they can do on an instance.
 
 ### R5 Not for safety-instrumented systems
 
