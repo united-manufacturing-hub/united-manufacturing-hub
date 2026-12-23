@@ -118,4 +118,4 @@ The words in the table that are wrong in every context, and the direction words,
 
 ### Access
 
-- **Permission grant**: what the Management Console issues so that a user or an instance can access instances. Never call it a certificate. "Certificate" means TLS only. Describe what the user sees on screen: "permission grant" or "unlocks access to your X".
+- **Permission grant**: what the Management Console issues so that a user or an instance can access instances. Never call it a certificate. "Certificate" means TLS only. The one exception is [Permission Grants](management-console/security/end-to-end-encryption-permission-grants.md), which translates our terms into X.509 terms for cryptographers and compares a permission grant with a TLS certificate. Describe what the user sees on screen: "permission grant" or "unlocks access to your X".

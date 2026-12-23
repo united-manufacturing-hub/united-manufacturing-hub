@@ -14,7 +14,7 @@ Securing the account layer is split between UMH and you. The instance has its ow
 | UMH staff accounts | Identity, authentication and offboarding of the `@umh.app` accounts you invite |
 
 {% hint style="info" %}
-[Compliance](compliance.md#audit) lists what the audit log records and who can read or export it. Retention settings you control, and forwarding into a SIEM, are planned and not built. If you need either, see [Get Help](../../get-help.md).
+[Compliance](compliance.md#audit) lists what the audit log records and who can read or export it. Records are kept indefinitely. If you need a different retention period or forwarding into a SIEM, see [Get Help](../../get-help.md).
 {% endhint %}
 
 ## Yours

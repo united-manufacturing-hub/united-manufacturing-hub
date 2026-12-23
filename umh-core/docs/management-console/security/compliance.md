@@ -1,6 +1,6 @@
 # Compliance
 
-This page shows how the Management Console's access controls map to the standards a security review will ask about, which choices we made on purpose, and what is on the roadmap.
+This page shows how the Management Console's access controls map to the standards a security review will ask about and which choices we made on purpose.
 
 UMH is a product supplier, so the Management Console is assessed as a component under IEC 62443-4-2 (software application). IEC 62443-3-3 applies to the system you build with it, and is yours or your integrator's to assess. Component Requirements (CR) in 4-2 mirror the System Requirements (SR) in 3-3 by number, so CR 1.1 corresponds to SR 1.1.
 
@@ -10,10 +10,10 @@ The table below shows which section of this page holds the controls against each
 
 | Actor | Where its controls are |
 | -- | -- |
-| 1 Anyone on the internet | [Authentication](#authentication), [Sessions](#sessions) |
+| 1 Anyone on the internet | [Authentication](#authentication), [Sessions](#sessions), [Network and connection direction](#network-and-connection-direction) |
 | 2 User of another company | [Authorization](#authorization) |
 | 3 User of the same company | [Audit](#audit). The Account Owner keeps full control on purpose, see [Emergency Access](../users-and-permissions/fallback-access.md) |
-| 4 Someone with UMH's access | No control on this page |
+| 4 Someone with UMH's access | No control on this page. When end-to-end encryption is on, see [its threat model](end-to-end-encryption-threat-model.md) for what this actor can still do |
 | 5 UMH as a whole | The one exclusion, see [the threat model's actor list](threat-model.md#actors) |
 | 6 Someone in the customer network | No control on this page. The host an instance runs on is outside what the Management Console can prevent |
 
@@ -26,11 +26,11 @@ Relevant standards: NIST SP 800-63B, IEC 62443-4-2 CR 1.1, OWASP Authentication 
 | Standard | Requirement | How it is met |
 | -- | -- | -- |
 | OWASP Authentication | Multi-factor, secure session management | Multi-factor as described below. Session management is ours, see [Sessions](<#sessions>) |
-| NIST SP 800-63B AAL2 | Two authentication factors at every sign-in | Enterprise companies that connect their own identity provider can enforce multi-factor for the sign-ins that go through it, following that provider's policy, see [Enterprise SSO](<../authentication/enterprise-sso.md>). Community accounts use one factor by design, see [Decisions and roadmap](<#decisions-and-roadmap>) |
-| NIST SP 800-63B AAL2 | Reauthentication at most every 24 hours | We chose longer sessions, see [Decisions and roadmap](<#decisions-and-roadmap>) |
+| NIST SP 800-63B AAL2 | Two authentication factors at every sign-in | Enterprise companies that connect their own identity provider can enforce multi-factor for the sign-ins that go through it, following that provider's policy, see [Enterprise SSO](<../authentication/enterprise-sso.md>). Community accounts use one factor by design, see [Decisions](<#decisions>) |
+| NIST SP 800-63B AAL2 | Reauthentication at most every 24 hours | We chose longer sessions, see [Decisions](<#decisions>) |
 | IEC 62443-4-2 CR 1.1 | Identify and authenticate human users on all interfaces | Each user has their own identity, and every request to the console carries it |
 | IEC 62443-4-2 CR 1.1 RE 1 (SL2) | Unique identification and authentication | Met. Each user is a separate identity |
-| IEC 62443-4-2 CR 1.1 RE 2 (SL3) | Multi-factor authentication on all interfaces | An Enterprise capability that follows your own identity provider's policy, see [Enterprise SSO](<../authentication/enterprise-sso.md>). Community accounts use one factor, see [Decisions and roadmap](<#decisions-and-roadmap>) |
+| IEC 62443-4-2 CR 1.1 RE 2 (SL3) | Multi-factor authentication on all interfaces | An Enterprise capability that follows your own identity provider's policy, see [Enterprise SSO](<../authentication/enterprise-sso.md>). Community accounts use one factor, see [Decisions](<#decisions>) |
 
 ## Authorization
 
@@ -48,8 +48,8 @@ Relevant standards: OWASP Session Management Cheat Sheet, NIST SP 800-63B reauth
 
 | Standard | Requirement | How it is met |
 | -- | -- | -- |
-| OWASP Session | Secure cookies, absolute and idle timeouts | Sessions are held in cookies JavaScript cannot read and sent only over HTTPS. Each account holds one session: signing in again ends the previous one, see [Sessions](<../authentication/sessions.md>). Session length is a deliberate choice, see [Decisions and roadmap](<#decisions-and-roadmap>) |
-| NIST SP 800-63B AAL2 | Idle timeout of 1 hour or less | We chose no idle timeout, see [Decisions and roadmap](<#decisions-and-roadmap>) |
+| OWASP Session | Secure cookies, absolute and idle timeouts | Sessions are held in cookies JavaScript cannot read and sent only over HTTPS. Each account holds one session: signing in again ends the previous one, see [Sessions](<../authentication/sessions.md>). Session length is a deliberate choice, see [Decisions](<#decisions>) |
+| NIST SP 800-63B AAL2 | Idle timeout of 1 hour or less | We chose no idle timeout, see [Decisions](<#decisions>) |
 
 The Management Console manages the session itself, including the session rules above, independently of how you signed in. See [Sessions](<../authentication/sessions.md>).
 
@@ -60,13 +60,28 @@ Relevant standards: NIST SP 800-53 AU-2 and AU-12, IEC 62443-4-2 CR 2.8, OWASP A
 | Standard | Requirement | How it is met |
 | -- | -- | -- |
 | IEC 62443-4-2 CR 2.8 | Auditable events for access control and account management | The console records sign-in, sign-up, session invalidation, invitations created, deleted and redeemed, users removed, instances registered, updated and deleted, and permission grant changes. It does not record actions sent to an instance, see [Logging and Audit Trail](<../../production/security/umh-core/security-controls.md#c2-logging-and-audit-trail>) |
-| NIST SP 800-53 AU-12 | Audit record generation, readable by authorized users | With [roles per location](<../users-and-permissions/roles-reference.md#roles-per-location>), the Account Owner and Admins read the log under User Management and export it as CSV. With [one role for the whole company](<../users-and-permissions/roles-reference.md#one-role-for-the-whole-company>), only the Account Owner reads and exports it. Records are kept |
+| NIST SP 800-53 AU-12 | Audit record generation, readable by authorized users | With [roles per location](<../users-and-permissions/roles-reference.md#roles-per-location>), the Account Owner and Admins read the log under User Management and export it as CSV. With [one role for the whole company](<../users-and-permissions/roles-reference.md#one-role-for-the-whole-company>), only the Account Owner reads and exports it. Records are kept indefinitely |
 
-## Decisions and roadmap
+## Network and connection direction
 
-Some requirements are met differently from the letter of the standard. Each is either a choice we made on purpose, or work that is planned. Both are listed here so a reviewer sees them in one place.
+Relevant standards: BSI IT-Grundschutz IND.3.2.A8 and BSI-CS 154, NCSC OT guidance, IEC 62443-3-3 SR 1.13 and SR 5.1, NIST SP 800-53 AC-17(10).
 
-### By design
+OT security guidance allows a plant to have internet connections, as long as its control components cannot be reached from the internet and the connections are segmented and controlled. A plant with no connection still needs patching, monitoring and audit evidence, and its operator has to provide them.
+
+UMH uses an outbound-only connection model: instances connect outwards to UMH, and UMH does not connect inwards. The sender checks in the table apply when [end-to-end encryption](end-to-end-encryption.md) is on for your company.
+
+| Standard | Requirement | How it is met |
+| -- | -- | -- |
+| BSI IT-Grundschutz IND.3.2.A8 | External remote maintenance should be established from the inside outwards | The instance opens every connection to UMH |
+| NCSC OT guidance | "All connections with the OT environment should be initiated as outbound connections from within the OT environment." | The instance opens every connection to UMH. Connections your data flows make to other systems are yours to configure |
+| BSI-CS 154 | Gives an example of a connection worth permitting: a device whose only outbound connection goes to a cloud endpoint or rendezvous server that brokers remote access | The Management Console is such an endpoint. [Network and Connections](<../../production/security/umh-core/network-configuration.md#hosts-to-allowlist>) lists the hosts to allow, so your firewall can block the rest |
+| BSI-CS 154 | Warns that outbound connections are often permitted wholesale, and that attackers use them to control compromised systems | The instance acts on an encrypted command only after it has verified that the command came from a user of your company. Restrict the host's other outbound connections in your firewall |
+| IEC 62443-3-3 SR 1.13 and SR 5.1 | Monitor and control access over untrusted networks, and segment networks logically. The standard does not prescribe a connection direction. It asks for isolation of critical networks only in the third enhancement of SR 5.1, at the highest of its four security levels | Yours or your integrator's to assess. The outbound-only model needs no inbound rule from the internet in your firewall |
+| NIST SP 800-53 AC-17(10), Authenticate Remote Commands. SP 800-82 adds it to the moderate and high baselines for OT | "execute only authorized commands, and reject unauthorized commands" | Met in part. Before acting on any encrypted command, an instance [verifies who sent it](end-to-end-encryption-protocol.md#how-an-instance-checks-a-command) and refuses a command that was changed on the way |
+
+## Decisions
+
+We chose to meet some requirements differently from the letter of the standard:
 
 | Standard | Requirement | What we do, and why |
 | -- | -- | -- |
@@ -75,12 +90,6 @@ Some requirements are met differently from the letter of the standard. Each is e
 | NIST SP 800-53 AC-2(3) | Disable inactive accounts automatically | Last sign-in is recorded and visible to you. Whether an account is dormant is your call, not a timer's: deleting the users of people who leave is your side of the [Shared Responsibility](<shared-responsibility.md>) split |
 | NIST SP 800-53 AC-3 | Authorization changes take effect at once | A role change is made centrally, in the console. The user's browser applies it at its next check for changes, or at their next sign-in if they are signed out. A deleted user loses access at their next request to the console, because every request is checked against the account |
 | IEC 62443-4-2 CR 1.1 RE 2 (SL3) | Multi-factor on all interfaces | Available to Enterprise companies, see [Authentication](<#authentication>). Our target is SL2, see [Target security level](<#target-security-level>) |
-
-### On the roadmap
-
-| Standard | Requirement | Where it stands |
-| -- | -- | -- |
-| Audit | Retention you control, forwarding to a SIEM | Records are kept indefinitely today and exported as CSV. Retention settings and SIEM forwarding are planned, see [Shared Responsibility](<shared-responsibility.md>) |
 
 ## Target security level
 
@@ -97,3 +106,7 @@ For critical infrastructure that has to meet SL3 or above, talk to UMH about wha
 * [NIST SP 800-53 Revision 5](<https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final>)
 * [ISA/IEC 62443 Series of Standards](<https://www.isa.org/standards-and-publications/isa-standards/isa-iec-62443-series-of-standards>)
 * [IEC 62443-4-2:2019](<https://webstore.iec.ch/en/publication/34421>)
+* [BSI IT-Grundschutz-Kompendium, IND.3.2 Fernwartung im industriellen Umfeld (Edition 2023)](<https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Grundschutz/IT-GS-Kompendium_Einzel_PDFs_2023/08_IND_Industrielle_IT/IND_3_2_Fernwartung_im_industriellen_Umfeld_Edition_2023.pdf?__blob=publicationFile&v=3>)
+* [BSI-CS 154 Gefährdung durch internetverbundene OT-Systeme](<https://www.allianz-fuer-cybersicherheit.de/SharedDocs/Downloads/Webs/ACS/DE/BSI-CS/BSI-CS_154.pdf?__blob=publicationFile>)
+* [NCSC Secure connectivity principles for Operational Technology (OT)](<https://www.ncsc.gov.uk/collection/operational-technology/secure-connectivity>)
+* [NIST SP 800-82 Revision 3](<https://csrc.nist.gov/pubs/sp/800/82/r3/final>)

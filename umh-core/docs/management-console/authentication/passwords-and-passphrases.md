@@ -21,12 +21,14 @@ Community accounts created with a password use that password as their passphrase
 
 The passphrase unlocks your access to your instances. Behind that access is a permission grant, which the Management Console issues to your account. It is stored encrypted on our servers.
 
-No one can reset the passphrase.
+If you join through an invitation, the passphrase you create must be at least 12 characters. The passphrase cannot be reset.
 
-Keep the passphrase somewhere you can find it again, such as your password manager. If you lose it, no one can unlock your access again, including us.
+Keep the passphrase somewhere you can find it again, such as your password manager. If you lose it, your access cannot be unlocked again, and we cannot help you recover it.
 
 ## Sign-in and the passphrase
 
 Proving who you are and unlocking your access to your instances are two separate steps. Signing in covers the first. The passphrase covers the second.
 
 An email code involves no password at all, and it does not replace the passphrase.
+
+When end-to-end encryption is on for your company, your browser also uses your permission grant to sign and decrypt the messages between you and your instances. [End-to-End Encryption and Authenticity](../security/end-to-end-encryption.md) explains how.
