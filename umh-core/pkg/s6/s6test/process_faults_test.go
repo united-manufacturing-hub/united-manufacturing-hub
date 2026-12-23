@@ -65,6 +65,22 @@ var _ = Describe("A frozen supervisor", func() {
 	})
 })
 
+var _ = Describe("A supervisor that s6-svscan ends", func() {
+	itInBubble("handles no queued command when its process is down", func() {
+		fake, library := newRunningService(s6test.Settings{})
+		send(library, serviceA, s6.Library.Stop)
+		fake.Freeze(serviceA, s6.RoleSupervisor)
+		send(library, serviceA, s6.Library.Start)
+		Expect(library.Unlink(ctx, workerIdentity, serviceA)).To(Succeed())
+		Expect(library.RescanAndPrune(ctx)).To(Succeed())
+
+		fake.Resume(serviceA, s6.RoleSupervisor)
+
+		Expect(library.IsSupervisorRunning(ctx, serviceA, s6.MainSupervisor)).To(BeFalse())
+		Expect(library.ReadFile(ctx, serviceA, s6.DirService, mustFileName("down"))).To(BeEmpty())
+	})
+})
+
 var _ = Describe("A supervisor that dies", func() {
 	itInBubble("loses its queued commands", func() {
 		fake, library := newRunningService(s6test.Settings{})

@@ -102,10 +102,10 @@ func (f *Fake) stepSupervisor(supervisor *supervisorProcess) bool {
 	case supervisor.exitRequested:
 		supervisor.exitRequested = false
 		f.beginExit(supervisor)
-	case !supervisor.control.isEmpty():
-		f.applySvcCommand(supervisor, supervisor.control.pop())
 	case child == nil && supervisor.exiting:
 		f.endProcess(supervisor.process, s6.Exit{Time: f.now})
+	case !supervisor.control.isEmpty():
+		f.applySvcCommand(supervisor, supervisor.control.pop())
 	case child == nil && supervisor.wantUp && !supervisor.startAt.After(f.now):
 		f.startChild(supervisor)
 	case child != nil && supervisor.killIsDue(f.now):
