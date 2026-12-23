@@ -79,8 +79,11 @@ type Library interface {
 	// SupervisorRunning reports whether an s6-supervise holds supervise/lock;
 	// false when the file is missing.
 	SupervisorRunning(ctx context.Context, name ServiceName, supervisor Supervisor) (bool, error)
-	// LockHolder returns the PID that holds supervise/service-lock, or 0.
-	LockHolder(ctx context.Context, name ServiceName, supervisor Supervisor) (int, error)
+	// RunningProcessPID returns the PID of the process the supervisor runs, the
+	// main process or s6-log, or 0 when none runs. It is the holder of
+	// supervise/service-lock, which the process keeps after its supervisor
+	// was killed, so unlike Status.PID it stays correct without a supervisor.
+	RunningProcessPID(ctx context.Context, name ServiceName, supervisor Supervisor) (int, error)
 	// ReadFile reads a regular file of the service directory; any other kind
 	// of file, a symbolic link included, fails with ErrNotRegularFile.
 	ReadFile(ctx context.Context, name ServiceName, dir Dir, file FileName) ([]byte, error)
