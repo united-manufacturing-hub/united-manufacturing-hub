@@ -1,0 +1,262 @@
+// Copyright 2025 UMH Systems GmbH
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package s6
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+)
+
+// s6 takes its locks with fcntl(F_SETLK) (skalibs fd_lock.c), so F_GETLK
+// names the holder's PID. F_GETLK never reports a lock of the calling process.
+// https://github.com/skarnet/skalibs/blob/v2.14.3.0/src/libstddjb/fd_lock.c
+
+var (
+	supervisorLockFile = FileName{name: "lock"}
+	serviceLockFile    = FileName{name: "service-lock"}
+)
+
+const supervisorProgram = "s6-supervise"
+
+func (l *library) IsSupervisorRunning(ctx context.Context, name ServiceName, supervisor Supervisor) (bool, error) {
+	holder, err := l.readLockHolder(ctx, name, supervisor, supervisorLockFile)
+	if err != nil {
+		return false, err
+	}
+
+	return holder != 0, nil
+}
+
+func (l *library) RunningProcessPID(ctx context.Context, name ServiceName, supervisor Supervisor) (int, error) {
+	return l.readLockHolder(ctx, name, supervisor, serviceLockFile)
+}
+
+func (l *library) readLockHolder(ctx context.Context, name ServiceName, supervisor Supervisor, file FileName) (int, error) {
+	path, err := l.filePath(name, superviseDir(supervisor), file)
+	if err != nil {
+		return 0, err
+	}
+
+	return limitedRead(ctx, l.limiter, path, func() (int, error) {
+		return lockHolder(path)
+	})
+}
+
+// lockHolder returns the PID that holds a write lock on path, or 0 when none
+// does or the file is missing.
+func lockHolder(path string) (int, error) {
+	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOFOLLOW, 0)
+	if errors.Is(err, fs.ErrNotExist) {
+		return 0, nil
+	}
+
+	if err != nil {
+		return 0, err
+	}
+
+	defer func() { _ = file.Close() }()
+
+	lock := syscall.Flock_t{Type: syscall.F_WRLCK, Whence: 0, Start: 0, Len: 0}
+	if err := syscall.FcntlFlock(file.Fd(), syscall.F_GETLK, &lock); err != nil {
+		return 0, err
+	}
+
+	if lock.Type == syscall.F_UNLCK {
+		return 0, nil
+	}
+
+	return int(lock.Pid), nil
+}
+
+func (l *library) Processes(ctx context.Context, name ServiceName) ([]Process, error) {
+	return limitedRead(ctx, l.limiter, filepath.Join(l.paths.ProcRoot, "*", name.String()), func() ([]Process, error) {
+		return l.processesOf(name)
+	})
+}
+
+func (l *library) SupervisorCount(ctx context.Context) (int, error) {
+	return limitedRead(ctx, l.limiter, l.paths.ProcRoot, func() (int, error) {
+		entries, err := readProcEntries(l.paths.ProcRoot)
+		if err != nil {
+			return 0, err
+		}
+
+		count := 0
+
+		for _, entry := range entries {
+			if entry.isSupervisor() {
+				count++
+			}
+		}
+
+		return count, nil
+	})
+}
+
+func (l *library) processesOf(name ServiceName) ([]Process, error) {
+	entries, err := readProcEntries(l.paths.ProcRoot)
+	if err != nil {
+		return nil, err
+	}
+
+	serviceDir := l.serviceDir(name)
+	logDir := filepath.Join(serviceDir, "log")
+
+	mainHolder, err := lockHolder(filepath.Join(serviceDir, "supervise", serviceLockFile.String()))
+	if err != nil {
+		return nil, err
+	}
+
+	logHolder, err := lockHolder(filepath.Join(logDir, "supervise", serviceLockFile.String()))
+	if err != nil {
+		return nil, err
+	}
+
+	supervisorRoles := map[int]ProcessRole{}
+
+	for _, entry := range entries {
+		if !entry.isSupervisor() {
+			continue
+		}
+
+		if entry.isIn(serviceDir) {
+			supervisorRoles[entry.pid] = RoleSupervisor
+		}
+
+		if entry.isIn(logDir) {
+			supervisorRoles[entry.pid] = RoleLogSupervisor
+		}
+	}
+
+	var processes []Process
+
+	for _, entry := range entries {
+		if !entry.isIn(serviceDir) && !entry.isIn(logDir) {
+			continue
+		}
+
+		_, childOfSupervisor := supervisorRoles[entry.parent]
+		processes = append(processes, Process{
+			PID:               entry.pid,
+			Role:              processRole(entry, supervisorRoles, mainHolder, logHolder),
+			HoldsServiceLock:  entry.pid == mainHolder || entry.pid == logHolder,
+			ChildOfSupervisor: childOfSupervisor,
+		})
+	}
+
+	return processes, nil
+}
+
+func processRole(entry procEntry, supervisorRoles map[int]ProcessRole, mainHolder int, logHolder int) ProcessRole {
+	if role, isSupervisor := supervisorRoles[entry.pid]; isSupervisor {
+		return role
+	}
+
+	if entry.pid == mainHolder {
+		return RoleMain
+	}
+
+	if entry.pid == logHolder {
+		return RoleLog
+	}
+
+	if _, childOfSupervisor := supervisorRoles[entry.parent]; childOfSupervisor {
+		return RoleWaitingCopy
+	}
+
+	return RoleOther
+}
+
+// procEntry is what the library reads from /proc/<pid>. A field it could not
+// read, because the process exited or belongs to another user, stays empty.
+type procEntry struct {
+	pid    int
+	parent int
+	// cwd is the working directory; s6-supervise changes into its service
+	// directory, so its cwd names the service.
+	cwd       string
+	arguments []string
+}
+
+func (e procEntry) isSupervisor() bool {
+	return len(e.arguments) > 0 && filepath.Base(e.arguments[0]) == supervisorProgram
+}
+
+// isIn reports whether the process works in directory. Linux appends
+// " (deleted)" to the cwd link of a directory that was removed.
+func (e procEntry) isIn(directory string) bool {
+	return e.cwd == directory || e.cwd == directory+" (deleted)"
+}
+
+func readProcEntries(procRoot string) ([]procEntry, error) {
+	directories, err := os.ReadDir(procRoot)
+	if err != nil {
+		return nil, err
+	}
+
+	var entries []procEntry
+
+	for _, directory := range directories {
+		pid, err := strconv.Atoi(directory.Name())
+		if err != nil {
+			continue
+		}
+
+		entries = append(entries, readProcEntry(filepath.Join(procRoot, directory.Name()), pid))
+	}
+
+	return entries, nil
+}
+
+func readProcEntry(directory string, pid int) procEntry {
+	cwd, _ := os.Readlink(filepath.Join(directory, "cwd"))
+	commandLine, _ := os.ReadFile(filepath.Join(directory, "cmdline"))
+	stat, _ := os.ReadFile(filepath.Join(directory, "stat"))
+
+	return procEntry{
+		pid:       pid,
+		parent:    parentFromStat(string(stat)),
+		cwd:       cwd,
+		arguments: strings.Split(strings.TrimRight(string(commandLine), "\x00"), "\x00"),
+	}
+}
+
+// parentFromStat returns the parent PID from /proc/<pid>/stat, the field
+// after the state. The command name before it may itself hold ")" and spaces.
+// https://man7.org/linux/man-pages/man5/proc_pid_stat.5.html
+func parentFromStat(stat string) int {
+	nameEnd := strings.LastIndexByte(stat, ')')
+	if nameEnd < 0 {
+		return 0
+	}
+
+	fields := strings.Fields(stat[nameEnd+1:])
+	if len(fields) < 2 {
+		return 0
+	}
+
+	parent, err := strconv.Atoi(fields[1])
+	if err != nil {
+		return 0
+	}
+
+	return parent
+}
