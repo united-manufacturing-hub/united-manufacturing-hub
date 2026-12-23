@@ -128,7 +128,7 @@ func releaseBlockedReader(fifo string) {
 	}
 }
 
-var _ = Describe("Lock holders", func() {
+var _ = Describe("RunningProcessPID and IsSupervisorRunning", func() {
 	ctx := context.Background()
 
 	It("reports no holder and no running supervisor for lock files nobody holds", func() {
