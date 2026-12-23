@@ -58,11 +58,25 @@ type process struct {
 }
 
 func (f *Fake) newProcess(dir *serviceDir, kind s6.Supervisor, role s6.ProcessRole, parentPID int) *process {
-	created := &process{pid: f.nextPID, parentPID: parentPID, role: role, dir: dir, kind: kind}
-	f.nextPID++
+	created := &process{pid: f.takePID(), parentPID: parentPID, role: role, dir: dir, kind: kind}
 	f.processes = append(f.processes, created)
 
 	return created
+}
+
+func (f *Fake) takePID() int {
+	if f.settings.ReusePIDs && len(f.freePIDs) > 0 {
+		last := len(f.freePIDs) - 1
+		pid := f.freePIDs[last]
+		f.freePIDs = f.freePIDs[:last]
+
+		return pid
+	}
+
+	pid := f.nextPID
+	f.nextPID++
+
+	return pid
 }
 
 // stepProcesses makes the next change that a process of a service makes now,
@@ -184,11 +198,21 @@ func (f *Fake) endProcess(ended *process, exit s6.Exit) {
 	ended.ended = true
 	f.processes = slices.DeleteFunc(f.processes, func(other *process) bool { return other == ended })
 
+	// s6-svscan reaps a supervisor and an orphan at once, a supervisor its
+	// child in reapChild
+	if ended.parentPID == svscanPID {
+		f.freePIDs = append(f.freePIDs, ended.pid)
+	}
+
 	if ended.supervisor == nil {
 		return
 	}
 
 	f.removeSupervisor(ended.supervisor)
+
+	if child := ended.supervisor.child; child != nil && child.ended {
+		f.freePIDs = append(f.freePIDs, child.pid)
+	}
 
 	for _, orphan := range f.processes {
 		if orphan.parentPID == ended.pid {

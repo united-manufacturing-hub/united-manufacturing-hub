@@ -34,6 +34,9 @@ type Settings struct {
 	// StopDelay is how long a main or log process takes to exit after a
 	// SIGTERM. The zero value makes it exit at once.
 	StopDelay time.Duration
+	// ReusePIDs gives a new process the PID that was freed last. Otherwise PIDs
+	// increase.
+	ReusePIDs bool
 	// SupervisorRestartDelay is the least time between two starts of the same
 	// supervisor, 1 s in s6.
 	SupervisorRestartDelay time.Duration
@@ -68,6 +71,10 @@ type Fake struct {
 	// processes holds every running process, oldest first.
 	processes []*process
 	nextPID   int
+	// freePIDs holds the PIDs of processes that are gone.
+	freePIDs []int
+	// pidSources holds the reads that returned a PID to a caller.
+	pidSources map[readPID][]PIDSource
 	// lastCommands holds the last start or stop command sent to each service.
 	lastCommands map[serviceKey]ActionKind
 	actions      []Action
@@ -81,6 +88,7 @@ func New(settings Settings) *Fake {
 		serviceDirs:  map[string]*serviceDir{},
 		logDirs:      map[string]*logDir{},
 		links:        map[string]bool{},
+		pidSources:   map[readPID][]PIDSource{},
 		nextPID:      firstPID,
 		lastCommands: map[serviceKey]ActionKind{},
 	}
@@ -105,8 +113,6 @@ func (f *Fake) leave() {
 
 // A handle is the s6.Library of one caller.
 type handle struct {
-	s6.Library
-
 	fake     *Fake
 	identity string
 }

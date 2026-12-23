@@ -40,6 +40,7 @@ const (
 	ActionKillProcessGroup        ActionKind = "kill-process-group"
 	ActionRescan                  ActionKind = "rescan"
 	ActionRescanAndPrune          ActionKind = "rescan-and-prune"
+	ActionKill                    ActionKind = "kill"
 	ActionProcessStart            ActionKind = "process-start"
 	ActionProcessExit             ActionKind = "process-exit"
 	ActionFault                   ActionKind = "fault"
@@ -60,9 +61,13 @@ type Action struct {
 	Detail string
 	// Supervisor is the supervisor that s6-svc addressed.
 	Supervisor s6.Supervisor
-	// PID and Role are those of the process that started or exited.
+	// PID and Role are those of the process that started, exited or was
+	// killed. Role is empty when Kill found no such process of the service.
 	PID  int
 	Role s6.ProcessRole
+	// PIDSources are the reads from which the caller had the PID that it gave to
+	// Kill, in the order it first used them.
+	PIDSources []PIDSource
 	// Exit is how the process exited.
 	Exit s6.Exit
 	// LastCommand is ActionStart or ActionStop, whichever the service got last

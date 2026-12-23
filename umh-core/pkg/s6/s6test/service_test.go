@@ -57,7 +57,8 @@ func newRunningService(settings s6test.Settings) (*s6test.Fake, s6.Library) {
 	fake, library := newFake(settings)
 	writeServiceFiles(library, serviceA)
 	linkAndRescan(library, serviceA)
-	Expect(readStatus(library, serviceA).PID).NotTo(BeZero())
+	// another identity, so that the fake records no PID as read by library
+	Expect(readStatus(fake.Library("test"), serviceA).PID).NotTo(BeZero())
 
 	return fake, library
 }

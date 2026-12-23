@@ -35,6 +35,9 @@ const (
 	killRetry = 5 * time.Second
 )
 
+// serviceLockPath is the file that the process of a service locks.
+const serviceLockPath = "supervise/service-lock"
+
 // superviseFiles is what one supervisor writes into its supervise directory.
 type superviseFiles struct {
 	// status is nil until a supervisor has run in the directory.
@@ -230,13 +233,11 @@ func (f *Fake) beginExit(supervisor *supervisorProcess) {
 }
 
 func (f *Fake) startChild(supervisor *supervisorProcess) {
-	const lockPath = "supervise/service-lock"
-
 	usesLock := supervisor.hasFile("lock-fd")
 	canStart := supervisor.hasFile("run")
 
 	if usesLock {
-		canStart = supervisor.hasFile(lockPath)
+		canStart = supervisor.hasFile(serviceLockPath)
 	}
 
 	if !canStart {
@@ -252,7 +253,7 @@ func (f *Fake) startChild(supervisor *supervisorProcess) {
 	supervisor.writeStatus()
 
 	if usesLock {
-		child.waitsFor = dir.files[fileOf(kind, lockPath)]
+		child.waitsFor = dir.files[fileOf(kind, serviceLockPath)]
 
 		return
 	}
@@ -261,6 +262,7 @@ func (f *Fake) startChild(supervisor *supervisorProcess) {
 }
 
 func (f *Fake) reapChild(supervisor *supervisorProcess) {
+	f.freePIDs = append(f.freePIDs, supervisor.child.pid)
 	exit := supervisor.child.exit
 	exit.Time = wallTime(f.now)
 	files := supervisor.files()
@@ -288,7 +290,10 @@ func (h *handle) ReadStatus(ctx context.Context, name s6.ServiceName, kind s6.Su
 			return s6.Status{}, notExist(path)
 		}
 
-		return *dir.supervise[kind].status, nil
+		status := *dir.supervise[kind].status
+		h.rememberPID(status.PID, SourceStatus)
+
+		return status, nil
 	})
 }
 

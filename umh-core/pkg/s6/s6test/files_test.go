@@ -78,6 +78,19 @@ var callsWithName = map[string]func(library s6.Library, name s6.ServiceName) err
 	"Start": func(library s6.Library, name s6.ServiceName) error {
 		return library.Start(ctx, name, s6.MainSupervisor)
 	},
+	"RunningProcessPID": func(library s6.Library, name s6.ServiceName) error {
+		_, err := library.RunningProcessPID(ctx, name, s6.MainSupervisor)
+
+		return err
+	},
+	"Processes": func(library s6.Library, name s6.ServiceName) error {
+		_, err := library.Processes(ctx, name)
+
+		return err
+	},
+	"Kill": func(library s6.Library, name s6.ServiceName) error {
+		return library.Kill(ctx, name, 101)
+	},
 	"IsSupervisorRunning": func(library s6.Library, name s6.ServiceName) error {
 		_, err := library.IsSupervisorRunning(ctx, name, s6.MainSupervisor)
 
