@@ -1,0 +1,104 @@
+// Copyright 2025 UMH Systems GmbH
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package s6
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
+
+// installProgram puts a shell script named program first on PATH, so the
+// library runs it instead of the s6 program.
+func installProgram(program string, script string) {
+	binDir := GinkgoT().TempDir()
+	path := filepath.Join(binDir, program)
+	Expect(os.WriteFile(path, []byte("#!/bin/sh\n"+script+"\n"), 0o755)).To(Succeed())
+	GinkgoT().Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+// installRecordingProgram installs program so that it writes its arguments,
+// one per line, into the returned file.
+func installRecordingProgram(program string) string {
+	record := filepath.Join(GinkgoT().TempDir(), "arguments")
+	installProgram(program, `printf '%s\n' "$@" > '`+record+`'`)
+
+	return record
+}
+
+func recordedArguments(record string) []string {
+	content, err := os.ReadFile(record)
+	Expect(err).NotTo(HaveOccurred())
+
+	return strings.Split(strings.TrimSuffix(string(content), "\n"), "\n")
+}
+
+var _ = Describe("s6 commands", func() {
+	ctx := context.Background()
+
+	It("runs s6-svc on the main supervisor with the service directory's absolute path", func() {
+		library, paths := newTestLibrary()
+		record := installRecordingProgram("s6-svc")
+
+		Expect(library.Stop(ctx, testService, MainSupervisor)).To(Succeed())
+
+		Expect(recordedArguments(record)).To(Equal([]string{"-D", filepath.Join(paths.Repository, "benthos-a")}))
+	})
+
+	It("runs s6-svc on the log supervisor with the log subdirectory", func() {
+		library, paths := newTestLibrary()
+		record := installRecordingProgram("s6-svc")
+
+		Expect(library.Start(ctx, testService, LogSupervisor)).To(Succeed())
+
+		Expect(recordedArguments(record)).To(Equal([]string{"-U", filepath.Join(paths.Repository, "benthos-a", "log")}))
+	})
+
+	It("runs s6-svscanctl on the scan directory", func() {
+		library, paths := newTestLibrary()
+		record := installRecordingProgram("s6-svscanctl")
+
+		Expect(library.RescanAndPrune(ctx)).To(Succeed())
+
+		Expect(recordedArguments(record)).To(Equal([]string{"-an", paths.ScanDir}))
+	})
+
+	It("returns the error of a command that fails, with its output", func() {
+		library, _ := newTestLibrary()
+		installProgram("s6-svc", "echo 's6-svc: fatal: unable to control supervise/control'; exit 111")
+
+		err := library.Stop(ctx, testService, MainSupervisor)
+
+		Expect(err).To(MatchError(ContainSubstring("unable to control supervise/control")))
+	})
+
+	It("returns when ctx ends, also while a child of the command keeps its output open", func() {
+		library, _ := newTestLibrary()
+		installProgram("s6-svscanctl", "sleep 10")
+		timeout, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
+		defer cancel()
+		started := time.Now()
+
+		err := library.Rescan(timeout)
+
+		Expect(err).To(HaveOccurred())
+		Expect(time.Since(started)).To(BeNumerically("<", 5*time.Second))
+	})
+})
