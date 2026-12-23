@@ -117,10 +117,9 @@ func Example_createAndStartService() {
 		return
 	}
 
-	// both copies name the config.yaml entry the service belongs to. The log
-	// directory gets its own copy because it stays after the service
-	// directory is removed. These names become WriteConfigEntryName and
-	// WriteLogConfigEntryName (D-2026-12-23-3).
+	// the config entry name is the name of the config.yaml entry the service
+	// belongs to, such as dataFlow/a. The log directory gets its own copy
+	// because it stays after the service directory is removed.
 	if err := library.WriteConfigEntryName(ctx, name, "dataFlow/a"); err != nil {
 		return
 	}
@@ -328,16 +327,16 @@ func Example_findLogsWithoutService() {
 		hasService[serviceDir] = true
 	}
 
-	// the label that WriteLogConfigEntryName wrote, by log directory name; an
+	// the name that WriteLogConfigEntryName wrote, by log directory name; an
 	// empty one is missing or unreadable, and a caller keeps such a directory
-	logEntries, err := library.LogConfigEntryNames(ctx)
+	logConfigEntryNames, err := library.LogConfigEntryNames(ctx)
 	if err != nil {
 		return
 	}
 
-	for logDir, entry := range logEntries {
-		if !hasService[logDir] && entry != "" {
-			fmt.Println(logDir, "belonged to", entry, "and has no service directory")
+	for logDir, configEntryName := range logConfigEntryNames {
+		if !hasService[logDir] && configEntryName != "" {
+			fmt.Println(logDir, "belonged to", configEntryName, "and has no service directory")
 		}
 	}
 }
