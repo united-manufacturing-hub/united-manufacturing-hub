@@ -15,9 +15,9 @@
 // Package s6 runs s6's commands and reads its files for umh-core. It is the
 // only code that knows s6's programs and file formats.
 //
-// A caller checks every name with NewServiceName or NewFileName, looks up its
-// Opener in FSMv2's dependency map with config.LookupDependency and OpenerKey,
-// and calls Opener.For once.
+// A caller checks every name with NewServiceName or NewFileName, looks up the
+// LibraryProvider in FSMv2's dependency map with config.LookupDependency and
+// LibraryProviderKey, and calls its Library method once.
 package s6
 
 import (
@@ -41,15 +41,16 @@ var ErrNotRegularFile = errors.New("not a regular file")
 // cannot read.
 var ErrLogFileSize = errors.New("log file size is below 0 or above 268435455, which s6-log cannot read")
 
-// OpenerKey is the key of the Opener in FSMv2's dependency map.
-var OpenerKey = config.NewDependencyKey[Opener]("s6.opener")
+// LibraryProviderKey is the key of the LibraryProvider in FSMv2's dependency
+// map.
+var LibraryProviderKey = config.NewDependencyKey[LibraryProvider]("s6.libraryProvider")
 
-// An Opener makes Library handles.
-type Opener interface {
-	// For returns a handle for the caller named identity: an s6 worker's child
-	// name, or scandir, scandirworker or owner/benthos. The fake library
+// A LibraryProvider gives each caller its own Library handle.
+type LibraryProvider interface {
+	// Library returns a handle for the caller named identity: an s6 worker's
+	// child name, or scandir, scandirworker or owner/benthos. The fake library
 	// records each call with it; the real library ignores it.
-	For(identity string) Library
+	Library(identity string) Library
 }
 
 // A Library runs s6 commands and reads s6's files for one caller. Each method

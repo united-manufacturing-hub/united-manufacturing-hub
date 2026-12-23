@@ -22,25 +22,25 @@ import (
 	"github.com/united-manufacturing-hub/united-manufacturing-hub/umh-core/pkg/s6"
 )
 
-type recordingOpener struct {
+type recordingProvider struct {
 	identities []string
 }
 
-func (o *recordingOpener) For(identity string) s6.Library {
+func (o *recordingProvider) Library(identity string) s6.Library {
 	o.identities = append(o.identities, identity)
 
 	return nil
 }
 
 var _ = Describe("Dependency keys", func() {
-	It("OpenerKey returns the Opener stored under it", func() {
+	It("LibraryProviderKey returns the LibraryProvider stored under it", func() {
 		dependencies := map[string]any{}
-		opener := &recordingOpener{}
-		config.SetDependency[s6.Opener](dependencies, s6.OpenerKey, opener)
+		provider := &recordingProvider{}
+		config.SetDependency[s6.LibraryProvider](dependencies, s6.LibraryProviderKey, provider)
 
-		stored, found := config.LookupDependency(dependencies, s6.OpenerKey)
+		stored, found := config.LookupDependency(dependencies, s6.LibraryProviderKey)
 		Expect(found).To(BeTrue())
-		stored.For("scandir")
-		Expect(opener.identities).To(Equal([]string{"scandir"}))
+		stored.Library("scandir")
+		Expect(provider.identities).To(Equal([]string{"scandir"}))
 	})
 })
