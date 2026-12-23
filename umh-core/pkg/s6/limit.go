@@ -23,8 +23,9 @@ import (
 
 // Go cannot interrupt an open, read or stat that blocks on a regular file, and
 // files have no deadlines. A read past its limit therefore keeps its goroutine
-// until the kernel answers, and the limiter starts no new read of that path
-// meanwhile, so a hung disk leaves at most one blocked read per path.
+// until the kernel answers, and the limiter starts no new read under the same
+// key meanwhile, so a hung disk leaves at most one blocked read per key. A key
+// is the file's path, or one name for a read of several files.
 // https://pkg.go.dev/os#File.SetDeadline
 
 // readLimit is how long one read may take. It is a placeholder until the load
@@ -35,7 +36,7 @@ type readLimiter struct {
 	limit time.Duration
 
 	mutex sync.Mutex
-	// blockedReads counts, per path, the reads that passed the limit and have
+	// blockedReads counts, per key, the reads that passed the limit and have
 	// not returned yet.
 	blockedReads map[string]int
 }
@@ -59,27 +60,27 @@ type pendingRead[T any] struct {
 
 // limitedRead runs read and returns its result. It returns ErrReadHung once
 // the read limit passes, and an error wrapping ctx.Err() when ctx ends first.
-// path names what read reads; a path whose earlier read passed the limit and
+// key names what read reads; a key whose earlier read passed the limit and
 // has not returned yet gets ErrReadHung at once, without a new read.
-func limitedRead[T any](ctx context.Context, limiter *readLimiter, path string, read func() (T, error)) (T, error) {
+func limitedRead[T any](ctx context.Context, limiter *readLimiter, key string, read func() (T, error)) (T, error) {
 	var zero T
 
 	if err := ctx.Err(); err != nil {
-		return zero, fmt.Errorf("read %s: %w", path, err)
+		return zero, fmt.Errorf("read %s: %w", key, err)
 	}
 
-	if limiter.isBlocked(path) {
-		return zero, fmt.Errorf("read %s: %w", path, ErrReadHung)
+	if limiter.isBlocked(key) {
+		return zero, fmt.Errorf("read %s: %w", key, ErrReadHung)
 	}
 
 	pending := &pendingRead[T]{result: make(chan readResult[T], 1)}
-	go runRead(limiter, path, pending, read)
+	go runRead(limiter, key, pending, read)
 
 	// The read counts as blocked when the limit passes, also when ctx ended
-	// first and the caller returned, so a hung path still gets no second read.
+	// first and the caller returned, so a hung key still gets no second read.
 	limitPassed := make(chan struct{})
 	limitTimer := time.AfterFunc(limiter.limit, func() {
-		markBlocked(limiter, path, pending)
+		markBlocked(limiter, key, pending)
 		close(limitPassed)
 	})
 
@@ -89,13 +90,13 @@ func limitedRead[T any](ctx context.Context, limiter *readLimiter, path string, 
 
 		return result.value, result.err
 	case <-limitPassed:
-		return takeResultOr(limiter, pending, fmt.Errorf("read %s: %w", path, ErrReadHung))
+		return takeResultOr(limiter, pending, fmt.Errorf("read %s: %w", key, ErrReadHung))
 	case <-ctx.Done():
-		return takeResultOr(limiter, pending, fmt.Errorf("read %s: %w", path, ctx.Err()))
+		return takeResultOr(limiter, pending, fmt.Errorf("read %s: %w", key, ctx.Err()))
 	}
 }
 
-func runRead[T any](limiter *readLimiter, path string, pending *pendingRead[T], read func() (T, error)) {
+func runRead[T any](limiter *readLimiter, key string, pending *pendingRead[T], read func() (T, error)) {
 	value, err := read()
 
 	limiter.mutex.Lock()
@@ -106,12 +107,12 @@ func runRead[T any](limiter *readLimiter, path string, pending *pendingRead[T], 
 	pending.result <- readResult[T]{value: value, err: err}
 
 	if pending.blocked {
-		limiter.releaseLocked(path)
+		limiter.releaseLocked(key)
 	}
 }
 
 // markBlocked counts the read in blockedReads unless it has returned.
-func markBlocked[T any](limiter *readLimiter, path string, pending *pendingRead[T]) {
+func markBlocked[T any](limiter *readLimiter, key string, pending *pendingRead[T]) {
 	limiter.mutex.Lock()
 	defer limiter.mutex.Unlock()
 
@@ -120,7 +121,7 @@ func markBlocked[T any](limiter *readLimiter, path string, pending *pendingRead[
 	}
 
 	pending.blocked = true
-	limiter.blockedReads[path]++
+	limiter.blockedReads[key]++
 }
 
 // takeResultOr returns the read's result when it returned while the limit
@@ -140,16 +141,16 @@ func takeResultOr[T any](limiter *readLimiter, pending *pendingRead[T], failure 
 	return zero, failure
 }
 
-func (l *readLimiter) isBlocked(path string) bool {
+func (l *readLimiter) isBlocked(key string) bool {
 	l.mutex.Lock()
 	defer l.mutex.Unlock()
 
-	return l.blockedReads[path] > 0
+	return l.blockedReads[key] > 0
 }
 
-func (l *readLimiter) releaseLocked(path string) {
-	l.blockedReads[path]--
-	if l.blockedReads[path] == 0 {
-		delete(l.blockedReads, path)
+func (l *readLimiter) releaseLocked(key string) {
+	l.blockedReads[key]--
+	if l.blockedReads[key] == 0 {
+		delete(l.blockedReads, key)
 	}
 }
