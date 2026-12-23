@@ -36,6 +36,8 @@ Monitor bridge activity in real-time:
 
 ![Bridge Logs](./images/bridges-logs.png)
 
+The logs open in a panel over the page. Pinned, the panel stays open next to the page, so you can edit the read flow or the write flow and watch the logs it produces at the same time. Narrow windows have no pin, because the panel fills the screen there.
+
 To log more detail while troubleshooting, see [Enable debug logging](enable-debug-logging.md).
 
 ### Metrics view
