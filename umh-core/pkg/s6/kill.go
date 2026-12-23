@@ -59,7 +59,9 @@ func (l *library) Kill(ctx context.Context, name ServiceName, pid int) error {
 
 // isProcessOf reports whether pid is a process of the service name, as
 // Processes counts one: its working directory is the service directory or
-// the log subdirectory. A PID without a process is none.
+// the log subdirectory. A PID without a process is none, and so is one whose
+// working directory umh-core may not read: Processes leaves such a process
+// out, since every process of a service runs as umh-core's user.
 func (l *library) isProcessOf(ctx context.Context, name ServiceName, pid int) (bool, error) {
 	dirs, err := l.supervisorDirs(name)
 	if err != nil {
@@ -70,7 +72,7 @@ func (l *library) isProcessOf(ctx context.Context, name ServiceName, pid int) (b
 
 	return limitedRead(ctx, l.limiter, cwdLink, func() (bool, error) {
 		cwd, err := os.Readlink(cwdLink)
-		if errors.Is(err, fs.ErrNotExist) {
+		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrPermission) {
 			return false, nil
 		}
 

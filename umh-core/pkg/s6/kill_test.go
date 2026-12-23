@@ -16,6 +16,7 @@ package s6
 
 import (
 	"context"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"syscall"
@@ -113,6 +114,23 @@ var _ = Describe("Kill", func() {
 			return filepath.Join(paths.Repository, "benthos-ab")
 		}),
 	)
+
+	It("counts a PID whose working directory it may not read as no process of the service", func() {
+		if os.Geteuid() == 0 {
+			Skip("root reads every directory")
+		}
+
+		library, paths := newTestLibrary()
+		sent := recordSignals(library)
+
+		writeProcessWithCwd(paths, 4242, filepath.Join(paths.Repository, "benthos-a"))
+		processDir := filepath.Join(paths.ProcRoot, "4242")
+		Expect(os.Chmod(processDir, 0)).To(Succeed())
+		DeferCleanup(os.Chmod, processDir, os.FileMode(0o755))
+
+		Expect(library.Kill(ctx, testService, 4242)).To(Succeed())
+		Expect(*sent).To(BeEmpty())
+	})
 
 	It("fails with ErrReadHung and sends no signal when the process's working directory cannot be read in time", func() {
 		library, paths := newTestLibrary()
