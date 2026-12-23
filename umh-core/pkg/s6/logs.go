@@ -44,7 +44,7 @@ func (l *library) LogConfigEntryNames(ctx context.Context) (map[string]string, e
 
 	for _, directory := range directories {
 		content, err := l.readRegularFile(ctx, filepath.Join(l.paths.LogRoot, directory, labelFile.String()))
-		if endsLabelScan(err) {
+		if endsLabelScan(ctx, err) {
 			return nil, err
 		}
 
@@ -54,10 +54,15 @@ func (l *library) LogConfigEntryNames(ctx context.Context) (map[string]string, e
 	return labels, nil
 }
 
-// endsLabelScan reports whether err ends LogConfigEntryNames. Any other error, such as
-// a missing label or one that is not a regular file, gives an empty label.
-func endsLabelScan(err error) bool {
-	return errors.Is(err, ErrReadHung) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
+// endsLabelScan reports whether err ends LogConfigEntryNames: a hung read or the end of
+// ctx. Any other error, such as a missing label or one that is not a regular
+// file, gives an empty label.
+func endsLabelScan(ctx context.Context, err error) bool {
+	if err == nil {
+		return false
+	}
+
+	return errors.Is(err, ErrReadHung) || ctx.Err() != nil
 }
 
 func (l *library) LogDirs(ctx context.Context) ([]string, error) {
