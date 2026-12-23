@@ -107,7 +107,7 @@ To log into Grafana, use the username from `docker-compose.yaml` and the passwor
 
 ## Add the Historian database as a data source
 
-This needs the [TimescaleDB](timescaledb.md) services in the same stack, as in the [Recommended UMH Stack](recommended-umh-stack.md). Without a database, Grafana has nothing to query.
+This needs the [TimescaleDB](timescaledb.md) services in the same stack, as in the [Recommended UMH Stack](recommended-umh-stack.md).
 
 Grafana can only chart what the Historian has stored, so complete Steps 1–5 of [Use the Historian](../../../../usage/historian/use-the-historian.md) first. To add the database as a data source, follow [Step 8 of Use the Historian](../../../../usage/historian/use-the-historian.md#step-8-build-a-grafana-dashboard).
 

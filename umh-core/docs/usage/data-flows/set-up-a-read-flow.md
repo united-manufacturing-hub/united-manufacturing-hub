@@ -10,7 +10,7 @@ Each protocol has its own settings. The benthos-umh docs describe every field an
 
 ## Step 2: Map Addresses
 
-Each row in the address mapping table becomes one UNS topic: the protocol address, followed by the data contract, virtual path, and tag name that build the topic.
+Each row in the address mapping table becomes one UNS topic. It holds the protocol address that the flow reads, and the data contract, virtual path and tag name that build the topic.
 
 ![Address Mapping Table](./images/bridges-read-address-table-model-dropdown.png)
 

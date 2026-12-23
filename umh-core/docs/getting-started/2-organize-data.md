@@ -22,21 +22,19 @@ But real PLCs have:
 - Different data types (numbers, strings, booleans)
 - Multiple machines on the same line
 
-**Do you need to map each tag manually?** No! Let's connect a real PLC and see how automatic mapping works.
+You don't need to map each tag by hand. In this step, the address of a tag in the PLC becomes its name in UMH.
 
 ## Part 1: Connect a Real PLC (Or Simulate One)
 
 ### Create a New Bridge for a Real PLC
 
-We'll use Siemens S7 as an example, but this works identically with OPC UA, Modbus, or any other protocol.
+This step uses Siemens S7 as an example. Other protocols work the same way, with their own input settings.
 
-1. Go to **Data Flows** → **Add Bridge**
+1. Go to **Data Flows** → **Add Bridge** → **From Scratch** and pick the **s7comm** template (or the one for your protocol)
 2. **Name:** `s7-plc`
-3. **Protocol:** Select **Siemens S7** (or your protocol)
-4. **Connection:**
-   - **IP:** Enter your PLC's IP address (example: 192.168.1.100)
-   - **Rack:** 0
-   - **Slot:** 1
+3. **IP Address / Port:** The address of your PLC, for example `192.168.1.100` and `102`
+
+The rack and slot of the PLC are settings of the read flow's input, shown below.
 
 ![Protocol Selection](./images/2-protocol.png)
 
@@ -101,7 +99,7 @@ Click **Save & Deploy**.
 
 ### See Your PLC Data
 
-In **Topic Browser**, you now see ALL your PLC data automatically organized:
+In **Topic Browser**, you now see one topic per address:
 
 ```text
 enterprise.sksk._raw.DB1.DW20     [12345]
@@ -109,9 +107,7 @@ enterprise.sksk._raw.DB1.S30.10   ["Product ABC"]
 enterprise.sksk._raw.DB3.I270     [789]
 ```
 
-(These are S7 addresses, but OPC UA NodeIDs or Modbus registers would appear the same way)
-
-**Result:** One bridge reads your entire PLC. Every address becomes a tag automatically.
+The bridge reads the addresses you listed in the input, and each one becomes a tag. Other protocols publish the names of their tags. Characters that a topic does not allow are replaced with `_`.
 
 ![Topic Browser DB1.DW20](./images/2-topic-browser-DB1.DW20.png)
 
@@ -274,14 +270,6 @@ flowchart LR
 
 [Topic Convention](../usage/unified-namespace/topic-convention.md) explains every part of a topic.
 
-## What You've Learned
-
-✅ **Protocol addresses become tag names** - No manual mapping needed!
-✅ **Conditions handle special cases** - Not every tag, just the exceptions
-✅ **Folders organize automatically** - Group entire data blocks at once
-✅ **Dynamic routing is simple** - Send different PLCs to different locations
-✅ **Variables make it reusable** - `{{ .IP }}` works for any PLC
-
 ## Concepts Learned
 
 Building on previous guides, you now understand:
@@ -301,6 +289,4 @@ You can now:
 - Organize hundreds of tags with a few conditions
 - Route to different locations dynamically
 
-**But there's still a risk:** What if DB1.DW20 suddenly sends a string instead of a number? Or DB3.I270 goes out of range?
-
-**Ready to add data validation?** → [Step 4: Validate Data](3-validate-data.md)
+Nothing checks the data yet. If DB1.DW20 sends text instead of a number, it still reaches every system that uses it. [Step 4: Validate Data](3-validate-data.md) adds that check.

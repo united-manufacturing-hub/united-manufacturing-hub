@@ -1,6 +1,6 @@
 # Plugins
 
-A plugin adds a function to an instance that UMH Core does not have on its own. You add a plugin to one instance at a time. The Historian is the first plugin.
+A plugin adds a function to an instance that UMH Core does not have on its own. You add a plugin to one instance at a time. The [Historian](../historian/README.md) is a plugin.
 
 ## The Plugins tab
 

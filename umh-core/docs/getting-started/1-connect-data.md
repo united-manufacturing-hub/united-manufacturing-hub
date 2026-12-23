@@ -1,8 +1,6 @@
 # Step 2: Connect Data
 
-Let's get some data flowing! We'll start with simulated data, then you can connect real PLCs and other external systems later.
-
-This guide walks you through creating your first bridge step by step. If you're looking for the complete bridge reference, see [Bridges](../usage/data-flows/bridges.md).
+In this step you create your first [bridge](../usage/data-flows/bridges.md). It generates simulated data, so you don't need a PLC.
 
 ## Navigate to Data Flows
 
@@ -101,15 +99,13 @@ Click **"Save & Deploy"**.
 
 ![Bridge Read Deployed](./images/bridge-read-deployed.png)
 
-## 🎉 Success!
+## Check that data flows
 
 You should now see:
-- **Status:** Active ✅
+- **Status:** Active
 - **Throughput:** ~1 msg/sec
 
-Your data is flowing!
-
-## Step 3: View Your Data in the Topic Browser
+## View Your Data in the Topic Browser
 
 ![Topic Browser My Data](./images/topic-browser-my_data.png)
 
@@ -118,9 +114,7 @@ Click **"Topic Browser"** in the left menu. This shows all data in your Unified 
 You'll see your data organized as a **topic**:
 - `enterprise` → `siteA` → `_raw` → `my_data`
 
-This is the full topic path: `enterprise.siteA._raw.my_data`
-
-Exactly as we configured it! Click on `my_data` to see details.
+The full topic is `umh.v1.enterprise.siteA._raw.my_data`. Every topic starts with `umh.v1`, and this tutorial leaves it out from here on. Click on `my_data` to see details.
 
 - Topic Details shows your bridge configuration and data location
 - Last Message shows the most recent `hello world` message with timestamp
@@ -136,7 +130,7 @@ Exactly as we configured it! Click on `my_data` to see details.
 
 ## Understanding What You Built
 
-You just created a complete data pipeline:
+The bridge you created does this:
 
 ```mermaid
 flowchart LR
@@ -144,23 +138,21 @@ flowchart LR
 ```
 
 **Key Concepts:**
-- **Bridge:** The ONLY way data enters UMH (ensures quality and monitoring)
+- **Bridge:** Connects one external system to the Unified Namespace
 - **Location Path:** Organizes your data hierarchically (`enterprise.siteA`)
 - **Data Contract:** Currently `_raw` (no validation rules)
 - **Tag:** Your data point (`my_data`)
-- **Topic:** Complete address in the UNS (`enterprise.siteA._raw.my_data`)
+- **Topic:** Complete address in the UNS (`umh.v1.enterprise.siteA._raw.my_data`)
 
 ## What's Next?
 
-**You have data flowing!** This is already production-ready for many use cases.
+[Step 3: Organize Data](2-organize-data.md) connects a PLC with many tags.
 
-**Want to organize better?** → [Continue to Step 3: Organize Data](2-organize-data.md)
-
-**Connect a real PLC or another external system?** Simply change the protocol from "Generate" to:
+**Connect a real PLC or another external system?** Change the protocol from "Generate" to:
 - **OPC UA** for modern PLCs
 - **Modbus** for older equipment
 - **MQTT Subscribe** for an existing MQTT broker
-- [See all 50+ supported protocols →](https://docs.umh.app/benthos-umh/input)
+- [Supported Protocols and Systems](../reference/supported-protocols-and-systems.md) lists all templates
 
 Real hardware uses the address-mapping table instead of the generator. [Set Up a Read Flow](../usage/data-flows/set-up-a-read-flow.md) covers that. The [Bridges](../usage/data-flows/bridges.md) page covers logs and metrics, and [Enable Debug Logging](../usage/data-flows/enable-debug-logging.md) covers debug logging.
 
@@ -168,7 +160,7 @@ Real hardware uses the address-mapping table instead of the generator. [Set Up a
 
 Building on the location path from Step 1, you now understand:
 
-- **Unified Namespace (UNS)** - Event-driven data backbone that eliminates point-to-point connections ([learn more](../usage/unified-namespace/README.md))
+- **Unified Namespace (UNS)** - The one place in an instance where all data is published, organized by topic ([learn more](../usage/unified-namespace/README.md))
 - **Bridge** - Reads from an external system and publishes to the UNS; its write flow writes UNS data to the external system. [Stand-alone flows](../usage/data-flows/stand-alone-flow.md) can also publish to the UNS.
 - **Bridge Template** - Pre-configured starting point for a bridge (e.g. "Generic via Generate")
 - **Data Flows** - Configuration area for bridges and other data pipelines
@@ -176,12 +168,10 @@ Building on the location path from Step 1, you now understand:
 - **Connection** - Whether the bridge reaches the external system at its IP/hostname and port, with latency monitoring
 - **Tag** - A time-series data point (like a PLC variable)
 - **Tag Processor** - JavaScript-based transformation for time-series data
-- **Topic** - Complete data address: `location_path.data_contract.tag_name` ([topic convention](../usage/unified-namespace/topic-convention.md))
+- **Topic** - Complete data address: `umh.v1.location_path.data_contract.tag_name` ([topic convention](../usage/unified-namespace/topic-convention.md))
 - **data_contract** - Data validation rules (`_raw` = no validation)
 - **Topic Browser** - UI for viewing all data in the UNS
-- **Downsampler** - Drops repeated unchanged values so the UNS stays clean. umh-core [adds it](../usage/data-flows/read-flow.md#umh-core-adds-a-downsampler) to time-series read flows
+- **Downsampler** - Drops repeated unchanged values. umh-core [adds it](../usage/data-flows/read-flow.md#umh-core-adds-a-downsampler) to time-series read flows
 - **Throughput** - Tag updates per second for time-series data
 
----
-
-**Pro tip:** Everything you just configured in the UI is stored as YAML. As you get comfortable, you can copy and modify these configurations for faster setup of similar bridges.
+The Management Console stores everything you configured here as YAML in `config.yaml`. You can copy and change that YAML to set up similar bridges.

@@ -83,7 +83,7 @@ stores the tag's data contract; see
 
 | Control | Effect |
 |---|---|
-| **Grafana** / **TimescaleDB** | The Grafana query takes the dashboard's time range. The TimescaleDB query covers a fixed window ending now, about 60 intervals long (1 hour for raw rows). |
+| **Grafana** / **TimescaleDB** | The Grafana query takes the dashboard's time range. The TimescaleDB query covers a fixed window ending now, 60 intervals long (1 hour for raw rows). |
 | **Aggregate** | On: average, minimum and maximum per interval. Off, and always for text tags: every stored row. |
 | **Interval** | **Automatic** (Grafana only), `1 second`, `10 seconds`, `1 minute` or `1 hour`. |
 

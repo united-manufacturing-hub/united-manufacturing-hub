@@ -1,17 +1,15 @@
 # Reference
 
-This section provides comprehensive reference documentation for the United Manufacturing Hub (UMH) Core components. Here you'll find detailed technical specifications, configuration options, and structural documentation to help you implement, configure, and troubleshoot your UMH deployment.
+These pages list the settings, states, files and interfaces of UMH Core:
 
-The reference materials include:
-
-- **[Configuration Reference](configuration-reference.md)**: Complete documentation of the central configuration file (`/data/config.yaml`), including all available fields, data types, and examples
+- **[Configuration Reference](configuration-reference.md)**: The sections of `/data/config.yaml`, with examples
 - **[Environment Variables](environment-variables.md)**: The variables you set on the container
-- **[State Machines](state-machines.md)**: Reference documentation for state machine implementations and workflows
-- **[Files and Logs in the Container](container-layout.md)**: Detailed overview of the container's file system structure, data organization, and persistent volume layout
+- **[State Machines](state-machines.md)**: The states a component can be in, and what each one means
+- **[Files and Logs in the Container](container-layout.md)**: What is stored under `/data`, and where the logs are
 - **[Cryptography](cryptography.md)**: The algorithms the Management Console and umh-core require
-- **[HTTP API](http-api/README.md)**: GraphQL API reference for Topic Browser queries and programmatic access
+- **[HTTP API](http-api/README.md)**: The GraphQL API of the Topic Browser, an early access feature that is off by default
 
 Two look-ups sit in the User Guide, next to the pages that use them: [Supported Protocols and Systems](supported-protocols-and-systems.md) and [Template Variables](variables.md).
 
-Navigate through these pages to find specific configuration parameters, understand system architecture, or look up technical details for your UMH implementation.
+
 

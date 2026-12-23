@@ -1,6 +1,6 @@
 # Roles Reference
 
-Roles are not the same in every account. Work out which setup you have in [Users and Permissions](README.md) first, then read the matching section below. There is deliberately no combined table.
+Roles are not the same in every account. Work out which setup you have in [Users and Permissions](README.md) first, then read the matching section below.
 
 ## Roles per location
 

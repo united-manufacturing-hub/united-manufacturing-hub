@@ -8,7 +8,7 @@ Data contracts are a [product feature](../../product-features-and-supported-path
 
 ## Overview
 
-In the [component chain](README.md#the-component-chain), contracts sit between models and execution:
+Contracts sit [between models and data flows](README.md#how-the-parts-fit-together):
 
 ```mermaid
 flowchart LR
@@ -102,7 +102,7 @@ msg.meta.data_contract = "_raw";
 - Accepts any structure
 - No validation performed
 - Use for exploration and development, and for [relational data](#time-series-and-relational-data)
-- Bridge never goes degraded from data issues
+- Validation never rejects a `_raw` message
 
 ### Model-Based Contracts
 

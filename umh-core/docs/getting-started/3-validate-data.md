@@ -6,10 +6,9 @@
 
 Right now, ALL your data goes into `_raw` - no validation:
 - DB1.DW20 could suddenly send "hello" instead of a number
-- Critical vibration data might arrive with wrong units
-- Typos in tag names create duplicate data streams
+- A typo in a tag name creates a second topic for the same value
 
-**How do you ensure data quality?** Data Models!
+A data model prevents both. It defines the names and the data type of each value, and its data contract rejects everything else. It does not check units or value ranges.
 
 ## Part 1: Create Your First Data Model
 
@@ -90,11 +89,9 @@ Your virtual_path is: DB1.DW20
 Fix: Update the bridge to set meta.virtual_path to 'vibration' and meta.tag_name to 'x-axis' or 'y-axis'
 ```
 
-Data models ENFORCE structure. Your S7 address `DB1.DW20` doesn't match the expected paths `vibration.x-axis` or `vibration.y-axis`.
+The data contract accepts only the structure of the model. Your S7 address `DB1.DW20` doesn't match the expected paths `vibration.x-axis` or `vibration.y-axis`.
 
-**Two new concepts here:**
-1. Deployments can fail not only if the connection is bad (learned in Step 2)
-2. But also if the bridge throws validation errors
+The bridge must become healthy before the deployment times out. Rejected messages keep it degraded, so umh-core restores the previous configuration.
 
 ## Part 4: Fix with Smart Routing
 
@@ -139,7 +136,7 @@ enterprise.sksk._raw.DB3.I270               [789]     (Unvalidated)
 ```
 
 **How validation works:**
-- The CNC model guarantees `x-axis` is always a number
+- The data contract `_cnc_v1` accepts only numbers for `x-axis`
 - If someone sends text, it's rejected at the bridge
 - Other data flows normally through `_raw`
 
@@ -151,21 +148,12 @@ Building on previous guides, you now understand:
 - **Data Types** - Which values a field accepts (timeseries-number, etc.)
 - **Schema Validation** - Automatic enforcement at the bridge
 - **Auto-generated Contracts** - Models create contracts like `_cnc_v1`
-- **Validation Errors** - Deployments fail if data doesn't match
+- **Validation Errors** - A deployment fails while the bridge publishes data that doesn't match
 - **Selective Validation** - Route specific data to validated models
 
 ## What's Next?
 
-You now have a complete data pipeline with:
-- ✅ Automatic tag discovery (Step 3)
-- ✅ Smart organization (Step 3)
-- ✅ Data validation (Step 4)
-
-**Ready for production?** Check out:
 - [Deployment Guide](../production/about.md) - Sizing, security, monitoring
-- [Data Modeling Deep Dive](../usage/data-modeling/README.md) - Advanced models
-- [Stand-alone Flows](../usage/data-flows/stand-alone-flow.md) - One way to transform device data to business KPIs
+- [Data Modeling](../usage/data-modeling/README.md) - Which data to model, and versions of a model
+- [Stand-alone Flows](../usage/data-flows/stand-alone-flow.md) - Calculate values from several devices
 
----
-
-**Congratulations!** You've mastered the fundamentals of UMH Core. Your data is now organized, validated, and production-ready. 🎉

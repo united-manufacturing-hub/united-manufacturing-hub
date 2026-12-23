@@ -14,13 +14,13 @@ You can see which plan your company is in three places:
 
 On the free Community Plan, your company can register exactly one instance.
 
-The Enterprise Plan lets you register an unlimited amount of instances and includes user management, the Enterprise release channel, and version control features.
+The Enterprise Plan lets you register an unlimited amount of instances and includes user management, the Enterprise release channel, and a visual diff of your changes before a deploy.
 
 You can find every difference between the two plans in the [plan comparison](plan-comparison.md).
 
 ## How to get an Enterprise license
 
-As part of our white-glove onboarding process, UMH attaches the license to your company for you, and from then on every user in your company is on the Enterprise Plan.
+UMH attaches the license to your company, and from then on every user in your company is on the Enterprise Plan.
 
 If you are interested in an Enterprise license, [you can get in touch with us through this form](https://www.umh.app/talk-to-team).
 
@@ -33,6 +33,6 @@ Once your company is back on the Community Plan:
 * Your existing instances keep running and stay connected, and nothing is deleted. However, you can't register more instances.
 * Your existing users keep their accounts and roles. However, you can't invite new people to your company.
 * Every other Enterprise control listed in the [plan comparison](plan-comparison.md) is disabled.
-* Your data stays yours, regardless of plan. A plan change does not touch the data on your instances.
+* The data on your instances stays as it is.
 
-Our team will get in touch with you prior to your license expiring. If you'd like to proactively discuss your renewal period, reach out to your Account Executive.
+To renew, contact your account executive.

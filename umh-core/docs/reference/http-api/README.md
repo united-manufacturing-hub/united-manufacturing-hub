@@ -13,7 +13,7 @@
 ## Topic Browser GraphQL
 - [Complete GraphQL API Reference](topic-browser-graphql.md)
 - [Schema Documentation](topic-browser-graphql.md#schema)
-- [Query Examples](topic-browser-graphql.md#examples)
+- [Query Examples](topic-browser-graphql.md#example-queries)
 
 ## Monitoring
 - **Metrics:** See [Metrics](../../usage/instances/agent/metrics.md)

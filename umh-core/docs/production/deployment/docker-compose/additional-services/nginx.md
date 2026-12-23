@@ -1,10 +1,10 @@
 # nginx
 
-Nginx is a high-performance web server and reverse proxy. In a umh-core deployment, nginx can be used as the proxy for incoming HTTP requests, handling SSL and routing requests to the appropriate services.
+Nginx is a web server and reverse proxy. In a umh-core deployment, nginx can be used as the proxy for incoming HTTP requests, handling SSL and routing requests to the appropriate services.
 
 ## Why a proxy?
 
-umh-core pipelines can expose HTTP endpoints using the `http_server` input. These endpoints allow external systems to send data to umh-core. However, these endpoints should be secured. It is possible to manage certificates in each of those inputs but it is inconvenient to maintain as certificates have to be replaced regularly.
+umh-core pipelines can expose HTTP endpoints using the `http_server` input. External systems send data to umh-core through them. umh-core does not authenticate these requests, so put the endpoints behind a proxy that does. The proxy also keeps the TLS certificates in one place.
 
 ## Adding Nginx in the existing Docker Compose Configuration
 
@@ -49,6 +49,9 @@ Refer to the [Nginx documentation](https://nginx.org/en/docs/index.html) for wha
 server {
   listen 80;
   listen 443 ssl;
+  # nginx does not start without these two files, see the SSL section below
+  ssl_certificate /etc/nginx/tls/example.crt;
+  ssl_certificate_key /etc/nginx/tls/example.key;
   server_tokens off;
 
   # Add CORS headers globally for this server
@@ -63,7 +66,8 @@ server {
 
   location /example/route/ {
       # docker exposes the service `umh` as a hostname
-      # the port is an example for an http_input that has to be created in umh
+      # the port is the one you set as `address` of the `http_server` input,
+      # for example `address: 0.0.0.0:8285`
       proxy_pass http://umh:8285;
       proxy_set_header Host $host;
       proxy_set_header X-Real-IP $remote_addr;

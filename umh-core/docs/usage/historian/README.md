@@ -89,7 +89,7 @@ with a `hierarchy_path` ending in `timescale-001(historian-timescale)`. Its stat
 the check succeeds and `degraded` while it fails. See
 [Read the metrics](../instances/agent/metrics.md#read-the-metrics).
 
-This alert fires when the connection has been down for more than a minute:
+This alert fires when umh-core could not check the database successfully for more than a minute:
 
 ```promql
 umh_fsmv2_state_duration_seconds{hierarchy_path=~".*\\(historian-timescale\\)", state="degraded"} > 60
