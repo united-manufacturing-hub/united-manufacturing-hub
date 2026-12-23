@@ -85,6 +85,7 @@ var _ = Describe("The supervise/status parser", func() {
 var _ = Describe("The death_tally parser", func() {
 	It("reads the entries in the order s6 wrote them", func() {
 		const sigkill = 9
+
 		exitedWithOne := slices.Concat(taiAtTen, []byte{1, 0})
 		killed := slices.Concat(taiFiveSecondsLater, []byte{128 + sigkill, sigkill})
 

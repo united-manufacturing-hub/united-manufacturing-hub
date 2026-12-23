@@ -82,6 +82,7 @@ var _ = Describe("s6 commands", func() {
 
 	It("returns the error of a command that fails, with its output", func() {
 		library, _ := newTestLibrary()
+
 		installProgram("s6-svc", "echo 's6-svc: fatal: unable to control supervise/control'; exit 111")
 
 		err := library.Stop(ctx, testService, MainSupervisor)
@@ -91,9 +92,12 @@ var _ = Describe("s6 commands", func() {
 
 	It("returns when ctx ends, also while a child of the command keeps its output open", func() {
 		library, _ := newTestLibrary()
+
 		installProgram("s6-svscanctl", "sleep 10")
+
 		timeout, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
 		defer cancel()
+
 		started := time.Now()
 
 		err := library.Rescan(timeout)

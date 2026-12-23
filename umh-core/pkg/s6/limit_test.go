@@ -88,8 +88,10 @@ func TestAReadEndsAtAContextDeadlineBeforeTheLimit(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		g := NewWithT(t)
 		limiter := newTestLimiter(t)
+
 		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 		defer cancel()
+
 		started := time.Now()
 
 		_, err := limitedRead(ctx, limiter, statusPath, sleepingRead(2*time.Second))
@@ -142,6 +144,7 @@ func TestOverlappingReadsOfOnePathBothFinish(t *testing.T) {
 			_, err := limitedRead(t.Context(), limiter, statusPath, sleepingRead(200*time.Millisecond))
 			firstDone <- err
 		}()
+
 		synctest.Wait()
 
 		_, secondErr := limitedRead(t.Context(), limiter, statusPath, sleepingRead(200*time.Millisecond))
@@ -161,6 +164,7 @@ func TestAPathStaysRefusedUntilEveryBlockedReadOfItReturned(t *testing.T) {
 			_, err := limitedRead(t.Context(), limiter, statusPath, sleepingRead(2*time.Second))
 			firstDone <- err
 		}()
+
 		synctest.Wait()
 
 		_, err := limitedRead(t.Context(), limiter, statusPath, sleepingRead(3*time.Second))

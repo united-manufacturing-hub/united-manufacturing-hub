@@ -21,6 +21,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -59,6 +61,7 @@ func TestHelperProcessHoldsLock(t *testing.T) {
 // holds supervise/lock and the main process holds supervise/service-lock.
 func startLockHolder(path string) *exec.Cmd {
 	holder := exec.Command(os.Args[0], "-test.run=^TestHelperProcessHoldsLock$")
+
 	holder.Env = append(os.Environ(), holdLockEnvironment+"="+path)
 	output, err := holder.StdoutPipe()
 	Expect(err).NotTo(HaveOccurred())
@@ -84,15 +87,13 @@ type fakeProcess struct {
 
 // writeFakeProc writes the files of /proc/<pid> that the library reads.
 func writeFakeProc(paths Paths, process fakeProcess) {
-	directory := filepath.Join(paths.ProcRoot, fmt.Sprint(process.pid))
+	directory := filepath.Join(paths.ProcRoot, strconv.Itoa(process.pid))
 	Expect(os.MkdirAll(directory, 0o755)).To(Succeed())
 
-	commandLine := ""
-	for _, argument := range process.arguments {
-		commandLine += argument + "\x00"
-	}
+	commandLine := strings.Join(process.arguments, "\x00") + "\x00"
 
 	stat := fmt.Sprintf("%d (%s) S %d 1 1 0 -1", process.pid, filepath.Base(process.arguments[0]), process.parent)
+
 	Expect(os.WriteFile(filepath.Join(directory, "cmdline"), []byte(commandLine), 0o644)).To(Succeed())
 	Expect(os.WriteFile(filepath.Join(directory, "stat"), []byte(stat), 0o644)).To(Succeed())
 	Expect(os.Symlink(process.cwd, filepath.Join(directory, "cwd"))).To(Succeed())
@@ -154,6 +155,7 @@ var _ = Describe("Processes", func() {
 		logDir := filepath.Join(serviceDir, "log")
 		mainProcess := startLockHolder(writeRaw(paths, testService, "supervise/service-lock", nil))
 		mainPID := mainProcess.Process.Pid
+
 		writeFakeProc(paths, fakeProcess{pid: 10, parent: 1, cwd: serviceDir, arguments: []string{"s6-supervise", "benthos-a"}})
 		writeFakeProc(paths, fakeProcess{pid: 11, parent: 1, cwd: logDir, arguments: []string{"/command/s6-supervise", "benthos-a/log"}})
 		writeFakeProc(paths, fakeProcess{pid: mainPID, parent: 10, cwd: serviceDir, arguments: []string{"benthos", "-c", "config/benthos.yaml"}})

@@ -45,6 +45,7 @@ var _ = Describe("The s6 library from NewLibraryProvider", func() {
 		}).Library("test")
 
 		var err error
+
 		config, err = s6.NewFileName("benthos.yaml")
 		Expect(err).NotTo(HaveOccurred())
 	})

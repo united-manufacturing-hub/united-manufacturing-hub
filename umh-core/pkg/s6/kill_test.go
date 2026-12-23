@@ -38,6 +38,7 @@ var _ = Describe("Kill", func() {
 		Expect(library.Kill(ctx, testService, process.Process.Pid)).To(Succeed())
 
 		err := process.Wait()
+
 		var exitErr *exec.ExitError
 		Expect(err).To(BeAssignableToTypeOf(exitErr))
 		Expect(process.ProcessState.Sys().(syscall.WaitStatus).Signal()).To(Equal(syscall.SIGKILL))
@@ -61,7 +62,9 @@ var _ = Describe("Kill", func() {
 	DescribeTable("refuses a PID below 2 with ErrPID and sends no signal",
 		func(pid int) {
 			library, _ := newTestLibrary()
+
 			var sent []sentSignal
+
 			library.signal = func(pid int, signal syscall.Signal) error {
 				sent = append(sent, sentSignal{pid: pid, signal: signal})
 

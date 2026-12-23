@@ -123,6 +123,7 @@ var _ = Describe("Files in a service directory", func() {
 		fifo := filepath.Join(paths.Repository, "benthos-a", "supervise", "status")
 		Expect(os.MkdirAll(filepath.Dir(fifo), 0o755)).To(Succeed())
 		Expect(syscall.Mkfifo(fifo, 0o644)).To(Succeed())
+
 		started := time.Now()
 
 		_, err := library.ReadFile(ctx, testService, DirSupervise, statusName)
@@ -212,6 +213,7 @@ var _ = Describe("Service directories", func() {
 
 		writeRaw(paths, otherService, "run", nil)
 		writeRaw(paths, testService, "run", nil)
+
 		names, err = library.ServiceDirs(ctx)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(names).To(Equal([]string{"benthos-a", "benthos-b"}))
