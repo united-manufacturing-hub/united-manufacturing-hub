@@ -99,15 +99,15 @@ func (l *library) Processes(ctx context.Context, name ServiceName) ([]Process, e
 
 func (l *library) SupervisorCount(ctx context.Context) (int, error) {
 	return limitedRead(ctx, l.limiter, l.paths.ProcRoot, func() (int, error) {
-		entries, err := readProcEntries(l.paths.ProcRoot)
+		pids, err := listPIDs(l.paths.ProcRoot)
 		if err != nil {
 			return 0, err
 		}
 
 		count := 0
 
-		for _, entry := range entries {
-			if entry.isSupervisor() {
+		for _, pid := range pids {
+			if readProgram(l.paths.ProcRoot, pid) == supervisorProgram {
 				count++
 			}
 		}
@@ -151,7 +151,7 @@ func (l *library) serviceLockHolder(name ServiceName, supervisor Supervisor) (in
 }
 
 func (l *library) processesOf(name ServiceName, dirs supervisorDirs) ([]Process, error) {
-	entries, err := readProcEntries(l.paths.ProcRoot)
+	entries, err := readServiceProcEntries(l.paths.ProcRoot, dirs)
 	if err != nil {
 		return nil, err
 	}
@@ -185,10 +185,6 @@ func (l *library) processesOf(name ServiceName, dirs supervisorDirs) ([]Process,
 	var processes []Process
 
 	for _, entry := range entries {
-		if !dirs.contains(entry) {
-			continue
-		}
-
 		_, childOfSupervisor := supervisorRoles[entry.parent]
 		processes = append(processes, Process{
 			PID:               entry.pid,
@@ -221,19 +217,19 @@ func processRole(entry procEntry, supervisorRoles map[int]ProcessRole, mainHolde
 	return RoleOther
 }
 
-// procEntry is what the library reads from /proc/<pid>. A field it could not
-// read, because the process exited or belongs to another user, stays empty.
+// procEntry is what the library reads from /proc/<pid> of a process of the
+// service. A field it could not read, because the process exited, stays empty.
 type procEntry struct {
 	pid    int
 	parent int
 	// cwd is the working directory; s6-supervise changes into its service
 	// directory, so its cwd names the service.
-	cwd       string
-	arguments []string
+	cwd     string
+	program string
 }
 
 func (e procEntry) isSupervisor() bool {
-	return len(e.arguments) > 0 && filepath.Base(e.arguments[0]) == supervisorProgram
+	return e.program == supervisorProgram
 }
 
 // isIn reports whether the process works in directory. Linux appends
@@ -242,13 +238,39 @@ func (e procEntry) isIn(directory string) bool {
 	return e.cwd == directory || e.cwd == directory+" (deleted)"
 }
 
-func readProcEntries(procRoot string) ([]procEntry, error) {
-	directories, err := os.ReadDir(procRoot)
+// readServiceProcEntries reads the processes that work in dirs. Of every
+// other process it reads only cwd: reading a process's cmdline blocks while
+// the process holds its memory lock, for example in a page fault on a hung
+// disk, and a process outside the service must not block the service's read.
+func readServiceProcEntries(procRoot string, dirs supervisorDirs) ([]procEntry, error) {
+	pids, err := listPIDs(procRoot)
 	if err != nil {
 		return nil, err
 	}
 
 	var entries []procEntry
+
+	for _, pid := range pids {
+		entry := procEntry{pid: pid, cwd: readCwd(procRoot, pid)}
+		if !dirs.contains(entry) {
+			continue
+		}
+
+		entry.parent = readParent(procRoot, pid)
+		entry.program = readProgram(procRoot, pid)
+		entries = append(entries, entry)
+	}
+
+	return entries, nil
+}
+
+func listPIDs(procRoot string) ([]int, error) {
+	directories, err := os.ReadDir(procRoot)
+	if err != nil {
+		return nil, err
+	}
+
+	var pids []int
 
 	for _, directory := range directories {
 		pid, err := strconv.Atoi(directory.Name())
@@ -256,23 +278,32 @@ func readProcEntries(procRoot string) ([]procEntry, error) {
 			continue
 		}
 
-		entries = append(entries, readProcEntry(filepath.Join(procRoot, directory.Name()), pid))
+		pids = append(pids, pid)
 	}
 
-	return entries, nil
+	return pids, nil
 }
 
-func readProcEntry(directory string, pid int) procEntry {
-	cwd, _ := os.Readlink(filepath.Join(directory, "cwd"))
-	commandLine, _ := os.ReadFile(filepath.Join(directory, "cmdline"))
-	stat, _ := os.ReadFile(filepath.Join(directory, "stat"))
+func readCwd(procRoot string, pid int) string {
+	cwd, _ := os.Readlink(filepath.Join(procRoot, strconv.Itoa(pid), "cwd"))
 
-	return procEntry{
-		pid:       pid,
-		parent:    parentFromStat(string(stat)),
-		cwd:       cwd,
-		arguments: strings.Split(strings.TrimRight(string(commandLine), "\x00"), "\x00"),
-	}
+	return cwd
+}
+
+func readParent(procRoot string, pid int) int {
+	stat, _ := os.ReadFile(filepath.Join(procRoot, strconv.Itoa(pid), "stat"))
+
+	return parentFromStat(string(stat))
+}
+
+// readProgram returns the process's comm, the base name of its program cut to
+// 15 bytes. The kernel reads comm without the process's memory lock, unlike
+// cmdline.
+// https://man7.org/linux/man-pages/man5/proc_pid_comm.5.html
+func readProgram(procRoot string, pid int) string {
+	comm, _ := os.ReadFile(filepath.Join(procRoot, strconv.Itoa(pid), "comm"))
+
+	return strings.TrimSuffix(string(comm), "\n")
 }
 
 // parentFromStat returns the parent PID from /proc/<pid>/stat, the field

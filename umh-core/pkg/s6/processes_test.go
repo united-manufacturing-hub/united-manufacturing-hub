@@ -94,9 +94,38 @@ func writeFakeProc(paths Paths, process fakeProcess) {
 
 	stat := fmt.Sprintf("%d (%s) S %d 1 1 0 -1", process.pid, filepath.Base(process.arguments[0]), process.parent)
 
+	// the kernel sets comm to the base name of the program, cut to 15 bytes
+	comm := filepath.Base(process.arguments[0]) + "\n"
+
+	Expect(os.WriteFile(filepath.Join(directory, "comm"), []byte(comm), 0o644)).To(Succeed())
 	Expect(os.WriteFile(filepath.Join(directory, "cmdline"), []byte(commandLine), 0o644)).To(Succeed())
 	Expect(os.WriteFile(filepath.Join(directory, "stat"), []byte(stat), 0o644)).To(Succeed())
 	Expect(os.Symlink(process.cwd, filepath.Join(directory, "cwd"))).To(Succeed())
+}
+
+// writeStuckProc writes /proc/<pid> of an unrelated process whose cmdline and
+// stat block every read, as the kernel's do while the process holds its mmap
+// lock in a page fault on a hung disk.
+func writeStuckProc(paths Paths, pid int) {
+	directory := filepath.Join(paths.ProcRoot, strconv.Itoa(pid))
+	Expect(os.MkdirAll(directory, 0o755)).To(Succeed())
+	Expect(os.WriteFile(filepath.Join(directory, "comm"), []byte("redpanda\n"), 0o644)).To(Succeed())
+	Expect(os.Symlink("/", filepath.Join(directory, "cwd"))).To(Succeed())
+
+	for _, file := range []string{"cmdline", "stat"} {
+		fifo := filepath.Join(directory, file)
+		Expect(syscall.Mkfifo(fifo, 0o644)).To(Succeed())
+		DeferCleanup(releaseBlockedReader, fifo)
+	}
+}
+
+// releaseBlockedReader opens fifo for writing, which lets a reader blocked in
+// its open return.
+func releaseBlockedReader(fifo string) {
+	writer, err := os.OpenFile(fifo, os.O_WRONLY|syscall.O_NONBLOCK, 0)
+	if err == nil {
+		_ = writer.Close()
+	}
 }
 
 var _ = Describe("Lock holders", func() {
@@ -176,6 +205,23 @@ var _ = Describe("Processes", func() {
 			Process{PID: 14, Role: RoleOther},
 			Process{PID: 22, Role: RoleOther},
 		))
+	})
+
+	It("reads cmdline and stat of no process outside the service", func() {
+		library, paths := newTestLibrary()
+		serviceDir := filepath.Join(paths.Repository, "benthos-a")
+		writeFakeProc(paths, fakeProcess{pid: 10, parent: 1, cwd: serviceDir, arguments: []string{"s6-supervise", "benthos-a"}})
+		writeStuckProc(paths, 30)
+
+		processes, err := library.Processes(ctx, testService)
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(processes).To(ConsistOf(Process{PID: 10, Role: RoleSupervisor}))
+
+		count, err := library.SupervisorCount(ctx)
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(count).To(Equal(1))
 	})
 
 	It("counts every s6-supervise process", func() {
