@@ -1,6 +1,6 @@
 # State Machines
 
-**State machines are the core orchestration mechanism in UMH Core.** Every component is managed by a finite state machine (FSM) with clearly defined states and transitions. This provides predictable, observable behavior and enables reliable error handling and recovery.
+Every component in UMH Core has a state machine: a fixed list of states, and rules for moving between them.
 
 ## How It Works
 
@@ -14,9 +14,9 @@ Each component inherits lifecycle states (`to_be_created`, `creating`, `removing
 | --------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | **stopped**     | `redpanda` process not running.                                                       | *stop\_done* from **stopping**, or initial create.    | *start* → **starting**                                                               |
 | *starting*      | S6 launching broker; health checks pending.                                           | *start* event from **stopped**.                       | *start\_done* → **idle**<br>*start\_failed* → **stopped**                            |
-| **idle**        | Broker healthy, **no data for 30 s** (default idle window).                           | *start\_done* or *no\_data\_timeout* from **active**. | *data\_received* → **active**<br>*degraded* → **degraded**<br>*stop* → **stopping**  |
-| **active**      | Broker healthy & `BytesIn/OutPerSec` > 0.                                             | *data\_received* from **idle**.                       | *no\_data\_timeout* → **idle**<br>*degraded* → **degraded**<br>*stop* → **stopping** |
-| ⚠️ **degraded** | Broker running but ≥1 health‑check failing (`disk-space-low`, `cpu-saturated`, etc.). | *degraded* from **idle/active**.                      | *recovered* → **idle**<br>*stop* → **stopping**                                      |
+| **idle**        | Broker healthy, no messages written to it or read from it recently.                           | *start\_done* or *no\_data\_timeout* from **active**. | *data\_received* → **active**<br>*degraded* → **degraded**<br>*stop* → **stopping**  |
+| **active**      | Broker healthy, messages are written to it or read from it.                                             | *data\_received* from **idle**.                       | *no\_data\_timeout* → **idle**<br>*degraded* → **degraded**<br>*stop* → **stopping** |
+| ⚠️ **degraded** | A check in [When Redpanda is degraded](../usage/unified-namespace/redpanda.md#when-redpanda-is-degraded) failed. | *degraded* from **idle/active**.                      | *recovered* → **idle**<br>*stop* → **stopping**                                      |
 | *stopping*      | Graceful shutdown (draining clients).                                                 | *stop* from any running state.                        | *stop\_done* → **stopped**                                                           |
 
 ---
@@ -37,8 +37,8 @@ Each component inherits lifecycle states (`to_be_created`, `creating`, `removing
 
 | State                | Meaning                                      | Enter                    | Exit                                               |
 | -------------------- | -------------------------------------------- | ------------------------ | -------------------------------------------------- |
-| **active**           | Agent connected & internal tasks OK.         | *metrics\_all\_ok*       | *metrics\_not\_ok* → **degraded**                  |
-| ⚠️ **degraded**      | Cloud unreachable / auth error / task panic. | *metrics\_not\_ok*       | *metrics\_all\_ok* → **active**                    |
+| **active**           | The agent runs and manages the components.         | *metrics\_all\_ok*       | *metrics\_not\_ok* → **degraded**                  |
+| ⚠️ **degraded**      | See the reasons in [Agent states](../usage/instances/agent/README.md#agent-states). | *metrics\_not\_ok*       | *metrics\_all\_ok* → **active**                    |
 | monitoring\_stopped  | Agent health monitor off.                    | *stop\_monitoring\_done* | *start\_monitoring* → monitoring\_starting         |
 | monitoring\_starting | Starting health checks.                      | *start\_monitoring*      | *start\_monitoring\_done* → **degraded** (initial) |
 | monitoring\_stopping | Halting checks.                              | *stop\_monitoring*       | *stop\_monitoring\_done* → monitoring\_stopped     |
@@ -46,8 +46,6 @@ Each component inherits lifecycle states (`to_be_created`, `creating`, `removing
 ---
 
 ## 4 — Topic Browser Service
-
-The Topic Browser service manages real-time topic discovery and caching.
 
 | State | Description | Enter Trigger | Exit Trigger |
 |-------|-------------|---------------|--------------|
@@ -60,15 +58,3 @@ The Topic Browser service manages real-time topic discovery and caching.
 | ⚠️ **degraded_benthos** | Benthos degraded | *benthos_degraded* | *recovered* → **idle** |
 | ⚠️ **degraded_redpanda** | Redpanda degraded | *redpanda_degraded* | *recovered* → **idle** |
 | *stopping* | Graceful shutdown | *stop* | *stop_done* → **stopped** |
-
-**Default:** Active (runs automatically)  
-**Transitions:** idle ↔ active based on topic activity  
-**Recovery:** Automatic from degraded states when underlying services recover
-
----
-
-### Quick Defaults
-
-| Parameter              | Default | Source Const / Env     |
-| ---------------------- | ------- | ---------------------- |
-| Idle window (Redpanda) | 30 s    | `REDPANDA_IDLE_WINDOW` |

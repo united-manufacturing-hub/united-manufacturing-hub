@@ -1,10 +1,10 @@
 # Get Help
 
-This page lists where to go for help with UMH Core, and which contact fits which request. UMH keeps three routes separate, so that a request reaches the people who handle it: technical support, confidential security reports, and commercial requests such as renewals and licensing.
+This page lists where to go for help with UMH Core, and which contact fits which request.
 
 ## Technical support
 
-**Enterprise:** Contact support through the channel defined in your agreement and in the [terms and conditions](https://terms.umh.app/). This is the support channel covered by your agreement and applicable SLAs. You’re welcome to contact your Value Engineer directly, but SLA coverage does not apply to direct messages. Coverage and response times depend on your contract.
+**Enterprise:** Contact support through the channel defined in your agreement and in the [terms and conditions](https://terms.umh.app/). This is the support channel covered by your agreement and applicable SLAs. You’re welcome to contact your Value Engineer directly, but SLA coverage does not apply to direct messages.
 
 **Community:** Ask installation, configuration, and usage questions in the UMH community on [Discord](https://discord.com/invite/F9mqkZnm9d).
 

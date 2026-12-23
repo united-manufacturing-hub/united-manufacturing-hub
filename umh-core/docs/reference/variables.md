@@ -4,20 +4,19 @@
 
 ## Overview
 
-UMH Core uses a three-tier variable system for protocol converter templates that enables flexible configuration and runtime customization:
+A bridge reads two kinds of variables:
 
 - **User Variables**: Defined in the `variables:` section of your YAML configuration, flattened to top-level access
 - **Internal Variables**: Runtime-injected system metadata and computed values  
-- **Global Variables**: Fleet-wide settings (**NOT YET IMPLEMENTED**)
 
 The examples on this page are fragments of a bridge in `config.yaml`. Each starts at `protocolConverterServiceConfig`. The [Read Flow configuration](../usage/data-flows/read-flow.md#configuration) shows a whole bridge.
 
 ## Variable Precedence
 
-Variables follow a clear precedence hierarchy:
+If two variables have the same name, the first one in this list applies:
+
 1. **User Variables** - Flattened to the top level. Some names are reserved: see [User-Defined Variables](#user-defined-variables).
 2. **Internal Variables** - System-generated values
-3. **Global Variables** - Fleet-wide defaults (**NOT YET IMPLEMENTED**)
 
 ## Available Variables
 
@@ -81,7 +80,7 @@ These variables provide runtime metadata and system integration information.
 
 | Variable | Description | Example Value | Source | Status |
 |----------|-------------|---------------|---------|---------|
-| `{{ .internal.bridged_by }}` | Identifier of the bridge, built from its name | `protocol-converter_<node>_<bridge-name>` | Internal | Current |
+| `{{ .internal.bridged_by }}` | Identifier of the bridge, built from the node name and the bridge name | `protocol-converter_<node>_<bridge-name>` | Internal | Current |
 | `{{ .internal.id }}` | Name of the bridge | `opcua-bridge` | Internal | Current |
 
 **Usage Example:**
@@ -97,18 +96,8 @@ protocolConverterServiceConfig:
                   msg.meta.location_path = "{{ .location_path }}";
                   msg.meta.data_contract = "_raw";
                   msg.meta.tag_name = msg.meta.opcua_tag_name;
-                  msg.meta.bridge = "{{ .internal.id }}";
                   return msg;
 ```
-
-### Global Variables (Not Yet Implemented)
-
-These variables will provide fleet-wide configuration when implemented.
-
-| Variable | Description | Example Value | Source | Status |
-|----------|-------------|---------------|---------|---------|
-| `{{ .global.cluster_id }}` | Multi-cluster identifier | `cluster-west-1` | Global | **NOT IMPLEMENTED** |
-| `{{ .global.* }}` | Other fleet-wide variables | varies | Global | **NOT IMPLEMENTED** |
 
 ## Deprecated Variables
 
@@ -147,16 +136,6 @@ protocolConverterServiceConfig:
             username: "{{ .USERNAME }}"
             password: "{{ .PASSWORD }}"
 ```
-
-## Variable Sources
-
-Understanding where variables come from helps with troubleshooting:
-
-- **Connection Variables** (`{{ .IP }}`, `{{ .PORT }}`): Set in the **Connection** section of a bridge, stored in its `variables:`
-- **Location Variables** (`{{ .location_path }}`, `{{ .location }}`): The bridge location, computed from the instance location (`agent.location`) plus the bridge's levels (`protocolConverterServiceConfig.location`)
-- **Internal Variables** (`{{ .internal.* }}`): Runtime-injected system metadata
-- **User Variables**: Explicitly defined in `variables:` section
-- **Global Variables**: Fleet-wide settings (**NOT YET IMPLEMENTED**)
 
 ## Troubleshooting
 

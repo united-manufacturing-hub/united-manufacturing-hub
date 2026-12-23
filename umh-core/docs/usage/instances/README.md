@@ -1,6 +1,6 @@
 # Instances
 
-An instance is a running UMH Core container: a single Docker container that hosts your Unified Namespace, your bridges and your flows. Each instance has a location path like `enterprise.site.area.line`, which decides where its data appears in the Unified Namespace. The Instance UUID identifies the instance.
+An instance is one running Docker container of UMH Core that hosts your Unified Namespace, your bridges and your flows. Each instance has a location path like `enterprise.site.area.line`, which decides where its data appears in the Unified Namespace.
 
 Instances are a [product feature](../../product-features-and-supported-paths.md).
 

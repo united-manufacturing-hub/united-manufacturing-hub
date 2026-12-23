@@ -1,6 +1,6 @@
 # Migration from Classic
 
-This guide walks through migrating from UMH Classic to UMH Core. The key changes involve data contracts, configuration syntax, and architectural improvements.
+This guide walks through migrating from UMH Classic to UMH Core. The main differences are the data contracts, the configuration format and the database.
 
 ## Migration Strategy
 
@@ -94,67 +94,16 @@ protocolConverter:
 
 | Aspect | UMH Classic | UMH Core |
 |--------|-------------|----------|
-| **Data Contracts** | `_historian` only | `_raw` + explicit contracts |
+| **Data Contracts** | `_historian` only | `_raw` and `_historian` built in, plus contracts from your data models |
 | **Configuration** | Direct Benthos config | Embedded within Bridges/Flows |
 | **Output** | Direct Kafka | UNS output (abstracts Kafka) |
 | **Location** | Manual topic construction | Automatic hierarchical path construction (supports ISA-95, KKS, or custom naming) |
 | **Data Modeling** | Single message format | Structured models + contracts |
-| **Database Integration** | Automatic with `_historian` | Manual with specific contracts |
+| **Database Integration** | Automatic with `_historian` | A [Historian](../usage/historian/README.md) bridge per data model |
 
-## Important: No Default Database Integration
+## Data is not written to a database by default
 
-**⚠️ Breaking Change**: UMH Core has **no default data contract** that automatically writes to TimescaleDB.
-
-**UMH Classic:**
-```yaml
-# _historian automatically integrated with TimescaleDB
-pipeline:
-  processors:
-    - tag_processor:
-        defaults: |
-          msg.meta.data_contract = "_historian";  // Auto-saved to database
-```
-
-**UMH Core:**
-```yaml
-# _raw is for simple data only - NO automatic database integration
-pipeline:
-  processors:
-    - tag_processor:
-        defaults: |
-          msg.meta.data_contract = "_raw";  // NOT saved to database automatically
-
-# Database integration requires explicit configuration
-dataFlow:
-  - name: timescale-sink
-    dataFlowComponentConfig:
-      benthos:
-        input:
-          uns:
-            umh_topics:   # regex patterns
-              - 'umh\.v1\.acme\.cologne\.(.*\.)?_raw\..*'
-        pipeline:
-          processors:
-            - mapping: |
-                # Manual transformation for database
-                root.timestamp = this.timestamp_ms.ts_unix_milli()
-                root.value = this.value
-                # Extract location from topic
-                let parts = metadata("umh_topic").split(".")
-                root.enterprise = $parts.index(2)
-                root.site = $parts.index(3)
-                root.tag_name = $parts.index(-1)
-        output:
-          sql_insert:
-            driver: "postgres"
-            dsn: "postgres://user:pass@timescale:5432/manufacturing"
-            table: "sensor_readings"
-```
-
-**Migration Impact:**
-- `_raw` data contracts do **NOT** automatically save to TimescaleDB
-- You must create explicit database sink flows for any data you want persisted
-- This provides more control but requires manual configuration
+In UMH Classic, data with the `_historian` contract was written to TimescaleDB automatically. UMH Core writes to a database only when you set that up. To store data in TimescaleDB, [set up the Historian](../usage/historian/setup.md) and add a [Historian bridge](../usage/historian/bridge.md) for each data model you want to store.
 
 ## Exporting Benthos Configurations
 
@@ -173,9 +122,9 @@ Extract the Benthos pipeline section and paste it into Core's `config.yaml → d
 | **Benthos pipelines** | Individual pods | `config.yaml → dataFlow` | Export configs from ConfigMaps |
 | **Node-RED flows** | Node-RED pod | External container | Run separately, connect via MQTT/HTTP |
 | **Grafana dashboards** | Bundled Grafana | External Grafana | Point at TimescaleDB |
-| **TimescaleDB** | TimescaleDB pod | External database | Write to it with a bridge's write flow |
+| **TimescaleDB** | TimescaleDB pod | External database | Write to it with a [Historian bridge](../usage/historian/bridge.md) |
 
-### 3. Verify Migration
+## Verify the migration
 
 1. **Check topic creation**: Ensure new `_raw` topics are being created
 2. **Validate consumers**: Confirm all consumers are receiving data from `_raw` topics  
@@ -219,7 +168,7 @@ After completing the basic migration:
 
 1. **[Data Modeling](../usage/data-modeling/README.md)** - Implement structured data contracts
 2. **[Stand-alone Flows](../usage/data-flows/stand-alone-flow.md)** - Transform raw data to business models
-3. **[Deployment Guide](../production/about.md)** - Scale and secure your UMH Core deployment 
+3. **[Deployment Guide](../production/about.md)** - Size, secure and update UMH Core
 
 ### Tag Groups Migration
 
@@ -284,11 +233,7 @@ dataContracts:
 # umh.v1.corp.plant.line.cnc._cnc-head_v1.collision
 ```
 
-**Migration Benefits:**
-- **Granular subscriptions**: Subscribe to just `pos.*` for positioning data
-- **Independent scaling**: Different retention for different sensor groups
-- **Type safety**: Each topic has explicit schema validation
-- **Cross-site consistency**: Same virtual path structure across all CNCs
+A consumer can subscribe to only one group, for example `pos.*`, and the data contract checks every topic.
 
 **Migration Steps:**
 1. **Identify tag groups** in Classic payloads (nested JSON objects)

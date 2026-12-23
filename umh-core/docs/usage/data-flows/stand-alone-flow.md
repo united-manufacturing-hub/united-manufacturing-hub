@@ -31,8 +31,6 @@ Go to **Data Flows** → **Standalone** tab and click **Add Standalone Flow**:
 
 ### Step 2: Configure the Flow
 
-The configuration interface has multiple sections:
-
 ![Standalone Flow Configuration](./images/standalone-detail-overview-1.png)
 
 **Key sections:**
@@ -40,7 +38,7 @@ The configuration interface has multiple sections:
 - **Input (YAML)**: What the flow reads (see [Benthos-UMH inputs](https://docs.umh.app/benthos-umh/input))
 - **Processing (YAML)**: Transform data with processors
 - **Output (YAML)**: Where the flow writes, any Redpanda Connect output (generic, not auto-generated like bridges)
-- **Examples**: Pre-built templates, including ones that write to databases
+- **Examples**: Templates you can start from
 
 ### Step 3: Use Example Templates
 
@@ -49,10 +47,10 @@ Click the **Examples** tab to access pre-built configurations:
 ![Example Templates](./images/standalone-detail-samples.png)
 
 Available examples include:
-- **mqtt_to_kafka_historian_bridge**: MQTT to Kafka with a [Historian](../historian/README.md) pattern
-- **kafka_to_postgresql_historian_bridge**: Write to TimescaleDB (like [UMH Classic](../../umh-core-vs-classic-faq.md))
-- **opcua_to_umh_core**: OPC UA integration
-- **generate_to_stdout**: Testing pattern
+- **generate_to_stdout**: Generates test messages
+- **uns_instance_bridge_sender** and **uns_instance_bridge_receiver**: Connect two UMH Core instances, see [Unified Namespace Across Several Sites](../../production/architecture-patterns/unified-namespace-across-several-sites.md)
+
+[Supported Protocols and Systems](../../reference/supported-protocols-and-systems.md) lists all of them.
 
 ### Step 4: Control Flow State
 

@@ -1,10 +1,8 @@
 # Step 1: Install UMH Core
 
-**60 seconds — that's all it takes to launch UMH Core.**
+This tutorial installs one UMH Core instance, connects a first data source and validates its data. You need a machine with Docker and a browser. A PLC is optional.
 
-No kubectl, no Kubernetes setup, just a single Docker container. Almost anything that runs Docker works — from your MacBook to enterprise edge boxes.
-
-> **Note:** This getting-started guide follows the common PLC/sensor path (raw → device models). For ERP integration and other patterns, see the [Data Modeling documentation](../usage/data-modeling/).
+The tutorial uses time-series data, as a PLC or a sensor sends it. For records from an ERP or MES, see [Data Modeling](../usage/data-modeling/README.md#what-to-use-for-which-data).
 
 ## System requirements
 
@@ -27,7 +25,7 @@ UMH Core runs on any of the above. Its CPU pressure signal also needs Linux pres
 ![Instance setup screen](./images/instance-setup.png)
 
 3. **Configure your instance:**
-   - **Name** (1): Give it a cool name (e.g., `my-first-umh`)
+   - **Name** (1): A name for the instance, for example `my-first-umh`
    - **Type** (2): Select "Core" from the dropdown
    - **Location** (3): Enter your location path:
      - **Level 0**: `your-company` (required - your enterprise name)
@@ -38,13 +36,9 @@ UMH Core runs on any of the above. Its CPU pressure signal also needs Linux pres
 4. **Copy the Docker command** that appears
 5. **Run it** on any machine with Docker installed
 
-## 🎉 Success!
+## Check that the instance is connected
 
-Your instance will appear as **"Online"** in the Management Console within seconds.
-
-**Next step:** [Step 2: Connect Data →](1-connect-data.md)
-
----
+The instance shows as **Active** in the instance list of the Management Console after about a minute.
 
 ## Troubleshooting
 
@@ -74,14 +68,12 @@ See the [Migration Guide](../production/migration-from-classic.md) for step-by-s
 
 ## Concepts Learned
 
-- **UMH Core** - Single-container Industrial IoT platform
+- **UMH Core** - The Docker container that connects your systems and holds the Unified Namespace
 - **Management Console** - Cloud UI for managing instances
 - **Instance** - A running UMH Core deployment
 - **Location hierarchy** - Organizational structure (enterprise → site → area → line)
 - **Docker container** - How UMH Core runs
 
-## Ready to Connect Data?
+## Next step
 
-**You've successfully installed UMH Core!** 🚀
-
-**Next step:** [Step 2: Connect Data →](1-connect-data.md)
+[Step 2: Connect Data](1-connect-data.md)

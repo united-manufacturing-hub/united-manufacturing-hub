@@ -17,7 +17,7 @@ The Container card on the instance details page shows the CPU, memory and disk o
 | Architecture | The CPU architecture UMH Core runs on, `amd64` or `arm64`. |
 | Hardware ID | The ID of this installation. UMH Core creates it on the first start and stores it in `/data/hwid`. It stays the same as long as the `/data` volume is kept. See [Files and Logs in the Container](../../../reference/container-layout.md#hwid). |
 
-The CPU, Memory and Disk rows turn red when that resource is degraded. The **S6 Logs** button is not available yet.
+The CPU, Memory and Disk rows turn red when that resource is degraded.
 
 ### The CPU row
 

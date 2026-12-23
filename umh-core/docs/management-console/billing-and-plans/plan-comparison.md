@@ -8,7 +8,7 @@ To learn more about how plans work at UMH, see [Billing and Plans](README.md). I
 | -- | -- | -- |
 | Host your own Unified Namespace | ✓ | ✓ |
 | Management Console Access | ✓ | ✓ |
-| 70+ bridge templates | ✓ | ✓ |
+| 70+ templates for bridges and stand-alone flows | ✓ | ✓ |
 | Versioning for Data Models | ✓ | ✓ |
 | Users per company | 1 | ∞ |
 | Instances per company | 1 | ∞ |

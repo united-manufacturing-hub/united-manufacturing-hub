@@ -10,7 +10,7 @@ The memory health check is part of the Container, a [product feature](../../../p
 
 ## When memory health is degraded
 
-umh-core measures memory once per second. Memory health is degraded while any of these readings reaches the value at which it degrades:
+umh-core measures memory once per second. Memory health is degraded while any of these readings reaches the value at which it degrades. If several do, the status names OOM kills first, then memory pressure:
 
 - Instance memory or Machine memory: the container is close to its memory limit, or the whole machine is close to full.
 - Memory pressure: processes in the container wait for memory.

@@ -48,10 +48,6 @@ The instance opens outbound HTTPS to `management.umh.app`, and by default nothin
 | Plans and billing | [Billing and Plans](billing-and-plans/README.md) |
 | Threat model, responsibilities, compliance | [Management Console Security](security/README.md) |
 
-Companies, membership, licences and editions are not documented yet. For questions about them in the meantime, see [Get Help](../get-help.md).
-
-Everything you build with the console is documented in the other sections of the User Guide, because it works the same whether you configure it in the console or by editing the instance's config file.
-
 ## Account and settings
 
 Open the account menu at the bottom of the sidebar, then **Settings**, for three tabs:

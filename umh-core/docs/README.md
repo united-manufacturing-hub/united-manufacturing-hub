@@ -1,126 +1,45 @@
 # Introduction
 
-> **Looking for the old Kubernetes Helm stack?** See the [UMH Core vs UMH Classic FAQ](umh-core-vs-classic-faq.md) to understand which edition fits your project and the current migration path.
+UMH is a data integration layer for manufacturing. It connects PLCs, sensors, MES, ERP and databases to one Unified Namespace (UNS), so that each system is connected once and its data is available to every other system.
 
-## What is UMH Core?
+If you run the older Kubernetes version, see [UMH Core vs UMH Classic](umh-core-vs-classic-faq.md).
 
-UMH Core is a **single Docker container that turns any PC, VM, or edge gateway into an Industrial Data Hub**.
+## What UMH consists of
 
-In manufacturing, every system speaks a different language - PLCs use OPC UA, sensors use Modbus, MES systems use REST APIs. Connecting them all creates a tangled mess of point-to-point integrations. Change one thing, break ten others.
+| Part | What it is | Where it runs |
+| --- | --- | --- |
+| UMH Core | One Docker container that reads from and writes to your systems and holds the Unified Namespace. One running container is an *instance*. | On your hardware, for example an edge gateway, a server or a virtual machine |
+| [Management Console](https://management.umh.app) | The web application to configure and monitor all your instances | Operated by UMH |
+| [Historian](usage/historian/README.md) | A plugin that stores time-series data in TimescaleDB, where you query it with SQL | The database runs on your infrastructure |
 
-UMH Core creates a **Unified Namespace (UNS)** - a central data backbone where all your industrial data lives in one organized, validated place. Instead of 100 devices talking to each other (creating 1000s of connections), they all publish to one place, and consumers subscribe to what they need.
+Inside the UMH Core container, [Redpanda](usage/unified-namespace/redpanda.md) stores the messages of the Unified Namespace, Benthos runs the bridges and flows, and the [agent](usage/instances/agent/README.md) starts and watches them.
 
-### What's Inside
+UMH Core is open source under the Apache License 2.0. The source code is on [GitHub](https://github.com/united-manufacturing-hub/united-manufacturing-hub). The Management Console is not open source, and [Plan Comparison](management-console/billing-and-plans/plan-comparison.md) shows what each plan includes.
 
-That one Docker container includes everything you need:
+UMH Core does not include dashboards, an MQTT broker or a database. You connect the ones you use. It is not a control system and must not be used for safety functions.
 
-* **Redpanda** – an embedded, Kafka-compatible broker that buffers every message.
-* **Benthos-UMH** – a stream-processor engine with 50+ industrial connectors.
-* **Agent** – a Go service that reads `config.yaml`, launches pipelines, watches health, and phones home to the Management Console.
-* **S6 Supervisor** – keeps every subprocess alive and starts them in the correct order.
-
-### Why teams pick UMH Core
-
-| Benefit         | What it means in practice                                                                                               |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| **Simple**      | PLCs, sensors, ERP/MES, cloud services all talk to **one Unified Namespace (UNS)** instead of point-to-point spaghetti. |
-| **Lightweight** | Runs on almost everything                                                                                               |
-| **No lock-in**  | 100 % open-source stack: Redpanda, Benthos, S6, and much more                                                           |
-
-### Core Concepts You'll Learn
-
-Through our getting-started guide, you'll understand:
-
-* **Instance** – A running UMH Core container identified by its location path
-* **Management Console** – Cloud UI for deploying and managing instances without touching YAML
-* **Unified Namespace (UNS)** – The event-driven data backbone that eliminates point-to-point connections
-* **Bridge** – The gateway for external data into the UNS (**the ONLY way data enters**)
-* **Topic** – How data is addressed: `location.contract.virtual_path.tag_name`
-* **Tag** – A time-series data point (like a PLC variable or sensor reading)
-* **Virtual Path** – Folder organization within topics for grouping related data
-* **Data Model** – Templates that define and validate data structure
-* **Data Contract** – Validation rules (`_raw` = no validation, `_modelname_v1` = enforced structure)
-
-Advanced concepts (after getting-started):
-* **Stand-alone Flow** – Transforms messages already inside the UNS (e.g., device models → business models), or connects point-to-point when UNS buffering isn't wanted
-* **State Machines** – Component lifecycle management (active/idle/degraded states)
-
-### How It Works
+## How it works
 
 ```mermaid
 flowchart LR
-    subgraph Floor["Your Factory Floor"]
-        PLC["PLCs (S7, Modbus)"]
-        SEN["Sensors (OPC UA)"]
-        MES["MES/ERP (REST)"]
-    end
-    subgraph Core["UMH Core"]
-        UNS["Unified Namespace<br/>(organized data)"]
-    end
-    subgraph Sys["Your Systems"]
-        DASH["Dashboards"]
-        CLOUD["Cloud/MQTT"]
-        DB["Databases"]
-    end
-    PLC -->|Bridge| UNS
-    SEN -->|Bridge| UNS
-    MES -->|Bridge| UNS
-    UNS -->|Bridge| DASH
-    UNS -->|Bridge| CLOUD
-    UNS -->|Bridge| DB
+    SRC["PLCs, sensors, MES, ERP"] -->|read flow| UNS["Unified Namespace"]
+    UNS -->|write flow| DST["Databases, cloud, MES, PLCs"]
+    UNS <-->|stand-alone flow| CALC["Calculated values"]
 ```
 
-1. **Bridges** connect PLCs, MES and other external systems to the UNS (50+ protocols supported) - they're the ONLY entry point
-2. **Data flows** into organized topics: `enterprise.site.area.line._contract.virtual_path.tag`
-3. **Models** validate critical data (optional but recommended for production)
-4. **Consumers** subscribe to the data they need
-5. **Configure** via Management Console UI or directly edit YAML files
+1. **Connect.** A [bridge](usage/data-flows/bridges.md) connects one external system. Its read flow reads from the system and publishes to the Unified Namespace. Its write flow subscribes to topics and writes to the system. [Supported Protocols and Systems](reference/supported-protocols-and-systems.md) lists the templates, such as OPC UA, S7 and Modbus.
+2. **Model.** Each value has its own [topic](usage/unified-namespace/topic-convention.md), which says where it comes from and what it is, for example `umh.v1.enterprise.chicago.packaging.line-1.pump-01._pump_v1.inlet_temperature`. A [data model](usage/data-modeling/README.md) defines which values a pump has, and its data contract rejects messages that don't match. Data without a model goes to `_raw`, which is not validated.
+3. **Transform.** A bridge converts data while it reads or writes. A [stand-alone flow](usage/data-flows/stand-alone-flow.md) calculates new values from data that is already in the Unified Namespace.
+4. **Deliver.** Write flows deliver data to databases, cloud services and machines. [Write Flow](usage/data-flows/write-flow.md) explains what happens to a message when a write fails.
 
-_Every message is buffered, validated, and organized - no data loss, guaranteed structure._
+## Start here
 
-## Getting Started
+| You want to | Go to |
+| --- | --- |
+| Try UMH with a first instance and a first bridge | [Getting Started](getting-started/README.md) |
+| Connect systems, model data and manage users in the Management Console | [User Guide](usage/about.md) |
+| Plan, install, monitor, secure or assess UMH Core | [Deployment Guide](production/about.md) |
+| Know what we promise for a feature before you build on it | [Support Status of Features](product-features-and-supported-paths.md) |
+| Contact us or the community | [Get Help](get-help.md) |
 
-Sign up at [management.umh.app](https://management.umh.app) and deploy your first instance in 60 seconds through the UI.
-
-**Prefer step-by-step learning?** Follow our progressive 4-step guide:
-
-1. [**Install UMH Core**](getting-started/README.md) - One Docker command (5 minutes)
-2. [**Connect Data**](getting-started/1-connect-data.md) - Create a Bridge and see data flow (10 minutes)
-3. [**Organize Data**](getting-started/2-organize-data.md) - Scale from 1 to 1000s of tags automatically (15 minutes)
-4. [**Validate Data**](getting-started/3-validate-data.md) - Add quality control with Data Models (20 minutes)
-
-By the end, you'll have production-ready data pipelines with validation, organization, and monitoring.
-
-## Documentation Structure
-
-* [**User Guide**](usage/about.md) - Use UMH Core through the Management Console
-  * [**Instances**](usage/instances/README.md) - The cards of an instance, its config file and the [Historian](usage/historian/README.md) plugin
-  * [**Data Flows**](usage/data-flows/README.md) - Connect external systems and process data
-  * [**Data Modeling**](usage/data-modeling/README.md) - Data models, data contracts, topics and messages
-  * [**Topic Browser**](usage/unified-namespace/topic-browser.md) - The topics of your instances and their values
-  * [**Accounts and Access**](management-console/README.md) - Sign-in, users, permissions and billing
-* [**Deployment Guide**](production/about.md) - Plan, install, connect, monitor, secure and assess UMH Core
-  * [**Planning and Sizing**](production/plan-and-size.md) - Machines, disk and architecture
-  * [**Install and Update**](production/deployment/README.md) - Docker and Docker Compose
-  * [**Network and Connections**](production/security/umh-core/network-configuration.md) - Firewalls, proxies and certificate authorities
-  * [**Monitoring**](production/monitoring.md) - Metrics for Prometheus
-  * [**Security and Compliance**](production/security/README.md) - How UMH protects your data, and what is yours to secure
-  * [**Reference**](reference/README.md) - Configuration, environment variables and the container
-
-## Learn More About UNS
-
-For deeper understanding of the concepts behind UMH Core:
-
-* [**The Unified Namespace Course Series**](https://learn.umh.app/featured/) - 4-chapter comprehensive course
-  * [Chapter 1: OT Foundations](https://learn.umh.app/lesson/chapter-1-the-foundations-of-the-unified-namespace-in-operational-technology/) - Automation pyramid challenges
-  * [Chapter 2: The Rise of UNS](https://learn.umh.app/lesson/chapter-2-the-rise-of-the-unified-namespace/) - Core architecture principles
-  * [Chapter 3: IT Foundations](https://learn.umh.app/lesson/chapter-3-the-foundations-of-the-unified-namespace-in-information-technology/) - Modern IT patterns
-* [**Industrial IoT Architecture**](https://learn.umh.app/blog/cloud-native-technologies-on-the-edge-in-manufacturing/) - Edge computing in manufacturing
-* [**MQTT vs UNS Comparison**](https://learn.umh.app/blog/what-is-mqtt-why-most-mqtt-explanations-suck-and-our-attempt-to-fix-them/) - Why data contracts matter
-
-## Community & Support
-
-* [**Get Help**](get-help.md) - Where to get help, and which contact fits which request
-* [**GitHub Repository**](https://github.com/united-manufacturing-hub/united-manufacturing-hub) - Source code and issue tracking
-* [**Management Console**](https://management.umh.app) - Web-based configuration and monitoring
-* [**UMH Website**](https://www.umh.app/) - Company and product information
+The [UMH website](https://www.umh.app/solutions/unified-namespace) explains why manufacturers use a Unified Namespace, and the [course on learn.umh.app](https://learn.umh.app/featured/) teaches the concepts behind it.

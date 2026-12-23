@@ -6,35 +6,16 @@ This is the reference for the central config `/data/config.yaml`
 > **Hot-reload:** The Agent polls the file every tick; valid changes are applied automatically.\
 > **UI Terminology:** In the Management Console UI, `protocolConverter:` is shown as "Bridges" and `dataFlow:` is shown as "Stand-alone Flows"
 
-## YAML vs UI: Choose Your Workflow
+## Edit in the Management Console or in YAML
 
-UMH Core supports both **direct YAML editing** and **Management Console UI** for configuration. Each approach has distinct advantages:
+Both change the same file. The Management Console writes your changes to `config.yaml`, and it shows the changes you make in the file. [Edit the Config File](../usage/instances/edit-the-config-file.md) explains how to open it.
 
-### YAML Configuration Benefits
+| Edit | Suits |
+|---|---|
+| In the Management Console | Single bridges and data models. Forms check your input, and templates fill in the protocol settings |
+| In YAML | Many similar bridges, with YAML anchors and [templates](variables.md), and settings that have no form |
 
-* **Version Control**: Every change is tracked with Git — see who changed what, when, and why
-* **GitOps Integration**: Automate deployments, rollbacks, and multi-environment promotion
-* **AI/LLM Integration**: Tools like Cursor and ChatGPT can generate, modify, and optimize configurations
-* **Templating Power**: Create and connect hundreds of machines with a few keystrokes using YAML anchors
-* **IDE Support**: Syntax highlighting, validation, autocomplete, and refactoring tools
-
-### UI Configuration Benefits
-
-* **Zero Code**: Any OT person or business user can click and configure without YAML knowledge
-* **Input Validation**: Real-time validation prevents configuration errors before deployment
-* **Visual Guidance**: Wizards and forms guide users through complex protocol configurations
-* **Live Preview**: See the impact of changes before applying them
-
-### The Best of Both Worlds
-
-**UMH Core provides two-way synchronization:** changes made in the UI are reflected in the YAML file, and YAML edits are shown in the UI. This means:
-
-* **OT teams** can use the UI for day-to-day operations
-* **IT teams** can use YAML for infrastructure-as-code workflows  
-* **Both approaches** maintain full version control and auditability
-* **Scaling operations** benefit from templating while **individual adjustments** benefit from UI convenience
-
-> **Pro Tip**: Start with the UI to understand the configuration structure, then switch to YAML for advanced templating and automation.
+Before umh-core writes the file, it saves a copy in `/data/config-backups` and keeps the last 100. The copies don't say who made a change. To track that, keep the file in your own version control.
 
 ## Terminology Reference
 
@@ -133,16 +114,11 @@ Bridges (YAML: `protocolConverter:`) are configured on the [Bridges](../usage/da
 
 ### Benthos-UMH Processors
 
-UMH Core includes specialized processors for industrial data:
+benthos-umh adds these processors to the ones from Benthos:
 
-#### tag_processor 🚧
+#### tag_processor
 
-> **🚧 Roadmap Item**: The current `tag_processor` implementation follows the benthos-umh pattern with tag names in payloads. With the next UMH Core release, `tag_processor` will be updated to align with the new data model where:
-> - Tag names are only in topics (not in payloads)
-> - Metadata is not included in message payloads
-> - Output follows standard [time-series message format](../usage/unified-namespace/payload-formats.md)
-
-For current implementation details, see [Benthos-UMH Tag Processor Documentation](https://docs.umh.app/benthos-umh/processing/tag-processor).
+Sets the topic and the metadata of time-series data:
 
 ```yaml
 pipeline:
@@ -162,7 +138,7 @@ pipeline:
 
 For detailed documentation, see [Benthos-UMH Tag Processor](https://docs.umh.app/benthos-umh/processing/tag-processor).
 
-#### nodered_js 🚧
+#### nodered_js
 
 Process data using Node-RED-style JavaScript:
 
@@ -179,13 +155,12 @@ For complete documentation, see [Benthos-UMH Node-RED JavaScript Processor](http
 
 ### Industrial Input Protocols
 
-UMH Core supports 50+ industrial protocols via Benthos-UMH. For complete, up-to-date configuration examples, see [Benthos-UMH Input Documentation](https://docs.umh.app/benthos-umh/input/).
+[Supported Protocols and Systems](supported-protocols-and-systems.md) lists the templates, and the [benthos-umh docs](https://docs.umh.app/benthos-umh/input/) describe the settings of each protocol, for example:
 
-**Popular protocols include:**
-- [OPC UA](https://docs.umh.app/benthos-umh/input/opc-ua-input) - Industry standard automation
-- [Modbus](https://docs.umh.app/benthos-umh/input/modbus) - TCP/RTU serial communication  
-- [Siemens S7](https://docs.umh.app/benthos-umh/input/siemens-s7) - Direct PLC access
-- [Ethernet/IP](https://docs.umh.app/benthos-umh/input/ethernet-ip) - Allen-Bradley devices
+- [OPC UA](https://docs.umh.app/benthos-umh/input/opc-ua-input)
+- [Modbus](https://docs.umh.app/benthos-umh/input/modbus) - Modbus TCP, and RTU or ASCII over TCP
+- [Siemens S7](https://docs.umh.app/benthos-umh/input/siemens-s7)
+- [Ethernet/IP](https://docs.umh.app/benthos-umh/input/ethernet-ip)
 
 **UMH Core Integration Pattern:**
 ```yaml
@@ -204,9 +179,9 @@ protocolConverter:
               uns: {}
 ```
 
-### GraphQL API - Topic Browser 🚧
+### GraphQL API - Topic Browser
 
-GraphQL API for querying Unified Namespace topics.
+The GraphQL API queries the topics of the Unified Namespace. It is an [early access feature](../product-features-and-supported-paths.md#early-access-features).
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
@@ -280,7 +255,7 @@ Records that compaction already collapsed cannot be recovered.
 ### Validation & tips
 
 * **YAML anchors** are supported – useful for re-using input or output snippets.
-* The Agent logs schema errors and refuses to activate a malformed DFC.
+* The Agent logs schema errors and refuses to activate a malformed flow.
 
 ## Related Documentation
 

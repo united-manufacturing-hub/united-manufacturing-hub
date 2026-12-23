@@ -6,7 +6,7 @@ UMH Core handles high availability without custom failover daemons. Inside the c
 
 | Failure | Recovery |
 |---------|----------|
-| Process crash inside container | Sub-second (S6 restarts the process) |
+| Process crash inside container | S6 restarts the process in less than a second. Data collection resumes when the bridge has reconnected, after seconds to minutes |
 | Container/pod crash | 30-60 seconds (depends on restart policy and resource availability) |
 | Node failure | 2-5 minutes (depends on failure detection timeout and storage reattachment) |
 
@@ -16,9 +16,7 @@ All state lives in the `/data` volume (see [Files and Logs in the Container](../
 
 ## Why Not Custom Failover?
 
-Some industrial software implements custom heartbeat-based failover. This approach predates container orchestration. Today, it duplicates what your container manager already does. It also introduces split-brain risk: the heartbeat network can partition while both nodes remain up, causing both to assume primary ownership.
-
-UMH Core relies on your container manager as the single source of truth for scheduling.
+A failover based on heartbeats between two nodes would duplicate what your container manager already does. It would also add a split-brain risk: the heartbeat network can partition while both nodes remain up, causing both to assume primary ownership.
 
 ## Storage Requirements
 
@@ -44,10 +42,10 @@ The default k3s storage (`local-path`) binds the volume to one node. If that nod
 
 If you do not have enterprise storage, Longhorn is a good choice for k3s clusters. See the [Longhorn Quick Installation Guide](https://longhorn.io/docs/latest/deploy/install/) and [K3s-specific configuration](https://longhorn.io/docs/latest/advanced-resources/os-distro-specific/csi-on-k3s/).
 
-## If You Need Zero Data Loss
+## If one instance must not interrupt data collection
 
-The standard approach accepts 30-60 second recovery on container failure. If your process cannot tolerate any data loss during a single-instance failure, see [Redundant Data Collection](architecture-patterns/redundant-data-collection.md) for a topology that provides zero data loss using redundant PLCs and two umh-core instances.
+With one instance, no data is collected until the container has recovered. [Redundant Data Collection](architecture-patterns/redundant-data-collection.md) uses redundant PLCs and two umh-core instances, so data collection continues when one instance fails.
 
 ## OPC UA Sessions After Failover
 
-OPC UA sessions must be re-established after any failover. UMH Core reconnects to OPC UA servers automatically, but re-establishment takes a few seconds during which no data is collected from OPC UA sources. The OPC UA protocol requires this.
+OPC UA sessions must be re-established after any failover. UMH Core reconnects to OPC UA servers automatically, but re-establishment takes seconds to minutes, depending on the server and the number of nodes, during which no data is collected from OPC UA sources. The OPC UA protocol requires this.

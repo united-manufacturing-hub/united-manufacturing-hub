@@ -26,13 +26,13 @@ If a supported path is not enough for what you need, [tell us](get-help.md) what
 
 ## Provisional paths
 
-A provisional path is a way to use UMH Core that works today and that we have not committed to keep. It may change, and you may have to move your setup to something else. For example, linking two UMH Core instances with Kafka bridges is a provisional path. The supported path is a write flow with `http_client` on one instance and a read flow with `http_server` on the other, as [Redundant Data Collection](production/architecture-patterns/redundant-data-collection.md) shows.
+A provisional path is a way to use UMH Core that works today and that we have not committed to keep. It may change, and you may have to move your setup to something else. For example, linking two UMH Core instances with Kafka bridges is a provisional path. The supported path is an instance bridge built from the templates in the Management Console, as [Unified Namespace Across Several Sites](production/architecture-patterns/unified-namespace-across-several-sites.md) shows.
 
 The documentation describes a provisional path only where no product feature or supported path does the job yet. The page that describes it calls it a provisional path. If you rely on one, [tell us](get-help.md), so that we know who to warn.
 
 ## Forced actions
 
-A forced action is an action that an authenticated user carries out although the system's check on that action has failed. The check keeps running after a forced action, and the system keeps reporting that the state is wrong. A compatibility flag instead changes what the system considers correct, so the check no longer fails. For example, **Save Anyway** in the Management Console saves a bridge although its health check failed.
+A forced action is an action that an authenticated user carries out although the system's check on that action has failed. The check keeps running after a forced action, and the system keeps reporting that the state is wrong. A compatibility flag instead changes what the system considers correct, so the check no longer fails. For example, **Save Anyway** in the Management Console saves a bridge that did not become healthy in time.
 
 A blocked action can cost more than the wrong state the check found: in a running plant, data that is not collected is lost for good.
 

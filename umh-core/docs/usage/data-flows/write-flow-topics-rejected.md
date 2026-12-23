@@ -24,7 +24,7 @@ Each problem quotes the topic pattern as written. Some problems end with `availa
 
 - **must start with ^, in front of any alternatives like ^(?:a|b)**: the topic pattern has no `^` at the start. Add it. With alternatives, write `^(?:a|b)`, not `^a|^b`.
 - **can match topics outside this bridge's location**: the topic pattern can match topics at another location. The message names the start the topic pattern needs. Two causes are common:
-  - The topic pattern names a different location. Change the bridge location on the **General** tab, as described in [Move a bridge to another location](#move-a-bridge-to-another-location), or publish the data at the bridge location with a [stream processor](stream-processor.md).
+  - The topic pattern names a different location. Change the bridge location on the **General** tab, as described in [Move a bridge to another location](#move-a-bridge-to-another-location), or publish the data at the bridge location with a [stand-alone flow](stand-alone-flow.md).
   - The topic pattern has a plain separator dot, such as `umh.v1.` instead of `umh\.v1\.`. A plain dot matches any character. Write every separator dot as `\.`. Leave `.*` as it is, because `\.*` matches repeated dots instead.
 - **can match topics outside the UNS**: the bridge has no bridge location, and the topic pattern does not start with `^umh\.v1\.`. Start it with the prefix the message names.
 - **must name a data contract beneath the location, followed by `\.`**: the topic pattern has no data contract. Add a contract from the `available:` list, for example `\._pump_v1\.`.
@@ -68,7 +68,7 @@ The instance location is the first part of every bridge location, so changing it
 
 ## Emergency setting: Bypass write flow validation
 
-`BYPASS_WRITE_FLOW_VALIDATION` lets a write flow run before its topic patterns follow the rules, for example a Historian bridge that stores data from another location. Set it only when the topic patterns cannot be fixed yet. The setting is an [escape hatch](../../product-features-and-supported-paths.md#escape-hatches). Subscribing to topics outside the bridge location needs umh-core 0.45.2 or later.
+`BYPASS_WRITE_FLOW_VALIDATION` lets a write flow run before its topic patterns follow the rules, for example a Historian bridge that stores data from another location. Set it only when the topic patterns cannot be fixed yet. It is an [emergency setting](../../product-features-and-supported-paths.md#emergency-settings). Subscribing to topics outside the bridge location needs umh-core 0.45.2 or later.
 
 {% hint style="warning" %}
 **The setting applies to every bridge on the instance.** With it on, any bridge can subscribe to topics at any location, and to data contracts that do not exist on the instance or have no version.

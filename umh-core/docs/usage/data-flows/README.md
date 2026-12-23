@@ -9,7 +9,7 @@ Bridges are a [product feature](../../product-features-and-supported-paths.md#pr
 ## Flow Types
 
 ### [Bridges](bridges.md)
-Connect the Unified Namespace to one external system each. The [read flow](read-flow.md) reads from the external system and publishes to the UNS, and the [write flow](write-flow.md) subscribes to UNS topics and writes to the external system. A connection probe checks whether the external system is reachable, and the data is published under the bridge location. Support for 50+ industrial protocols (OPC UA, Modbus, S7) plus IT systems.
+Connect the Unified Namespace to one external system each. The [read flow](read-flow.md) reads from the external system and publishes to the UNS, and the [write flow](write-flow.md) subscribes to UNS topics and writes to the external system. A connection probe checks whether the external system is reachable, and the data is published under the bridge location. [Supported Protocols and Systems](../../reference/supported-protocols-and-systems.md) lists what they connect to.
 
 ### [Stand-alone Flows](stand-alone-flow.md)
 Raw Benthos access for custom processing that bridges don't cover, such as calculating values from topics in the UNS.

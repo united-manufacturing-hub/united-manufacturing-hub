@@ -1,6 +1,6 @@
 # Invite a Colleague
 
-This page shows how an Account Owner invites a colleague to the Management Console and how the colleague joins the company.
+This page shows how you invite a colleague to the Management Console and how the colleague joins the company.
 
 These steps apply to a company linked to its own organization with our identity provider, see [Which company you sign in to](../authentication/README.md#which-company-you-sign-in-to). In a company that is not linked, no invitation email is sent: the console shows an invite link, which you send to your colleague, see [Inviting a user](managing-access.md#inviting-a-user).
 
