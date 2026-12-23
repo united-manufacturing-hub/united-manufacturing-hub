@@ -55,7 +55,7 @@ func (h *handle) LogConfigEntryNames(ctx context.Context) (map[string]string, er
 
 	for _, name := range names {
 		configEntryName, err := h.readLogConfigEntryName(ctx, name)
-		if endsConfigEntryNameScan(err) {
+		if endsConfigEntryNameScan(ctx, err) {
 			return nil, err
 		}
 
@@ -65,10 +65,14 @@ func (h *handle) LogConfigEntryNames(ctx context.Context) (map[string]string, er
 	return configEntryNames, nil
 }
 
-// endsConfigEntryNameScan reports whether err ends LogConfigEntryNames. Any
-// other error gives an empty config entry name.
-func endsConfigEntryNameScan(err error) bool {
-	return errors.Is(err, s6.ErrReadHung) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
+// endsConfigEntryNameScan reports whether err ends LogConfigEntryNames: a hung
+// read or the end of ctx. Any other error gives an empty config entry name.
+func endsConfigEntryNameScan(ctx context.Context, err error) bool {
+	if err == nil {
+		return false
+	}
+
+	return errors.Is(err, s6.ErrReadHung) || ctx.Err() != nil
 }
 
 func (f *Fake) logPath(name s6.ServiceName) (string, error) {

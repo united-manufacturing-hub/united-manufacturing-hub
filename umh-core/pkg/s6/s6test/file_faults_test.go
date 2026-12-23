@@ -182,6 +182,13 @@ var _ = Describe("A failed read", func() {
 		Expect(readConfigEntryNameError(library, serviceA)).NotTo(HaveOccurred())
 	})
 
+	itInBubble("of a log directory's config entry name gives an empty config entry name also for ctx's kind of error while ctx runs", func() {
+		fake, library := newRunningService(s6test.Settings{})
+		fake.SetReadError(filepath.Join(s6.DefaultPaths().LogRoot, "benthos-a"), context.DeadlineExceeded)
+
+		Expect(library.LogConfigEntryNames(ctx)).To(Equal(map[string]string{"benthos-a": ""}))
+	})
+
 	itInBubble("in the service directory fails Processes and ReadLink", func() {
 		fake, library := newRunningService(s6test.Settings{})
 		fake.SetReadError(filepath.Join(s6.DefaultPaths().Repository, "benthos-a"), syscall.EIO)
