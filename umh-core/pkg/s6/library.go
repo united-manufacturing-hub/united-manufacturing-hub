@@ -76,9 +76,9 @@ type Library interface {
 	// from supervise/death_tally; s6 keeps the last 100. A service without
 	// exits has none.
 	ReadRecentExits(ctx context.Context, name ServiceName) ([]Exit, error)
-	// SupervisorRunning reports whether an s6-supervise holds supervise/lock;
+	// IsSupervisorRunning reports whether an s6-supervise holds supervise/lock;
 	// false when the file is missing.
-	SupervisorRunning(ctx context.Context, name ServiceName, supervisor Supervisor) (bool, error)
+	IsSupervisorRunning(ctx context.Context, name ServiceName, supervisor Supervisor) (bool, error)
 	// RunningProcessPID returns the PID of the process the supervisor runs, the
 	// main process or s6-log, or 0 when none runs. It is the holder of
 	// supervise/service-lock, which the process keeps after its supervisor
