@@ -491,7 +491,10 @@ func (s *Supervisor[TObserved, TDesired]) requestShutdown(ctx context.Context, w
 // reaped and created anew.
 func (s *Supervisor[TObserved, TDesired]) markDeleted() {
 	s.mu.Lock()
-	s.deletionMarked = true
+	if !s.deletionMarked {
+		s.deletionMarked = true
+		s.deletionMarkTime = time.Now()
+	}
 
 	workerIDs := make([]string, 0, len(s.workers))
 
@@ -507,6 +510,14 @@ func (s *Supervisor[TObserved, TDesired]) markDeleted() {
 				deps.Err(err))
 		}
 	}
+}
+
+// deletionMarkedAt returns when this supervisor was first marked deleted, and false when it is not marked.
+func (s *Supervisor[TObserved, TDesired]) deletionMarkedAt() (time.Time, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	return s.deletionMarkTime, s.deletionMarked
 }
 
 func (s *Supervisor[TObserved, TDesired]) isDeletionMarked() bool {
@@ -597,15 +608,53 @@ func (s *Supervisor[TObserved, TDesired]) startWorkerProcesses(workerID string, 
 
 // nextPendingReAdd returns one re-add that a restart left pending, and false
 // when none is pending. It takes s.mu itself.
-func (s *Supervisor[TObserved, TDesired]) nextPendingReAdd() (string, deps.Identity, bool) {
+func (s *Supervisor[TObserved, TDesired]) nextPendingReAdd() (string, pendingReAdd, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	for workerID, identity := range s.pendingReAdds {
-		return workerID, identity, true
+	for workerID, reAdd := range s.pendingReAdds {
+		return workerID, reAdd, true
 	}
 
-	return "", deps.Identity{}, false
+	return "", pendingReAdd{}, false
+}
+
+// retryableReAddSince returns when the latest pending re-add that can still succeed became pending, and false when there is none.
+func (s *Supervisor[TObserved, TDesired]) retryableReAddSince() (time.Time, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	var latest time.Time
+
+	found := false
+
+	for _, reAdd := range s.pendingReAdds {
+		if reAdd.configError {
+			continue
+		}
+
+		if !found || reAdd.since.After(latest) {
+			latest = reAdd.since
+		}
+
+		found = true
+	}
+
+	return latest, found
+}
+
+// markReAddFailure records whether the latest attempt of a pending re-add failed on a config error.
+func (s *Supervisor[TObserved, TDesired]) markReAddFailure(workerID string, isConfigError bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	reAdd, pending := s.pendingReAdds[workerID]
+	if !pending {
+		return
+	}
+
+	reAdd.configError = isConfigError
+	s.pendingReAdds[workerID] = reAdd
 }
 
 // reAddPending reports whether a restart left the re-add of workerID
@@ -624,10 +673,12 @@ func (s *Supervisor[TObserved, TDesired]) reAddPending(workerID string) bool {
 // zero workers: a retry while a worker exists would race the tick loop's own
 // work.
 func (s *Supervisor[TObserved, TDesired]) retryPendingReAdds(ctx context.Context) bool {
-	workerID, identity, pending := s.nextPendingReAdd()
+	workerID, reAdd, pending := s.nextPendingReAdd()
 	if !pending {
 		return false
 	}
+
+	identity := reAdd.identity
 
 	newWorker, err := factory.NewWorkerByType(s.workerType, identity, s.baseLogger, s.store, s.deps)
 	if err != nil {
@@ -646,6 +697,8 @@ func (s *Supervisor[TObserved, TDesired]) retryPendingReAdds(ctx context.Context
 		}
 
 		// The entry stays pending, so the next tick retries the re-add.
+		s.markReAddFailure(workerID, cfgErr != nil)
+
 		return false
 	}
 
@@ -762,17 +815,20 @@ func (s *Supervisor[TObserved, TDesired]) handleWorkerRestart(ctx context.Contex
 	if err := s.AddWorker(identity, newWorker); err != nil {
 		// The old worker is gone and the re-add failed. Remember the re-add,
 		// so the tick retries it until it succeeds (retryPendingReAdds).
+		var cfgErr *config.ConfigError
+
+		isConfigError := errors.As(err, &cfgErr)
+
 		s.mu.Lock()
 
 		// Shutdown clears the pending re-adds under s.mu, so an entry written after it would never be retried.
 		if s.started.Load() {
-			s.pendingReAdds[workerID] = identity
+			s.pendingReAdds[workerID] = pendingReAdd{since: time.Now(), identity: identity, configError: isConfigError}
 		}
 
 		s.mu.Unlock()
 
-		var cfgErr *config.ConfigError
-		if errors.As(err, &cfgErr) {
+		if cfgErr != nil {
 			// A config error is the user's mistake: log it once at Info and
 			// keep it out of Sentry.
 			s.logConfigErrorOnce(cfgErr)

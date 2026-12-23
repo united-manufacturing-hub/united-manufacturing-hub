@@ -59,6 +59,8 @@ type SupervisorInterface interface {
 	SetDisabled(ctx context.Context, disabled bool) error
 	ListWorkers() []string
 	tick(ctx context.Context) error
+	deletionMarkedAt() (time.Time, bool)
+	retryableReAddSince() (time.Time, bool)
 	updateUserSpec(spec config.UserSpec)
 	getUserSpec() config.UserSpec
 	calculateHierarchySize() int
