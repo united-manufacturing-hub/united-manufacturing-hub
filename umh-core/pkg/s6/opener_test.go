@@ -61,6 +61,21 @@ var _ = Describe("The s6 library from NewLibraryProvider", func() {
 		Expect(string(content)).To(Equal("{}"))
 	})
 
+	It("writes RunFile where s6-supervise starts it and DownFile where the run script's guard tests it", func() {
+		name, err := s6.NewServiceName("benthos-a")
+		Expect(err).NotTo(HaveOccurred())
+
+		Expect(library.WriteFile(ctx, name, s6.ServiceFile{Dir: s6.DirService, Name: s6.RunFile, Executable: true})).To(Succeed())
+		Expect(library.CreateIfMissing(ctx, name, s6.DirService, s6.DownFile)).To(Succeed())
+
+		Expect(filepath.Join(root, "services", "benthos-a", "run")).To(BeARegularFile())
+		Expect(filepath.Join(root, "services", "benthos-a", "down")).To(BeARegularFile())
+
+		script, err := s6.RunScript(s6.RunScriptConfig{Command: []string{"benthos"}})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(script).To(ContainSubstring("test -e " + s6.DownFile.String() + " }"))
+	})
+
 	DescribeTable("refuses the zero ServiceName with ErrNameZero and leaves the file system unchanged",
 		func(call func(name s6.ServiceName) error) {
 			Expect(call(s6.ServiceName{})).To(MatchError(s6.ErrNameZero))

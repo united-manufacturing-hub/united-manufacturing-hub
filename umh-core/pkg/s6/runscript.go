@@ -59,7 +59,7 @@ func RunScript(config RunScriptConfig) (string, error) {
 	var script strings.Builder
 
 	script.WriteString("#!/command/execlineb -P\n")
-	script.WriteString("if -n -t { test -e down }\n")
+	script.WriteString("if -n -t { test -e " + DownFile.String() + " }\n")
 
 	names := make([]string, 0, len(config.Environment))
 	for name := range config.Environment {
@@ -85,7 +85,7 @@ func RunScript(config RunScriptConfig) (string, error) {
 		fmt.Fprintf(&script, "s6-softlimit -m %d\n", config.MemoryLimitBytes)
 	}
 
-	script.WriteString("foreground { s6-svwait -u log }\n")
+	script.WriteString("foreground { s6-svwait -u " + dirPaths[DirLog] + " }\n")
 	script.WriteString("fdmove -c 2 1\n")
 
 	command, err := quoteExeclineWords(config.Command)
