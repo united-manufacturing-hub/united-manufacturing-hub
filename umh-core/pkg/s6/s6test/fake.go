@@ -75,6 +75,21 @@ type Fake struct {
 	now         time.Time
 	serviceDirs map[string]*serviceDir
 	logDirs     map[string]*logDir
+	containerState
+
+	// finishExits125 holds the services whose finish script exits with 125.
+	finishExits125 map[string]bool
+	files          fileFaults
+	// commandsIgnoreCancellation makes every command block.
+	commandsIgnoreCancellation bool
+	// changed is closed when a call that can end a wait is over. It is nil
+	// while nothing waits.
+	changed chan struct{}
+	actions []Action
+}
+
+// containerState is what a container restart resets.
+type containerState struct {
 	// links holds the names in the scan directory.
 	links       map[string]bool
 	svscan      svscan
@@ -86,17 +101,17 @@ type Fake struct {
 	freePIDs []int
 	// pidSources holds the reads that returned a PID to a caller.
 	pidSources map[readPID][]PIDSource
-	// finishExits125 holds the services whose finish script exits with 125.
-	finishExits125 map[string]bool
-	files          fileFaults
-	// commandsIgnoreCancellation makes every command block.
-	commandsIgnoreCancellation bool
-	// changed is closed when a call that can end a wait is over. It is nil
-	// while nothing waits.
-	changed chan struct{}
 	// lastCommands holds the last start or stop command sent to each service.
 	lastCommands map[serviceKey]ActionKind
-	actions      []Action
+}
+
+func newContainerState() containerState {
+	return containerState{
+		links:        map[string]bool{},
+		nextPID:      firstPID,
+		pidSources:   map[readPID][]PIDSource{},
+		lastCommands: map[serviceKey]ActionKind{},
+	}
 }
 
 // New returns a Fake without services.
@@ -106,12 +121,9 @@ func New(settings Settings) *Fake {
 		paths:          s6.DefaultPaths(),
 		serviceDirs:    map[string]*serviceDir{},
 		logDirs:        map[string]*logDir{},
-		links:          map[string]bool{},
-		pidSources:     map[readPID][]PIDSource{},
+		containerState: newContainerState(),
 		finishExits125: map[string]bool{},
 		files:          newFileFaults(),
-		nextPID:        firstPID,
-		lastCommands:   map[serviceKey]ActionKind{},
 	}
 }
 
