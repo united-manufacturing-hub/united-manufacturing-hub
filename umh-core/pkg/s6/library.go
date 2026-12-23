@@ -55,19 +55,19 @@ type LibraryProvider interface {
 
 // A Library runs s6 commands and reads s6's files for one caller. Each method
 // is one command or one read. The caller decides which command to send and
-// when, what a status means, and the format of a label.
+// when, what a status means, and the format of a config entry name.
 //
 // Every read returns within the read limit, also when the disk hangs, and
 // fails with ErrReadHung after it. Each method reads under one limit, except
-// LogLabels, which reads each label under its own; ctx bounds its whole call.
-// A read or a command returns when ctx ends, with an error that matches
-// ctx.Err(). ReadFile, ReadLabel and ReadStatus fail with an error matching
-// fs.ErrNotExist for a missing file; the other reads return their zero value
-// for a missing file or directory, and only /proc must exist. A write or a
-// deletion does not start once ctx has ended, and one that blocks in the
-// kernel returns only when the kernel answers. Every method that takes a
-// ServiceName fails with ErrNameZero when it is not valid, before anything
-// else.
+// LogConfigEntryNames, which reads each config entry name under its own; ctx
+// bounds its whole call. A read or a command returns when ctx ends, with an
+// error that matches ctx.Err(). ReadFile, ReadConfigEntryName and ReadStatus
+// fail with an error matching fs.ErrNotExist for a missing file; the other
+// reads return their zero value for a missing file or directory, and only
+// /proc must exist. A write or a deletion does not start once ctx has ended,
+// and one that blocks in the kernel returns only when the kernel answers.
+// Every method that takes a ServiceName fails with ErrNameZero when it is not
+// valid, before anything else.
 type Library interface {
 	// ReadStatus reads supervise/status of the main or the log supervisor.
 	// s6-supervise writes the file, so it is missing until a supervisor has
@@ -91,14 +91,18 @@ type Library interface {
 	ServiceDirExists(ctx context.Context, name ServiceName) (bool, error)
 	// ReadLink reads the service's link in the scan directory.
 	ReadLink(ctx context.Context, name ServiceName) (LinkState, error)
-	// ReadLabel reads the label of the service directory, which names the
-	// config entry the service belongs to.
-	ReadLabel(ctx context.Context, name ServiceName) (string, error)
-	// LogLabels returns the log label of every log directory, by directory
-	// name; a missing or unreadable log label is empty. It fails when the
-	// log directories cannot be listed, with ErrReadHung at the first read
-	// that passes the read limit, and with ctx's error when ctx ends.
-	LogLabels(ctx context.Context) (map[string]string, error)
+	// ReadConfigEntryName reads the service's config entry name: the name of
+	// the config.yaml entry the service belongs to, such as dataFlow/mixer. It
+	// is in the service directory's data/config-entry-name file.
+	ReadConfigEntryName(ctx context.Context, name ServiceName) (string, error)
+	// LogConfigEntryNames returns the config entry name of every log
+	// directory, by directory name, from its config-entry-name file; a
+	// missing or unreadable one is empty. A log directory outlives its
+	// service directory, so the name tells which config entry it belonged
+	// to. It fails when the log directories cannot be listed, with
+	// ErrReadHung at the first read that passes the read limit, and with
+	// ctx's error when ctx ends.
+	LogConfigEntryNames(ctx context.Context) (map[string]string, error)
 	// ServiceDirs, Links and LogDirs list the entries of the service
 	// repository, the scan directory and the log root, unchecked and sorted;
 	// none for a missing directory. A log directory has its service's name.
@@ -120,17 +124,20 @@ type Library interface {
 	// CreateIfMissing creates an empty file unless it exists. It never
 	// replaces or truncates an existing file.
 	CreateIfMissing(ctx context.Context, name ServiceName, dir Dir, file FileName) error
-	// WriteLabel writes the label of the service directory.
-	WriteLabel(ctx context.Context, name ServiceName, label string) error
-	// WriteLogLabel writes the log label into the service's log directory and
-	// creates the directory when it does not exist.
-	WriteLogLabel(ctx context.Context, name ServiceName, label string) error
+	// WriteConfigEntryName writes the service's config entry name into the
+	// service directory's data/config-entry-name file.
+	WriteConfigEntryName(ctx context.Context, name ServiceName, configEntryName string) error
+	// WriteLogConfigEntryName writes the service's config entry name into the
+	// config-entry-name file of its log directory and creates the directory
+	// when it does not exist.
+	WriteLogConfigEntryName(ctx context.Context, name ServiceName, configEntryName string) error
 	// LogRunScript returns the run script of the service's log supervisor:
-	// s6-log writes into the same log directory that WriteLogLabel,
-	// RemoveLogs and LogLabels use, keeps 20 rotated files and rotates at
-	// maxFileSizeBytes, or at s6-log's default when it is 0; s6-log raises a
-	// size below 4096 to 4096. It fails with ErrLogFileSize for a size below
-	// 0 or above 268435455. It writes nothing; WriteFile writes the script.
+	// s6-log writes into the same log directory that WriteLogConfigEntryName,
+	// RemoveLogs and LogConfigEntryNames use, keeps 20 rotated files and
+	// rotates at maxFileSizeBytes, or at s6-log's default when it is 0;
+	// s6-log raises a size below 4096 to 4096. It fails with ErrLogFileSize
+	// for a size below 0 or above 268435455. It writes nothing; WriteFile
+	// writes the script.
 	LogRunScript(name ServiceName, maxFileSizeBytes int64) (string, error)
 	// RemoveServiceDir removes the service directory and RemoveLogs the
 	// service's log directory, each with its files.
