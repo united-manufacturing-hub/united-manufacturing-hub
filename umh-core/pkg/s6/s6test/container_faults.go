@@ -47,5 +47,9 @@ func (f *Fake) RestartContainer() {
 
 	f.inject(Action{Detail: "restart the container"}, func() {
 		f.containerState = newContainerState()
+
+		for _, dir := range f.serviceDirs {
+			dir.lastCommands = [2]ActionKind{}
+		}
 	})
 }

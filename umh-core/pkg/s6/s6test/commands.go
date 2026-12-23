@@ -132,7 +132,7 @@ func (h *handle) svc(ctx context.Context, name s6.ServiceName, kind s6.Superviso
 	return h.change(action, refusal, func() {
 		// -K leaves unchanged whether s6 wants the service up
 		if command == startCommand || command == stopCommand {
-			h.fake.lastCommands[serviceKey{name: name.String(), kind: kind}] = command.kind
+			h.fake.serviceDirs[name.String()].lastCommands[kind] = command.kind
 		}
 
 		control.push(command)

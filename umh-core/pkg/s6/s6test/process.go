@@ -249,7 +249,7 @@ func (f *Fake) recordProcess(kind ActionKind, changed *process) {
 	if kind == ActionProcessExit {
 		action.Exit = changed.exit
 	} else if changed.supervisor == nil {
-		action.LastCommand = f.lastCommands[serviceKey{name: changed.dir.name, kind: changed.kind}]
+		action.LastCommand = changed.dir.lastCommands[changed.kind]
 	}
 
 	f.record(action)

@@ -47,6 +47,9 @@ type serviceDir struct {
 	files map[string]*file
 	// supervise is indexed by s6.MainSupervisor and s6.LogSupervisor.
 	supervise [2]superviseFiles
+	// lastCommands holds the last start or stop command sent to each
+	// supervisor since the container started, indexed as supervise.
+	lastCommands [2]ActionKind
 	// deleted is set when the directory was removed. Processes can still work
 	// in it.
 	deleted bool

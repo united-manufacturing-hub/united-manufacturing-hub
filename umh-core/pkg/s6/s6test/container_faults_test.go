@@ -79,9 +79,14 @@ var _ = Describe("A container restart", func() {
 
 	itInBubble("lets the service start again after a new link", func() {
 		fake, library := newRunningService(s6test.Settings{})
+		send(library, serviceA, s6.Library.Start)
 		fake.RestartContainer()
 		linkAndRescan(library, serviceA)
 
 		Expect(readStatus(library, serviceA).PID).To(Equal(runningPID(library, serviceA)))
+
+		starts := actionsOfKind(fake, s6test.ActionProcessStart)
+		Expect(starts[len(starts)-1].LastCommand).To(BeEmpty())
+		Expect(starts[len(starts)-2].LastCommand).To(BeEmpty())
 	})
 })

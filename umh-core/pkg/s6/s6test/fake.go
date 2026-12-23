@@ -103,16 +103,13 @@ type containerState struct {
 	freePIDs []int
 	// pidSources holds the reads that returned a PID to a caller.
 	pidSources map[readPID][]PIDSource
-	// lastCommands holds the last start or stop command sent to each service.
-	lastCommands map[serviceKey]ActionKind
 }
 
 func newContainerState() containerState {
 	return containerState{
-		links:        map[string]bool{},
-		nextPID:      firstPID,
-		pidSources:   map[readPID][]PIDSource{},
-		lastCommands: map[serviceKey]ActionKind{},
+		links:      map[string]bool{},
+		nextPID:    firstPID,
+		pidSources: map[readPID][]PIDSource{},
 	}
 }
 

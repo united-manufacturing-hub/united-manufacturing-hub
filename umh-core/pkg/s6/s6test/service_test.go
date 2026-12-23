@@ -183,6 +183,22 @@ var _ = Describe("The main process", func() {
 		Expect(lastCommands).To(Equal([]s6test.ActionKind{"", s6test.ActionStart, s6test.ActionStart}))
 	})
 
+	itInBubble("of a service that was deleted and created again starts under no last command", func() {
+		fake, library := newRunningService(s6test.Settings{})
+		send(library, serviceA, s6.Library.Stop)
+		Expect(library.Unlink(ctx, workerIdentity, serviceA)).To(Succeed())
+		Expect(library.RescanAndPrune(ctx)).To(Succeed())
+		Expect(library.RemoveServiceDir(ctx, serviceA)).To(Succeed())
+
+		writeServiceFiles(library, serviceA)
+		linkAndRescan(library, serviceA)
+
+		starts := actionsOfKind(fake, s6test.ActionProcessStart)
+		lastStart := starts[len(starts)-2]
+		Expect(lastStart.Role).To(Equal(s6.RoleMain))
+		Expect(lastStart.LastCommand).To(BeEmpty())
+	})
+
 	itInBubble("exits with code 127 when there is no run script", func() {
 		_, library := newFake(s6test.Settings{})
 		writeFile(library, serviceA, s6.DirService, "lock-fd", "3\n")
