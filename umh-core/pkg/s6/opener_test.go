@@ -29,6 +29,9 @@ import (
 var _ = Describe("The s6 library from NewLibraryProvider", func() {
 	ctx := context.Background()
 
+	endedContext, cancel := context.WithCancel(ctx)
+	cancel()
+
 	var (
 		root    string
 		library s6.Library
@@ -76,7 +79,7 @@ var _ = Describe("The s6 library from NewLibraryProvider", func() {
 		Expect(script).To(ContainSubstring("test -e " + s6.DownFile.String() + " }"))
 	})
 
-	DescribeTable("refuses the zero ServiceName with ErrNameZero and leaves the file system unchanged",
+	DescribeTable("refuses the zero ServiceName with ErrNameZero before it checks ctx, and leaves the file system unchanged",
 		func(call func(name s6.ServiceName) error) {
 			Expect(call(s6.ServiceName{})).To(MatchError(s6.ErrNameZero))
 
@@ -85,82 +88,82 @@ var _ = Describe("The s6 library from NewLibraryProvider", func() {
 			Expect(entries).To(BeEmpty())
 		},
 		Entry("ReadStatus", func(name s6.ServiceName) error {
-			_, err := library.ReadStatus(ctx, name, s6.MainSupervisor)
+			_, err := library.ReadStatus(endedContext, name, s6.MainSupervisor)
 
 			return err
 		}),
 		Entry("ReadRecentExits", func(name s6.ServiceName) error {
-			_, err := library.ReadRecentExits(ctx, name)
+			_, err := library.ReadRecentExits(endedContext, name)
 
 			return err
 		}),
 		Entry("IsSupervisorRunning", func(name s6.ServiceName) error {
-			_, err := library.IsSupervisorRunning(ctx, name, s6.MainSupervisor)
+			_, err := library.IsSupervisorRunning(endedContext, name, s6.MainSupervisor)
 
 			return err
 		}),
 		Entry("RunningProcessPID", func(name s6.ServiceName) error {
-			_, err := library.RunningProcessPID(ctx, name, s6.MainSupervisor)
+			_, err := library.RunningProcessPID(endedContext, name, s6.MainSupervisor)
 
 			return err
 		}),
 		Entry("ReadFile", func(name s6.ServiceName) error {
-			_, err := library.ReadFile(ctx, name, s6.DirConfig, config)
+			_, err := library.ReadFile(endedContext, name, s6.DirConfig, config)
 
 			return err
 		}),
 		Entry("ServiceDirExists", func(name s6.ServiceName) error {
-			_, err := library.ServiceDirExists(ctx, name)
+			_, err := library.ServiceDirExists(endedContext, name)
 
 			return err
 		}),
 		Entry("ReadLink", func(name s6.ServiceName) error {
-			_, err := library.ReadLink(ctx, name)
+			_, err := library.ReadLink(endedContext, name)
 
 			return err
 		}),
 		Entry("ReadConfigEntryName", func(name s6.ServiceName) error {
-			_, err := library.ReadConfigEntryName(ctx, name)
+			_, err := library.ReadConfigEntryName(endedContext, name)
 
 			return err
 		}),
 		Entry("Processes", func(name s6.ServiceName) error {
-			_, err := library.Processes(ctx, name)
+			_, err := library.Processes(endedContext, name)
 
 			return err
 		}),
 		Entry("WriteFile", func(name s6.ServiceName) error {
-			return library.WriteFile(ctx, name, s6.ServiceFile{Dir: s6.DirConfig, Name: config})
+			return library.WriteFile(endedContext, name, s6.ServiceFile{Dir: s6.DirConfig, Name: config})
 		}),
 		Entry("CreateIfMissing", func(name s6.ServiceName) error {
-			return library.CreateIfMissing(ctx, name, s6.DirConfig, config)
+			return library.CreateIfMissing(endedContext, name, s6.DirConfig, config)
 		}),
 		Entry("WriteConfigEntryName", func(name s6.ServiceName) error {
-			return library.WriteConfigEntryName(ctx, name, "dataFlow/a")
+			return library.WriteConfigEntryName(endedContext, name, "dataFlow/a")
 		}),
 		Entry("WriteLogConfigEntryName", func(name s6.ServiceName) error {
-			return library.WriteLogConfigEntryName(ctx, name, "dataFlow/a")
+			return library.WriteLogConfigEntryName(endedContext, name, "dataFlow/a")
 		}),
 		Entry("RemoveServiceDir", func(name s6.ServiceName) error {
-			return library.RemoveServiceDir(ctx, name)
+			return library.RemoveServiceDir(endedContext, name)
 		}),
 		Entry("RemoveLogs", func(name s6.ServiceName) error {
-			return library.RemoveLogs(ctx, name)
+			return library.RemoveLogs(endedContext, name)
 		}),
 		Entry("Link", func(name s6.ServiceName) error {
-			return library.Link(ctx, "worker", name)
+			return library.Link(endedContext, "worker", name)
 		}),
 		Entry("Unlink", func(name s6.ServiceName) error {
-			return library.Unlink(ctx, "worker", name)
+			return library.Unlink(endedContext, "worker", name)
 		}),
 		Entry("Svc", func(name s6.ServiceName) error {
-			return library.Stop(ctx, name, s6.MainSupervisor)
+			return library.Stop(endedContext, name, s6.MainSupervisor)
 		}),
 		Entry("Kill", func(name s6.ServiceName) error {
 			exited := exec.Command("true")
 			Expect(exited.Run()).To(Succeed())
 
-			return library.Kill(ctx, name, exited.Process.Pid)
+			return library.Kill(endedContext, name, exited.Process.Pid)
 		}),
 	)
 })

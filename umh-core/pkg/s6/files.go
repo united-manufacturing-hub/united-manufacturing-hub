@@ -78,12 +78,12 @@ func (l *library) WriteFile(ctx context.Context, name ServiceName, file ServiceF
 }
 
 func (l *library) CreateIfMissing(ctx context.Context, name ServiceName, dir Dir, file FileName) error {
-	if err := ctx.Err(); err != nil {
+	path, err := l.filePath(name, dir, file)
+	if err != nil {
 		return err
 	}
 
-	path, err := l.filePath(name, dir, file)
-	if err != nil {
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 
