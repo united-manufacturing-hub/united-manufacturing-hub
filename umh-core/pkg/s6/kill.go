@@ -18,10 +18,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strconv"
 	"syscall"
 )
 
-func (l *library) Kill(_ context.Context, name ServiceName, pid int) error {
+func (l *library) Kill(ctx context.Context, name ServiceName, pid int) error {
 	if !name.IsValid() {
 		return ErrNameZero
 	}
@@ -30,7 +34,18 @@ func (l *library) Kill(_ context.Context, name ServiceName, pid int) error {
 		return fmt.Errorf("kill %d: %w", pid, ErrPID)
 	}
 
-	err := l.signal(pid, syscall.SIGKILL)
+	belongs, err := l.isProcessOf(ctx, name, pid)
+	if err != nil {
+		return fmt.Errorf("kill %d: %w", pid, err)
+	}
+
+	// the process of the service exited and the kernel may have given its PID
+	// to another process, so the service's process counts as killed
+	if !belongs {
+		return nil
+	}
+
+	err = l.signal(pid, syscall.SIGKILL)
 	if errors.Is(err, syscall.ESRCH) {
 		return nil
 	}
@@ -40,4 +55,31 @@ func (l *library) Kill(_ context.Context, name ServiceName, pid int) error {
 	}
 
 	return nil
+}
+
+// isProcessOf reports whether pid is a process of the service name, as
+// Processes counts one: its working directory is the service directory or
+// the log subdirectory. A PID without a process is none.
+func (l *library) isProcessOf(ctx context.Context, name ServiceName, pid int) (bool, error) {
+	serviceDir, err := l.serviceDir(name)
+	if err != nil {
+		return false, err
+	}
+
+	cwdLink := filepath.Join(l.paths.ProcRoot, strconv.Itoa(pid), "cwd")
+
+	return limitedRead(ctx, l.limiter, cwdLink, func() (bool, error) {
+		cwd, err := os.Readlink(cwdLink)
+		if errors.Is(err, fs.ErrNotExist) {
+			return false, nil
+		}
+
+		if err != nil {
+			return false, err
+		}
+
+		entry := procEntry{cwd: cwd}
+
+		return entry.isIn(serviceDir) || entry.isIn(filepath.Join(serviceDir, "log")), nil
+	})
 }
