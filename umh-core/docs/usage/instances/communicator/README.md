@@ -6,7 +6,7 @@ The communicator is a [product feature](../../../product-features-and-supported-
 
 ## The Communicator card
 
-The Communicator card on the instance details page shows the health of the connection, how full the outbound queue is, and how many Management Console sessions watch the instance. Like every card, it shows the status that the instance sent last, also after the instance stops sending. After 15 seconds without a message, the Management Console shows a red alert, "Instance Offline", above the tabs. The card does not show why the connection failed. The [metrics](#metrics) show the cause.
+The Communicator card on the instance details page shows the health of the connection, how full the outbound queue is, and how many Management Console sessions watch the instance. Like every card, it shows the status that the instance sent last, also after the instance stops sending. After 15 seconds without a message, the Management Console shows a red alert, "Instance Offline", above the tabs. The card does not show why the connection failed. The [metrics](#metrics) show the cause. If the network may block the connection, see [Instance Stays Offline Behind a Corporate Firewall](instance-offline-behind-corporate-firewall.md).
 
 | Field | Shows |
 |---|---|
@@ -50,7 +50,7 @@ Each queue figure that rose above its mark must fall below its own lower mark be
 
 ### Configuration
 
-The communicator logs in with an `AUTH_TOKEN`, not with a user account. You create an instance with **Add instance** on the **Instances** page, as [Step 1: Install](../../../getting-started/README.md) shows. The token is then generated in your browser and shown once. Copy it and pass it to the container as the `AUTH_TOKEN` environment variable on the first start. The token proves the instance's identity: the Management Console accepts the instance's status and hands it the configuration meant for it. Keep the token somewhere you can find it again, such as your password manager. For storage and rotation on the instance, see [The AUTH_TOKEN](../../../production/security/umh-core/hardening.md#the-auth_token).
+The communicator logs in with an `AUTH_TOKEN`, not with a user account. You create an instance with **Add instance** on the **Instances** page, as [Step 1: Install UMH Core](../../../getting-started/README.md) shows. The token is then generated in your browser and shown once. Copy it and pass it to the container as the `AUTH_TOKEN` environment variable on the first start. The token proves the instance's identity: the Management Console accepts the instance's status and hands it the configuration meant for it. Keep the token somewhere you can find it again, such as your password manager. For storage and rotation on the instance, see [The AUTH_TOKEN](../../../production/security/umh-core/hardening.md#the-auth_token).
 
 | Environment variable | `config.yaml` key | Default | Sets |
 |---|---|---|---|

@@ -1,4 +1,4 @@
-# Restart an instance
+# Restart an Instance
 
 Restarting an instance with Docker or Docker Compose stops its container and starts it again with the same image, environment and persistent storage. This page covers the whole instance, not a bridge, flow or service.
 

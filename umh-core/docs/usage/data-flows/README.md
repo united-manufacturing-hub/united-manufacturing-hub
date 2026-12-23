@@ -94,7 +94,8 @@ A data flow leaves a degraded state by itself once every check passes. It shows 
 ## Learn More
 
 - [Getting Started Guide](../../getting-started/) - Create your first bridge
-- [Create a bridge](create-a-bridge.md) - Add a bridge to an instance
+- [Create a Bridge](create-a-bridge.md) - Add a bridge to an instance
 - [Data Modeling](../data-modeling/) - Structure and validate data
 - [Unified Namespace](../unified-namespace/) - Understanding topics and payloads
 - [Data Flow Shows Degraded](data-flow-shows-degraded.md) - Find and fix the cause of a degraded data flow
+- [Topic Does Not Appear in the Topic Browser](../unified-namespace/topic-does-not-appear-in-the-topic-browser.md) - Find the data of a flow that runs but shows no topics

@@ -1,8 +1,8 @@
-# Topic does not appear in the Topic Browser
+# Topic Does Not Appear in the Topic Browser
 
 The Topic Browser can show `No topics have arrived yet.`, or miss a single topic, while your bridges and stream processors publish data. The checks below follow the path a topic takes to the tree, as [How live updates work](topic-browser.md#how-live-updates-work) describes. Work through them in order. Each check says what the result means and what to do.
 
-If the topic shows but its values update at uneven times, see [Values are not updating at regular intervals](values-are-not-updating-at-regular-intervals.md) instead.
+If the topic shows but its values update at uneven times, see [Values Update Irregularly or Show Gaps](values-are-not-updating-at-regular-intervals.md) instead.
 
 ![The Topic Browser with an empty topic tree](../../generated/topic-browser-empty-tree.png)
 
@@ -39,7 +39,7 @@ If the count keeps rising but errors show, they may concern other topics: one br
 
 If the count of messages sent keeps rising and no errors concern your topic, select **Metrics** on the Topic Browser card. If its counts stand still, the messages are published but the Topic Browser does not read them. Continue with [Restart the instance](#restart-the-instance).
 
-To follow a single message from its device tag to its topic, see [Metadata and Tracing](metadata-and-tracing.md).
+To follow a single message from its device tag to its topic, see [Message Metadata](metadata-and-tracing.md).
 
 ## Check what the tree shows
 

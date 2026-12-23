@@ -23,7 +23,7 @@ In a container that still has the old `AUTH_TOKEN` set, a token changed only in 
 
 ## Volume Permissions
 
-`/data` must be writable by UID 1000 (umhuser), the user every process in the container runs as. A named Docker volume, as in [Setup](../../deployment/docker/setup.md), works as it is. If you mount a host directory at `/data` instead, give UID 1000 ownership before the first start, and close the directory to the other users on the host, because `config.yaml` in it holds the `AUTH_TOKEN`:
+`/data` must be writable by UID 1000 (umhuser), the user every process in the container runs as. A named Docker volume, as in [Set Up with Docker](../../deployment/docker/setup.md), works as it is. If you mount a host directory at `/data` instead, give UID 1000 ownership before the first start, and close the directory to the other users on the host, because `config.yaml` in it holds the `AUTH_TOKEN`:
 
 ```bash
 sudo mkdir -p /path/to/data
@@ -73,7 +73,7 @@ Start with conservative polling rates. Consult your device manual for each PLC m
 
 ## Log Forwarding
 
-To keep a copy of the logs safe from changes by the processes in the container, forward them to a SIEM or another system with append-only storage. The logs are the files under `/data/logs/`, see [Container Layout](../../../reference/container-layout.md#logs). See [R8 Logs writable by every process](security-controls.md#r8-logs-writable-by-every-process) for why.
+To keep a copy of the logs safe from changes by the processes in the container, forward them to a SIEM or another system with append-only storage. The logs are the files under `/data/logs/`, see [Files and Logs in the Container](../../../reference/container-layout.md#logs). See [R8 Logs writable by every process](security-controls.md#r8-logs-writable-by-every-process) for why.
 
 ## Corporate CA
 

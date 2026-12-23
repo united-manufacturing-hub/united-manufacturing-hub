@@ -13,7 +13,7 @@ Your firewall must let umh-core, your browser and the Docker host connect to the
 | `management.umh.app` | umh-core for the Management Console API, your browser for the console, and the Docker host for image pulls | TCP (HTTPS) | 443 |
 | `auth.management.umh.app` | Your browser during sign-in | TCP (HTTPS) | 443 |
 
-umh-core needs only outbound connections to the internet. If you publish a port with `-p`, bind it to an address on a trusted network. The [metrics](../../../usage/instances/agent/metrics.md) endpoint on port 8080, for example, accepts any client that reaches it.
+umh-core needs only outbound connections to the internet. The ports umh-core listens on are listed in [umh-core Security Controls](security-controls.md#network-access). If you publish a port with `-p`, bind it to an address on a trusted network. The [metrics](../../../usage/instances/agent/metrics.md) endpoint on port 8080, for example, accepts any client that reaches it.
 
 Allowlist the hostnames, not IP addresses or certificate fingerprints. Both can change without notice. The leaf certificate changes at every renewal, and the intermediate certificate can change with it.
 
@@ -57,4 +57,4 @@ To upgrade from v0.44.43 or earlier, first find out whether a firewall inspects 
 The update stops every bridge and flow of this instance until the new container has started them again. Values your devices send in that time may be lost. Plan a maintenance window.
 {% endhint %}
 
-Follow [Updating](../../deployment/docker/updating.md) to upgrade to v0.44.44 or later. If you prepared the CA file, add the two flags of [Start the container with the CA](add-your-corporate-ca.md#start-the-container-with-the-ca) to its `docker run` command.
+Follow [Update with Docker](../../deployment/docker/updating.md) to upgrade to v0.44.44 or later. If you prepared the CA file, add the two flags of [Start the container with the CA](add-your-corporate-ca.md#start-the-container-with-the-ca) to its `docker run` command.

@@ -1,7 +1,9 @@
-# How the Historian stores data
+# How the Historian Stores Data
 
 This page explains how data contract versions map to tables, when the Historian parameters are
-applied, and which values lose precision.
+applied, and which values lose precision. The Historian stores what reaches the Unified Namespace. The
+[downsampler](https://docs.umh.app/benthos-umh/processing/downsampler) of a read flow drops repeated values and changes below its threshold before that, see
+[Values Update Irregularly or Show Gaps](../unified-namespace/values-are-not-updating-at-regular-intervals.md).
 
 ## Versions share one set of tables
 

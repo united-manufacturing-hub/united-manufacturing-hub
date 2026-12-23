@@ -37,7 +37,7 @@ In both directions, the opening instance connects over HTTPS.
 | The opening instance sends data | Reads the Unified Namespace and sends the messages in batches with HTTP POST, through the `http_client` output. Template: `uns_instance_bridge_sender`. | Receives the batches with the `http_server` input and writes them to its Unified Namespace. Template: `uns_instance_bridge_receiver`. |
 | The opening instance receives data back | Custom setup, no template: polls the accepting instance with HTTP GET and writes the data it gets to its Unified Namespace. | Answers the GET requests of each opening instance with an HTTP server, with the data meant for that instance. |
 
-The templates for the first direction are in the Management Console and listed in [Supported Protocols and Systems](../../reference/supported-protocols-and-systems.md). The second direction has no template yet. Set it up together with the UMH team, see [Get help](../../get-help.md).
+The templates for the first direction are in the Management Console and listed in [Supported Protocols and Systems](../../reference/supported-protocols-and-systems.md). The second direction has no template yet. Set it up together with the UMH team, see [Get Help](../../get-help.md).
 
 ## When an instance is offline
 

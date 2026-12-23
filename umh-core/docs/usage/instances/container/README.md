@@ -15,7 +15,7 @@ The Container card on the instance details page shows the CPU, memory and disk o
 | Memory | The memory usage. See [The Memory row](#the-memory-row). |
 | Disk | The used and total space of the `/data` volume, and the percentage. |
 | Architecture | The CPU architecture UMH Core runs on, `amd64` or `arm64`. |
-| Hardware ID | The ID of this installation. UMH Core creates it on the first start and stores it in `/data/hwid`. It stays the same as long as the `/data` volume is kept. See [Container Layout](../../../reference/container-layout.md#hwid). |
+| Hardware ID | The ID of this installation. UMH Core creates it on the first start and stores it in `/data/hwid`. It stays the same as long as the `/data` volume is kept. See [Files and Logs in the Container](../../../reference/container-layout.md#hwid). |
 
 The CPU, Memory and Disk rows turn red when that resource is degraded. The **S6 Logs** button is not available yet.
 
@@ -71,7 +71,7 @@ The container shows Degraded when the CPU, the memory or the disk is degraded. T
 
 Every status except **CPU healthy** means CPU health is degraded.
 
-When no CPU limit is set and the operating system does not report CPU pressure stats, **CPU healthy** adds a line that starts with `Limited visibility:`. umh-core then cannot fully tell when work waits for a free core. [Enable CPU pressure stats](enable-cpu-pressure-stats.md) turns on full monitoring.
+When no CPU limit is set and the operating system does not report CPU pressure stats, **CPU healthy** adds a line that starts with `Limited visibility:`. umh-core then cannot fully tell when work waits for a free core. [Enable CPU Pressure Stats](enable-cpu-pressure-stats.md) turns on full monitoring.
 
 If umh-core cannot read a file it needs to measure the CPU, the CPU health is degraded and the message names the file, for example `poll error: CPU not measured: open /sys/fs/cgroup/cpu.stat: no such file or directory`.
 
@@ -140,7 +140,7 @@ Each CPU signal degrades at one value and recovers at another. The two are held 
 | Signal | Measures | Degrades | Recovers | Measured only when |
 |---|---|---|---|---|
 | **Throttling** | The share of scheduling periods, about 100 ms each, in which the kernel paused the container because it used up its CPU limit. A workload whose average looks fine can still be paused during bursts. | above 5% | below 3% | a CPU limit is set |
-| **Pressure** | The share of time in which tasks of the container waited for a CPU core, from Linux Pressure Stall Information (PSI, `some avg60`). See [CPU Contention While Cores Are Free](cpu-contention-while-cores-are-free.md). | above 20% | below 12% | the container can read `cpu.pressure` (see [Enable CPU pressure stats](enable-cpu-pressure-stats.md)) |
+| **Pressure** | The share of time in which tasks of the container waited for a CPU core, from Linux Pressure Stall Information (PSI, `some avg60`). See [CPU Contention While Cores Are Free](cpu-contention-while-cores-are-free.md). | above 20% | below 12% | the container can read `cpu.pressure` (see [Enable CPU Pressure Stats](enable-cpu-pressure-stats.md)) |
 | **Steal** | Time the hypervisor gave this machine's CPU to other virtual machines. A burstable cloud instance whose CPU credits ran out also reports its capped time as steal. | above 10% | below 6% | the machine is a virtual machine |
 | **Machine headroom** | The cores free on the whole machine, including the CPU that software outside UMH Core uses. | less than 1 core free | more than 1.5 cores free | the machine's core count is readable |
 | **Instance headroom** | The CPU the container can still use under its CPU limit. | usage past 90% of the limit | below 85% of the limit | a CPU limit is set |
@@ -156,7 +156,7 @@ Each memory reading degrades at one value and recovers at a lower one. The first
 |---|---|---|---|---|---|
 | **Instance memory** | Container: avg usage | The memory the container uses, as a share of its own memory limit, as a 60-second mean. | at 80% | below 75% | a memory limit is set |
 | **Machine memory** | Host: used | The used memory of the whole machine, including software outside UMH Core, as a 60-second mean. | at 80% | below 75% | the machine's memory is readable |
-| **Memory pressure** | Container: pressure | The share of the last minute in which processes in the container waited for memory, from Linux Pressure Stall Information (PSI, `some avg60`). | above 20% | below 12% | the container runs with cgroup v2 and PSI, the same as for CPU pressure (see [Enable CPU pressure stats](enable-cpu-pressure-stats.md)) |
+| **Memory pressure** | Container: pressure | The share of the last minute in which processes in the container waited for memory, from Linux Pressure Stall Information (PSI, `some avg60`). | above 20% | below 12% | the container runs with cgroup v2 and PSI, the same as for CPU pressure (see [Enable CPU Pressure Stats](enable-cpu-pressure-stats.md)) |
 | **OOM kills** | Container: OOM kills | The processes in the container that the kernel stopped in the last hour because memory ran out (out of memory, OOM). Only the kills after umh-core started count, so a kill that restarted umh-core itself does not. The count since the container started is shown for context and includes those kills. | at 1 | at 0 for a whole hour | the kernel's OOM kill counter is readable |
 
 ### Disk thresholds
@@ -165,7 +165,7 @@ The disk degrades above 85% of the `/data` volume and recovers at or below 85%.
 
 ## While the container is degraded
 
-A new bridge waits to start while CPU, memory or disk is degraded. Bridges that already run keep running. The reason of the waiting bridge starts with the same line as the reason on the Container card. See [Bridges do not start](../../data-flows/bridges-do-not-start.md).
+A new bridge waits to start while CPU, memory or disk is degraded. Bridges that already run keep running. The reason of the waiting bridge starts with the same line as the reason on the Container card. See [Bridges Do Not Start](../../data-flows/bridges-do-not-start.md).
 
 [Container Shows Degraded](container-shows-degraded.md) lists what to do for each resource, each memory status and each CPU status.
 

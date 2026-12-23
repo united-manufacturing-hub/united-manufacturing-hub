@@ -1,4 +1,4 @@
-# Migrating from UMH Classic to UMH Core
+# Migration from Classic
 
 This guide walks through migrating from UMH Classic to UMH Core. The key changes involve data contracts, configuration syntax, and architectural improvements.
 
@@ -98,7 +98,7 @@ protocolConverter:
 | **Configuration** | Direct Benthos config | Embedded within Bridges/Flows |
 | **Output** | Direct Kafka | UNS output (abstracts Kafka) |
 | **Location** | Manual topic construction | Automatic hierarchical path construction (supports ISA-95, KKS, or custom naming) |
-| **Data Modeling** | Single payload format | Structured models + contracts |
+| **Data Modeling** | Single message format | Structured models + contracts |
 | **Database Integration** | Automatic with `_historian` | Manual with specific contracts |
 
 ## Important: No Default Database Integration
@@ -219,7 +219,7 @@ After completing the basic migration:
 
 1. **[Data Modeling](../usage/data-modeling/README.md)** - Implement structured data contracts
 2. **[Stream Processors](../usage/data-flows/stream-processor.md)** - Transform raw data to business models  
-3. **[Production Deployment](../production/README.md)** - Scale and secure your UMH Core deployment 
+3. **[Deployment Guide](../production/about.md)** - Scale and secure your UMH Core deployment 
 
 ### Tag Groups Migration
 

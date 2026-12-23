@@ -2,7 +2,7 @@
 
 The Topic Browser shows your topics as a tree, with the current value and the recent history of the topic you select. Use it to find a data point and to check what it last reported. It runs in the Management Console under **Use** → **Topic browser**. This page is not about the Topic Browser of UMH Classic. To read topics from a program, see [Topic Browser GraphQL API](../../reference/http-api/topic-browser-graphql.md).
 
-If the tree stays empty while your instance is producing data, or a topic you expect never appears, see [Topic does not appear in the Topic Browser](topic-does-not-appear-in-the-topic-browser.md). If a value changes at uneven times or its age grows longer than you expect, see [Values are not updating at regular intervals](values-are-not-updating-at-regular-intervals.md).
+If the tree stays empty while your instance is producing data, or a topic you expect never appears, see [Topic Does Not Appear in the Topic Browser](topic-does-not-appear-in-the-topic-browser.md). If a value changes at uneven times or its age grows longer than you expect, see [Values Update Irregularly or Show Gaps](values-are-not-updating-at-regular-intervals.md).
 
 The Topic Browser is a [product feature](../../product-features-and-supported-paths.md).
 
@@ -53,7 +53,7 @@ Below that are two tabs, **History** and **Details**. A third, **SQL query**, ap
 
 The History tab lists the values the Topic Browser is holding: the last 100 of that topic, newest first.
 
-The instance sends at most one value per topic per batch, as [How live updates work](#how-live-updates-work) describes. Other values measured between two batches do not reach the Topic Browser, so the History tab holds a sample of the signal. [Values are not updating at regular intervals](values-are-not-updating-at-regular-intervals.md) explains which gaps are normal. To keep every reading, save the data contract to the historian database with a Historian bridge: see [Use the Historian](../historian/use-the-historian.md).
+The instance sends at most one value per topic per batch, as [How live updates work](#how-live-updates-work) describes. Other values measured between two batches do not reach the Topic Browser, so the History tab holds a sample of the signal. [Values Update Irregularly or Show Gaps](values-are-not-updating-at-regular-intervals.md) explains which gaps are normal. To keep every reading, save the data contract to the historian database with a Historian bridge: see [Use the Historian](../historian/use-the-historian.md).
 
 A text or boolean topic has no chart. Its History tab has two views instead. **Changes** collapses runs of the same value into one row, with the time it held and how many values it stored. **All values** lists them individually.
 
@@ -66,12 +66,12 @@ The Details tab describes the last message of the topic.
 | Field | Shows |
 |---|---|
 | **Virtual path** | The folders between the data contract and the tag, if the topic has any. |
-| **Payload type** | `Time-Series` for a single value, or `Relational` for a JSON object. [Payload Formats](payload-formats.md) explains both. |
+| **Payload type** | `Time-Series` for a single value, or `Relational` for a JSON object. [Message Format](payload-formats.md) explains both. |
 | **Data type** | `number`, `string`, `boolean`, `JSON` for a relational topic, or `unknown`. |
 | **Value** | The value itself. A relational topic shows no **Value** or **Measured** row. |
 | **Measured** | When the device recorded it. |
 | **Arrived in UMH** | When UMH received it. The gap between the two is your pipeline's latency. |
-| **Metadata** | The Kafka headers of the message, including what produced it, the data contract, the location path and the original tag name. The section is absent when the message carries no headers. [Metadata and Tracing](metadata-and-tracing.md) explains each field. |
+| **Metadata** | The Kafka headers of the message, including what produced it, the data contract, the location path and the original tag name. The section is absent when the message carries no headers. [Message Metadata](metadata-and-tracing.md) explains each field. |
 
 ![The Details tab, showing the fields and the message metadata](../../generated/topic-browser-details-panel.png)
 
@@ -111,7 +111,7 @@ While that process runs, the card's badge reads **Active**. The information icon
 
 ### Configuration
 
-One key controls the Topic Browser, in the `config.yaml` of the instance. [Configuration reference](../../reference/configuration-reference.md) lists it with the rest of `internal` and warns not to edit that section without guidance from UMH support.
+One key controls the Topic Browser, in the `config.yaml` of the instance. [Configuration Reference](../../reference/configuration-reference.md) lists it with the rest of `internal` and warns not to edit that section without guidance from UMH support.
 
 | Key | Default | Effect |
 |---|---|---|
