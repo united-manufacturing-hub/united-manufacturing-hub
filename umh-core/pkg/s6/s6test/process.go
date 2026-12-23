@@ -138,7 +138,7 @@ func (f *Fake) lockHolder(lockFile *file) *process {
 
 // runScript runs the run script of the service in started.
 func (f *Fake) runScript(started *process) {
-	script, scriptExists := started.dir.files[fileOf(started.kind, "run")]
+	script, scriptExists := started.dir.files[fileOf(started.kind, s6.RunFile.String())]
 	if !scriptExists {
 		f.scheduleExit(started, f.now, s6.Exit{ExitCode: exitCodeNotFound})
 
@@ -151,7 +151,7 @@ func (f *Fake) runScript(started *process) {
 		return
 	}
 
-	_, downExists := started.dir.files["down"]
+	_, downExists := started.dir.files[s6.DownFile.String()]
 	if started.kind == s6.MainSupervisor && downExists {
 		// the guard at the start of s6.RunScript's script
 		f.scheduleExit(started, f.now, s6.Exit{})

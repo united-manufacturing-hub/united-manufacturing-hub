@@ -239,10 +239,10 @@ var _ = Describe("A full disk", func() {
 		Expect(library.WriteConfigEntryName(ctx, serviceB, "dataFlow/b")).To(MatchError(syscall.ENOSPC))
 		Expect(library.WriteLogConfigEntryName(ctx, serviceB, "dataFlow/b")).To(MatchError(syscall.ENOSPC))
 		Expect(library.Link(ctx, workerIdentity, serviceB)).To(MatchError(syscall.ENOSPC))
-		Expect(library.CreateIfMissing(ctx, serviceB, s6.DirService, mustFileName("run"))).To(MatchError(syscall.ENOSPC))
+		Expect(library.CreateIfMissing(ctx, serviceB, s6.DirService, s6.RunFile)).To(MatchError(syscall.ENOSPC))
 		Expect(library.ServiceDirs(ctx)).To(Equal([]string{"benthos-a"}))
 
-		Expect(library.CreateIfMissing(ctx, serviceA, s6.DirService, mustFileName("run"))).To(Succeed())
+		Expect(library.CreateIfMissing(ctx, serviceA, s6.DirService, s6.RunFile)).To(Succeed())
 		Expect(library.Unlink(ctx, workerIdentity, serviceA)).To(Succeed())
 		Expect(library.RemoveServiceDir(ctx, serviceA)).To(Succeed())
 	})

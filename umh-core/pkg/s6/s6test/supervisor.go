@@ -144,7 +144,7 @@ func (f *Fake) considerSupervisor(due *dueTime, supervisor *supervisorProcess) {
 
 // initSupervisor does what s6-supervise does before its main loop.
 func (f *Fake) initSupervisor(supervisor *supervisorProcess) {
-	supervisor.wantUp = !supervisor.hasFile("down")
+	supervisor.wantUp = !supervisor.hasFile(s6.DownFile.String())
 	supervisor.stamp = f.now
 	supervisor.startAt = f.now
 	supervisor.files().deathTally = nil
@@ -176,7 +176,7 @@ func wallTime(t time.Time) time.Time {
 }
 
 func (f *Fake) applySvcCommand(supervisor *supervisorProcess, command s6Command) {
-	downFile := fileOf(supervisor.process.kind, "down")
+	downFile := fileOf(supervisor.process.kind, s6.DownFile.String())
 
 	switch command {
 	case startCommand:
@@ -258,7 +258,7 @@ func (f *Fake) beginExit(supervisor *supervisorProcess) {
 
 func (f *Fake) startChild(supervisor *supervisorProcess) {
 	_, usesLock := supervisor.readNumber("lock-fd")
-	runScript := supervisor.process.dir.files[fileOf(supervisor.process.kind, "run")]
+	runScript := supervisor.process.dir.files[fileOf(supervisor.process.kind, s6.RunFile.String())]
 	canStart := runScript != nil && runScript.executable
 
 	if usesLock {

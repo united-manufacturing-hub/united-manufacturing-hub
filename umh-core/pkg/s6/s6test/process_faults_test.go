@@ -77,7 +77,7 @@ var _ = Describe("A supervisor that s6-svscan ends", func() {
 		fake.Resume(serviceA, s6.RoleSupervisor)
 
 		Expect(library.IsSupervisorRunning(ctx, serviceA, s6.MainSupervisor)).To(BeFalse())
-		Expect(library.ReadFile(ctx, serviceA, s6.DirService, mustFileName("down"))).To(BeEmpty())
+		Expect(library.ReadFile(ctx, serviceA, s6.DirService, s6.DownFile)).To(BeEmpty())
 	})
 })
 

@@ -44,10 +44,10 @@ var callsWithName = map[string]func(library s6.Library, name s6.ServiceName) err
 		return err
 	},
 	"WriteFile": func(library s6.Library, name s6.ServiceName) error {
-		return library.WriteFile(ctx, name, s6.ServiceFile{Name: mustFileName("run")})
+		return library.WriteFile(ctx, name, s6.ServiceFile{Name: s6.RunFile})
 	},
 	"CreateIfMissing": func(library s6.Library, name s6.ServiceName) error {
-		return library.CreateIfMissing(ctx, name, s6.DirService, mustFileName("run"))
+		return library.CreateIfMissing(ctx, name, s6.DirService, s6.RunFile)
 	},
 	"WriteConfigEntryName": func(library s6.Library, name s6.ServiceName) error {
 		return library.WriteConfigEntryName(ctx, name, "dataFlow/a")
@@ -146,7 +146,7 @@ var _ = Describe("Service files", func() {
 		_, library := newFake(s6test.Settings{})
 		writeFile(library, serviceA, s6.DirService, "run", "")
 
-		_, err := library.ReadFile(ctx, serviceA, s6.DirService, mustFileName("down"))
+		_, err := library.ReadFile(ctx, serviceA, s6.DirService, s6.DownFile)
 		Expect(err).To(MatchError(fs.ErrNotExist))
 	})
 
@@ -154,10 +154,10 @@ var _ = Describe("Service files", func() {
 		_, library := newFake(s6test.Settings{})
 		writeFile(library, serviceA, s6.DirService, "run", "content")
 
-		Expect(library.CreateIfMissing(ctx, serviceA, s6.DirService, mustFileName("run"))).To(Succeed())
+		Expect(library.CreateIfMissing(ctx, serviceA, s6.DirService, s6.RunFile)).To(Succeed())
 		Expect(library.CreateIfMissing(ctx, serviceA, s6.DirSupervise, mustFileName("service-lock"))).To(Succeed())
 
-		Expect(library.ReadFile(ctx, serviceA, s6.DirService, mustFileName("run"))).To(BeEquivalentTo("content"))
+		Expect(library.ReadFile(ctx, serviceA, s6.DirService, s6.RunFile)).To(BeEquivalentTo("content"))
 		Expect(library.ReadFile(ctx, serviceA, s6.DirSupervise, mustFileName("service-lock"))).To(BeEmpty())
 	})
 

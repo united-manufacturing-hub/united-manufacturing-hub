@@ -82,6 +82,6 @@ func writeFile(library s6.Library, name s6.ServiceName, dir s6.Dir, fileName str
 		Dir:        dir,
 		Name:       mustFileName(fileName),
 		Content:    []byte(content),
-		Executable: fileName == "run",
+		Executable: fileName == s6.RunFile.String(),
 	})).To(Succeed())
 }

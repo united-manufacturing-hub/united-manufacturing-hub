@@ -82,14 +82,14 @@ var _ = Describe("The main process", func() {
 		Expect(status.WantUp).To(BeTrue())
 		Expect(status.Stamp).To(BeTemporally("==", started.Add(time.Minute)))
 
-		_, err := library.ReadFile(ctx, serviceA, s6.DirService, mustFileName("down"))
+		_, err := library.ReadFile(ctx, serviceA, s6.DirService, s6.DownFile)
 		Expect(err).To(MatchError(fs.ErrNotExist))
 
 		time.Sleep(time.Minute)
 		send(library, serviceA, s6.Library.Stop)
 
 		Expect(readStatus(library, serviceA)).To(Equal(s6.Status{Stamp: started.Add(2 * time.Minute).Round(0).UTC()}))
-		Expect(library.ReadFile(ctx, serviceA, s6.DirService, mustFileName("down"))).To(BeEmpty())
+		Expect(library.ReadFile(ctx, serviceA, s6.DirService, s6.DownFile)).To(BeEmpty())
 	})
 
 	itInBubble("restarts after the restart delay, at the times that were due", func() {
@@ -215,7 +215,7 @@ var _ = Describe("The main process", func() {
 	itInBubble("exits with code 126 when the run script is not executable", func() {
 		_, library := newFake(s6test.Settings{})
 		writeServiceFiles(library, serviceA)
-		Expect(library.WriteFile(ctx, serviceA, s6.ServiceFile{Dir: s6.DirService, Name: mustFileName("run")})).To(Succeed())
+		Expect(library.WriteFile(ctx, serviceA, s6.ServiceFile{Dir: s6.DirService, Name: s6.RunFile})).To(Succeed())
 		linkAndRescan(library, serviceA)
 
 		exits, err := library.ReadRecentExits(ctx, serviceA)
@@ -292,7 +292,7 @@ var _ = Describe("A command to a supervisor", func() {
 		Expect(attempts).To(HaveLen(1))
 		Expect(attempts[0].Err).To(Equal(err))
 
-		_, err = library.ReadFile(ctx, serviceA, s6.DirService, mustFileName("down"))
+		_, err = library.ReadFile(ctx, serviceA, s6.DirService, s6.DownFile)
 		Expect(err).To(MatchError(fs.ErrNotExist))
 	})
 })
