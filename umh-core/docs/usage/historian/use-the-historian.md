@@ -100,7 +100,7 @@ The fields are described in [Historian](README.md#overview-page).
 
 ![The SQL query tab, with a Grafana query for the selected tag](../../generated/topic-browser-sql-query.png)
 
-The tab shows queries for every tag, with the note **Historian database required**. They return rows
+The tab shows queries for every time-series tag, with the note **Historian database required**. They return rows
 only for stored data contracts; see
 [Historian SQL Query Returns No Rows](historian-sql-query-returns-no-rows.md).
 

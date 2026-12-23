@@ -46,7 +46,7 @@ connection:
 | `connection.nmap.target` | none | The host name or IP address of the external system. The Management Console requires it, fills it from the **IP Address** field and stores the value as the variable `IP`. |
 | `connection.nmap.port` | none, required | The TCP port of the external system, a number from 1 to 65535. The Management Console fills it from the **Port** field and stores the value as the variable `PORT`. |
 
-A bridge that writes to the [Historian](../historian/README.md) uses the same `connection.nmap` key. The Management Console sets `target` to `{{ .historian.timescale.host }}` and `port` to `{{ .historian.timescale.port }}`, the TimescaleDB host and port of the Historian. It shows them as read-only **IP Address** and **Port** fields.
+A bridge that writes to the [Historian](../historian/README.md) uses the same `connection.nmap` key. umh-core sets `target` to `{{ .historian.timescale.host }}` and `port` to `{{ .historian.timescale.port }}`, the TimescaleDB host and port of the Historian. The Management Console shows them as read-only **IP Address** and **Port** fields.
 
 Changes to `connection.nmap` take effect without a restart of the container.
 

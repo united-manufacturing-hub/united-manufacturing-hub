@@ -128,7 +128,7 @@ Components that run under FSMv1 report series named `umh_core_<name>`. They carr
 | `container_monitor` | Container |
 | `agent_monitor` | Agent |
 
-Other `component` values belong to internal layers of umh-core.
+The component pages name any other `component` value you need. The rest belong to internal layers of umh-core.
 
 Under `component="dataflow_component_instance"`, the `instance` label tells the flows apart:
 
@@ -181,7 +181,7 @@ Many components have sub-states, such as a bridge that waits for its connection.
 
 umh-core counts one error at several layers, for example under the bridge and again under the part of umh-core that manages all bridges. Compare `umh_core_errors_total` over time for one `component` value. Do not add up all values.
 
-`umh_core_reconcile_duration_milliseconds` with `component="control_loop"` and `instance="main"` is the duration of one whole cycle of umh-core's control loop. A cycle should finish within 100 milliseconds. A longer cycle writes a warning to the agent log. Other `instance` values time single steps inside that cycle. A component's step names start with the component's name. The filter `instance=~"<name>(\\..*)?"` selects all of them. Do not add the steps up. They are nested inside each other, and a sum counts time twice.
+`umh_core_reconcile_duration_milliseconds` with `component="control_loop"` and `instance="main"` is the duration of one whole cycle of umh-core's control loop. A cycle should finish within 100 milliseconds. A longer cycle writes a warning to the agent log. Other `instance` values time single steps inside that cycle. A component's step names start with the component's name. The filter `exported_instance=~"<name>(\\..*)?"` selects all of them. Do not add the steps up. They are nested inside each other, and a sum counts time twice.
 
 Alert on any increase of `umh_core_reconcile_starved_total_seconds` above zero. It means the control loop did not run for more than 15 seconds.
 

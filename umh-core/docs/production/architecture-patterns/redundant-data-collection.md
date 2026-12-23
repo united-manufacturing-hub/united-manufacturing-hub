@@ -54,7 +54,7 @@ Two terms used in the table below:
 | Container or pod crash | 30-60 seconds | 0 | Container manager restarts the container. The other instance continues. |
 | Full instance failure | 2-5 minutes | 0 | Infrastructure reschedules the instance (depends on failure detection timeout and storage reattachment). The other instance continues. Data already in each instance's UNS is preserved. |
 
-RPO is zero in all three cases because the second instance is always collecting independently. Even during the rescheduling window, one instance is still publishing. This guarantee covers single-instance failure only. Simultaneous failure of both instances (for example, a site-wide power loss) is not covered by this pattern. See [High Availability](../high-availability.md) for infrastructure-level mitigations.
+RPO is 0 in these cases as long as the second instance runs and reaches its device, because it collects independently of the first. This covers the failure of one instance only. Simultaneous failure of both instances (for example, a site-wide power loss) is not covered by this pattern. See [High Availability](../high-availability.md) for infrastructure-level mitigations.
 
 **Note on OPC UA reconnection.** After a connection loss, the OPC UA client must re-establish the TCP connection, create a new session, re-browse the node tree, and re-create subscriptions. This typically takes seconds to minutes depending on the server and number of nodes. This is why the redundant pattern matters: the second instance bridges the gap while the first reconnects.
 

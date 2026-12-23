@@ -1,18 +1,16 @@
 # Enterprise Single Sign-On
 
 {% hint style="warning" %}
-Enterprise Single Sign-On is a paid add-on and is not included in the Community & Enterprise plan. Get in touch with your account executive to learn more.
+Enterprise Single Sign-On is a paid add-on to the Enterprise plan. Contact your account executive to add it.
 {% endhint %}
 
 ## Who this applies to
 
-This functionality is available for any Enterprise plan customer. The Management Console features an identity provider (IdP) that allows enterprise customers to federate access through their own SSO provider. 
+Companies on the Enterprise plan that want their users to sign in to the Management Console with their own identity provider (IdP).
 
 ## Connecting your identity provider
 
-Enterprise SSO extends your existing identity and access management strategy to the Management Console, so the same governance, provisioning, and offboarding controls your organization already trusts apply here as well. Centralizing authentication in your identity provider reduces the operational overhead of managing separate credentials, strengthens your security posture, and helps satisfy audit and compliance requirements around access control.
-
-Onboarding is a managed, white-glove process. Our team partners with your stakeholders and IT organization to plan the integration, align it with your corporate security policies, and validate it end to end before go-live, minimizing disruption to your users and ensuring a smooth rollout across your enterprise.
+The UMH team sets up the connection together with your IT team and tests it with you before you switch over.
 
 ## Supported Methods
 
@@ -29,6 +27,6 @@ Onboarding is a managed, white-glove process. Our team partners with your stakeh
 
 ## Multi-factor authentication
 
-When you federate access through your own identity provider, multi-factor authentication (MFA) remains fully under your control, governed by your corporate security policies. We do not layer additional MFA on top of your custom IdP integration, so your organization retains a single, authoritative point of enforcement and a consistent audit trail across every system your identity provider protects.
+When you federate access through your own identity provider, you set up multi-factor authentication (MFA) there. The Management Console does not ask for a second factor of its own.
 
 MFA should not be confused with passphrases, which serve a distinct purpose: unlocking your access to your instances. For how sign-in and the passphrase work together, see [Sign-in and the passphrase](passwords-and-passphrases.md#sign-in-and-the-passphrase).

@@ -74,7 +74,7 @@ Three terms describe this:
 - An **acknowledgement topic** is a UNS topic into which a flow publishes a message after a successful write, so other applications can react, for example to move a state machine on or to send the next write to a second PLC. A write flow does not publish one. To publish one, use a [stand-alone flow](stand-alone-flow.md).
 - A **dead-letter queue** keeps the messages that could not be written, so you can inspect or replay them.
 
-UMH Core currently adds no retry and no dead-letter queue of its own. This is not the intended design: failed messages are meant to land in the UNS. Until then, the output decides:
+UMH Core adds no retry and no dead-letter queue of its own. The output decides:
 
 - Whether and how often the output retries a failed write is described in the output's documentation. The protocol name on the **Destination** card links to it.
 - When the output gives up, it negatively acknowledges (nacks) the message. The write flow logs the error and goes on with the next messages. The acknowledgement (ack) of the next successful write also covers the failed message. The failed message arrives again only if the write flow restarts before that.
@@ -85,7 +85,7 @@ Two more cases lose messages:
 - When the **Processing** code throws an error, the write flow drops the message, logs the error and acknowledges (acks) the message, so it is not delivered again.
 - A `buffer` in `extra.code` acknowledges (acks) a message as soon as it stores it, before the output writes it. A `memory` buffer loses the messages it holds when the write flow restarts.
 
-The [Historian](../historian/historian-rows-dropped.md) output retries a failed write until it succeeds. It drops only rows that can never be written, such as a value of the wrong data type.
+The Historian output follows the same rules. [Historian Rows Dropped](../historian/historian-rows-dropped.md) explains which rows it drops and what happens to a batch it cannot write.
 
 As a [provisional path](../../product-features-and-supported-paths.md#provisional-paths), you can keep the messages that could not be written in a dead-letter queue of your own. Build it with the Redpanda Connect [`fallback` output](https://docs.redpanda.com/redpanda-connect/components/outputs/fallback/). Set `destination.protocol` to `fallback`, and list in `destination.code` the output to the external system first and then an output that stores the failed messages, such as `file`.
 
