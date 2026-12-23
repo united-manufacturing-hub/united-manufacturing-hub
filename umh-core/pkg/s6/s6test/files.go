@@ -44,6 +44,11 @@ type serviceDir struct {
 	name string
 	// files holds the files by their path relative to the directory.
 	files map[string]*file
+	// supervise is indexed by s6.MainSupervisor and s6.LogSupervisor.
+	supervise [2]superviseFiles
+	// deleted is set when the directory was removed. Processes can still work
+	// in it.
+	deleted bool
 }
 
 func (f *Fake) ensureServiceDir(name string) *serviceDir {
@@ -256,5 +261,14 @@ func (h *handle) RemoveServiceDir(ctx context.Context, name s6.ServiceName) erro
 }
 
 func (f *Fake) deleteServiceDir(name string) {
+	dir, exists := f.serviceDirs[name]
+	if !exists {
+		return
+	}
+
+	dir.deleted = true
+	dir.files = map[string]*file{}
+	dir.supervise = [2]superviseFiles{}
+
 	delete(f.serviceDirs, name)
 }

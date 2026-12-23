@@ -196,6 +196,7 @@ func (f *Fake) startSupervisor(service *scannedService) {
 	service.supervisor = supervisor
 	f.supervisors = append(f.supervisors, supervisor)
 	f.recordProcess(ActionProcessStart, supervisor.process)
+	f.initSupervisor(supervisor)
 }
 
 func supervisorRole(kind s6.Supervisor) s6.ProcessRole {

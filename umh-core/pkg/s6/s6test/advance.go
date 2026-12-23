@@ -49,7 +49,7 @@ func (f *Fake) advanceTo(now time.Time) {
 
 // settle makes every change that s6 makes at f.now.
 func (f *Fake) settle() {
-	for f.stepSvscan() || f.stepSupervisors() {
+	for f.stepSvscan() || f.stepSupervisors() || f.stepProcesses() {
 	}
 }
 
@@ -59,6 +59,16 @@ func (f *Fake) nextDue() dueTime {
 	var due dueTime
 
 	f.considerSvscan(&due)
+
+	for _, supervisor := range f.supervisors {
+		f.considerSupervisor(&due, supervisor)
+	}
+
+	for _, candidate := range f.processes {
+		if candidate.exitPending {
+			due.consider(candidate.exit.Time)
+		}
+	}
 
 	return due
 }

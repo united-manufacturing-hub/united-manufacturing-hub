@@ -48,7 +48,7 @@ var _ = Describe("Changes that s6 makes on its own", func() {
 		Expect(library.SupervisorCount(ctx)).To(Equal(2))
 
 		starts := actionsOfKind(fake, s6test.ActionProcessStart)
-		Expect(starts).To(HaveLen(2))
+		Expect(starts).To(HaveLen(4))
 		Expect(starts[0].Time).To(Equal(started.Add(4 * time.Second)))
 	})
 

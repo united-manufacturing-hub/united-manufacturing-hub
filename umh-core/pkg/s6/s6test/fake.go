@@ -25,6 +25,15 @@ import (
 // Settings change how the fake models s6. A field that is zero stands for what s6
 // 2.13.1.0 does.
 type Settings struct {
+	// RestartDelay is how long a supervisor waits before it starts a process
+	// that exited again, 1 s in s6.
+	RestartDelay time.Duration
+	// LockRetryDelay is how long a supervisor waits before the next start when
+	// supervise/service-lock is missing, 60 s in s6.
+	LockRetryDelay time.Duration
+	// StopDelay is how long a main or log process takes to exit after a
+	// SIGTERM. The zero value makes it exit at once.
+	StopDelay time.Duration
 	// SupervisorRestartDelay is the least time between two starts of the same
 	// supervisor, 1 s in s6.
 	SupervisorRestartDelay time.Duration
@@ -33,6 +42,8 @@ type Settings struct {
 }
 
 func (s Settings) withDefaults() Settings {
+	s.RestartDelay = cmp.Or(s.RestartDelay, time.Second)
+	s.LockRetryDelay = cmp.Or(s.LockRetryDelay, time.Minute)
 	s.SupervisorRestartDelay = cmp.Or(s.SupervisorRestartDelay, time.Second)
 	s.SupervisorLimit = cmp.Or(s.SupervisorLimit, 1000)
 
@@ -57,18 +68,21 @@ type Fake struct {
 	// processes holds every running process, oldest first.
 	processes []*process
 	nextPID   int
-	actions   []Action
+	// lastCommands holds the last start or stop command sent to each service.
+	lastCommands map[serviceKey]ActionKind
+	actions      []Action
 }
 
 // New returns a Fake without services.
 func New(settings Settings) *Fake {
 	return &Fake{
-		settings:    settings.withDefaults(),
-		paths:       s6.DefaultPaths(),
-		serviceDirs: map[string]*serviceDir{},
-		logDirs:     map[string]*logDir{},
-		links:       map[string]bool{},
-		nextPID:     firstPID,
+		settings:     settings.withDefaults(),
+		paths:        s6.DefaultPaths(),
+		serviceDirs:  map[string]*serviceDir{},
+		logDirs:      map[string]*logDir{},
+		links:        map[string]bool{},
+		nextPID:      firstPID,
+		lastCommands: map[serviceKey]ActionKind{},
 	}
 }
 

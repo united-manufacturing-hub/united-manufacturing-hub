@@ -65,6 +65,19 @@ var callsWithName = map[string]func(library s6.Library, name s6.ServiceName) err
 	"Unlink": func(library s6.Library, name s6.ServiceName) error {
 		return library.Unlink(ctx, "worker", name)
 	},
+	"ReadStatus": func(library s6.Library, name s6.ServiceName) error {
+		_, err := library.ReadStatus(ctx, name, s6.MainSupervisor)
+
+		return err
+	},
+	"ReadRecentExits": func(library s6.Library, name s6.ServiceName) error {
+		_, err := library.ReadRecentExits(ctx, name)
+
+		return err
+	},
+	"Start": func(library s6.Library, name s6.ServiceName) error {
+		return library.Start(ctx, name, s6.MainSupervisor)
+	},
 	"IsSupervisorRunning": func(library s6.Library, name s6.ServiceName) error {
 		_, err := library.IsSupervisorRunning(ctx, name, s6.MainSupervisor)
 
