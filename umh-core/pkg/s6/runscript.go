@@ -28,7 +28,7 @@ import (
 // https://skarnet.org/software/execline/execline.html
 // https://github.com/skarnet/s6/blob/v2.13.1.0/src/supervision/s6-supervise.c#L787
 
-// The reasons RunScript and LogRunScript refuse their input.
+// The reasons RunScript refuses its input.
 var (
 	ErrEmptyCommand    = errors.New("run script has no command")
 	ErrEnvironmentName = errors.New("environment name is not a letter or _ followed by letters, digits or _")
