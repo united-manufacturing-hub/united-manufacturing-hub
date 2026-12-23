@@ -37,7 +37,8 @@ const logDirPrefix = "log/"
 // A file is one version of a file. A write replaces the file as a rename does,
 // so a pointer to a file identifies it as an inode does.
 type file struct {
-	content []byte
+	content    []byte
+	executable bool
 }
 
 type serviceDir struct {
@@ -201,16 +202,16 @@ func (h *handle) WriteFile(ctx context.Context, name s6.ServiceName, serviceFile
 
 	action := Action{Kind: ActionWriteFile, Service: name.String(), Detail: relativePath}
 
-	return h.writeFile(ctx, name, relativePath, serviceFile.Content, action)
+	return h.writeFile(ctx, name, relativePath, file{content: serviceFile.Content, executable: serviceFile.Executable}, action)
 }
 
 func (h *handle) WriteConfigEntryName(ctx context.Context, name s6.ServiceName, configEntryName string) error {
 	action := Action{Kind: ActionWriteConfigEntryName, Service: name.String(), Detail: configEntryName}
 
-	return h.writeFile(ctx, name, configEntryNamePath, []byte(configEntryName), action)
+	return h.writeFile(ctx, name, configEntryNamePath, file{content: []byte(configEntryName)}, action)
 }
 
-func (h *handle) writeFile(ctx context.Context, name s6.ServiceName, relativePath string, content []byte, action Action) error {
+func (h *handle) writeFile(ctx context.Context, name s6.ServiceName, relativePath string, written file, action Action) error {
 	path, err := h.fake.filePath(name, relativePath)
 	if err != nil {
 		return err
@@ -219,7 +220,10 @@ func (h *handle) writeFile(ctx context.Context, name s6.ServiceName, relativePat
 	refusal := func() error { return h.fake.refuseCreate(ctx, path) }
 
 	return h.change(action, refusal, func() {
-		h.fake.ensureServiceDir(name.String()).files[relativePath] = &file{content: slices.Clone(content)}
+		h.fake.ensureServiceDir(name.String()).files[relativePath] = &file{
+			content:    slices.Clone(written.content),
+			executable: written.executable,
+		}
 	})
 }
 

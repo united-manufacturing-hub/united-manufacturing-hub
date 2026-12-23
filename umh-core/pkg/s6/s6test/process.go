@@ -30,6 +30,9 @@ const (
 	// signalExitCode plus the signal is the exit code that s6-supervise writes
 	// into death_tally for a process that a signal ended.
 	signalExitCode = 128
+	// exitCodeNotExecutable is the exit code of a program that is not
+	// executable.
+	exitCodeNotExecutable = 126
 	// exitCodeNotFound is the exit code of a program that does not exist.
 	exitCodeNotFound = 127
 )
@@ -135,9 +138,15 @@ func (f *Fake) lockHolder(lockFile *file) *process {
 
 // runScript runs the run script of the service in started.
 func (f *Fake) runScript(started *process) {
-	_, scriptExists := started.dir.files[fileOf(started.kind, "run")]
+	script, scriptExists := started.dir.files[fileOf(started.kind, "run")]
 	if !scriptExists {
 		f.scheduleExit(started, f.now, s6.Exit{ExitCode: exitCodeNotFound})
+
+		return
+	}
+
+	if !script.executable {
+		f.scheduleExit(started, f.now, s6.Exit{ExitCode: exitCodeNotExecutable})
 
 		return
 	}

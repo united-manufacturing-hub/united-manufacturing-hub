@@ -31,13 +31,19 @@ type Snapshot struct {
 	Links map[string]bool
 	// ServiceDirs holds the files of each service directory by their path in
 	// it. The caller must not change their content.
-	ServiceDirs map[string]map[string][]byte
+	ServiceDirs map[string]map[string]FileSnapshot
 	// LogDirs holds the config entry name of each log directory. It is empty when the
 	// directory has none.
 	LogDirs map[string]string
 	// Processes and Supervisors are sorted by PID. A supervisor is in both.
 	Processes   []ProcessSnapshot
 	Supervisors []SupervisorSnapshot
+}
+
+// A FileSnapshot is one file of a service directory.
+type FileSnapshot struct {
+	Content    []byte
+	Executable bool
 }
 
 // A ProcessSnapshot is one process.
@@ -89,7 +95,7 @@ func (f *Fake) snapshot() Snapshot {
 	taken := Snapshot{
 		Time:        f.now,
 		Links:       map[string]bool{},
-		ServiceDirs: map[string]map[string][]byte{},
+		ServiceDirs: map[string]map[string]FileSnapshot{},
 		LogDirs:     map[string]string{},
 	}
 
@@ -98,12 +104,12 @@ func (f *Fake) snapshot() Snapshot {
 	}
 
 	for name, dir := range f.serviceDirs {
-		contents := map[string][]byte{}
+		files := map[string]FileSnapshot{}
 		for path, existing := range dir.files {
-			contents[path] = existing.content
+			files[path] = FileSnapshot{Content: existing.content, Executable: existing.executable}
 		}
 
-		taken.ServiceDirs[name] = contents
+		taken.ServiceDirs[name] = files
 	}
 
 	for name, dir := range f.logDirs {

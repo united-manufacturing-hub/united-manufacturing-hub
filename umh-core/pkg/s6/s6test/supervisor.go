@@ -251,7 +251,8 @@ func (f *Fake) beginExit(supervisor *supervisorProcess) {
 
 func (f *Fake) startChild(supervisor *supervisorProcess) {
 	usesLock := supervisor.hasFile("lock-fd")
-	canStart := supervisor.hasFile("run")
+	runScript := supervisor.process.dir.files[fileOf(supervisor.process.kind, "run")]
+	canStart := runScript != nil && runScript.executable
 
 	if usesLock {
 		canStart = supervisor.hasFile(serviceLockPath)

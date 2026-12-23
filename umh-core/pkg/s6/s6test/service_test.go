@@ -195,6 +195,18 @@ var _ = Describe("The main process", func() {
 		Expect(exits[0].ExitCode).To(Equal(127))
 	})
 
+	itInBubble("exits with code 126 when the run script is not executable", func() {
+		_, library := newFake(s6test.Settings{})
+		writeServiceFiles(library, serviceA)
+		Expect(library.WriteFile(ctx, serviceA, s6.ServiceFile{Dir: s6.DirService, Name: mustFileName("run")})).To(Succeed())
+		linkAndRescan(library, serviceA)
+
+		exits, err := library.ReadRecentExits(ctx, serviceA)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(exits).To(HaveLen(1))
+		Expect(exits[0].ExitCode).To(Equal(126))
+	})
+
 	itInBubble("is tried again after 60 s when service-lock is missing, and at once after Start", func() {
 		_, library := newFake(s6test.Settings{})
 		writeFile(library, serviceA, s6.DirService, "run", "")

@@ -78,5 +78,10 @@ func newFake(settings s6test.Settings) (*s6test.Fake, s6.Library) {
 }
 
 func writeFile(library s6.Library, name s6.ServiceName, dir s6.Dir, fileName string, content string) {
-	Expect(library.WriteFile(ctx, name, s6.ServiceFile{Dir: dir, Name: mustFileName(fileName), Content: []byte(content)})).To(Succeed())
+	Expect(library.WriteFile(ctx, name, s6.ServiceFile{
+		Dir:        dir,
+		Name:       mustFileName(fileName),
+		Content:    []byte(content),
+		Executable: fileName == "run",
+	})).To(Succeed())
 }

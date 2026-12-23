@@ -30,6 +30,7 @@ var _ = Describe("Snapshot", func() {
 		fake, library := newFake(s6test.Settings{})
 		writeFile(library, serviceA, s6.DirService, "run", "script")
 		writeFile(library, serviceA, s6.DirLog, "run", "log script")
+		Expect(library.WriteConfigEntryName(ctx, serviceA, "dataFlow/a")).To(Succeed())
 		Expect(library.WriteLogConfigEntryName(ctx, serviceA, "dataFlow/a")).To(Succeed())
 		linkAndRescan(library, serviceA)
 		Expect(library.Link(ctx, workerIdentity, serviceB)).To(Succeed())
@@ -37,10 +38,14 @@ var _ = Describe("Snapshot", func() {
 		serviceDirA := filepath.Join(s6.DefaultPaths().Repository, "benthos-a")
 
 		Expect(fake.Snapshot()).To(Equal(s6test.Snapshot{
-			Time:        time.Now(),
-			Links:       map[string]bool{"benthos-a": true, "benthos-b": false},
-			ServiceDirs: map[string]map[string][]byte{"benthos-a": {"run": []byte("script"), "log/run": []byte("log script")}},
-			LogDirs:     map[string]string{"benthos-a": "dataFlow/a"},
+			Time:  time.Now(),
+			Links: map[string]bool{"benthos-a": true, "benthos-b": false},
+			ServiceDirs: map[string]map[string]s6test.FileSnapshot{"benthos-a": {
+				"run":                    {Content: []byte("script"), Executable: true},
+				"data/config-entry-name": {Content: []byte("dataFlow/a")},
+				"log/run":                {Content: []byte("log script"), Executable: true},
+			}},
+			LogDirs: map[string]string{"benthos-a": "dataFlow/a"},
 			Processes: []s6test.ProcessSnapshot{
 				{PID: 101, ParentPID: 1, Service: "benthos-a", Role: s6.RoleSupervisor, WorkingDir: serviceDirA},
 				{PID: 102, ParentPID: 1, Service: "benthos-a", Role: s6.RoleLogSupervisor, WorkingDir: filepath.Join(serviceDirA, "log")},
