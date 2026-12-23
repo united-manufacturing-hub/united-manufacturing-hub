@@ -54,7 +54,8 @@ type LibraryProvider interface {
 }
 
 // A Library runs s6 commands and reads s6's files for one caller. Each method
-// is one command or one read and holds no rule of its own.
+// is one command or one read. The caller decides which command to send and
+// when, what a status means, and the format of a label.
 //
 // Every read returns within the read limit, also when the disk hangs, and
 // fails with ErrReadHung after it. Each method reads under one limit, except
