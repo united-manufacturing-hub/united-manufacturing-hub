@@ -110,10 +110,12 @@ type Library interface {
 	Svc(ctx context.Context, name ServiceName, supervisor Supervisor, command SvcCommand) error
 	// SvscanCtl runs s6-svscanctl with command on the scan directory.
 	SvscanCtl(ctx context.Context, command ScanCommand) error
-	// Kill sends SIGKILL to pid, a process of the service. A process that has
-	// already exited counts as killed. It fails with ErrPID for a pid below 2:
-	// kill(2) reads 0 as the caller's process group and -1 as every process,
-	// and PID 1 is s6-svscan.
+	// Kill sends SIGKILL to pid, a process of the service. Right before the
+	// signal it checks that pid is still a process of the service, as
+	// Processes counts one; a process that has exited, or whose PID now
+	// belongs to another process, counts as killed. It fails with ErrPID for
+	// a pid below 2: kill(2) reads 0 as the caller's process group and -1 as
+	// every process, and PID 1 is s6-svscan.
 	Kill(ctx context.Context, name ServiceName, pid int) error
 }
 
