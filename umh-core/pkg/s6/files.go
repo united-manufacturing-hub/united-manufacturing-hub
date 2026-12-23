@@ -26,9 +26,10 @@ import (
 	"syscall"
 )
 
-// labelFile names the label in a service directory's data subdirectory and in
-// a log directory. s6 never touches a data subdirectory.
-var labelFile = FileName{name: "label"}
+// configEntryNameFile holds the config entry name in a service directory's
+// data subdirectory and in a log directory. s6 never touches a data
+// subdirectory.
+var configEntryNameFile = FileName{name: "config-entry-name"}
 
 func (l *library) ReadFile(ctx context.Context, name ServiceName, dir Dir, file FileName) ([]byte, error) {
 	path, err := l.filePath(name, dir, file)
@@ -40,7 +41,7 @@ func (l *library) ReadFile(ctx context.Context, name ServiceName, dir Dir, file 
 }
 
 func (l *library) ReadConfigEntryName(ctx context.Context, name ServiceName) (string, error) {
-	content, err := l.ReadFile(ctx, name, DirData, labelFile)
+	content, err := l.ReadFile(ctx, name, DirData, configEntryNameFile)
 	if err != nil {
 		return "", err
 	}
@@ -103,13 +104,13 @@ func (l *library) CreateIfMissing(ctx context.Context, name ServiceName, dir Dir
 	return created.Close()
 }
 
-func (l *library) WriteConfigEntryName(ctx context.Context, name ServiceName, label string) error {
-	path, err := l.filePath(name, DirData, labelFile)
+func (l *library) WriteConfigEntryName(ctx context.Context, name ServiceName, configEntryName string) error {
+	path, err := l.filePath(name, DirData, configEntryNameFile)
 	if err != nil {
 		return err
 	}
 
-	return writeFileSynced(ctx, path, []byte(label), 0o644)
+	return writeFileSynced(ctx, path, []byte(configEntryName), 0o644)
 }
 
 func (l *library) RemoveServiceDir(ctx context.Context, name ServiceName) error {

@@ -53,60 +53,60 @@ func (c *contextEndingAtCall) Err() error {
 var _ = Describe("Log directories", func() {
 	ctx := context.Background()
 
-	It("writes the log label into a log directory that does not exist yet", func() {
+	It("writes the config entry name into a log directory that does not exist yet", func() {
 		library, paths := newTestLibrary()
 
 		Expect(library.WriteLogConfigEntryName(ctx, testService, "dataFlow/a")).To(Succeed())
 
-		content, err := os.ReadFile(filepath.Join(paths.LogRoot, "benthos-a", "label"))
+		content, err := os.ReadFile(filepath.Join(paths.LogRoot, "benthos-a", "config-entry-name"))
 		Expect(err).NotTo(HaveOccurred())
 		Expect(string(content)).To(Equal("dataFlow/a"))
 	})
 
-	It("returns the log label of every log directory, empty for a missing or unreadable one", func() {
+	It("returns the config entry name of every log directory, empty for a missing or unreadable one", func() {
 		library, paths := newTestLibrary()
-		writeLogFile(paths, "benthos-a", "label", []byte("dataFlow/a"))
+		writeLogFile(paths, "benthos-a", "config-entry-name", []byte("dataFlow/a"))
 		writeLogFile(paths, "umh-core", "current", []byte("log line"))
-		fifo := filepath.Join(paths.LogRoot, "benthos-b", "label")
+		fifo := filepath.Join(paths.LogRoot, "benthos-b", "config-entry-name")
 		Expect(os.MkdirAll(filepath.Dir(fifo), 0o755)).To(Succeed())
 		Expect(syscall.Mkfifo(fifo, 0o644)).To(Succeed())
 
-		labels, err := library.LogConfigEntryNames(ctx)
+		configEntryNames, err := library.LogConfigEntryNames(ctx)
 
 		Expect(err).NotTo(HaveOccurred())
-		Expect(labels).To(Equal(map[string]string{"benthos-a": "dataFlow/a", "benthos-b": "", "umh-core": ""}))
+		Expect(configEntryNames).To(Equal(map[string]string{"benthos-a": "dataFlow/a", "benthos-b": "", "umh-core": ""}))
 	})
 
-	It("fails with ErrReadHung when a log label's read passed the read limit", func() {
+	It("fails with ErrReadHung when a config entry name's read passed the read limit", func() {
 		library, paths := newTestLibrary()
-		writeLogFile(paths, "benthos-a", "label", []byte("dataFlow/a"))
-		library.limiter.blockedReads[filepath.Join(paths.LogRoot, "benthos-a", "label")] = 1
+		writeLogFile(paths, "benthos-a", "config-entry-name", []byte("dataFlow/a"))
+		library.limiter.blockedReads[filepath.Join(paths.LogRoot, "benthos-a", "config-entry-name")] = 1
 
 		_, err := library.LogConfigEntryNames(ctx)
 
 		Expect(err).To(MatchError(ErrReadHung))
 	})
 
-	It("fails with ctx's error when ctx ends between two label reads", func() {
+	It("fails with ctx's error when ctx ends between two config entry name reads", func() {
 		library, paths := newTestLibrary()
-		writeLogFile(paths, "benthos-a", "label", []byte("dataFlow/a"))
-		writeLogFile(paths, "benthos-b", "label", []byte("dataFlow/b"))
-		// call 1 lists the log root, call 2 reads the first label
+		writeLogFile(paths, "benthos-a", "config-entry-name", []byte("dataFlow/a"))
+		writeLogFile(paths, "benthos-b", "config-entry-name", []byte("dataFlow/b"))
+		// call 1 lists the log root, call 2 reads the first config entry name
 		endingContext := &contextEndingAtCall{Context: ctx, endingCall: 3}
 
-		labels, err := library.LogConfigEntryNames(endingContext)
+		configEntryNames, err := library.LogConfigEntryNames(endingContext)
 
 		Expect(err).To(MatchError(context.Canceled))
-		Expect(labels).To(BeNil())
+		Expect(configEntryNames).To(BeNil())
 	})
 
-	It("returns no labels when the log root is missing", func() {
+	It("returns no config entry names when the log root is missing", func() {
 		library, _ := newTestLibrary()
 
-		labels, err := library.LogConfigEntryNames(ctx)
+		configEntryNames, err := library.LogConfigEntryNames(ctx)
 
 		Expect(err).NotTo(HaveOccurred())
-		Expect(labels).To(BeEmpty())
+		Expect(configEntryNames).To(BeEmpty())
 	})
 
 	It("lists the log directories and removes one with its files", func() {

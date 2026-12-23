@@ -25,13 +25,13 @@ func (l *library) logDir(name ServiceName) (string, error) {
 	return joinName(l.paths.LogRoot, name)
 }
 
-func (l *library) WriteLogConfigEntryName(ctx context.Context, name ServiceName, label string) error {
+func (l *library) WriteLogConfigEntryName(ctx context.Context, name ServiceName, configEntryName string) error {
 	logDir, err := l.logDir(name)
 	if err != nil {
 		return err
 	}
 
-	return writeFileSynced(ctx, filepath.Join(logDir, labelFile.String()), []byte(label), 0o644)
+	return writeFileSynced(ctx, filepath.Join(logDir, configEntryNameFile.String()), []byte(configEntryName), 0o644)
 }
 
 func (l *library) LogConfigEntryNames(ctx context.Context) (map[string]string, error) {
@@ -40,24 +40,24 @@ func (l *library) LogConfigEntryNames(ctx context.Context) (map[string]string, e
 		return nil, err
 	}
 
-	labels := make(map[string]string, len(directories))
+	configEntryNames := make(map[string]string, len(directories))
 
 	for _, directory := range directories {
-		content, err := l.readRegularFile(ctx, filepath.Join(l.paths.LogRoot, directory, labelFile.String()))
-		if endsLabelScan(ctx, err) {
+		content, err := l.readRegularFile(ctx, filepath.Join(l.paths.LogRoot, directory, configEntryNameFile.String()))
+		if endsConfigEntryNameScan(ctx, err) {
 			return nil, err
 		}
 
-		labels[directory] = string(content)
+		configEntryNames[directory] = string(content)
 	}
 
-	return labels, nil
+	return configEntryNames, nil
 }
 
-// endsLabelScan reports whether err ends LogConfigEntryNames: a hung read or the end of
-// ctx. Any other error, such as a missing label or one that is not a regular
-// file, gives an empty label.
-func endsLabelScan(ctx context.Context, err error) bool {
+// endsConfigEntryNameScan reports whether err ends LogConfigEntryNames: a hung
+// read or the end of ctx. Any other error, such as a missing file or one that
+// is not a regular file, gives an empty config entry name.
+func endsConfigEntryNameScan(ctx context.Context, err error) bool {
 	if err == nil {
 		return false
 	}

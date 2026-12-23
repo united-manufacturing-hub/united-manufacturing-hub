@@ -165,15 +165,15 @@ var _ = Describe("Files in a service directory", func() {
 		Expect(string(content)).To(Equal("held"))
 	})
 
-	It("reads back the label written into data/label", func() {
+	It("reads back the config entry name written into data/config-entry-name", func() {
 		library, paths := newTestLibrary()
 
 		Expect(library.WriteConfigEntryName(ctx, testService, "dataFlow/a")).To(Succeed())
 
-		label, err := library.ReadConfigEntryName(ctx, testService)
+		configEntryName, err := library.ReadConfigEntryName(ctx, testService)
 		Expect(err).NotTo(HaveOccurred())
-		Expect(label).To(Equal("dataFlow/a"))
-		Expect(filepath.Join(paths.Repository, "benthos-a", "data", "label")).To(BeARegularFile())
+		Expect(configEntryName).To(Equal("dataFlow/a"))
+		Expect(filepath.Join(paths.Repository, "benthos-a", "data", "config-entry-name")).To(BeARegularFile())
 	})
 })
 
