@@ -56,15 +56,19 @@ rc=0
 PATH="$ROOT/bin:$PATH" SLUG="$SLUG" GITHUB_OUTPUT="$ROOT/output" \
   "$SCRIPT_DIR/vendor-sync-bot-identity.sh" || rc=$?
 
-# gitIgnoredAuthors must not appear in renovate.json5 in any quoted form,
-# whatever value it carries (globs and regexes included): the vendor-sync
-# bot's commit must count as a foreign commit so Renovate pushes nothing
-# further to the branch. grep -c exits 1 when it finds nothing; || true
-# keeps that from failing this script under set -e however the result is
-# used, so no match passes.
+# gitIgnoredAuthors must not appear in renovate.json5 as a property name,
+# quoted or unquoted, whatever value it carries (globs and regexes
+# included): the vendor-sync bot's commit must count as a foreign commit so
+# Renovate pushes nothing further to the branch. Full-line comments are
+# stripped first: the rule comment in the file names gitIgnoredAuthors
+# followed by a colon, and comment-only references must not fail the check.
+# The second grep requires the colon of an assignment, so a mere mention in
+# a value does not fail it either. grep -c exits 1 when it finds nothing;
+# || true keeps that from failing this script under set -e however the
+# result is used, so no match passes.
 check "renovate.json5 sets no gitIgnoredAuthors" "0" \
-  "$(grep -cE "[\"']gitIgnoredAuthors[\"']" \
-    "$SCRIPT_DIR/../../renovate.json5" || true)"
+  "$(grep -vE '^[[:space:]]*//' "$SCRIPT_DIR/../../renovate.json5" \
+    | grep -cE "[\"']?gitIgnoredAuthors[\"']?[[:space:]]*:" || true)"
 check "the script succeeds" "0" "$rc"
 check "the name is the App's bot user" "name=${SLUG}[bot]" "$(sed -n 1p "$ROOT/output")"
 check "the email is the App's bot user" "email=${EMAIL}" "$(sed -n 2p "$ROOT/output")"
