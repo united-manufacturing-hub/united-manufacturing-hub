@@ -23,7 +23,7 @@ The headroom depends on whether the container has a CPU limit, such as a Docker 
 
 | | Without a CPU limit | With a CPU limit |
 |---|---|---|
-| Headroom | Machine headroom: the free cores of the whole machine, as a 60-second mean. | Instance headroom: the cores of the limit that the container does not use. |
+| Headroom | Machine headroom: the free cores of the whole machine, as a 60-second mean. | Instance headroom: the cores of the limit that the container does not use, minus a reserve of 10% of the limit. |
 | Throttling | Not measured. | Measured. |
 | Machine headroom | Counts, as above. | Also counts, so a full machine degrades the container below its limit. |
 

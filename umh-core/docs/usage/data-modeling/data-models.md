@@ -8,7 +8,7 @@ Data models are a [product feature](../../product-features-and-supported-paths.m
 
 ## Overview
 
-In the [component chain](README.md#the-component-chain), models provide the structure:
+Models provide the [structure](README.md#how-the-parts-fit-together):
 
 ```mermaid
 flowchart LR
@@ -40,7 +40,7 @@ Click the three-dot menu (⋮) on any model to access actions:
 ![Data Model Actions](./images/data-models-context-menu.png)
 
 - **Data Model**: View the model's structure and YAML configuration
-- **New Version**: Create a new version with modifications (since models are immutable)
+- **New Version**: Create a new version with modifications
 - **Delete**: Remove the model (only if not in use by contracts or bridges)
 
 ![Data Model Creation](./images/data-models-add.png)
@@ -123,7 +123,7 @@ vibration:           # Folder - no _payloadshape
 
 ### Sub-Models
 
-Define once, use everywhere:
+A model can reference another model:
 
 ```yaml
 dataModels:
@@ -156,10 +156,7 @@ Topics created:
 - `_pump_v1.motor.rpm`
 - `_pump_v1.motor.temperature`
 
-**Benefits:**
-- Single source of truth
-- Consistent structure across models
-- Update once, reflected everywhere
+The reference names a version. To use a newer version of the referenced model, create a new version of the model that references it.
 
 ## Version Evolution
 
@@ -167,7 +164,7 @@ Models are immutable once created. To add fields, create a new version:
 
 ### Why Immutability?
 
-From the [README](README.md#why-are-models-immutable):
+From the [README](README.md#why-models-are-immutable):
 - Models are contracts between teams
 - Dashboards depend on stable structure
 - Historical data queries must not break
@@ -210,12 +207,7 @@ Models define structure, but don't enforce it. That's where [data contracts](dat
 | **Model** | Defines structure | `pump` model with fields |
 | **Contract** | Enforces structure | `_pump_v1` validates messages |
 
-When you create a model in the UI:
-1. Model `pump` version `v1` is created
-2. Contract `_pump_v1` is auto-generated
-3. Contract becomes available in bridges
-
-Without a contract, a model is just documentation. With a contract, it becomes validation.
+When you create a model in the Management Console, it creates the matching contract, see [Auto-Creation via UI](data-contracts.md#auto-creation-via-ui).
 
 ## Next Steps
 

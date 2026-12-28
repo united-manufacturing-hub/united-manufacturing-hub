@@ -14,7 +14,7 @@ Go to **Data Flows** and click **Add Bridge**:
 
 ![Create a New Bridge](./images/bridges-create-from-scratch-or-existing.png)
 
-- **From Scratch**: start from a pre-configured protocol template, which is functional out of the box, or customize the template to fit your needs.
+- **From Scratch**: start from a template for your protocol.
 - **From Existing Bridge**: pick a healthy bridge from any instance and start with a copy of its configuration. Adapt the bridge's name, the external system's address and port, and the protocol addresses.
 
 The remaining steps describe the from-scratch path. Starting from an existing bridge skips the template list and lands on the same screens with the fields already filled in.
@@ -25,14 +25,7 @@ The remaining steps describe the from-scratch path. Starting from an existing br
 
 Templates carry a working protocol configuration. Search by name, or narrow the list with the **Vendor** and **Protocol** filters.
 
-Behind the templates we support **50+ industrial protocols** through [Benthos-UMH](https://docs.umh.app/benthos-umh/input) plus everything from [Redpanda Connect](https://docs.redpanda.com/redpanda-connect/components/inputs/about/):
-
-Common industrial protocols:
-- **Modbus**: For PLCs and RTUs
-- **OPC UA**: For industrial servers
-- **S7**: For Siemens PLCs
-- **Ethernet/IP**: For Allen-Bradley
-- **And many more**: See full list at [Benthos-UMH Inputs](https://docs.umh.app/benthos-umh/input)
+[Supported Protocols and Systems](../../reference/supported-protocols-and-systems.md) lists every template.
 
 ## Step 4: Configure General Settings
 

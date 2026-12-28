@@ -1,11 +1,11 @@
 # Topic Browser GraphQL API
 
 {% hint style="info" %}
-**Early Access.** The GraphQL API lets developers query the Unified Namespace programmatically. It's experimental and off by default. To turn it on, set `agent.graphql.enabled: true` in the `agent:` block of your `umh-core` instance configuration. See [Configuration](#configuration) for all options. Tell us what you think.
+**Early Access.** The GraphQL API lets developers query the Unified Namespace programmatically. It's experimental and off by default. To turn it on, set `agent.graphql.enabled: true` in the `agent:` block of your `umh-core` instance configuration. See [Configuration](#configuration) for all options.
 {% endhint %}
 
 ## Overview
-Query Unified Namespace topics and metadata in real-time.
+Query the topics of the Unified Namespace, with their metadata and latest message.
 
 - **Endpoint:** `http://localhost:8090/graphql`
 - **Default:** Disabled; opt in with `agent.graphql.enabled: true`
@@ -16,50 +16,63 @@ Query Unified Namespace topics and metadata in real-time.
 ### Queries
 ```graphql
 type Query {
-  topics(filter: TopicFilter, limit: Int): [Topic!]!
+  topics(filter: TopicFilter, limit: Int = 100): [Topic!]!
   topic(topic: String!): Topic
 }
 ```
+
+`topics` returns at most 100 topics unless you set `limit`.
 
 ### Types
 ```graphql
 type Topic {
   topic: String!
-  metadata: [MetadataEntry!]!
+  metadata: [MetadataKV!]!
   lastEvent: Event    # Latest event only
 }
 
-union Event = TimeSeriesEvent | RelationalEvent
+type MetadataKV {
+  key: String!
+  value: String!
+}
 
-type TimeSeriesEvent {
-  producedAt: String!
-  scalarType: String!
+interface Event {
+  producedAt: Time!
+  headers: [MetadataKV!]!
+}
+
+type TimeSeriesEvent implements Event {
+  producedAt: Time!
+  headers: [MetadataKV!]!
+  sourceTs: Time!
+  scalarType: ScalarType!    # NUMERIC, STRING or BOOLEAN
   numericValue: Float
   stringValue: String
   booleanValue: Boolean
 }
 
-type RelationalEvent {
-  producedAt: String!
-  json: String!
+type RelationalEvent implements Event {
+  producedAt: Time!
+  headers: [MetadataKV!]!
+  json: JSON!
 }
 
 input TopicFilter {
-  text: String
+  text: String    # Searches in the topic and the metadata
   meta: [MetaExpr!]
 }
 
 input MetaExpr {
   key: String!
-  eq: String!
+  eq: String
 }
 ```
 
 ## Example Queries
 
-### All topics:
+### First 1,000 topics:
 ```graphql
-{ topics { topic metadata { key value } } }
+{ topics(limit: 1000) { topic metadata { key value } } }
 ```
 
 ### Filter by text:
@@ -122,11 +135,6 @@ curl -X POST http://localhost:8090/graphql \
 - **Rate Limiting:** None (use responsibly)
 - **Scope:** Single UMH instance only
 
-## Multi-Instance Behavior
-- Each UMH Core instance has its own Topic Browser
-- GraphQL API returns topics from local instance only
-- Management Console aggregates all instances into unified view
-
 ## Configuration
 ```yaml
 agent:
@@ -138,7 +146,5 @@ agent:
 ```
 
 ## Security
-- **Authentication:** Currently open (no tokens required)
-- **CORS:** Configurable via `corsOrigins` setting
-- **Network Security:** Recommended for production deployments
-- **Port Access:** Ensure port 8090 is appropriately secured 
+
+The API has no authentication. Anyone who can reach port 8090 can read every topic, so do not publish the port beyond the machines that need it. `corsOrigins` limits which websites can call the API from a browser.

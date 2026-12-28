@@ -43,8 +43,6 @@ volumes:
   umh-data: {}
 ```
 
-This achieves the same result as the docker cli commands, but the configuration is now documented in a file that you can version control and extend.
-
 ## Starting the Stack
 
 Once the configuration is done you can start the stack:
@@ -53,7 +51,7 @@ Once the configuration is done you can start the stack:
 docker compose up -d
 ```
 
-We recommend that you familiarise yourself with the docker commands below. They'll come in handy while working with umh-core.
+These commands help you check the stack:
 
 - `docker compose ps`: check the running state of all services
 - `docker compose stats`: check resource usage of all services
@@ -61,13 +59,9 @@ We recommend that you familiarise yourself with the docker commands below. They'
 
 > **Note:** `docker compose pull` does not move you to a newer UMH release. The image tags here are pinned to a specific version, so the pull only refreshes that same version. To deploy a newer release, change the tag in `docker-compose.yaml` first. See [Update with Docker Compose](updating.md).
 
-For more refer to the [official Docker Compose documentation](https://docs.docker.com/compose/).
-
 Behind a corporate firewall or proxy, see [Network and Connections](../../security/umh-core/network-configuration.md) for the hosts to allowlist, the proxy settings and your corporate CA.
 
 ## Add More Services
-
-While umh-core can operate standalone, most deployments benefit from persistent storage and visualization capabilities.
 
 - [Recommended UMH Stack](additional-services/recommended-umh-stack.md): umh-core, Grafana, PgBouncer, and TimescaleDB in one file
 - [TimescaleDB](additional-services/timescaledb.md): time-series storage, with PgBouncer in front of it

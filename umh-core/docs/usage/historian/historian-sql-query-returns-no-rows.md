@@ -12,7 +12,7 @@ stored or not.
 - The bridge has not written any data yet.
 - The bridge does not subscribe to the tag, for example because the tag's version is not in its topic pattern.
 - No value falls in the query's time window. The Grafana query takes the dashboard's time range. The
-  TimescaleDB query covers a fixed window ending now, about 60 intervals long (1 hour for raw rows);
+  TimescaleDB query covers a fixed window ending now, 60 intervals long (1 hour for raw rows);
   see
   [Queries in the SQL query tab](database-schema.md#queries-in-the-sql-query-tab).
 

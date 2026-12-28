@@ -69,7 +69,7 @@ To restart the instance, follow [Restart an Instance](../../production/deploymen
 
 The logs in `/data/logs` survive the restart, so you can send them to us later.
 
-After the restart, wait until the reason on the Topic Browser card reads `started up`, `data activity detected` or `no data activity`. Its **Topics** count starts from zero. Each topic shows again once a message for it arrives, so a topic that sends data rarely can take a while to come back. A Management Console tab that stayed open during the restart can keep showing the older topics, with their age growing. To see only the topics reported since the restart, sign out of the Management Console and sign back in.
+After the restart, wait until the reason on the Topic Browser card reads `started up`, `data activity detected` or `no data activity`. Its **Topics** count can start from zero again. Each topic shows again once a message for it arrives, so a topic that sends data rarely can take a while to come back. A Management Console tab that stayed open during the restart can keep showing the older topics, with their age growing. To see only the topics reported since the restart, sign out of the Management Console and sign back in.
 
 ## Getting help
 

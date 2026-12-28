@@ -84,7 +84,7 @@ connection, the disk use and how much history is stored.
 ![The Historian overview page](./images/historian-overview-page.png)
 
 **Monitor database** shows each table's size and compression, and whether the background jobs
-succeed.
+succeed. If no data arrives, see [Historian Bridge Writes No Data](historian-bridge-writes-no-data.md).
 
 ![The Historian Monitor page](./images/historian-monitor-page.png)
 
@@ -100,13 +100,13 @@ The fields are described in [Historian](README.md#overview-page).
 
 ![The SQL query tab, with a Grafana query for the selected tag](../../generated/topic-browser-sql-query.png)
 
-The tab shows queries for every tag, with the note **Historian database required**. They return rows
+The tab shows queries for every time-series tag, with the note **Historian database required**. They return rows
 only for stored data contracts; see
 [Historian SQL Query Returns No Rows](historian-sql-query-returns-no-rows.md).
 
 ## Step 7: Let an AI assistant write your queries
 
-On the Historian overview page, click **Database schema**.
+On the Historian overview page, click **Database schema**. The [Database Schema page](database-schema.md) documents what it shows.
 
 ![The Database Schema page](./images/historian-schema-page.png)
 
