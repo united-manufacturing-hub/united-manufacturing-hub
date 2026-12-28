@@ -48,7 +48,7 @@ The usage pages mirror the instance details page in the Management Console. That
 
 Subpages follow the component's internal structure in umh-core, the FSMv1 or FSMv2 state machines that run it. The Management Console follows the same structure. For example, a bridge consists of a connection, a read flow and a write flow, and the UI shows each of them. Name a subpage the way the UI names that part. Explain a part that has no subpage through what it does for the user and the metrics it produces.
 
-A component page, such as Bridges, and a part page, such as Read Flow or Write Flow, hold no steps. Pages written before this rule, Stand-alone Flows and both Stream Processors pages among them, still do. Move their steps when you rework the page, and do not copy their shape. Leave out any section that doesn't apply, and keep this order:
+A component page, such as Bridges, and a part page, such as Read Flow or Write Flow, hold no steps. Some older pages, such as `usage/data-flows/stand-alone-flow.md`, still do. Move their steps when you rework the page, and do not copy their shape. `usage/instances/container/README.md` shows the shape. Leave out any section that doesn't apply, and keep this order:
 
 1. What the component or part is, in the primary reader's words, with no internals.
 2. What the Management Console shows: the card and its fields.
