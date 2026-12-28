@@ -8,7 +8,7 @@ Stream processors are deprecated. Existing ones keep working, but do not create 
 
 ## Stream processor states
 
-A stream processor runs one flow, its internal flow, in a Benthos process. In the state names, `dfc` means that flow. The status shows only the state, such as `Stream processor degraded_dfc`, and not the reason.
+A stream processor runs one flow, its internal flow, in a Benthos process. In the state names, `dfc` means that flow. The status shows only the state, such as `Stream processor degraded_dfc`, and not the reason. View its logs via right-click → **Logs**, as on a stand-alone flow.
 
 | State | Badge | Meaning |
 |---|---|---|

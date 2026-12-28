@@ -203,4 +203,4 @@ msg.payload = 23.5;
 
 ## Relationship to Stream Processors
 
-[Stream processors](../data-flows/stream-processor.md) are deprecated. In the Management Console, an existing one shows the data contract of its result. In `config.yaml`, the stream processor names the data model and its version instead, and its result is validated against the matching contract, such as `_pump_v1` for version `v1` of `pump`.
+[Stream processors](../data-flows/stream-processor.md) are deprecated. For new calculations, use a [stand-alone flow](../data-flows/stand-alone-flow.md) instead. In the Management Console, an existing one shows the data contract of its result. In `config.yaml`, the stream processor names the data model and its version instead, and its result is validated against the matching contract, such as `_pump_v1` for version `v1` of `pump`.
