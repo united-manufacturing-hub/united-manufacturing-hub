@@ -37,7 +37,10 @@
 # and every branch can restore it.
 #
 # GitHub starts no run for a pull request with a merge conflict. Renovate
-# rebases it, or dispatch this workflow from the default branch.
+# rebases it only while its head is its own commit; after the vendor sync
+# has pushed, the branch counts as modified, so a human must tick the
+# rebase/retry checkbox on the pull request, or dispatch this workflow
+# from the default branch.
 #
 # To test this on a pull request from this repository, add the
 # `vendor-sync-test` label. The test runs the pull request's copy of this file

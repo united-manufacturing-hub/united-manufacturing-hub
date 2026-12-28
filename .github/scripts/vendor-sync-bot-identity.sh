@@ -16,9 +16,9 @@
 # Writes the git identity of the GitHub App $SLUG to $GITHUB_OUTPUT as name=
 # and email=.
 #
-# The email must NOT be listed in gitIgnoredAuthors in renovate.json5: the
-# commit it authorizes has to count as a foreign commit so Renovate treats the
-# branch as modified and leaves it alone. See the comment in renovate.json5.
+# The email must NOT be listed in gitIgnoredAuthors in renovate.json5:
+# commits pushed with it must count as foreign, so Renovate pushes nothing
+# further to the branch. See the comment in renovate.json5 for why.
 #
 # Env:  SLUG           slug of the GitHub App, e.g. umh-release-bot (required)
 #       GITHUB_OUTPUT  file the step outputs go to (required)
@@ -33,5 +33,11 @@ set -euo pipefail
 : "${GITHUB_OUTPUT:?GITHUB_OUTPUT is required}"
 
 id="$(gh api "/users/${SLUG}%5Bbot%5D" --jq .id)"
+case "$id" in
+  '' | *[!0-9]*)
+    echo "::error::unexpected bot user id: $id" >&2
+    exit 1
+    ;;
+esac
 echo "name=${SLUG}[bot]" >> "$GITHUB_OUTPUT"
 echo "email=${id}+${SLUG}[bot]@users.noreply.github.com" >> "$GITHUB_OUTPUT"
