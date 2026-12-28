@@ -1,4 +1,4 @@
-# Set up a write flow
+# Set Up a Write Flow
 
 This guide adds a [write flow](write-flow.md) to a bridge in the Management Console. By the end, the write flow subscribes to UNS topics, shapes each message and writes it to the external system.
 
@@ -16,7 +16,7 @@ Writing to an external system can affect the operation of connected machinery or
 
 Go to **Data Flows** and select the **Bridges** list. Select the bridge to open its overview page. The overview page shows one card each for the connection, the read flow and the write flow.
 
-For a new bridge, follow [Create a bridge](create-a-bridge.md) and pick a template with the **Write Flow** badge, such as **HTTP Client**. Its Step 5 sends you to Steps 3 to 5 here.
+For a new bridge, follow [Create a Bridge](create-a-bridge.md) and pick a template with the **Write Flow** badge, such as **HTTP Client**. Its Step 5 sends you to Steps 3 to 5 here.
 
 ## Step 2: Open the Write Flow tab
 
@@ -46,7 +46,7 @@ To subscribe to only one level below the bridge location, such as one line, try 
 
 ## Step 4: Shape the message in Processing
 
-To write each message unchanged, keep `return msg;`. The **Processing** card holds JavaScript that runs on every message. `msg.payload` holds the UNS payload, as described in [Payload Formats](../unified-namespace/payload-formats.md). `msg.meta.umh_topic` holds the topic the message came from. Return `msg` to write it, or return `null` to drop it. The [Node-RED JavaScript processor](https://docs.umh.app/benthos-umh/processing/node-red-javascript-processor) page describes the full API of `nodered_js`.
+To write each message unchanged, keep `return msg;`. The **Processing** card holds JavaScript that runs on every message. `msg.payload` holds the UNS payload, as described in [Message Format](../unified-namespace/payload-formats.md). `msg.meta.umh_topic` holds the topic the message came from. Return `msg` to write it, or return `null` to drop it. The [Node-RED JavaScript processor](https://docs.umh.app/benthos-umh/processing/node-red-javascript-processor) page describes the full API of `nodered_js`.
 
 This example turns a time-series message into the JSON body a test MES expects:
 

@@ -12,7 +12,7 @@ In the [component chain](README.md#the-component-chain), contracts sit between m
 
 ```mermaid
 flowchart LR
-    A["Payload Shapes"] --> B["Data Models"] --> C["Data Contracts"] --> D["Data Flows"]
+    A["Data Types"] --> B["Data Models"] --> C["Data Contracts"] --> D["Data Flows"]
     C -.- N["Enforcement happens here"]
 ```
 
@@ -115,17 +115,17 @@ dataContracts:
 ```
 
 - Enforces exact model structure
-- Validates data types via payload shapes
+- Validates the [data type](data-types.md) of every field
 - Rejects non-conforming messages
 - Use for production systems
 
 ## Time-series and relational data
 
-Time-series data holds one value per message, such as a temperature. Relational data holds one record with several fields per message, such as a production order. [Payload Formats](../unified-namespace/payload-formats.md) explains both formats.
+Time-series data holds one value per message, such as a temperature. Relational data holds one record with several fields per message, such as a production order. [Message Format](../unified-namespace/payload-formats.md) explains both formats.
 
 Data contracts are supported for time-series data. Relational data models are deprecated, and the Management Console creates only time-series data models. Use the built-in `_raw` contract for relational data. It holds relational data but does not validate it.
 
-A data contract belongs to one of three categories. [Product Features and Supported Paths](../../product-features-and-supported-paths.md) explains what we promise for each:
+A data contract belongs to one of three categories. [Support Status of Features](../../product-features-and-supported-paths.md) explains what we promise for each:
 
 | Category | Contracts | Validated | Payloads |
 |---|---|---|---|
@@ -144,6 +144,24 @@ Which flows accept which category:
 ### Relational data in `_raw`
 
 The [supported path](../../product-features-and-supported-paths.md#supported-paths) for relational data is the built-in `_raw` contract. `_raw` accepts any payload and does not validate it. A read flow or a stand-alone flow publishes the records in `_raw`, for example at `umh.v1.acme.cologne.packaging._raw.mes.order`.
+
+In a read flow, a `nodered_js` processor sets the topic and the record. This one publishes to `umh.v1.<location path>._raw.work_order.create`:
+
+```javascript
+msg.meta.location_path = "{{ .location_path }}";
+msg.meta.data_contract = "_raw";
+msg.meta.virtual_path = "work_order";
+msg.meta.tag_name = "create";
+
+msg.payload = {
+  orderId: "WO-" + Date.now(),
+  productId: msg.product,
+  quantity: msg.qty,
+  status: "created"
+};
+
+return msg;
+```
 
 Because nothing validates the data in `_raw`, every consumer checks the fields it needs. A [write flow](../data-flows/write-flow.md#relational-data) does this in **Processing**.
 

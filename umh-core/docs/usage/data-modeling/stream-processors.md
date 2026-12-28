@@ -1,8 +1,8 @@
-# Stream Processors
+# Calculate New Values with a Data Model
 
 > This article assumes you've completed the [Getting Started guide](../../getting-started/) and understand the [data modeling concepts](README.md).
 
-Stream processors are one way to create business models by transforming multiple device model streams into KPIs and metrics.
+Stream processors are one way to create business models by transforming multiple device model streams into KPIs and metrics. This page shows how to create one. [Stream Processors](../data-flows/stream-processor.md) describes the component.
 
 Stream processors are a [product feature](../../product-features-and-supported-paths.md).
 

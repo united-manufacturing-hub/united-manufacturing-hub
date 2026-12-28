@@ -1,6 +1,6 @@
-# Product Features and Supported Paths
+# Support Status of Features
 
-UMH Core has one intended way to do each job: its product feature. This page says what we promise for a product feature, and for the other ways people use UMH Core, so that you know what you can build on.
+UMH Core has one intended way to do each job: its product feature. This page says what we promise for a product feature, and for the other ways people use UMH Core, so that you know what you can build on. The protocols and systems UMH Core connects to are listed in [Supported Protocols and Systems](reference/supported-protocols-and-systems.md).
 
 A page that names a component or a part of one says whether it is a product feature, an early access feature or a supported path, so you do not have to come back here to find out. A guide or a troubleshooting page below it has the same status as the component it belongs to and does not repeat it. Early access features are the exception: every page of one says so, guides and troubleshooting pages included.
 

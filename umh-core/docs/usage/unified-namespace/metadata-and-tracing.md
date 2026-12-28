@@ -1,58 +1,14 @@
-# Metadata and Tracing
+# Message Metadata
 
-Every message in the UNS carries metadata that preserves its origin and transformation history. This enables troubleshooting and data lineage tracking.
+The metadata of a message says where the message came from. To see it, select a topic in the [Topic Browser](topic-browser.md#details) and open the **Details** tab.
 
-## Understanding Metadata
+A bridge adds these fields, among others:
 
-When data flows through the UNS, metadata accumulates at each step:
+| Field | What it holds | Example |
+|---|---|---|
+| `bridged_by` | The bridge that published the message | `protocol-converter_pump-bridge` |
+| `location_path` | The location path of the topic | `enterprise.chicago.packaging.line-1.pump-01` |
+| `data_contract` | The data contract of the topic | `_pump_v1` |
+| `umh_topic` | The full topic | `umh.v1.enterprise.chicago.packaging.line-1.pump-01._pump_v1.inlet_temperature` |
 
-```json
-{
-  "_incomingKeys": "s7_address",
-  "_initialMetadata": "{\"s7_address\":\"DB1.DW20\"}",
-  "bridged_by": "protocol-converter_pump-bridge",
-  "data_contract": "_pump_v1",
-  "data_contract_name": "_pump",
-  "data_contract_version": "1",
-  "kafka_msg_key": "umh.v1.enterprise.chicago.packaging.line-1.pump-01._pump_v1.inlet_temperature",
-  "kafka_timestamp_ms": "1758290100065",
-  "kafka_topic": "umh.messages",
-  "location_path": "enterprise.chicago.packaging.line-1.pump-01",
-  "s7_address": "DB1.DW20",
-  "name": "inlet_temperature",
-  "topic": "umh.v1.enterprise.chicago.packaging.line-1.pump-01._pump_v1.inlet_temperature",
-  "umh_topic": "umh.v1.enterprise.chicago.packaging.line-1.pump-01._pump_v1.inlet_temperature"
-}
-```
-## Tracing Data Flow
-
-### Bridge Metadata
-Every bridge adds metadata to identify the source:
-
-```yaml
-# In Topic Browser or when consuming:
-bridged_by: "protocol-converter_pump-bridge"    # Which bridge created this
-location_path: "enterprise.chicago.packaging"    # Where it came from
-data_contract: "_pump_v1"                       # What model was applied
-```
-
-Note: The exact format of bridge metadata may vary by implementation.
-
-## Accessing Metadata
-
-### In Topic Browser
-The Management Console shows metadata in the details panel:
-1. Select any topic in the tree
-2. View "Metadata" section in the right panel
-3. See all headers including original tags
-
-For details, see [Topic Browser documentation](topic-browser.md).
-
-**Further metadata**:
-Each input or processing step adds its own metadata. For complete field documentation, see:
-- [Benthos-UMH Input Plugins](https://docs.umh.app/benthos-umh/input)
-
-## Next Steps
-
-- [**Topic Browser**](topic-browser.md) - View metadata interactively
-- [**Bridges**](../data-flows/bridges.md) - How data enters and exits the UNS
+The input of the bridge adds its own fields. An S7 bridge adds `s7_address`, the address of the tag in the PLC, such as `DB1.DW20`. The [benthos-umh docs](https://docs.umh.app/benthos-umh/input) list the fields of each protocol.

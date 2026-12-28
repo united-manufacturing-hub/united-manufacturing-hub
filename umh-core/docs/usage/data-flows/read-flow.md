@@ -2,7 +2,7 @@
 
 The read flow is the part of a [bridge](bridges.md) that reads from the external system and publishes what it reads to the Unified Namespace (UNS). It reads values from a PLC, an OPC UA server, a Modbus device or an MQTT broker, for example. It supports many more industrial protocols, such as Siemens S7, EtherNet/IP and Beckhoff ADS, and every input that [Benthos-UMH](https://docs.umh.app/benthos-umh/input) offers. It publishes each value as a message on one UNS topic at the bridge location.
 
-A bridge can have only a read flow, only a write flow, or both. The read flow and the write flow start, stop and report their state separately. To configure a read flow in the Management Console, see [Set up a read flow](set-up-a-read-flow.md).
+A bridge can have only a read flow, only a write flow, or both. The read flow and the write flow start, stop and report their state separately. To configure a read flow in the Management Console, see [Set Up a Read Flow](set-up-a-read-flow.md).
 
 The read flow is a [product feature](../../product-features-and-supported-paths.md).
 
@@ -53,7 +53,7 @@ Each message the read flow publishes goes to one UNS topic. [Topic Convention](.
 | `msg.meta.virtual_path` | The virtual path. Optional. |
 | `msg.meta.tag_name` | The name. |
 
-In the Management Console, the address table sets these parts, as described in [Set up a read flow](set-up-a-read-flow.md).
+In the Management Console, the address table sets these parts, as described in [Set Up a Read Flow](set-up-a-read-flow.md).
 
 The `uns` output checks each message against its data contract. [Data Contracts](../data-modeling/data-contracts.md) explains the check.
 
@@ -65,9 +65,9 @@ The output of a read flow is always the `uns` output, which publishes to the UNS
 
 umh-core adds a [`downsampler`](https://docs.umh.app/benthos-umh/processing/downsampler) after the `tag_processor` when the `tag_processor` is the only processor in the pipeline. Such a read flow is a time-series read flow. umh-core adds a downsampler to no other pipeline, and never to a write flow, a [stand-alone flow](stand-alone-flow.md) or a [stream processor](stream-processor.md). In the Management Console, a time-series read flow has the **Data Type** **Time-Series**. A read flow with the **Data Type** **Relational** holds a single `nodered_js` and gets no downsampler.
 
-The downsampler drops a value that equals the last value it published for that tag. A tag that holds its value publishes once and then stays quiet until the value changes, however often the read flow reads it. The age of the tag in the Topic Browser grows meanwhile. [Values are not updating at regular intervals](../unified-namespace/values-are-not-updating-at-regular-intervals.md) covers that symptom.
+The downsampler drops a value that equals the last value it published for that tag. A tag that holds its value publishes once and then stays quiet until the value changes, however often the read flow reads it. The age of the tag in the Topic Browser grows meanwhile. [Values Update Irregularly or Show Gaps](../unified-namespace/values-are-not-updating-at-regular-intervals.md) covers that symptom.
 
-The downsampler reads `ds_*` metadata on each tag, which the `defaults` or `conditions` of the `tag_processor` set. [Dynamic, per-message compression hints](https://docs.umh.app/benthos-umh/processing/downsampler#dynamic-per-message-compression-hints) lists the keys. For example, on a tag with the [payload shape](../data-modeling/payload-shapes.md) `timeseries-number`, `msg.meta.ds_max_time = "1m"` also publishes an unchanged value whose timestamp is at least a minute after the timestamp of the last value it published. The downsampler compares the `timestamp_ms` of the messages, not the time they arrive. Tags with `timeseries-string` or `timeseries-boolean` ignore it. On any tag, `msg.meta.ds_ignore = "true"` publishes every value of the tag.
+The downsampler reads `ds_*` metadata on each tag, which the `defaults` or `conditions` of the `tag_processor` set. [Dynamic, per-message compression hints](https://docs.umh.app/benthos-umh/processing/downsampler#dynamic-per-message-compression-hints) lists the keys. For example, on a tag with the [data type](../data-modeling/data-types.md) `timeseries-number`, `msg.meta.ds_max_time = "1m"` also publishes an unchanged value whose timestamp is at least a minute after the timestamp of the last value it published. The downsampler compares the `timestamp_ms` of the messages, not the time they arrive. Tags with `timeseries-string` or `timeseries-boolean` ignore it. On any tag, `msg.meta.ds_ignore = "true"` publishes every value of the tag.
 
 A `downsampler` of your own after the `tag_processor` sets the options for the whole read flow. The pipeline then holds two processors, so umh-core adds none and keeps yours as you wrote it. Metadata on a tag still overrides those options. `allow_meta_overrides: false` stops that, except for `ds_ignore`, which bypasses the downsampler either way. The Management Console shows such a read flow with neither **Time-Series** nor **Relational** selected, as the YAML of its pipeline and without the address table.
 

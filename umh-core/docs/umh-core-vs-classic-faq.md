@@ -94,6 +94,8 @@ Our value prop is **curated integration + SLA**. If every customer patches their
 2. **Cut-over:** switch producers to the new UNS, retire Classic components incrementally (Node-RED flows, Grafana, Timescale).
 3. **Clean-up:** decommission the Helm stack once data is stable in UMH Core.
 
+The full steps are in [Migration from Classic](production/migration-from-classic.md).
+
 ## What happened to Grafana, Timescale (Historian), and other "extras"?
 
 **Short answer:** anything that needs heavy customization or third-party plug-ins now lives **outside** the core image, so you keep full version control.

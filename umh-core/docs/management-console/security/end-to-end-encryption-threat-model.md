@@ -1,20 +1,20 @@
 # Threat Model: End-to-End Encryption and Authenticity
 
-This threat model covers only the messages between your browser and your instances, for companies where end-to-end encryption is on. [End-to-End Encryption](end-to-end-encryption.md) explains how those messages are protected. The Management Console as a whole has its own [Threat Model](threat-model.md).
+This threat model covers only the messages between your browser and your instances, for companies where end-to-end encryption is on. [End-to-End Encryption](end-to-end-encryption.md) explains how those messages are protected. The Management Console as a whole has its own [Management Console Threat Model](threat-model.md).
 
 ## Actors
 
-The actor numbers, and variants such as "3, with a compromised device", are defined in [Threat Model](threat-model.md#actors).
+The actor numbers, and variants such as "3, with a compromised device", are defined in [Management Console Threat Model](threat-model.md#actors).
 
 ## What we assume
 
 - If your passphrase is separate from your password, only your browser sees it. A passphrase [cannot be reset](../authentication/passwords-and-passphrases.md).
 - Browsers and instances run the code UMH released. The last row for actor 4 covers a browser that runs different code.
-- You secure your own devices, hosts and networks, as [Shared Responsibility](shared-responsibility.md) describes.
+- You secure your own devices, hosts and networks, as [Management Console Shared Responsibility](shared-responsibility.md) describes.
 
 ## What happens when an actor misbehaves
 
-The columns are explained in [Threat Model](threat-model.md#what-happens-when-an-actor-misbehaves).
+The columns are explained in [Management Console Threat Model](threat-model.md#what-happens-when-an-actor-misbehaves).
 
 | Actor | What can they do, on purpose or by mistake? | Status | Decision | What you do |
 | --- | --- | --- | --- | --- |

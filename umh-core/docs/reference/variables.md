@@ -1,4 +1,4 @@
-# Template Variables Reference
+# Template Variables
 
 <a id="variables"></a>
 

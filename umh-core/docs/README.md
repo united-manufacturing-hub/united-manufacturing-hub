@@ -86,22 +86,27 @@ Sign up at [management.umh.app](https://management.umh.app) and deploy your firs
 **Prefer step-by-step learning?** Follow our progressive 4-step guide:
 
 1. [**Install UMH Core**](getting-started/README.md) - One Docker command (5 minutes)
-2. [**Connect Your First Data**](getting-started/1-connect-data.md) - Create a Bridge and see data flow (10 minutes)
-3. [**Organize Your Data**](getting-started/2-organize-data.md) - Scale from 1 to 1000s of tags automatically (15 minutes)
-4. [**Validate Your Data**](getting-started/3-validate-data.md) - Add quality control with Data Models (20 minutes)
+2. [**Connect Data**](getting-started/1-connect-data.md) - Create a Bridge and see data flow (10 minutes)
+3. [**Organize Data**](getting-started/2-organize-data.md) - Scale from 1 to 1000s of tags automatically (15 minutes)
+4. [**Validate Data**](getting-started/3-validate-data.md) - Add quality control with Data Models (20 minutes)
 
 By the end, you'll have production-ready data pipelines with validation, organization, and monitoring.
 
 ## Documentation Structure
 
-* [**Usage Guides**](usage/) - Step-by-step implementation guides
-  * [**Instances**](usage/instances/) - Managing and configuring UMH Core deployments
-  * [**Unified Namespace**](usage/unified-namespace/) - Core messaging architecture
-  * [**Data Flows**](usage/data-flows/) - Connect and process data streams
-  * [**Data Modeling**](usage/data-modeling/) - Enterprise data structuring
-  * [**Management Console**](management-console/) - Cloud-based control center
-* [**Production Deployment**](production/) - Scaling, security, and operations
-* [**Reference Documentation**](reference/) - Complete API and configuration reference
+* [**User Guide**](usage/about.md) - Use UMH Core through the Management Console
+  * [**Instances**](usage/instances/README.md) - The cards of an instance, its config file and the [Historian](usage/historian/README.md) plugin
+  * [**Data Flows**](usage/data-flows/README.md) - Connect external systems and process data
+  * [**Data Modeling**](usage/data-modeling/README.md) - Data models, data contracts, topics and messages
+  * [**Topic Browser**](usage/unified-namespace/topic-browser.md) - The topics of your instances and their values
+  * [**Accounts and Access**](management-console/README.md) - Sign-in, users, permissions and billing
+* [**Deployment Guide**](production/about.md) - Plan, install, connect, monitor, secure and assess UMH Core
+  * [**Planning and Sizing**](production/plan-and-size.md) - Machines, disk and architecture
+  * [**Install and Update**](production/deployment/README.md) - Docker and Docker Compose
+  * [**Network and Connections**](production/security/umh-core/network-configuration.md) - Firewalls, proxies and certificate authorities
+  * [**Monitoring**](production/monitoring.md) - Metrics for Prometheus
+  * [**Security and Compliance**](production/security/README.md) - How UMH protects your data, and what is yours to secure
+  * [**Reference**](reference/README.md) - Configuration, environment variables and the container
 
 ## Learn More About UNS
 

@@ -1,6 +1,6 @@
 # High Availability
 
-UMH Core handles high availability without custom failover daemons. Inside the container, [S6](https://skarnet.org/software/s6/) supervises all processes and restarts them on failure (see [Container Layout](../reference/container-layout.md) for details). Outside the container, your container manager (Docker, Kubernetes, Docker Swarm, Portainer, or any other) handles container restarts and rescheduling.
+UMH Core handles high availability without custom failover daemons. Inside the container, [S6](https://skarnet.org/software/s6/) supervises all processes and restarts them on failure (see [Files and Logs in the Container](../reference/container-layout.md) for details). Outside the container, your container manager (Docker, Kubernetes, Docker Swarm, Portainer, or any other) handles container restarts and rescheduling.
 
 **Typical recovery times** (actual times depend on configuration and workload):
 
@@ -12,7 +12,7 @@ UMH Core handles high availability without custom failover daemons. Inside the c
 
 ## How Failover Works
 
-All state lives in the `/data` volume (see [Container Layout](../reference/container-layout.md) for structure). When a container or node fails, your container manager starts a new container that mounts the same volume. Redpanda recovers from its on-disk data and resumes processing.
+All state lives in the `/data` volume (see [Files and Logs in the Container](../reference/container-layout.md) for structure). When a container or node fails, your container manager starts a new container that mounts the same volume. Redpanda recovers from its on-disk data and resumes processing.
 
 ## Why Not Custom Failover?
 

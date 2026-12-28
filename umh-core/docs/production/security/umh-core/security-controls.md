@@ -24,7 +24,7 @@ The container's processes stay non-root even if a bridge is compromised. The con
 
 **Applicable Standards**: NIST SP 800-53 AU-2 and AU-3 (comprehensive audit logging with timestamps, event types, and outcomes), NIST SP 800-92 (log generation, storage, and protection), IEC 62443-4-2 CR 2.8 (auditable events for security-relevant actions)
 
-**Implementation**: All services write structured logs to `/data/logs/` with S6 supervision, with a date and time on every line, such as `2026-12-14 10:15:55.365653137`, see [Container Layout](../../../reference/container-layout.md#logs). FSM state transitions are tracked for all components, with rolling log rotation to manage storage. Logs capture configuration changes, component lifecycle events, and connection status for all industrial protocols and data flows.
+**Implementation**: All services write structured logs to `/data/logs/` with S6 supervision, with a date and time on every line, such as `2026-12-14 10:15:55.365653137`, see [Files and Logs in the Container](../../../reference/container-layout.md#logs). FSM state transitions are tracked for all components, with rolling log rotation to manage storage. Logs capture configuration changes, component lifecycle events, and connection status for all industrial protocols and data flows.
 
 **Deployment Considerations**: Logging tracks system events and component states and leaves out individual user actions performed through the Management Console interface. Every process in the container can modify the logs, see [R8 Logs writable by every process](#r8-logs-writable-by-every-process).
 
@@ -112,7 +112,7 @@ The bridges and data flows of an instance share the container's CPU and memory, 
 
 ## Deployment Model: Edge-Only Architecture
 
-umh-core is built for deployment at the edge, on-premises at customer sites, at the boundary between the OT and IT networks, with a firewall on each side. [Network Placement](hardening.md#network-placement) gives the steps. Its connection to the Management Console is outbound only: the Management Console queues configuration changes, and instances pull them on their own schedule. [Network Access](#network-access) lists the connections to allow and the ports umh-core listens on. The Management Console is optional: an air-gapped site runs umh-core on its own and configures it through `config.yaml` on the host. To install it there, copy the image to the host with `docker save` and `docker load`, then run the command in [Setup](../../deployment/docker/setup.md) and leave out `AUTH_TOKEN` and `API_URL`.
+umh-core is built for deployment at the edge, on-premises at customer sites, at the boundary between the OT and IT networks, with a firewall on each side. [Network Placement](hardening.md#network-placement) gives the steps. Its connection to the Management Console is outbound only: the Management Console queues configuration changes, and instances pull them on their own schedule. [Network Access](#network-access) lists the connections to allow and the ports umh-core listens on. The Management Console is optional: an air-gapped site runs umh-core on its own and configures it through `config.yaml` on the host. To install it there, copy the image to the host with `docker save` and `docker load`, then run the command in [Set Up with Docker](../../deployment/docker/setup.md) and leave out `AUTH_TOKEN` and `API_URL`.
 
 ## What umh-core Accesses and Why
 

@@ -17,10 +17,10 @@ Once a connection is configured, the **Plugins** tab shows the Historian card wi
 settings, the latency and the connection health. [Plugins](../instances/plugins.md) explains the tab.
 
 - **Add plugin** → **Historian** opens the connection form. **Save & Deploy** stores it in the
-  `historian:` section of `config.yaml`; see [Setup](setup.md#connection-form).
+  `historian:` section of `config.yaml`; see [Set Up the Historian](setup.md#connection-form).
 - **Open plugin** opens the overview page.
 - The card's menu has **Monitor**, **Edit**, **Schema** and **Delete**. **Delete** removes the
-  connection; see [Setup](setup.md#editing-and-removing).
+  connection; see [Set Up the Historian](setup.md#editing-and-removing).
 
 ### Overview page
 
@@ -79,7 +79,7 @@ The **Data Models** page has a **Historian** column:
 
 For every time-series tag, the **SQL query** tab gives a query for Grafana and one for TimescaleDB.
 The queries return rows once the Historian stores the tag's data contract; see
-[Database schema](database-schema.md#queries-in-the-sql-query-tab).
+[Query the Historian: Database Schema](database-schema.md#queries-in-the-sql-query-tab).
 
 ## Metrics
 
@@ -168,4 +168,4 @@ database degrades every Historian bridge on the instance.
 
 Bridge templates read the connection through the reserved variable `{{ .historian.timescale.* }}`
 with the keys `host`, `port`, `database`, `username`, `password`, `sslmode`, `sslrootcert`, `sslcert`
-and `sslkey`. See [Variables](../../reference/variables.md).
+and `sslkey`. See [Template Variables](../../reference/variables.md).

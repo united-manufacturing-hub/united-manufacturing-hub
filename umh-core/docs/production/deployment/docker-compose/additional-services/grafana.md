@@ -1,6 +1,6 @@
 # Grafana
 
-In this example you'll learn how to add Grafana to a umh-core Docker Compose stack. If you're not sure about umh-core and Docker Compose stacks, start with [Setup](../setup.md).
+In this example you'll learn how to add Grafana to a umh-core Docker Compose stack. If you're not sure about umh-core and Docker Compose stacks, start with [Set Up with Docker Compose](../setup.md).
 
 [Grafana](https://grafana.com/) is an open-source visualization platform. It draws charts and dashboards from a data source, such as the TimescaleDB database that the Historian writes umh-core data to.
 

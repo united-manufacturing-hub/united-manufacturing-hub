@@ -1,4 +1,4 @@
-# Enterprise Single-Sign On (SSO) with your own Identity Provider (IdP)
+# Enterprise Single Sign-On
 
 {% hint style="warning" %}
 Enterprise Single Sign-On is a paid add-on and is not included in the Community & Enterprise plan. Get in touch with your account executive to learn more.

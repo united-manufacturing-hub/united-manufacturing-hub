@@ -1,4 +1,4 @@
-# Enable CPU pressure stats
+# Enable CPU Pressure Stats
 
 {% hint style="info" %}
 UMH Core reads CPU pressure as part of the CPU health check. See

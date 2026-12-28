@@ -140,7 +140,7 @@ UMH Core includes specialized processors for industrial data:
 > **🚧 Roadmap Item**: The current `tag_processor` implementation follows the benthos-umh pattern with tag names in payloads. With the next UMH Core release, `tag_processor` will be updated to align with the new data model where:
 > - Tag names are only in topics (not in payloads)
 > - Metadata is not included in message payloads
-> - Output follows standard [timeseries payload format](../usage/unified-namespace/payload-formats.md)
+> - Output follows standard [time-series message format](../usage/unified-namespace/payload-formats.md)
 
 For current implementation details, see [Benthos-UMH Tag Processor Documentation](https://docs.umh.app/benthos-umh/processing/tag-processor).
 
@@ -158,7 +158,7 @@ pipeline:
 **Data Contract Guidelines:**
 - Use `_raw` for simple sensor data and initial device integration
 - Use explicit contracts (e.g., `_temperature`, `_pump`) with [data models](../usage/data-modeling/README.md) for structured enterprise data
-- **Migration from UMH Classic:** See [Migration from UMH Classic to UMH Core](../production/migration-from-classic.md) for `_historian` contract migration instructions
+- **Migration from UMH Classic:** See [Migration from Classic](../production/migration-from-classic.md) for `_historian` contract migration instructions
 
 For detailed documentation, see [Benthos-UMH Tag Processor](https://docs.umh.app/benthos-umh/processing/tag-processor).
 

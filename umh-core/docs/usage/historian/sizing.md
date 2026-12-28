@@ -1,6 +1,6 @@
 # Historian Sizing
 
-This page tells you what to add to a machine for the Historian and how much disk it needs per year. The figures assume the Historian output's standard settings. Count the values of the data contract that the Historian stores, as they reach the Unified Namespace. A time-series read flow drops unchanged values before they get there, as [umh-core adds a downsampler](../data-flows/read-flow.md#umh-core-adds-a-downsampler) describes.
+This page tells you what to add to a machine for the Historian and how much disk it needs per year. To connect the Historian to its database, see [Set Up the Historian](setup.md). The figures assume the Historian output's standard settings. Count the values of the data contract that the Historian stores, as they reach the Unified Namespace. A time-series read flow drops unchanged values before they get there, as [umh-core adds a downsampler](../data-flows/read-flow.md#umh-core-adds-a-downsampler) describes.
 
 ## Extra CPU and memory
 

@@ -17,7 +17,7 @@ No kubectl, no Kubernetes setup, just a single Docker container. Almost anything
 
 **CPU health reporting:**
 
-UMH Core runs on any of the above. Its CPU pressure signal also needs Linux pressure stats (PSI) and cgroup v2. The Red Hat family ships PSI off, and version 8 of RHEL, Rocky, AlmaLinux and Oracle Linux also boots cgroup v1. Without them, CPU health still works from throttling, steal and headroom. An instance with no CPU limit has no throttling to measure either, so it reports limited visibility. [Enable CPU pressure stats](../usage/instances/container/enable-cpu-pressure-stats.md) covers how to check and how to switch them on. [CPU Health](../usage/instances/container/cpu-health.md) explains how UMH Core judges CPU health.
+UMH Core runs on any of the above. Its CPU pressure signal also needs Linux pressure stats (PSI) and cgroup v2. The Red Hat family ships PSI off, and version 8 of RHEL, Rocky, AlmaLinux and Oracle Linux also boots cgroup v1. Without them, CPU health still works from throttling, steal and headroom. An instance with no CPU limit has no throttling to measure either, so it reports limited visibility. [Enable CPU Pressure Stats](../usage/instances/container/enable-cpu-pressure-stats.md) covers how to check and how to switch them on. [CPU Health](../usage/instances/container/cpu-health.md) explains how UMH Core judges CPU health.
 
 ## Installation using the Management Console
 
@@ -57,7 +57,7 @@ docker rm -f umh-core && docker volume rm umh-core-data && docker volume create 
 
 Then re-run the `docker run` command.
 
-For advanced users needing bind mounts (custom data locations), see the [Container Layout reference](../reference/container-layout.md#advanced-custom-data-location).
+For advanced users needing bind mounts (custom data locations), see [Files and Logs in the Container](../reference/container-layout.md#advanced-custom-data-location).
 
 **Corporate firewall/proxy issues**
 If `docker run` fails with an x509 error while it pulls the image, see [Image pulls fail with an x509 error](../usage/instances/communicator/instance-offline-behind-corporate-firewall.md#image-pulls-fail-with-an-x509-error). If the container runs but the instance stays offline and your corporate network inspects TLS, follow [Add Your Corporate CA to the Container](../production/security/umh-core/add-your-corporate-ca.md).
