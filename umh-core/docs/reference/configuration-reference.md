@@ -42,7 +42,7 @@ UMH Core supports both **direct YAML editing** and **Management Console UI** for
 |------------------------|---------------------------|-----------|-------------|
 | Bridge | Protocol Converter | `protocolConverter:` | Reads from and writes to an external system, with a connection probe |
 | Stand-alone Flow | Data Flow Component (DFC) | `dataFlow:` | Point-to-point data processing pipelines |
-| Stream Processor | Stream Processor | `streamProcessor:` | Processes data within UNS |
+| Stream Processor | Stream Processor | `streamProcessor:` | Processes data within UNS. Deprecated, use a stand-alone flow instead |
 
 > **Note:** YAML configuration keys retain legacy names for backward compatibility. The Management Console UI uses the current terminology.
 

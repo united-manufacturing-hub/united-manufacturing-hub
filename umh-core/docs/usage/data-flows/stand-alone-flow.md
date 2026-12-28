@@ -2,7 +2,7 @@
 
 > **Prerequisite:** Understand [Data Flow concepts](README.md) and [Bridges](bridges.md).
 
-Stand-alone flows provide raw Benthos access for custom data processing when bridges or stream processors aren't sufficient.
+Stand-alone flows provide raw Benthos access for custom data processing that bridges don't cover.
 
 {% hint style="info" %}
 **Supported path.** We keep stand-alone flows working, and we do not build new capability on them. The Management Console shows them only when **Advanced mode** is on under **Settings**. See [Support Status of Features](../../product-features-and-supported-paths.md).
@@ -11,13 +11,14 @@ Stand-alone flows provide raw Benthos access for custom data processing when bri
 ## When to Use
 
 Use stand-alone flows for:
+- Calculating values from topics that are already in the [Unified Namespace](../unified-namespace/README.md) (UNS)
 - Point-to-point data transformation
 - External system integration (databases, APIs, files)
 - Custom processing that doesn't fit bridge patterns
 
 Use bridges instead for:
 - Reading from or writing to PLCs, MES and other external systems
-- Data that needs [Unified Namespace](../unified-namespace/README.md) (UNS) organization
+- Data that needs UNS organization
 - External systems that need a connection probe, which checks whether they are reachable
 
 ## Creating a Stand-alone Flow (UI)
@@ -186,6 +187,5 @@ The definitions are in [`pkg/metrics/metrics.go`](https://github.com/united-manu
 ## Next Steps
 
 - Learn about [Bridges](bridges.md) to read from and write to external systems
-- Explore [Stream Processors](stream-processor.md) for data transformation
 - See [Benthos-UMH Documentation](https://docs.umh.app/benthos-umh) for all processors
 - Read [Data Flow Shows Degraded](data-flow-shows-degraded.md) when a flow shows degraded

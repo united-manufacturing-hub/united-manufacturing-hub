@@ -18,13 +18,13 @@ flowchart LR
     B["umh.v1.enterprise.line.PLC-B._historian<br/>(umh-core 2, from its own bridge)"]
 ```
 
-umh-core 2 also writes its data to umh-core 1. On umh-core 2, the write flow of a [bridge](../../usage/data-flows/bridges.md) subscribes to the PLC-B topics and writes them with the `http_client` output to an HTTP server on umh-core 1. On umh-core 1, a bridge whose read flow uses the `http_server` input provides that HTTP server and publishes what it reads to the UNS. Publish the port of that HTTP server on umh-core 1's container. umh-core does not authenticate requests to `http_server`, so put the port behind a reverse proxy such as [Nginx](../deployment/docker-compose/additional-services/nginx.md). umh-core 1 now has both PLC-specific topics. A [stream processor](../../usage/data-flows/stream-processor.md) then does redundancy resolution: it selects the primary source from the two streams and writes a single consolidated topic:
+umh-core 2 also writes its data to umh-core 1. On umh-core 2, the write flow of a [bridge](../../usage/data-flows/bridges.md) subscribes to the PLC-B topics and writes them with the `http_client` output to an HTTP server on umh-core 1. On umh-core 1, a bridge whose read flow uses the `http_server` input provides that HTTP server and publishes what it reads to the UNS. Publish the port of that HTTP server on umh-core 1's container. umh-core does not authenticate requests to `http_server`, so put the port behind a reverse proxy such as [Nginx](../deployment/docker-compose/additional-services/nginx.md). umh-core 1 now has both PLC-specific topics. A [stand-alone flow](../../usage/data-flows/stand-alone-flow.md) then does redundancy resolution: it selects the primary source from the two streams and writes a single consolidated topic:
 
 ```mermaid
 flowchart LR
-    A["umh.v1.enterprise.line.PLC-A._historian"] --> SP["Stream processor<br/>(redundancy resolution)"]
-    B["umh.v1.enterprise.line.PLC-B._historian"] --> SP
-    SP --> C["umh.v1.enterprise.line._historian<br/>(consolidated, PLC-agnostic)"]
+    A["umh.v1.enterprise.line.PLC-A._historian"] --> SF["Stand-alone flow<br/>(redundancy resolution)"]
+    B["umh.v1.enterprise.line.PLC-B._historian"] --> SF
+    SF --> C["umh.v1.enterprise.line._historian<br/>(consolidated, PLC-agnostic)"]
 ```
 
 The higher-level system (a data lake, an MQTT broker, or another factory-wide umh-core instance) consumes this consolidated topic. It does not need to track which PLC provided each reading, but the original source is always traceable through the PLC-specific topics and message metadata.
@@ -39,7 +39,7 @@ If one instance fails, the other continues collecting into its own UNS. When the
 
 - **Two redundant PLCs.** Two physical or logical controllers that publish the same data. A single PLC with two IP addresses does not qualify -- you need hardware designed for redundancy. The redundant PLCs must produce equivalent data: the same sensors, the same values, and ideally synchronized timestamps.
 - **High-availability deployment.** Both umh-core instances must be deployed so that a single infrastructure failure does not take both down at the same time. See [High Availability](../high-availability.md) for storage and deployment requirements.
-- **A redundancy resolution strategy.** The stream processor needs a rule for selecting the primary source. The strategy depends on the protocol and what timestamps the PLCs provide. OPC UA subscriptions provide a device-level SourceTimestamp. If both PLCs are synchronized to a common time source (for example PTP/IEEE 1588), timestamp-based resolution works well. Clock synchronization between the redundant PLCs is a site prerequisite, not something OPC UA or umh-core provides. Polling-based protocols (Modbus, S7) do not provide device-level timestamps and require a different approach, for example last-value-wins within a time window.
+- **A redundancy resolution strategy.** The stand-alone flow needs a rule for selecting the primary source. The strategy depends on the protocol and what timestamps the PLCs provide. OPC UA subscriptions provide a device-level SourceTimestamp. If both PLCs are synchronized to a common time source (for example PTP/IEEE 1588), timestamp-based resolution works well. Clock synchronization between the redundant PLCs is a site prerequisite, not something OPC UA or umh-core provides. Polling-based protocols (Modbus, S7) do not provide device-level timestamps and require a different approach, for example last-value-wins within a time window.
 
 ## Recovery behavior
 

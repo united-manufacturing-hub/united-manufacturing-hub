@@ -71,7 +71,7 @@ A bridge runs its read flow and its write flow, each in its own Benthos process.
 
 **IT protocols (MQTT, HTTP, Kafka) can provide relational data** - when you select "relational" as the data type in the UI, the bridge automatically uses [`nodered_js` processor](https://docs.umh.app/benthos-umh/processing/node-red-javascript-processor) to handle complex business records like work orders or batch reports.
 
-For converting time-series to relational data, see [Stream Processors](stream-processor.md) or use [Stand-alone Flows](stand-alone-flow.md).
+To process data that is already in the UNS, use a [stand-alone flow](stand-alone-flow.md).
 
 ## Reference
 
@@ -152,5 +152,4 @@ For the bridge itself, `umh_core_service_current_state` reads 3 when active, 4 w
 - Learn about [Data Models](../data-modeling/data-models.md) to structure your data
 - Explore [Message Metadata](../unified-namespace/metadata-and-tracing.md) for debugging
 - Use [Stand-alone Flows](stand-alone-flow.md) for custom processing
-- Configure [Stream Processors](stream-processor.md) to transform data
 - Read [Data Flow Shows Degraded](data-flow-shows-degraded.md) when a bridge shows `degraded_dfc`, and [Connection Probe](connection-probe.md#how-the-connection-affects-the-bridge) when it shows `degraded_connection`

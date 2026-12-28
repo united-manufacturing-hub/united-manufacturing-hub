@@ -105,5 +105,5 @@ Payload: {"timestamp_ms": 1733904005123, "value": 42.1}
 ## Next Steps
 
 - [Bridges](../data-flows/bridges.md) - Read from external systems into the UNS
-- [Calculate New Values with a Data Model](../data-modeling/stream-processors.md) - Aggregate time-series data into business models
+- [Stand-alone Flows](../data-flows/stand-alone-flow.md) - Aggregate time-series data into business models
 - [Data Models](../data-modeling/data-models.md) - Define the structure of time-series data
