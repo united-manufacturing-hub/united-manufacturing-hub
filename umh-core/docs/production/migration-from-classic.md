@@ -238,5 +238,7 @@ A consumer can subscribe to only one group, for example `pos.*`, and the data co
 **Migration Steps:**
 1. **Identify tag groups** in Classic payloads (nested JSON objects)
 2. **Create data models** with folder structures matching groups
-3. **Set the data contract, virtual path and tag name** of each tag in the [read flow](../usage/data-flows/read-flow.md) of the bridge
-4. **Update consumers** to subscribe to specific virtual path patterns 
+3. **Set the data contract, virtual path and tag name** of each tag in the [read flow](../usage/data-flows/read-flow.md) of the bridge, as message metadata of the tag processor
+4. **Update consumers** to subscribe to specific virtual path patterns
+
+Each tag publishes to its own topic only if the bridge reads one address per tag, or the read flow's JavaScript returns one message per tag. Nothing flattens the nested Classic payload on its own. 
