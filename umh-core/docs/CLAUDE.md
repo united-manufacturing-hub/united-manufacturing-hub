@@ -128,11 +128,9 @@ Use one word per concept on every page. Literal UI labels, error messages, YAML 
 
 Every page that names a component or a part of one states its status, because a reader cannot tell an unlabelled page from one nobody has got to yet. A guide or a troubleshooting page below it has the component's status and does not state it. The one page without a status is `usage/instances/plugins.md`: whether the plugin mechanism itself is early access is a product decision nobody has made, so leave it unlabelled until someone does.
 
-- A product feature gets one plain sentence after the opening prose, such as "Bridges are a [product feature](../../product-features-and-supported-paths.md)." It gets no hint block, because a product feature needs no warning.
-- A supported path or an early access feature gets a `{% hint style="info" %}` block with a bold lead, because each one changes what a reader should build on. Follow the shape `usage/instances/container/memory-health.md` already uses. A supported path the Management Console shows also says that it appears only when **Advanced mode** is on.
-- An early access notice says how to switch the feature on: the switch under **Settings**, **Early Access Features** for the Management Console, the field in the config file or the environment variable for UMH Core.
-
-An early access notice is the exception to the rule for child pages: it repeats on every page of the feature, guides and troubleshooting pages included, because a reader who arrives from search never passes the parent page.
+- A product feature gets one plain sentence after the opening prose, such as "Bridges are a [product feature](product-features-and-supported-paths.md)" with the link path relative to the page. It gets no hint block, because a product feature needs no warning.
+- A supported path or an early access feature gets a `{% hint style="info" %}` block with a bold lead, because each one changes what a reader should build on. `usage/data-flows/write-flow.md` shows one for a supported path, `usage/instances/README.md` one for an early access feature. A supported path the Management Console shows also says that it appears only when **Advanced mode** is on.
+- An early access notice says how to switch the feature on. Unlike the other statuses, it repeats on every page of the feature, guides and troubleshooting pages included, because a reader who arrives from search never passes the parent page.
 
 ### Checks
 
