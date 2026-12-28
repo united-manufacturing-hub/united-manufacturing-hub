@@ -8,8 +8,13 @@
   "postUpdateOptions": ["gomodUpdateImportPaths"],
   // umh-release-bot is the GitHub App that .github/workflows/renovate-vendor-sync.yml
   // pushes as, to add the go.sum and vendor changes Renovate cannot make itself.
-  // Renovate stops updating a branch that has commits from any author not listed here.
-  "gitIgnoredAuthors": ["357304046+umh-release-bot[bot]@users.noreply.github.com"],
+  // Do NOT add it to gitIgnoredAuthors. Its commit must count as a foreign commit:
+  // it makes Renovate treat the branch as modified and leave it alone. While the bot
+  // was listed here, Renovate instead re-pushed its manifest-only commit after every
+  // vendor sync, wiping the vendor tree again and looping with the workflow until
+  // the workflow was disabled (PR #3160, 2026-12-28). Newer versions reach the branch
+  // through a human rebase with the rebase/retry checkbox, after which the workflow
+  // regenerates the vendor tree on the recreated branch.
   "minimumReleaseAge": "7 days",
   "timezone": "Europe/Berlin",
   "schedule": ["* * * * 0"],
