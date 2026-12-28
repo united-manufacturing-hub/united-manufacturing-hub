@@ -16,8 +16,9 @@
 # Writes the git identity of the GitHub App $SLUG to $GITHUB_OUTPUT as name=
 # and email=.
 #
-# The email must match gitIgnoredAuthors in renovate.json5. Otherwise Renovate
-# stops updating the branch.
+# The email must NOT be listed in gitIgnoredAuthors in renovate.json5: the
+# commit it authorizes has to count as a foreign commit so Renovate treats the
+# branch as modified and leaves it alone. See the comment in renovate.json5.
 #
 # Env:  SLUG           slug of the GitHub App, e.g. umh-release-bot (required)
 #       GITHUB_OUTPUT  file the step outputs go to (required)

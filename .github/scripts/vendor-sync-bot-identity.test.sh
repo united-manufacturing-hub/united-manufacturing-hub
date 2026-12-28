@@ -35,13 +35,13 @@ check() {
   fi
 }
 
-# The identity Renovate ignores, e.g.
-# 357304046+umh-release-bot[bot]@users.noreply.github.com.
-IGNORED="$(grep -o '"[0-9]*+[a-z-]*\[bot\]@users.noreply.github.com"' \
-  "$SCRIPT_DIR/../../renovate.json5" | tr -d '"')"
-ID="${IGNORED%%+*}"
-SLUG="${IGNORED#*+}"
-SLUG="${SLUG%%\[bot\]*}"
+# The identity the vendor sync pushes as, e.g.
+# 357304046+umh-release-bot[bot]@users.noreply.github.com. It must NOT be
+# listed in gitIgnoredAuthors in renovate.json5: its commit has to count as a
+# foreign commit so Renovate leaves the branch alone.
+SLUG="umh-release-bot"
+ID="357304046"
+EMAIL="${ID}+${SLUG}[bot]@users.noreply.github.com"
 
 # Stand-in for gh: prints the bot user's id if asked for $SLUG[bot].
 mkdir "$ROOT/bin"
@@ -56,9 +56,13 @@ rc=0
 PATH="$ROOT/bin:$PATH" SLUG="$SLUG" GITHUB_OUTPUT="$ROOT/output" \
   "$SCRIPT_DIR/vendor-sync-bot-identity.sh" || rc=$?
 
-check "renovate.json5 ignores a bot identity" "1" "$(printf '%s\n' "$IGNORED" | grep -c .)"
+# grep -c exits 1 when it finds nothing, which would kill this script under
+# set -e, so a missing email must count as success here.
+check "renovate.json5 ignores no bot identity" "0" \
+  "$(grep -c -o '"[0-9]*+[a-z-]*\[bot\]@users.noreply.github.com"' \
+    "$SCRIPT_DIR/../../renovate.json5" || true)"
 check "the script succeeds" "0" "$rc"
 check "the name is the App's bot user" "name=${SLUG}[bot]" "$(sed -n 1p "$ROOT/output")"
-check "the email is the one renovate.json5 ignores" "email=${IGNORED}" "$(sed -n 2p "$ROOT/output")"
+check "the email is the App's bot user" "email=${EMAIL}" "$(sed -n 2p "$ROOT/output")"
 
 exit "$FAILED"
