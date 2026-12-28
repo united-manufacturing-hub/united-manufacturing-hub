@@ -84,7 +84,7 @@ connection, the disk use and how much history is stored.
 ![The Historian overview page](./images/historian-overview-page.png)
 
 **Monitor database** shows each table's size and compression, and whether the background jobs
-succeed.
+succeed. If no data arrives, see [Historian Bridge Writes No Data](historian-bridge-writes-no-data.md).
 
 ![The Historian Monitor page](./images/historian-monitor-page.png)
 
@@ -106,7 +106,7 @@ only for stored data contracts; see
 
 ## Step 7: Let an AI assistant write your queries
 
-On the Historian overview page, click **Database schema**.
+On the Historian overview page, click **Database schema**. The [Database Schema page](database-schema.md) documents what it shows.
 
 ![The Database Schema page](./images/historian-schema-page.png)
 

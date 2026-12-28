@@ -51,7 +51,7 @@ The topics of a bridge start with its **bridge location**: the instance location
 
 ## Data contract
 
-The data contract says what the data is and which shape its payload has. It always starts with `_`.
+The data contract says what the data is and which data type its payload has. It always starts with `_`.
 
 - `_raw` and `_historian` are built in and have no version. `_raw` holds unvalidated device data, for exploring a device.
 - Every other data contract belongs to one version of a data model and is written `_<model>_v<version>`, such as `_pump_v1`. The Management Console creates it when you create a version of a data model.
